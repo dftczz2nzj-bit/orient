@@ -201,9 +201,9 @@ export const diplo = {
     if (!ev.ok) return ev;
     const p = this.pair(from, to);
     const notes = this.pendingNotes || [];
-    if (type === 'coop') { p.coop = true; p.rel += 5; }
-    else if (type === 'passage') { p.passage = true; p.rel += 3; this._pv = (this._pv || 0) + 1; }
-    else if (type === 'alliance') { p.alliance = true; p.rel += 5; }
+    if (type === 'coop') { p.coop = true; p.rel = clamp(p.rel + 5, -100, 100); }
+    else if (type === 'passage') { p.passage = true; p.rel = clamp(p.rel + 3, -100, 100); this._pv = (this._pv || 0) + 1; }
+    else if (type === 'alliance') { p.alliance = true; p.rel = clamp(p.rel + 5, -100, 100); }
     else if (type === 'marriage') { p.marriage = true; p.rel = clamp(p.rel + 25, -100, 100); this.polities[from].gold -= 100; }
     else if (type === 'protectorate') { p.lord = from; p.vassal = to; p.passage = true; this._lc = null; }
     else if (type === 'peace') this.makePeace(to, from, ev.tribute || opts.tribute || 0, notes, ev.cede || 0);
@@ -216,7 +216,7 @@ export const diplo = {
     if (type === 'coop') p.coop = false; else if (type === 'passage') p.passage = false;
     else if (type === 'alliance') { const w = this.pactCalls(a).some((x) => x.c.ally === b) || Object.keys(this.polities).some((q) => q !== a && q !== b && this.polities[q].alive && this.atWar(b, q)); this.leaveAlliance(a, b, w ? PACT_REP : 7); }   // pire encore si l'allié est en guerre
     else if (type === 'protectorate') { p.lord = null; p.vassal = null; this._lc = null; }
-    if (type !== 'alliance') { p.rel -= 10; this.polities[a].rep = clamp(this.polities[a].rep - 3, 0, 100); }
+    if (type !== 'alliance') { p.rel = clamp(p.rel - 10, -100, 100); this.polities[a].rep = clamp(this.polities[a].rep - 3, 0, 100); }
     this.recompute(); this.emit(true);
   },
   /** Droit de comptoir pour une puissance européenne dans un port étranger. */
@@ -228,7 +228,7 @@ export const diplo = {
     if (!this.hasEmb(me, s.owner)) return 'Il faut d’abord une ambassade chez eux';
     if (p.rel < 10) return 'Relations insuffisantes (10 requis)';
     if (this.polities[me].gold < 150) return 'Or insuffisant (150)';
-    this.polities[me].gold -= 150; s.comptoir = me; p.rel += 2;
+    this.polities[me].gold -= 150; s.comptoir = me; p.rel = clamp(p.rel + 2, -100, 100);
     this.recompute(); this.emit(true);
     return null;
   },

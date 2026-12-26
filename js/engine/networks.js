@@ -157,7 +157,7 @@ export const networks = {
   },
   fundWar(k, q, notes = this.pendingNotes || [], part = 1, foe = this.nets[k].plea?.foe) {
     const n = this.nets[k]; if (!foe || this.canDeclare(q, foe)) return { ok: false, reason: (foe && this.canDeclare(q, foe)) || 'L’offre n’est plus valable' }; const g = Math.round(this.pleaGold(k) * part); this.pair(q, foe).plead = { by: q, t: this.t, k }; if (!this.declareWar(q, foe, notes)) return { ok: false, reason: 'Guerre impossible' };
-    this.polities[q].gold += g; this.polities[q].mobil = this.t + 24; this.shiftOp(k, q, 15); (n.pact ||= []).push({ by: q, foe, t: this.t }); delete n.plea; n.cool = this.t + 72; this.netW = (this.netW || 0) + 1; notes.push({ type: 'diplo', p: [q, foe], text: `Les marchands (${NETS[k].name}) versent ${g} or à ${this.polityName(q)} pour sa guerre contre ${this.polityName(foe)}` }); this.emit(false); return { ok: true, gold: g };
+    this.polities[q].gold += g; this.polities[q].mobil = this.t + 24; this.shiftOp(k, q, 15); (n.pact ||= []).push({ by: q, foe, t: this.t }); delete n.plea; n.cool = this.t + 72; this.netW = (this.netW || 0) + 1; notes.push({ type: 'diplo', p: [q, foe], text: `Les marchands (${NETS[k].name}) versent ${g} or à ${this.polityName(q)} pour sa guerre contre ${this.polityName(foe)}` }); if (q === this.player || foe === this.player) this.recompute(); this.emit(false); return { ok: true, gold: g };
   },
   refusePlea(k) { const x = this.nets[k].plea; if (!x?.ask) return false; x.no.push(this.player); delete x.ask; this.shiftOp(k, this.player, -4); this.emit(false); return true; },
   aiNets(pid, notes) {

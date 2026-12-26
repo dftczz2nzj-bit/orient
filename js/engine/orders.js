@@ -69,7 +69,7 @@ export const orders = {
   canBribe(f) { if (!f || f.at == null || f.mode !== 'siege') return 'Il faut assiéger la place'; const s = this.sites[f.at]; if (!this.garrisonUnits(s).length) return 'Personne à acheter'; const w = 4 - (this.t - (s.siege?.bribe ?? -99)); if (w > 0) return `Portes surveillées : encore ${w} mois`; const c = this.bribeCost(f); return this.polities[f.owner].gold < c ? `Or insuffisant (${c})` : null; },
   bribe(fid, notes = this.pendingNotes || []) {
     const f = this.forces.get(fid), w = this.canBribe(f); if (w) return { ok: false, reason: w }; const s = this.sites[f.at], c = this.bribeCost(f), P = this.polities[f.owner], was = s.owner; s.siege.bribe = this.t;
-    if (this.rand() < this.bribeOdds(f)) { P.gold -= c; if (f.owner === this.player || was === this.player) notes.push({ type: 'siege', site: s.index, p: [f.owner, was], text: `Un officier vendu ouvre les portes de ${s.name}` }); this.capture(f, s, notes, false); this.emit(true); return { ok: true, win: true }; }
+    if (this.rand() < this.bribeOdds(f)) { P.gold -= c; if (f.owner === this.player || was === this.player) notes.push({ type: 'siege', site: s.index, p: [f.owner, was], text: `Un officier vendu ouvre les portes de ${s.name}` }); this.capture(f, s, notes, false); if (f.owner === this.player) this.recompute(); this.emit(true); return { ok: true, win: true }; }
     P.gold -= Math.round(c / 2); this.emit(false); return { ok: true, win: false };
   },
   // ---------- soulever un pays occupé ----------

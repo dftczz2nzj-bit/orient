@@ -650,7 +650,7 @@ export const war = {
     const s = this.sites[f.at];
     const sg = s.siege || { breach: 0 };
     const ratio = this.forcePower(f) / Math.max(1, this.unitsPower(this.garrisonUnits(s)));
-    if ((sg.breach >= this.siegeNeed(s) * 0.7 && ratio > 1.5) || s.food <= 0 || ratio > 5) { const notes = []; this.capture(f, s, notes, false); this.pendingNotes.push(...notes); this.emit(true); return true; }
+    if ((sg.breach >= this.siegeNeed(s) * 0.7 && ratio > 1.5) || s.food <= 0 || ratio > 5) { const notes = []; this.capture(f, s, notes, false); (this.pendingNotes ||= []).push(...notes); this.recompute(); this.emit(true); return true; }
     return false;
   },
   /** Prise d'un lieu par une force. */
