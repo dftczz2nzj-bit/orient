@@ -801,9 +801,9 @@ export class MapRenderer {
         if (!mois.includes(mo)) continue;
         const hv = (Math.abs(x * 7 + y * 13) | 0), ids = []; for (let q = 0; q < nv; q++) ids.push(q);
         const f0 = (q) => (q ? `${k}_${q + 1}` : k), ok = ids.filter((q) => !BORDS[f0(q)]), L = ok.length ? ok : ids;
-        nm = window.__dev ? f0(L[hv % L.length]) : ph;
+        nm = ph;
       }
-      if (this.dsImgs[nm] === undefined) { this.dsImgs[nm] = null; const i2 = new Image(); i2.onload = () => { this.dsImgs[nm] = i2; this.requestDraw(); }; i2.src = `assets/v2/decor/${nm}.webp?v=20`; }
+      if (this.dsImgs[nm] === undefined) { this.dsImgs[nm] = null; const i2 = new Image(); i2.onload = () => { this.dsImgs[nm] = i2; this.requestDraw(); }; i2.src = `assets/v2/decor/${nm}.webp?v=21`; }
       const im = this.dsImgs[nm]; if (!im) continue; const h = w * im.height / im.width; ctx.globalAlpha = a * 0.62; ctx.drawImage(im, x - w / 2, y - h * 0.88, w, h);
     }
     ctx.restore();
@@ -814,9 +814,9 @@ export class MapRenderer {
     if (!this.devPlace) { this.devPlace = []; this.devImgs = {}; fetch('assets/v2/dev_place.json?v=' + Date.now()).then((x) => x.json()).then((l) => { this.devPlace = l; this.requestDraw(); }).catch(() => {}); }
     const { ctx } = this; ctx.save(); world(); ctx.globalAlpha = 0.62; ctx.imageSmoothingQuality = 'high';
     for (const [k, vi, x, y, w, anchor, pi] of this.devPlace) {
-      const names = window.__dev ? (vi <= 0 ? [`d_${k}`, `d_${k}_1`] : [`d_${k}_${vi + 1}`]) : (() => { const ph = DEV_SWAP[k]; return ph ? ((pi | 0) > 0 ? [`d_${ph}_${pi + 1}`] : [`d_${ph}`, `d_${ph}_1`]) : []; })();
+      const names = (() => { const ph = DEV_SWAP[k]; return ph ? ((pi | 0) > 0 ? [`d_${ph}_${pi + 1}`] : [`d_${ph}`, `d_${ph}_1`]) : []; })();
       let im = null;
-      for (const nm of names) { if (this.devImgs[nm] === undefined) { this.devImgs[nm] = null; const i2 = new Image(); i2.onload = () => { this.devImgs[nm] = i2; this.requestDraw(); }; i2.src = `assets/v2/decor/${nm}.webp?v=16`; } im = im || this.devImgs[nm]; }
+      for (const nm of names) { if (this.devImgs[nm] === undefined) { this.devImgs[nm] = null; const i2 = new Image(); i2.onload = () => { this.devImgs[nm] = i2; this.requestDraw(); }; i2.src = `assets/v2/decor/${nm}.webp?v=21`; } im = im || this.devImgs[nm]; }
       if (!im) continue; const h = w * im.height / im.width; ctx.drawImage(im, x - w / 2, y - h * anchor, w, h);
     }
     ctx.restore();

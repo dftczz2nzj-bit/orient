@@ -17,7 +17,7 @@ const NUM = {};
 function countOf(c, cat) {
   const key = c + cat;
   if (NUM[key] != null) return NUM[key];
-  let n = 0; while (HAVE.has(`p_${c}_${cat}_${n + 1}`)) n++;
+  let n = 0; for (let i = 1; i <= 40; i++) if (HAVE.has(`p_${c}_${cat}_${i}`)) n = i;   // des numéros peuvent manquer
   return (NUM[key] = n);
 }
 
@@ -26,7 +26,7 @@ const pick = (c, cat, i) => `assets/v2/portraits/p_${c}_${cat}_${typeof window !
 /** Portraits d'une faction : ceux du tri (data/portraits_factions.js), plus les nouveaux p_<civ>_<faction>[_m|_f]_<n>. Version DEV du même visage si elle existe. */
 const POOL = {};
 /** Portraits montrés seulement en mode DEV. */
-const DEVONLY = new Set(['p_zh_gf_2', 'p_zh_gf_5']), devOn = () => typeof window !== 'undefined' && !!window.__dev;
+const DEVONLY = new Set(), devOn = () => typeof window !== 'undefined' && !!window.__dev;
 const famUrl = (x) => {
   const F = FACT[x.fam]; if (!F) return ''; const k = F.id + (F.s === 'x' ? (x.female ? '_f' : '_m') : ''); let L = POOL[k];
   if (!L) { L = POOL[k] = (PFAC[k] || '').split(' ').filter((q) => q && HAVE.has(q)); for (let n = 1; HAVE.has(`p_${k}_${n}`); n++) L.push(`p_${k}_${n}`); }
@@ -45,7 +45,7 @@ export function portraitUrl(kind, x) {
   const cat = ((x.pk || kind) === 'v' ? 'a' : 'g') + (x.female ? 'f' : 'm');
   for (const c of [base, ...(NEAR[base] || [])]) {
     const n = countOf(c, cat);
-    if (n) { let i = 1 + (hash(x.id) % n); if (!devOn()) while (DEVONLY.has(`p_${c}_${cat}_${i}`)) i = 1 + (i % n); return pick(c, cat, i); }
+    if (n) { let i = 1 + (hash(x.id) % n); while (!HAVE.has(`p_${c}_${cat}_${i}`)) i = 1 + (i % n); return pick(c, cat, i); }
   }
   return '';
 }
