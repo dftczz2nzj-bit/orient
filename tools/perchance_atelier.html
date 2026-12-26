@@ -119,7 +119,7 @@ background scenery, photo, multiple subjects, 3d render, blurry, modern</textare
 </details>
 <div id="grid"></div>
 <script>
-var HAVE_BASE='https://dftczz2nzj-bit.github.io/psychic-fortnight/';
+var HAVE_BASE='https://dftczz2nzj-bit.github.io/orient/';
 var CAT_URL=HAVE_BASE+'tools/sprites.json';
 var TABS=[['units','Unit\u00e9s'],['buildings','B\u00e2timents'],['resources','Ressources'],
 ['portraits','Portraits'],['terrain','D\u00e9cor : terrains'],['beasts','D\u00e9cor : b\u00eates et peuples'],
@@ -2895,7 +2895,7 @@ function loadAll(){
   .then(function(m){mapc=m;}).catch(function(){})
   .then(function(){return fetch(HAVE_BASE+'tools/sprites_have.json?t='+Date.now(),{cache:'no-store'});}).then(function(r){return r.json();})
   .then(function(m){have=m;}).catch(function(){})
-  .then(function(){return fetch('https://raw.githubusercontent.com/dftczz2nzj-bit/psychic-fortnight/revue-data/tools/revue/etat.json?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r;}).catch(function(){return fetch('https://api.github.com/repos/dftczz2nzj-bit/psychic-fortnight/contents/tools/revue/etat.json?ref=revue-data&t='+Date.now(),{headers:{Accept:'application/vnd.github.raw'},cache:'no-store'});});})
+  .then(function(){return fetch('https://raw.githubusercontent.com/dftczz2nzj-bit/orient/revue-data/tools/revue/etat.json?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r;}).catch(function(){return fetch('https://api.github.com/repos/dftczz2nzj-bit/orient/contents/tools/revue/etat.json?ref=revue-data&t='+Date.now(),{headers:{Accept:'application/vnd.github.raw'},cache:'no-store'});});})
   .then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(o){
     if(!o||!o.st)throw 0; var c=0,t=0;
     var seen={};for(var k0 in o.st){var s=o.st[k0]; if(s!=='regen'&&s!=='fond')continue; var k=k0.split('\u00b7')[0]; if(seen[k])continue; seen[k]=1; t++; if(have[k]){delete have[k];c++;}}

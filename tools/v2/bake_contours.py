@@ -1,6 +1,6 @@
 """Courbes de niveau (calque transparent 5120 px) à partir du relief ETOPO1 (altitude approchée par la couleur)."""
 import sys, numpy as np, cv2
-sys.path.insert(0,'/home/claude/psychic-fortnight/tools/v2')
+sys.path.insert(0,'/home/claude/orient/tools/v2')
 from PIL import Image
 from common import BBOX, merc, land_mask
 RES=0.1; D="/tmp/bmd/mpl_toolkits/basemap_data/"

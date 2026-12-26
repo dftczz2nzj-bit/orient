@@ -126,7 +126,7 @@ Promise.all([fetch('data.json?' + Date.now()).then((r) => r.json()), fetch('fond
   };
 
   // ---- synchro GitHub (branche revue-data, jamais main) : le jeton reste dans ce navigateur ----
-  const GH = { repo: 'dftczz2nzj-bit/psychic-fortnight', br: 'revue-data', path: 'tools/revue/etat.json' };
+  const GH = { repo: 'dftczz2nzj-bit/orient', br: 'revue-data', path: 'tools/revue/etat.json' };
   const tok = () => { try { return localStorage.getItem('revue_gh') || ''; } catch (_) { return ''; } };
   const ghf = (u, o = {}) => fetch('https://api.github.com/repos/' + GH.repo + u, { ...o, headers: { Authorization: 'Bearer ' + tok(), Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' } });
   const syn = document.getElementById('syn'), setSyn = (t) => { syn.textContent = t; };
@@ -159,7 +159,7 @@ Promise.all([fetch('data.json?' + Date.now()).then((r) => r.json()), fetch('fond
     await push(); render();
   };
   document.getElementById('unsync').onclick = () => { try { localStorage.removeItem('revue_gh'); } catch (_) {} showTok(); setSyn('jeton retiré'); };
-  showTok(); if (!tok()) fetch('https://raw.githubusercontent.com/dftczz2nzj-bit/psychic-fortnight/revue-data/tools/revue/etat.json?t=' + Date.now()).then((r) => r.json()).then((o) => { merge(o); render(); setSyn('lecture seule (pas de jeton)'); }).catch(() => {}); if (tok()) pull().then((o) => { merge(o); render(); setSyn('☁ à jour'); }).catch((e) => setSyn('☁ ' + e.message));
+  showTok(); if (!tok()) fetch('https://raw.githubusercontent.com/dftczz2nzj-bit/orient/revue-data/tools/revue/etat.json?t=' + Date.now()).then((r) => r.json()).then((o) => { merge(o); render(); setSyn('lecture seule (pas de jeton)'); }).catch(() => {}); if (tok()) pull().then((o) => { merge(o); render(); setSyn('☁ à jour'); }).catch((e) => setSyn('☁ ' + e.message));
 
   // ---- éditeur de retouche (baguette contiguë / couleur partout / gomme) ----
   const EJ = { it: null, ops: [], img: null, w: 0, h: 0, data: null, base: null, tool: 'c', z: 1, ox: 0, oy: 0 };
@@ -217,7 +217,7 @@ Promise.all([fetch('data.json?' + Date.now()).then((r) => r.json()), fetch('fond
   const edRebuild = () => { EJ.data = new ImageData(new Uint8ClampedArray(EJ.base.data), EJ.w, EJ.h); for (const op of EJ.ops) edApply(EJ.data, EJ.base, op); edDraw(); edInfo(EJ.ops.length + ' action(s)'); };
   const rawCands = (it) => { const n0 = it.n.split('·')[0], ns = [n0, n0.replace(/_1$/, '')], ds = ['decor_src', 'buildings_src', 'resources_src', 'portraits_src'], o = []; for (const d of ds) for (const n of ns) o.push('assets/v2/' + d + '/' + n + '.jpg'); return [...new Set(o)]; };
   // les images brutes (*_src) ne sont plus dans le site publié : on les lit dans le dépôt
-  const srcUrl = (p) => (/_src\//.test(p) && /github\.io$/.test(location.hostname) ? 'https://raw.githubusercontent.com/dftczz2nzj-bit/psychic-fortnight/sources/' : '../../') + p;
+  const srcUrl = (p) => (/_src\//.test(p) && /github\.io$/.test(location.hostname) ? 'https://raw.githubusercontent.com/dftczz2nzj-bit/orient/sources/' : '../../') + p;
   const openRaw = (it, k) => { const c = rawCands(it); if (k >= c.length) { alert('Pas d’image brute trouvée pour ce sprite.'); return; } const t = new Image(); t.onload = () => openEd(it, c[k]); t.onerror = () => openRaw(it, k + 1); t.src = srcUrl(c[k]); };
   document.getElementById('edraw').onclick = () => { if (!EJ.it) return; if (EJ.raw && !confirm('Revenir à l’image détourée ? (les actions non enregistrées sont perdues)')) return; if (EJ.raw) openEd(EJ.it); else if (!EJ.ops.length || confirm('Charger l’image brute ? (les actions non enregistrées sont perdues)')) openRaw(EJ.it, 0); };
   const openEd = (it, rawPath) => {
