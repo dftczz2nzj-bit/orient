@@ -11,7 +11,7 @@ export const intrigues = {
   /** Trois femmes de notre pays, engagées pour partir chez q ; la liste change tous les six mois. */
   lureList(q) {
     const me = this.player, c = POLITIES[me].culture, L = LURES[this.lureKind(me)], N = LURE_NAMES[isInde(me) ? 'in' : c] || LURE_NAMES.eu, w = Math.floor(this.t / 6), h = mix(`${this.seed}|${q}|${w}`), at = (a, i) => a[0] + (mix(`${h}|${i}`) % (a[1] - a[0] + 1));
-    return LURE_KIND.map(([kind, k, A, B], i) => ({ id: `lure_${q}_${w}_${i}`, name: N[(h + i) % N.length], k: me, art: `i_${isInde(me) ? 'in' : c}_${i + 1}`, female: true, pk: 'v', fictional: true, kind, job: JOBS[c] || L.job, age: 24 + i * 6 + (mix(`${h}|a${i}`) % 5), charm: at(A, i), calm: at(B, 9 + i), cost: Math.round((L.cost * k) / 10) * 10 }));
+    return LURE_KIND.map(([kind, k, A, B], i) => ({ id: `lure_${q}_${w}_${i}`, name: N[(h + i * 5) % N.length], k: me, art: `i_${isInde(me) ? 'in' : c}_${i + 1}`, face: mix(`${h}|v${i}`), female: true, pk: 'v', fictional: true, kind, job: JOBS[c] || L.job, age: 26 + i * 4 + (mix(`${h}|a${i}`) % 3), charm: at(A, i), calm: at(B, 9 + i), cost: Math.round((L.cost * k) / 10) * 10 }));
   },
   lureJob(q, pid = this.player) { return (this.polities[pid].lures || []).find((x) => x.q === q && x.left > 0); },
   /** La personne visée chez q, ou null s'il n'y a personne à piéger. */
