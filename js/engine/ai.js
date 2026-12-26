@@ -447,7 +447,8 @@ export const ai = {
     this.t++;
     this.histEvents(notes);
     // états dérivés remis d'aplomb : sièges sans assiégeant, apparence des lieux
-    { const S = new Set(); for (const f of this.forces.values()) if (f.mode === 'siege' && f.at != null) S.add(f.at); for (const s of this.sites) { if (s.siege && !S.has(s.index)) s.siege = null; s.building = displayBuilding(s); } }
+    { const S = new Set(); for (const f of this.forces.values()) if (f.mode === 'siege' && f.at != null) S.add(f.at); for (const s of this.sites) { if (s.siege && !S.has(s.index)) s.siege = null; if (s.comptoir && s.comptoir === s.owner) s.comptoir = null;   // la ville est à lui : plus de comptoir à part
+      s.building = displayBuilding(s); } }
     for (const [pid, p] of Object.entries(this.polities)) if (p.alive) { if (p.capital != null && this.sites[p.capital].owner !== pid) this.sackPalace(pid); this.capitalOf(pid); }   // capitale cédée ou révoltée
     for (const g of this.gen.values()) if (g.status === 'captive' && this.t - (g.captured || 0) > 12) { g.status = 'free'; g.captured = 0; }
     for (const u of [...this.units.values()]) if (u.force && !this.forces.has(u.force)) { u.force = null; if (u.site == null) this.removeUnit(u.id); }
