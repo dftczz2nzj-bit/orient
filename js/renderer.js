@@ -217,11 +217,14 @@ export class MapRenderer {
     this.requestDraw();
   }
 
-  async loadRoadTex() {
-    if (this.roadTex) return;
-    const man = await (await fetch('assets/v2/roads/manifest.json')).json(); this.roadTex = {};
-    await Promise.all(Object.entries(man).flatMap(([k, ns]) => ns.map((n) => new Promise((res) => { const im = new Image(); im.onload = () => { (this.roadTex[k] = this.roadTex[k] || []).push([n, im]); res(); }; im.onerror = () => res(); im.src = `assets/v2/roads/${k}_${n}.webp?v=3`; }))));
-    for (const k of Object.keys(this.roadTex)) this.roadTex[k] = this.roadTex[k].sort((p, q) => p[0] - q[0]).map((x) => x[1]);
+  /** Textures des routes : `roadTex` n'existe qu'une fois tout chargé (sinon le dessin tombe sur une liste incomplète). */
+  loadRoadTex() {
+    return (this._rtP ||= (async () => {
+      const man = await (await fetch('assets/v2/roads/manifest.json')).json(), T = {};
+      await Promise.all(Object.entries(man).flatMap(([k, ns]) => ns.map((n) => new Promise((res) => { const im = new Image(); im.onload = () => { (T[k] ||= []).push([n, im]); res(); }; im.onerror = () => res(); im.src = `assets/v2/roads/${k}_${n}.webp?v=3`; }))));
+      for (const k of Object.keys(T)) T[k] = T[k].sort((p, q) => p[0] - q[0]).map((x) => x[1]);
+      this.roadTex = T; this.roadSprites = null; this.requestDraw();
+    })().catch((e) => { this._rtP = null; throw e; }));
   }
 
   async bake(W, o = {}) {

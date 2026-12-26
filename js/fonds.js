@@ -1,4 +1,5 @@
 // Fonds dessinés des fiches : motif de chaque confrérie, et vue gravée derrière une ville. Tout est en SVG, sans image à charger.
+import { persoUrl } from './perso.js';
 import { NETS } from './data/reseaux.js';
 const uri = (w, h, body) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'>${body}</svg>`)}")`;
 const S = (d, w = 1.4) => `<path d='${d}' fill='none' stroke='#f6e7c1' stroke-width='${w}' stroke-linejoin='round'/>`, F = (d) => `<path d='${d}' fill='#f6e7c1'/>`, O = (x, y, r) => `<circle cx='${x}' cy='${y}' r='${r}' fill='#f6e7c1'/>`, R = (x, y, r, w = 1.3) => `<circle cx='${x}' cy='${y}' r='${r}' fill='none' stroke='#f6e7c1' stroke-width='${w}'/>`;
@@ -24,7 +25,7 @@ export function netBg(k) { return (memo[k] ||= (() => { const [w, h, b] = MOTIF[
 const FH = new Set(); if (typeof fetch === 'function') fetch('assets/v2/fonds/manifest.json').then((r) => (r.ok ? r.json() : [])).then((a) => a.forEach((k) => FH.add(k))).catch(() => {});
 const GH = new Set(); if (typeof fetch === 'function') fetch('assets/v2/galantes/manifest.json').then((r) => (r.ok ? r.json() : [])).then((a) => a.forEach((k) => GH.add(k))).catch(() => {});
 /** Portrait avec son décor d'une femme engagée pour une intrigue (tirage parmi les visages livrés), ou '' tant qu'il n'existe pas. */
-export const galanteUrl = (art, face = 0) => { const L = []; for (let i = 1; i <= 12; i++) if (GH.has(`${art}_${i}`)) L.push(i); return L.length ? `assets/v2/galantes/${art}_${L[face % L.length]}.webp` : ''; };
+export const galanteUrl = (art, face = 0) => { const L = []; for (let i = 1; i <= 12; i++) if (GH.has(`${art}_${i}`) || persoUrl(`${art}_${i}`)) L.push(i); if (!L.length) return ''; const k = `${art}_${L[face % L.length]}`; return persoUrl(k) || `assets/v2/galantes/${k}.webp`; };
 const LAND = { desert: 'Nubie,Soudan,Arabie,Baloutchistan,Rajputana,Somalie,Gobi,Turkestan oriental', oasis: 'Égypte,Mésopotamie,Sindh', plateaux: 'Abyssinie,Yémen', levant: 'Syrie,Anatolie,Caucase', iran: 'Perse,Khorassan,Plateau iranien,Afghanistan', steppe: 'Transoxiane,Steppe kirghize,Mongolie', himalaya: 'Tibet,Népal,Himalaya,Cachemire', gange: 'Hindoustan,Pendjab,Bengale,Assam', deccan: 'Deccan,Malwa,Orissa,Carnatic,Gujarat', tropique: 'Côte swahilie,Malabar,Ceylan,Malaisie,Sumatra,Bornéo,Célèbes,Philippines,Nouvelle-Guinée', rizieres: 'Java,Siam,Birmanie,Cambodge,Annam', karst: 'Chine du Sud,Sichuan,Yunnan,Tonkin', loess: 'Chine du Nord', japon: 'Japon', taiga: 'Mandchourie,Corée,Sibérie', cote_aride: 'Hedjaz,Oman', cote_pins: 'Formose' };
 const SHORE = { desert: 'cote_aride', plateaux: 'cote_aride', iran: 'cote_aride', gange: 'tropique', deccan: 'tropique', rizieres: 'tropique', karst: 'cote_pins', loess: 'cote_pins', taiga: 'cote_pins' };
 const OF = {}; for (const k in LAND) for (const r of LAND[k].split(',')) OF[r] = k;
