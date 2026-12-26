@@ -8,11 +8,11 @@ export const famOf = (pid, culture) => (pid && isInde(pid) ? 'pe' : FAM[culture 
 // du plus au moins important ; vrai en 3e : l'image change selon la culture
 const RULES = [
   [/Panipat/, 'h_panipat'], [/Nurhaci/, 'h_nurhaci'], [/^Pékin tombe/, 'h_pekin'], [/Syrie mamelouke/, 'h_syrie'], [/^Le Caire tombe/, 'h_caire'],
-  [/a disparu$/, 'fin'], [/, capitale de .* tombe/, 'capitale'], [/déclare la guerre/, 'guerre', 1], [/^Paix entre/, 'paix', 1], [/révolté/, 'revolte', 1],
+  [/a disparu$/, 'fin'], [/, capitale de .* tombe/, 'capitale'], [/déclare la guerre/, 'guerre', 1], [/^Paix entre/, 'paix', 1], [/révolté|soulevé à l’appel/, 'revolte', 1],
   [/meurt à|empoisonné|laisse un héritage/, 'deuil', 1], [/empoisonne /, 'poison'], [/versent .* pour sa guerre|vous offrent .* pour lui faire|réunissent des fonds/, 'bourse'],
   [/démasqu|en plein complot|exécuté/, 'demasque'], [/prise par|cède \d+ lieux/, 'prise', 1], [/mutinée|dispersée faute|solde impayée/, 'mutinerie'], [/^Siège de/, 'siege', 1],
   [/grande campagne/, 'campagne'], [/paie le chauth|sous la protection|tribut secret à/, 'tribut'], [/^La flotte de .* revient/, 'presents'], [/expulsés :|trouvent refuge|quittent /, 'exil'],
-  [/corsaire/, 'corsaires'], [/fermé par la neige/, 'neige'], [/manque de vivres/, 'vivres'], [/métropole/, 'renforts'], [/^Route .*(perdue|coupée)/, 'route'], [/s’installent à/, 'marchands'], [/: technologie niveau/, 'savoir'],
+  [/corsaire|^Prise en mer|^Descente de/, 'corsaires'], [/fermé par la neige/, 'neige'], [/manque de vivres/, 'vivres'], [/métropole/, 'renforts'], [/^Route .*(perdue|coupée)/, 'route'], [/s’installent à/, 'marchands'], [/: technologie niveau/, 'savoir'],
 ];
 export const EVENT_KEYS = [...new Set(RULES.map((r) => r[1])), 'victoire', 'defaite', 'naval'];
 /** [clé de l'image, rang] d'une nouvelle, ou null. */

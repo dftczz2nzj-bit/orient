@@ -74,6 +74,11 @@ export class Toponymes {
     const out = []; for (const [id, S] of by) { let b = S[0], bn = -1; for (const s of S) { let n = 0; for (const t of S) if (Math.hypot(t.x - s.x, t.y - s.y) < 9) n++; if (n > bn) { bn = n; b = s; } } const C = S.filter((t) => Math.hypot(t.x - b.x, t.y - b.y) < 10); out.push({ id, n: S.length, x: C.reduce((a, s) => a + s.x, 0) / C.length, y: C.reduce((a, s) => a + s.y, 0) / C.length }); }
     return (this.pw = out.sort((a, b) => b.n - a.n));
   }
+  /** Routes nées ou fondées pendant la partie, et routes de mer historiques. */
+  born() {
+    const g = this.r.game, V = Object.values(g.voies || {}).filter((v) => !v.off && !v.left && (!v.h || v.sea)), k = V.map((v) => v.id + v.nom).join('|'); if (this.bk === k && this.bg === g) return this.bl; this.bk = k; this.bg = g; const S = g.sites, n = S.length;
+    return (this.bl = V.map((v) => { const L = []; for (let i = 3; i < v.path.length; i += 3) L.push(line(smooth(v.path.slice(i - 3, i + 1).map((u) => [S[u % n].x, S[u % n].y]), 1))); return [v.nom, L.sort((a, b) => b.len - a.len)]; }));
+  }
   color(id, l = 26) { const h = POLITIES[id].hsl; return `hsl(${h[0]} ${Math.min(85, h[1])}% ${l}%)`; }
 
   /** Avant les noms de villes : les puissances, maîtresses de la vue tant qu'on est loin. */
@@ -93,6 +98,7 @@ export class Toponymes {
     const pts = () => { for (const [n, x, y, z, w] of d.pts) if (s >= z) this.flat(x, y, n, `italic 600 11.5px ${F}`, 12, w ? '#1f5f86' : 'rgba(86,62,34,0.9)', H, 1); };
     if (s < 9) { for (const [n, x, y] of d.cont) this.flat(x, y, n.toUpperCase(), `500 10px ${F}`, 10, 'rgba(86,62,34,0.75)', H2, 4); seas(); return; }
     if (s < 22) { mass(1, 12); river(false, 11.5); land(false, 0.8); pts(); seas(); return; }
+    for (const [n, L] of this.born()) for (const q of L) if (this.along(q, n, `italic 600 11px ${F}`, 11, '#8a2f1c', 0.8, -9)) break;
     for (const [n, L] of d.routes) for (const q of L) if (this.along(q, n, `italic 600 11px ${F}`, 11, '#8a2f1c', 0.8, -9)) break;
     mass(2, 13); river(true, 12); pts(); if (s < 45) land(true, 0.6); seas();
   }

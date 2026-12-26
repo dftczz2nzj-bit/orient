@@ -75,7 +75,7 @@ export const war = {
     v *= 1 + 0.05 * (g ? (fleet ? g.sea : g.march) : 0);
     { const ws = weatherOfSite(this.forceSite(f), this.month); v *= fleet ? ws.sea : ws.speed; } // météo de la région : neige, boue, pluies, crues, chaleur, tempêtes
     if (fleet) v *= 1 + 0.1 * this.palaceLv(f.owner, 'cartes');
-    if (!g) v *= 0.85;
+    if (!g) v *= 0.85; if (f.haste && !fleet) v *= 1.5;
     return v;
   },
   generalOf(f) { return f.general ? this.gen.get(f.general) : null; },
@@ -98,7 +98,7 @@ export const war = {
     if (!f || f.at == null || !uids.length || uids.length >= f.units.length) return null;
     f.units = f.units.filter((x) => !uids.includes(x));
     if (this.sites[f.at].kind === 'mer') { const nav = (l) => l.some((id) => this.units.get(id)?.cls === 'ship'); if (!nav(uids) || !nav(f.units)) return null; }   // au large, pas de troupes sans navire
-    const nf = { ...f, id: this.newId('f'), units: [...uids], general: null, route: [], edge: null, mode: 'hold' };
+    const nf = { ...f, id: this.newId('f'), units: [...uids], general: null, route: [], edge: null, mode: 'hold', task: null, taskN: 0, auto: null };
     nf.name = `Détachement de ${this.sites[nf.at].name}`;
     for (const uid of uids) this.units.get(uid).force = nf.id;
     this.forces.set(nf.id, nf); this.emit(false);
@@ -229,12 +229,12 @@ export const war = {
     if (!f || f.at == null) return null;
     const r = this.route(f.at, to, f.owner, this.isFleet(f));
     if (!r) return null;
-    f.route = r.path; f.mode = 'move';
+    f.route = r.path; f.mode = 'move'; f.task = null; f.taskN = 0; f.auto = null;
     f.eta = Math.ceil(r.km / this.forceSpeed(f));
     this.emit(false);
     return r;
   },
-  stopForce(fid) { const f = this.forces.get(fid); if (f) { f.route = []; if (f.at != null) f.mode = 'hold'; this.emit(false); } },
+  stopForce(fid) { const f = this.forces.get(fid); if (f) { f.auto = null; f.route = []; if (f.at != null) f.mode = 'hold'; this.emit(false); } },
 
   // ---------- mouvement mensuel ----------
   moveForces(notes) {
@@ -439,6 +439,8 @@ export const war = {
     const mA = attF ? 0.7 + 0.5 * attF.morale / 100 : 1; const mD = defF ? 0.7 + 0.5 * defF.morale / 100 : 1;
     let PA = this.sidePower(attUs, defUs, sa, sd, ctx, false) * (ctx.sortie ? 0.6 : 1) * (1 + 0.04 * this.command(attF, ga)) * mA * (0.9 + 0.2 * this.rand());
     let PD = this.sidePower(defUs, attUs, sd, sa, ctx, true) * (1 + 0.04 * this.command(defF, gd)) * mD * defBonus * (0.9 + 0.2 * this.rand());
+    PA *= this.taskPower(attF, false, site); PD *= this.taskPower(defF, true, site);
+    const ambush = defF && defF.task === 'amb' && defF.taskN >= 1; if (defF && defF.task === 'amb') { defF.task = null; defF.taskN = 0; }
     const attWins = PA > PD;
     const Pw = Math.max(PA, PD), Pl = Math.min(PA, PD) || 1;
     const r = Pw / Math.max(1, Pl);
@@ -449,6 +451,7 @@ export const war = {
     let Lw = clamp((0.05 / Math.pow(r, 0.8)) * (0.85 + 0.3 * this.rand()) * (winStance === 'att' ? 1.3 : 1), 0.015, 0.12);
     const cavShare = this.unitsPower(winUs.filter((u) => u.cls === 'cav')) / (this.unitsPower(winUs) || 1);
     if (cavShare > 0.2 && winStance !== 'def') Ll = Math.min(0.4, Ll * 1.3);
+    const chase = attWins ? attF : defF, prey = attWins ? defF : attF; if (chase?.chase && prey) { Ll = Math.min(0.5, Ll * (1.2 + 0.4 * Math.min(1, cavShare * 2))); chase.morale = clamp(chase.morale - 6, 0, 100); prey.morale = clamp(prey.morale - 10, 0, 100); }   // poursuite
     const strength = (us) => { let m = 0, x = 0; for (const u of us) { m += u.men; x += u.max; } return x ? m / x : 0; };
     const casW = this.applyLosses(winUs, Lw);
     const casL = this.applyLosses(loseUs, Ll);
@@ -476,7 +479,7 @@ export const war = {
       if (broken && loseF) { loseF.morale = Math.min(loseF.morale, 10); }
       if (broken) this._broken = true;
     } }
-    const rep = { broken: !!this._broken, turn: this.t, site: site ? site.index : null, att: attOwner, def: defF ? defF.owner : (site ? site.owner : null), attName: attF ? attF.name : '', defName: defF ? defF.name : 'Garnison', winner: attWins ? 'att' : 'def', sa, sd, casA: attWins ? casW : casL, casD: attWins ? casL : casW, assault: !!ctx.assault };
+    const rep = { broken: !!this._broken, turn: this.t, site: site ? site.index : null, att: attOwner, def: defF ? defF.owner : (site ? site.owner : null), attName: attF ? attF.name : '', defName: defF ? defF.name : 'Garnison', winner: attWins ? 'att' : 'def', sa, sd, ambush, casA: attWins ? casW : casL, casD: attWins ? casL : casW, assault: !!ctx.assault };
     this._broken = false;
     return { rep, attWins, loseF, winF, Ll };
   },
@@ -552,8 +555,9 @@ export const war = {
     const list = this.findBattles();
     for (const b of list) {
       if (!this.forces.has(b.att.id) || !this.forces.has(b.def.id)) continue;
+      if (this.slip(b.def, b.att) || this.slip(b.att, b.def)) { for (const [f, o] of [[b.def, b.att], [b.att, b.def]]) if ((f.task === 'evit' || f.auto?.k === 'harceler') && f.at !== o.at && (f.owner === this.player || o.owner === this.player)) notes.push({ type: 'move', force: f.id, text: `${f.name} se dérobe devant ${o.name}` }); continue; }
       const involved = [b.att, b.def].find((f) => f.owner === this.player);
-      if (involved && involved.stance === 'ask' && ask) {
+      if (involved && involved.stance === 'ask' && ask && !involved.auto) {
         const enemy = involved === b.att ? b.def : b.att;
         const s = await ask({ force: involved, enemy, site: b.site, attacking: involved === b.att });
         if (s) involved.stance = s === 'ask' ? 'ask' : s;
@@ -571,7 +575,7 @@ export const war = {
     this.reports.unshift(rep); this.reports.length = Math.min(this.reports.length, 40);
     if (b.site) this.hot.set(b.site.index, this.t);
     const name = b.site ? b.site.name : 'en route';
-    const text = `Bataille ${b.site ? 'à ' + name : name} : ${this.polityName(rep.att)} ${attWins ? 'l’emporte sur' : 'est battu par'} ${this.polityName(rep.def)} (pertes ${rep.casA} / ${rep.casD})${rep.broken ? ' — armée brisée !' : ''}`;
+    const text = `Bataille ${b.site ? 'à ' + name : name} : ${this.polityName(rep.att)} ${attWins ? 'l’emporte sur' : 'est battu par'} ${this.polityName(rep.def)} (pertes ${rep.casA} / ${rep.casD})${rep.broken ? ' — armée brisée !' : ''}${rep.ambush ? ' — embuscade' : ''}`;
     if (rep.att === this.player || rep.def === this.player) notes.push({ type: 'battle', site: b.site ? b.site.index : null, text, won: (rep.att === this.player) === !!attWins, sea: !!(winF && this.isFleet(winF)) || !!(loseF && this.isFleet(loseF)) });
     if (loseF && this.forces.has(loseF.id)) {
       if (b.site && b.site.siege && loseF.owner !== b.site.owner) b.site.siege = null;

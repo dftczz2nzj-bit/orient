@@ -76,6 +76,7 @@ function buildSimplePath(tol) {
   return p;
 }
 
+const SEA_INKS = ['#8a2f1c', '#1d6b5a', '#7a4a9a', '#b0701a', '#1f5f86', '#9c2f5a', '#55701f', '#3d4a9a', '#c05a2c', '#0f7c86', '#6b3f22', '#46306e', '#a88414'], SEA_DASH = [[14, 5], [10, 4, 2, 4], [6, 4], [18, 4, 3, 4, 3, 4], [3, 4]];
 /** Trace une route maritime en lissant sa suite de points [lat, lon] (déjà calculée dans l'eau). */
 function seaCurve(p, path) {
   const pts = path.map(([lat, lon]) => project(lat, lon));
@@ -814,7 +815,7 @@ export class MapRenderer {
     if (!this.devPlace) { this.devPlace = []; this.devImgs = {}; fetch('assets/v2/dev_place.json?v=' + Date.now()).then((x) => x.json()).then((l) => { this.devPlace = l; this.requestDraw(); }).catch(() => {}); }
     const { ctx } = this; ctx.save(); world(); ctx.globalAlpha = 0.62; ctx.imageSmoothingQuality = 'high';
     for (const [k, vi, x, y, w, anchor, pi] of this.devPlace) {
-      const names = (() => { const ph = DEV_SWAP[k]; return ph ? ((pi | 0) > 0 ? [`d_${ph}_${pi + 1}`] : [`d_${ph}`, `d_${ph}_1`]) : []; })();
+      const names = window.__dev && k === 'sirene' ? [`d_sirene_${Math.max(0, vi) + 1}`] : (() => { const ph = DEV_SWAP[k]; return ph ? ((pi | 0) > 0 ? [`d_${ph}_${pi + 1}`] : [`d_${ph}`, `d_${ph}_1`]) : []; })();
       let im = null;
       for (const nm of names) { if (this.devImgs[nm] === undefined) { this.devImgs[nm] = null; const i2 = new Image(); i2.onload = () => { this.devImgs[nm] = i2; this.requestDraw(); }; i2.src = `assets/v2/decor/${nm}.webp?v=21`; } im = im || this.devImgs[nm]; }
       if (!im) continue; const h = w * im.height / im.width; ctx.drawImage(im, x - w / 2, y - h * anchor, w, h);
@@ -862,7 +863,7 @@ export class MapRenderer {
       // image de la région, une fois assez près et si elle est livrée ; sinon le dessin au trait
       const ck = s >= 20 ? crossKey(type, b.la, b.lo) : null;
       if (ck) {
-        let im = this.bimgs.get(ck); if (!im) { im = new Image(); im.onload = () => this.requestDraw(); im.src = `assets/v2/buildings/${ck}_1.webp?v=8`; this.bimgs.set(ck, im); }
+        let im = this.bimgs.get(ck); if (!im) { im = new Image(); im.onload = () => this.requestDraw(); im.src = `assets/v2/buildings/${ck}_1.webp?v=9`; this.bimgs.set(ck, im); }
         const w = clamp(s * (0.3 + b.imp * 0.4), 11, 36); if (im.complete && im.naturalWidth && !posed.some((q) => Math.abs(q.x - b.x) * s < w * 1.15 && Math.abs(q.y - b.y) * s < w * 0.8)) { posed.push(b); const h = w * im.naturalHeight / im.naturalWidth; ctx.save(); ctx.translate(b.x, b.y); ctx.scale(1 / s, 1 / s); ctx.globalAlpha = 0.95; ctx.drawImage(this.softImg(ck, im, w), -w / 2, -h * 0.62, w, h); ctx.restore(); continue; }
       }
       const rw = (1.1 + b.imp * (2.6 + s * 0.085)) / s, L = Math.max(0.16, rw * 2.1 + 0.08), W = 0.09;
@@ -897,16 +898,17 @@ export class MapRenderer {
     if (this.useSprites && !this._rtl) { this._rtl = true; this.loadRoadTex().then(() => { this.roadSprites = null; this.roadSide = null; this.requestDraw(); }).catch(() => {}); }
     const T = this.roadTex, tex = this.useSprites && T && s >= 9;
     if (tex) {
+      { const k = this.voieKey(); if (k !== this._vkey) { this._vkey = k; this.roadSprites = null; this.roadSide = null; } }
       if (!this.roadSprites) { this.roadSprites = buildRoadSprites(this.game, T, (st) => this.siteShown(st)); let hq = 7; for (const q of this.roadSprites) hq = (Math.imul(hq, 31) + q.ri) | 0; this._rsig = hq; }
 // routes rendues une fois par tuile, puis réutilisées ; secondaires pâlies à 30 %
-      this._rvis = vis; const minor = (q) => Math.max(siteLevel(q.a), siteLevel(q.b)) > this._rvis;
+      this._rvis = vis; const minor = (q) => !q.hid && !q.big && Math.max(siteLevel(q.a), siteLevel(q.b)) > this._rvis;
       if (!this.tcRoad) this.tcRoad = new TileCache((c, x, y, S, K) => {
         const v = [x, y, x + S, y + S], z = K / this.dpr, w = this.roadW ?? 0.1;
         drawRoadSprites(c, this.roadSprites, z, w, v, (q) => (minor(q) ? 1 : 0));
         c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'destination-in'; c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(0, 0, 512, 512); c.restore();
         drawRoadSprites(c, this.roadSprites, z, w, v, (q) => (minor(q) ? 0 : 1));
       });
-      this.tcRoad.draw(ctx, this.tileView(s), `${this._rsig}|${vis}|${this.roadW ?? 0.1}`, 0.62, null, () => this.requestDraw());   // même pâlissement (0,62) que le fond
+      this.tcRoad.draw(ctx, this.tileView(s), `${this._rsig}|${this._vkey}|${vis}|${this.roadW ?? 0.1}`, 0.62, null, () => this.requestDraw());   // même pâlissement (0,62) que le fond
       world();
     }
     if (tex && s >= 26) {
@@ -947,8 +949,19 @@ export class MapRenderer {
       ctx.setLineDash([12 / s, 5 / s]);
       ctx.stroke(this.oceanPath);
     }
+    // grandes routes de mer : à chacune son encre et son trait
+    ctx.lineCap = 'butt'; for (const g of this.voieSea()) { const w = clamp(2 + s * 0.012, 2.2, 3.4); ctx.lineWidth = (w + 1.6) / s; ctx.setLineDash([]); ctx.strokeStyle = 'rgba(247,238,212,0.55)'; ctx.stroke(g.path); ctx.lineWidth = w / s; ctx.strokeStyle = g.col; ctx.setLineDash(g.dash.map((d) => d / s)); ctx.stroke(g.path); }
+    ctx.lineCap = 'round';
     ctx.setLineDash([]);
     screen();
+  }
+
+  voieKey() { let k = ''; for (const v of Object.values(this.game.voies || {})) if (!v.off && !v.left) k += `${v.id}:${v.tex || ''}:${v.ink ?? ''},`; return k; }
+  /** Tracés en mer des grandes routes vivantes que le joueur connaît. */
+  voieSea() {
+    const g = this.game, k = `${this.voieKey()}|${this.fogKey()}`; if (this._vs && this._vsk === k && this._vsg === g) return this._vs; this._vsk = k; this._vsg = g; const n = g.sites.length;
+    if (this._seaR?.r !== g.roads) { const m = new Map(); for (const r of g.roads) if (r.kind !== 'land' && r.path) { m.set(`${r.a}|${r.b}`, r); m.set(`${r.b}|${r.a}`, r); } this._seaR = { r: g.roads, m }; }
+    return (this._vs = Object.values(g.voies || {}).filter((v) => !v.off && !v.left && v.ink != null).map((v) => { const path = new Path2D(); for (let i = 1; i < v.path.length; i++) { const a = v.path[i - 1], b = v.path[i]; if (a < n || b < n) continue; const r = this._seaR.m.get(`${a % n}|${b % n}`); if (r && (this.siteShown(g.sites[r.a]) || this.siteShown(g.sites[r.b]))) seaCurve(path, r.path); } return { path, col: SEA_INKS[v.ink % SEA_INKS.length], dash: SEA_DASH[v.ink % SEA_DASH.length] }; }));
   }
 
   darker(polity) {
@@ -1054,7 +1067,7 @@ export class MapRenderer {
       const bk = wantSprite ? siteBuildingKey(site) : null;
       if (bk) {
         let im = this.bimgs.get(bk);
-        if (!im) { im = new Image(); im.onload = () => this.requestDraw(); im.src = `assets/v2/buildings/${bk}_1.webp?v=8`; this.bimgs.set(bk, im); }
+        if (!im) { im = new Image(); im.onload = () => this.requestDraw(); im.src = `assets/v2/buildings/${bk}_1.webp?v=9`; this.bimgs.set(bk, im); }
         if (im.complete && im.naturalWidth) {
           const tf = { 1: 1.4, 2: 1.05, 3: 0.78, 4: 0.58 }[site.tier] || 0.8;
           const w = this.spriteW(site), h = w * im.naturalHeight / im.naturalWidth;

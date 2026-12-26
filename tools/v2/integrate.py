@@ -3,6 +3,8 @@
  - zip « Notes » : _supprimer.txt (suppression de sprites), _ajouts.json (nouveaux sprites au catalogue), _prompts.json."""
 import sys, os, json, zipfile, tempfile, subprocess, glob, re
 from PIL import Image
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from scenes import trim, grade
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 os.chdir(ROOT)
 CAT = json.load(open('tools/sprites.json'))
@@ -62,7 +64,7 @@ for zp in sys.argv[1:]:
             todo.setdefault(tab, []).append((f, key, v))
 for tab in ('fonds', 'galantes', 'evenements'):   # images avec leur décor : jamais détourées
     for f, key, v in todo.pop(tab, []):
-        n = f'{key}_{v}'; os.makedirs(DEST[tab], exist_ok=True); Image.open(f).convert('RGB').save(f'{DEST[tab]}/{n}.webp', 'WEBP', quality=86, method=4); HAVE[n] = f'{DEST[tab]}/{n}.webp'
+        n = f'{key}_{v}'; os.makedirs(DEST[tab], exist_ok=True); im = Image.open(f).convert('RGB'); im = im if tab == 'galantes' else grade(trim(im, n), n); im.save(f'{DEST[tab]}/{n}.webp', 'WEBP', quality=84, method=4); HAVE[n] = f'{DEST[tab]}/{n}.webp'
 for tab, lst in todo.items():
     sd = SRC['decor' if tab not in SRC else tab]; os.makedirs(sd, exist_ok=True); os.makedirs(DEST[tab], exist_ok=True)
     stage = tempfile.mkdtemp(prefix='stage_')

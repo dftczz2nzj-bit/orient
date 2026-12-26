@@ -1,7 +1,7 @@
 // Routes en sprites continus, dessinées en direct au-dessus du décor (largeur réglable).
 import { project, unproject } from './geo.js';
 import { ROUTES_HIST } from './data/routes_hist.js';
-function roadTerrain(lat, lon) {
+export function roadTerrain(lat, lon) {
   if (lat >= 52) return 'ne';
   if (lat >= 28 && lat <= 38 && lon >= 74 && lon <= 100) return 'mo';
   if (lat < 32 && lon < 62) return 'de';
@@ -40,6 +40,8 @@ const WID = { 1: 0.24, 2: 0.32, 3: 0.44 };
 /** Prépare les routes terrestres (points + texture) ; `shown(site)` filtre selon le brouillard. */
 export function buildRoadSprites(game, T, shown) {
   const hist = new Map(); ROUTES_HIST.forEach((rt, ri) => rt.routes.forEach((q) => hist.set(q, rt.id)));
+  // routes nées ou fondées pendant la partie : chacune a son propre sprite, que les chemins ordinaires n'emploient plus
+  const own = new Map(), kept = new Set(); for (const v of Object.values(game.voies || {})) { if (v.off || v.left || !v.tex) continue; kept.add(v.tex); for (let i = 1; i < v.path.length; i++) { const k = `${v.path[i - 1]}|${v.path[i]}`, l = `${v.path[i]}|${v.path[i - 1]}`; if (!own.has(k)) { own.set(k, v.tex); own.set(l, v.tex); } } }
   const S = game.sites, out = [];
   const pickTex = (terr, imp) => {
     for (const t of [terr, 'ch', 'st', 'tr', 'pl']) for (const d of [0, 1, -1, 2, -2]) { const k = `ro_${t}_${imp + d}`; if (T[k] && T[k].length) return k; }
@@ -52,12 +54,13 @@ export function buildRoadSprites(game, T, shown) {
     const tier = Math.min(a.tier || 3, b.tier || 3), imp = tier <= 1 ? 3 : tier === 2 ? 2 : 1;
     const hid = hist.get(ri);
     const mid = pts[pts.length >> 1], [lat, lon] = unproject(mid[0], mid[1]);
-    const key = hid && T['ro_h_' + hid] ? 'ro_h_' + hid : pickTex(roadTerrain(lat, lon), imp); if (!key) return;
-    const arr = T[key], hh = (Math.imul(rd.a + 7, 2654435761) ^ Math.imul(rd.b + 3, 40503)) >>> 0;
-    const tex = hid ? arr[(hid.length * 3) % arr.length] : arr[hh % arr.length];
+    const mine = !hid && own.get(`${rd.a}|${rd.b}`), cut = mine ? mine.lastIndexOf('_') : 0, sp = mine && T[mine.slice(0, cut)]?.[mine.slice(cut + 1) - 1];
+    const key = sp ? mine : hid && T['ro_h_' + hid] ? 'ro_h_' + hid : pickTex(roadTerrain(lat, lon), imp); if (!key) return;
+    const arr = sp ? null : T[key].map((x, i) => [x, `${key}_${i + 1}`]).filter(([, n], i, A) => hid || !kept.has(n) || A.every(([, m]) => kept.has(m))).map((x) => x[0]), hh = (Math.imul(rd.a + 7, 2654435761) ^ Math.imul(rd.b + 3, 40503)) >>> 0;
+    const tex = sp || (hid ? arr[(hid.length * 3) % arr.length] : arr[hh % arr.length]);
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     for (const p of pts) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; }
-    out.push({ pts, tex, wd: hid ? 0.5 : WID[imp], imp, a, b, x0, y0, x1, y1, ri, hid, lat, lon });
+    out.push({ pts, tex, wd: hid || sp ? 1.3 : WID[imp], big: !!sp, imp, a, b, x0, y0, x1, y1, ri, hid, lat, lon });
   });
   return out;
 }
@@ -69,7 +72,7 @@ export function drawRoadSprites(c, list, s, mult, view, alphaOf) {
     if (r.x1 < view[0] || r.x0 > view[2] || r.y1 < view[1] || r.y0 > view[3]) continue;
     const al = alphaOf(r); if (al <= 0) continue;
     c.globalAlpha = al;
-    const { pts, tex } = r, wd = r.wd * mult, pxu = tex.width / wd / ROAD_STRETCH, Th = tex.height;
+    const { pts, tex } = r, wd = Math.max(r.wd * mult, r.hid || r.big ? 4.5 / s : 0), pxu = tex.width / wd / ROAD_STRETCH, Th = tex.height;
     let dist = 0, prev = pts[0], acc = 0;
     for (let i = 1; i < pts.length; i++) {
       const p = pts[i], seg = Math.hypot(p[0] - prev[0], p[1] - prev[1]); if (seg < 1e-6) continue;

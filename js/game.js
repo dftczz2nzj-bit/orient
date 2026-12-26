@@ -1,3 +1,6 @@
+import { voies } from './engine/voies.js';
+import { marine } from './engine/marine.js';
+import { orders } from './engine/orders.js';
 import { intrigues } from './engine/intrigues.js';
 import { palace } from './engine/palace.js';
 import { networks } from './engine/networks.js';
@@ -101,6 +104,7 @@ export class Game {
       p.gold = Math.round(300 + 9 * this.points(p.id, true));
     }
     this.hadCore = this.sites.some((s) => s.owner === player && s.tier <= 2 && s.kind !== 'pont');
+    this.initVoies();
     this.initPeople();
     this.initArmies();
     for (const id of Object.keys(this.polities)) this.capitalOf(id);
@@ -191,4 +195,4 @@ export class Game {
   recompute() { if (this.busy) return; this.economyPreview(); this.refreshFog(); this.buildAlerts(); }
 }
 
-Object.assign(Game.prototype, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, palace, fog, events);
+Object.assign(Game.prototype, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, palace, fog, events);

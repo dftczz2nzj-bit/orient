@@ -96,7 +96,7 @@ export const ai = {
     this.aiMonument(pid, owned);
     this.aiCourt(pid, prof);
     this.aiRecruit(pid, prof, owned);
-    this.aiArmies(pid, prof, owned, notes);
+    this.aiArmies(pid, prof, owned, notes); this.aiOrders(pid, this.warsOf(pid));
   },
   aiBuild(pid, prof, owned) {
     const p = this.polities[pid];
@@ -379,7 +379,7 @@ export const ai = {
   aiOrder(f, to) {
     const r = this.route(f.at, to, f.owner, false);
     if (!r) return false;
-    f.route = r.path; f.mode = 'move'; f.pillage = false;
+    f.route = r.path; f.mode = 'move'; f.pillage = false; f.task = null; f.taskN = 0;
     return true;
   },
   enemyThreat(pid, at, wars) { return false; },
@@ -428,9 +428,9 @@ export const ai = {
     this.spawnPool();
     for (const [pid, p] of Object.entries(this.polities)) if (p.alive && pid !== this.player) this.aiMonth(pid, notes);
     for (const [pid, p] of Object.entries(this.polities)) if (p.alive) this.governorsMonth(pid, notes);
-    this.moveForces(notes);
+    this.autoMonth(notes); this.moveForces(notes);
     await this.resolveBattles(notes, ask);
-    this.siegeMonth(notes);
+    this.siegeMonth(notes); this.ordersMonth(notes);
     for (const f of [...this.forces.values()]) { if (!f.units.length) this.removeForce(f.id); else this.supplyMonth(f, notes); }
     this.economyPreview();
     this.monthEconomy(notes);
@@ -502,13 +502,13 @@ export const ai = {
 
   // ---------- sauvegarde ----------
   saveData() {
-    const SF = ['owner', 'lv', 'wall', 'pop', 'content', 'food', 'reserve', 'vets', 'tech', 'techPts', 'queue', 'garrison', 'conquered', 'comptoir', 'siege', 'building', 'pillaged', 'monument', 'fort', 'slots', 'colony', 'scorch', 'course'];
+    const SF = ['owner', 'lv', 'wall', 'pop', 'content', 'food', 'reserve', 'vets', 'tech', 'techPts', 'queue', 'garrison', 'conquered', 'comptoir', 'siege', 'building', 'pillaged', 'monument', 'fort', 'slots', 'colony', 'scorch', 'course', 'freed'];
     return {
       v: 2, era: this.era, player: this.player, seed: this.seed, t: this.t, nextId: this.nextId, noCore: this.noCore || 0, endless: !!this.endless, hadCore: this.hadCore, evDone: [...(this.evDone || [])], knownReg: [...(this.knownReg || [])],
       sites: this.sites.map((s) => { const o = {}; for (const k of SF) o[k] = s[k]; return o; }),
       demands: this.demands || [], polities: this.polities, units: [...this.units.values()], forces: [...this.forces.values()],
       gen: [...this.gen.values()], pairs: [...this.pairs.values()],
-      vis: this.vis ? [...this.vis] : null, known: this.known, history: this.history, reports: this.reports.slice(0, 10), chron: this.chron || [], nets: this.nets, netHold: this.netHold, netInv: this.netInv, quarts: this.quarts, over: this.over, embV: this.embV || 0, straitHold: this.straitHold || {},
+      vis: this.vis ? [...this.vis] : null, known: this.known, history: this.history, reports: this.reports.slice(0, 10), chron: this.chron || [], nets: this.nets, netHold: this.netHold, netInv: this.netInv, quarts: this.quarts, voies: this.voies, over: this.over, embV: this.embV || 0, straitHold: this.straitHold || {},
     };
   },
   save() { try { if (typeof localStorage !== 'undefined') localStorage.setItem('inde2_save', JSON.stringify(this.saveData())); } catch (e) { /* plein */ } },
@@ -525,6 +525,7 @@ export const ai = {
     this.rng = ((s) => () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; })(d.seed * 31 + d.t);
     for (const s of this.sites) s.building = displayBuilding(s);
     for (const p of Object.values(this.polities)) delete p.convoys; for (const p of this.pairs.values()) delete p.trade; this.straitHold = d.straitHold || {};
+    if (d.voies) { this.voies = d.voies; for (const v of Object.values(this.voies)) if (!v.tex && v.ink == null) this.voieLook(v); this.voieNet(); }
     this.refreshNat(); if (d.embV) this.embV = d.embV; else this.initEmbassies();   // sauvegarde d'avant les ambassades
     this.recompute(); this.emit(true);
   },
