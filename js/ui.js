@@ -422,26 +422,36 @@ export class UI {
     return b;
   }
   tForces() {
-    const g = this.g; const fs = [...g.forces.values()].filter((f) => f.owner === g.player);
-    const sea = fs.filter((f) => g.isFleet(f)), land = fs.filter((f) => !g.isFleet(f)), part = (n, L) => (L.length ? `<h4>${n} <small class="muted">${L.length}</small></h4>${L.map((f) => this.forceRow(f)).join('')}` : '');
-    const U = g.mergeGroups().map((L) => this.uniteBtn(L)).join('');
-    const gather = fs.length || g.sites.some((s) => s.owner === g.player && s.garrison.length) ? '<div class="btns"><button data-act="rallyOpen">Rassembler les troupes…</button></div>' : '';
-    return gather + this.massArmyHtml() + (U ? `<div class="btns col ords">${U}</div>` : '') + (part('Armées', land) + part('Flottes', sea) || '<p class="muted">Aucune force en campagne.</p>') + this.garsHtml();
+    const g = this.g; const land = [...g.forces.values()].filter((f) => f.owner === g.player && !g.isFleet(f));
+    const U = g.mergeGroups().filter((L) => !g.isFleet(L[0])).map((L) => this.uniteBtn(L)).join('');
+    const gather = land.length || g.sites.some((s) => s.owner === g.player && s.garrison.length) ? '<div class="btns"><button data-act="rallyOpen">Rassembler les troupes…</button></div>' : '';
+    return gather + this.massArmyHtml() + (U ? `<div class="btns col ords">${U}</div>` : '') + (land.length ? `<h4>Armées <small class="muted">${land.length}</small></h4>${land.map((f) => this.forceRow(f)).join('')}` : '<p class="muted">Aucune armée en campagne.</p>') + this.garsHtml();
   }
-  /** Les garnisons de toutes les villes, province par province, les plus fournies en tête. Toucher une ville ouvre son onglet Armée. */
+  /** La marine, tout au même endroit : les flottes, puis les navires à quai, port par port. */
+  tMarine() {
+    const g = this.g, fleets = [...g.forces.values()].filter((f) => f.owner === g.player && g.isFleet(f));
+    const ports = g.sites.filter((s) => s.owner === g.player && s.garrison.length).map((s) => ({ s, L: g.garrisonUnits(s).filter((u) => u.cls === 'ship') })).filter((e) => e.L.length).sort((a, b) => b.L.length - a.L.length);
+    const total = fleets.reduce((a, f) => a + g.shipsOf(f), 0) + ports.reduce((a, e) => a + e.L.length, 0);
+    if (!total) return '<p class="muted">Aucun navire. On en construit dans une ville côtière, onglet Armée.</p>';
+    const kinds = (L) => Object.entries(L.reduce((o, u) => ((o[u.nav] = (o[u.nav] || 0) + 1), o), {})).map(([k, n]) => `${NAVS[k]?.name || 'Navire'} ${n}`).join(' · ');
+    const U = g.mergeGroups().filter((L) => g.isFleet(L[0])).map((L) => this.uniteBtn(L)).join('');
+    return `<p class="small">${pl(total, 'navire')} en tout.</p><div class="btns"><button data-act="rallyOpen" data-fleet="1">Rassembler les navires…</button></div>` + (U ? `<div class="btns col ords">${U}</div>` : '')
+      + (fleets.length ? `<h4>Flottes <small class="muted">${fleets.length}</small></h4>${fleets.map((f) => this.forceRow(f)).join('')}` : '')
+      + (ports.length ? `<h4>À quai <small class="muted">${pl(ports.length, 'port')}</small></h4>${ports.map((e) => `<div class="row link" data-act="goGar" data-i="${e.s.index}"><span class="grow"><b>${esc(e.s.name)}</b><small class="muted">${kinds(e.L)}</small></span><span>${pl(e.L.length, 'navire')} ›</span></div>`).join('')}` : '');
+  }
+  /** Les garnisons à terre de toutes les villes, province par province, les plus fournies en tête. Toucher une ville ouvre son onglet Armée. */
   garsHtml() {
-    const g = this.g, P = new Map(); let men = 0, ships = 0, n = 0;
+    const g = this.g, P = new Map(); let men = 0, n = 0;
     for (const s of g.sites) {
       if (s.owner !== g.player || !s.garrison.length) continue;
-      const us = g.garrisonUnits(s); if (!us.length) continue;
-      const e = { s, men: 0, ships: 0, types: {} };
-      for (const u of us) { if (u.cls === 'ship') e.ships++; else { e.men += u.men; e.types[u.cls] = (e.types[u.cls] || 0) + u.men; } }
-      const r = P.get(s.region) || P.set(s.region, { men: 0, ships: 0, L: [] }).get(s.region); r.L.push(e); r.men += e.men; r.ships += e.ships; men += e.men; ships += e.ships; n++;
+      const us = g.garrisonUnits(s).filter((u) => u.cls !== 'ship'); if (!us.length) continue;
+      const e = { s, men: 0, types: {} };
+      for (const u of us) { e.men += u.men; e.types[u.cls] = (e.types[u.cls] || 0) + u.men; }
+      const r = P.get(s.region) || P.set(s.region, { men: 0, L: [] }).get(s.region); r.L.push(e); r.men += e.men; men += e.men; n++;
     }
     if (!n) return '<h4>Garnisons</h4><p class="muted">Aucune ville n’a de garnison.</p>';
-    const tot = (m, b) => [m ? `${n0(m)} hommes` : '', b ? pl(b, 'navire') : ''].filter(Boolean).join(' · ');
-    const row = (e) => `<div class="row link" data-act="goGar" data-i="${e.s.index}"><span class="grow"><b>${esc(e.s.name)}</b>${e.s.siege ? ' <span class="neg">assiégée</span>' : ''}<small class="muted">${[...Object.entries(e.types).map(([c, m]) => `${CLASS_NAMES[c]} ${n0(m)}`), e.ships ? pl(e.ships, 'navire') : ''].filter(Boolean).join(' · ')}</small></span><span>${e.men ? n0(e.men) : ''} ›</span></div>`;
-    return `<h4>Garnisons <small class="muted">${pl(n, 'ville')} · ${tot(men, ships)}</small></h4>` + [...P].sort((a, b) => b[1].men - a[1].men).map(([rg, r]) => `<h4><small>${esc(g.regions[rg]?.name || '')}</small> <small class="muted">${tot(r.men, r.ships)}</small></h4>${r.L.sort((a, b) => b.men - a.men || b.ships - a.ships).map(row).join('')}`).join('');
+    const row = (e) => `<div class="row link" data-act="goGar" data-i="${e.s.index}"><span class="grow"><b>${esc(e.s.name)}</b>${e.s.siege ? ' <span class="neg">assiégée</span>' : ''}<small class="muted">${Object.entries(e.types).map(([c, m]) => `${CLASS_NAMES[c]} ${n0(m)}`).join(' · ')}</small></span><span>${n0(e.men)} ›</span></div>`;
+    return `<h4>Garnisons <small class="muted">${pl(n, 'ville')} · ${n0(men)} hommes</small></h4>` + [...P].sort((a, b) => b[1].men - a[1].men).map(([rg, r]) => `<h4><small>${esc(g.regions[rg]?.name || '')}</small> <small class="muted">${n0(r.men)} hommes</small></h4>${r.L.sort((a, b) => b.men - a.men).map(row).join('')}`).join('');
   }
   forceRow(f) {
     const g = this.g; const gen = g.generalOf(f);
@@ -861,8 +871,8 @@ export class UI {
     return `<p class="muted small">Les recrues rejoignent la garnison de leur ville. Les lieux les plus importants passent d’abord. Chaque province met ses hommes en commun ; la même réserve sert à tous les types.</p>` + (rows || '<p class="muted">Aucune levée possible ce mois-ci : réserves d’hommes vides, contentement trop bas ou capacité atteinte.</p>');
   }
   vArmees() {
-    const g = this.g, n = g.warsOf(g.player).length, w = this.armTab === 'guerres', r = this.armTab === 'levees', sub = `<div class="tabs grp">${[['forces', 'Armées'], ['levees', 'Recruter'], ['guerres', `Guerres${n ? ` (${n})` : ''}`]].map(([k, x]) => `<button data-act="armTab" data-t="${k}" class="${k === (this.armTab || 'forces') ? 'on' : ''}">${x}</button>`).join('')}</div>`;
-    return { title: w ? 'Guerres' : r ? 'Recruter' : 'Armées', sub, body: w ? this.warsHtml() : r ? this.levyHtml() : this.tForces() + '<p class="muted small">Barre verte : moral. Barre orange : vivres. Touchez une force, puis « Déplacer » et un lieu sur la carte.</p>' };
+    const g = this.g, n = g.warsOf(g.player).length, w = this.armTab === 'guerres', r = this.armTab === 'levees', m = this.armTab === 'marine', sub = `<div class="tabs grp">${[['forces', 'Armées'], ['marine', 'Marine'], ['levees', 'Recruter'], ['guerres', `Guerres${n ? ` (${n})` : ''}`]].map(([k, x]) => `<button data-act="armTab" data-t="${k}" class="${k === (this.armTab || 'forces') ? 'on' : ''}">${x}</button>`).join('')}</div>`;
+    return { title: w ? 'Guerres' : r ? 'Recruter' : m ? 'Marine' : 'Armées', sub, body: w ? this.warsHtml() : r ? this.levyHtml() : m ? this.tMarine() : this.tForces() + '<p class="muted small">Barre verte : moral. Barre orange : vivres. Touchez une force, puis « Déplacer » et un lieu sur la carte.</p>' };
   }
   /** Boutons pour réunir les forces au même endroit. */
   uniteBtn(L) { const g = this.g, f = L[0], w = g.isFleet(f), s = g.sites[f.at]; return `<button data-act="unite" data-f="${L.map((x) => x.id).join(',')}">Réunir ${L.length === 2 ? 'les deux' : `les ${L.length}`} ${w ? 'flottes' : 'armées'} ${s.kind === 'mer' ? `au large, ${esc(s.name)}` : esc(aLieu(s.name))}<br><small>${w ? `${pl(L.reduce((a, x) => a + g.shipsOf(x), 0), 'navire')} · ` : ''}${n0(L.reduce((a, x) => a + g.forceMen(x), 0))} hommes, sous le meilleur chef</small></button>`; }
