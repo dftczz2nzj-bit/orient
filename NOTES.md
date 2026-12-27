@@ -109,3 +109,6 @@ Essai : `tools/test_monde.mjs`.
 - Principes retenus : cibles de 44 points, un mot sous chaque icône, information séparée des actions, chaque chiffre explicable.
 - **Rester en place** (`js/reste.js`, essai `tools/test_place.py`) : après une action, les volets ouverts le restent et l'élément touché garde sa place à l'écran. Position retrouvée en revenant d'une fiche ou en rouvrant un menu.
 - Les icônes gravées sont gardées : pas de sprites d'icônes à faire.
+
+## 12. Portraits personnels (v2.390)
+`js/zips.js` : un dossier (iOS 18.4 ou plus), des zips ou des images. Lecture morceau par morceau, zips imbriqués, reprise sans refaire ce qui est déjà là. Bouton « Mes portraits… » dans le menu des calques.

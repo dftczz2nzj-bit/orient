@@ -1,6 +1,6 @@
 // Portraits personnels des factions : l_<faction>[_m|_f]_<1 à 15>.jpg, importés depuis l'appareil et gardés dans ce navigateur (IndexedDB), jamais envoyés en ligne.
 // À l'import, chaque image est réduite et son fond blanc repéré ; à l'affichage, elle est recomposée une seule fois. Rien n'est chargé tant que la personne n'apparaît pas.
-import { unzip } from './perso.js';
+import { importAll } from './zips.js';
 import { FACT } from './data/factions.js';
 const RE = /^l_([a-z]{2}_[a-z]+(?:_[mf])?)_([1-9]|1[0-5])\.(jpe?g|png|webp)$/i, MAX = 12e6, W = 384, H = 576, KEEP = 150, KEYS = new Set(), URLS = new Map(), WAIT = new Set(), POOL = {}, WAITING = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 let dbP = null, onReady = () => {}, tm = 0;
@@ -36,10 +36,11 @@ export const mineCount = () => KEYS.size;
 export const mineStats = () => { const F = {}; for (const k of KEYS) { const f = k.slice(2).replace(/_\d+$/, ''); F[f] = (F[f] || 0) + 1; } return { fams: Object.keys(F).length, of: FAMS.size, full: Object.values(F).filter((n) => n >= 15).length }; };
 export const mineReady = (f) => { onReady = f; };
 export async function mineLoad() { if (typeof indexedDB === 'undefined') return 0; try { for (const k of await tx('readonly', (s) => s.getAllKeys())) KEYS.add(k); reset(); } catch (_) { /* navigation privée */ } if (KEYS.size) onReady(); return KEYS.size; }
-export async function mineClear() { await tx('readwrite', (s) => s.clear()); for (const u of URLS.values()) URL.revokeObjectURL(u); URLS.clear(); KEYS.clear(); reset(); onReady(); }
+export async function mineClear() { await tx('readwrite', (s) => s.clear()); for (const u of URLS.values()) URL.revokeObjectURL(u); URLS.clear(); KEYS.clear(); try { localStorage.removeItem('orient_portraits'); } catch (_) { /* rien */ } reset(); onReady(); }
 /** Importe des zips ou des images ; renvoie { ok, non, noms }. Une image du même nom remplace l'ancienne. */
 export async function mineImport(files, step = () => {}) {
-  const R = { ok: 0, non: 0, noms: [] }, no = (name) => { if (name.endsWith('/')) return; R.non++; if (R.noms.length < 3) R.noms.push(name.split('/').pop()); }; try { await navigator.storage?.persist?.(); } catch (_) { /* facultatif */ }
-  const put = async (name, data) => { const m = RE.exec(name.split('/').pop()); if (!m || !FAMS.has(m[1].toLowerCase()) || !data?.byteLength || data.byteLength > MAX) return no(name); const k = `l_${m[1]}_${m[2]}`.toLowerCase(); let o; try { o = await shrink(data, m[3].toLowerCase() === 'png' ? 'image/png' : m[3].toLowerCase() === 'webp' ? 'image/webp' : 'image/jpeg'); } catch (_) { return no(name); } await tx('readwrite', (s) => s.put(o, k)); const u = URLS.get(k); if (u) { URL.revokeObjectURL(u); URLS.delete(k); } KEYS.add(k); R.ok++; step(R.ok); };
-  try { for (const f of files) { if (/\.zip$/i.test(f.name) || /zip/.test(f.type)) for await (const x of unzip(await f.arrayBuffer(), RE, MAX)) await put(x.name, x.data); else await put(f.name, await f.arrayBuffer()); } } finally { reset(); onReady(); } return R;
+  let S = {}; try { S = JSON.parse(localStorage.getItem('orient_portraits') || '{}'); } catch (_) { /* tailles d'origine : elles évitent de refaire ce qui l'est déjà */ } let n = 0; const keep = () => { try { localStorage.setItem('orient_portraits', JSON.stringify(S)); } catch (_) { /* facultatif */ } };
+  const want = (name) => { const m = RE.exec(name); return m && FAMS.has(m[1].toLowerCase()) ? `l_${m[1]}_${m[2]}`.toLowerCase() : null; };
+  const put = async (k, data, name) => { const o = await shrink(data, /\.png$/i.test(name) ? 'image/png' : /\.webp$/i.test(name) ? 'image/webp' : 'image/jpeg'); await tx('readwrite', (s) => s.put(o, k)); const u = URLS.get(k); if (u) { URL.revokeObjectURL(u); URLS.delete(k); } KEYS.add(k); S[k] = data.byteLength; if (++n % 40 === 0) keep(); };
+  try { return await importAll(files, { want, put, have: (k, size) => KEYS.has(k) && S[k] === size, max: MAX, step }); } finally { keep(); reset(); onReady(); }
 }

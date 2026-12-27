@@ -182,7 +182,7 @@ try { if (localStorage.getItem('inde2_spr') !== '0') setSpr(); } catch (_) { set
   }
   { // fermeture automatique : toucher la carte ou 6 s sans réglage
     let tm = 0;
-    const close = () => { box.style.display = 'none'; clearTimeout(tm); };
+    const close = () => { if (box.dataset.busy) return; box.style.display = 'none'; clearTimeout(tm); };
     const arm = () => { clearTimeout(tm); if (box.style.display !== 'none') tm = setTimeout(close, 6000); };
     box.addEventListener('input', arm); box.addEventListener('pointerdown', arm);
     document.addEventListener('pointerdown', (e) => { if (box.style.display !== 'none' && !box.contains(e.target) && e.target.id !== 'cfg') close(); }, true);
@@ -236,14 +236,22 @@ try { if (localStorage.getItem('inde2_spr') !== '0') setSpr(); } catch (_) { set
     window.__dev = dv;
     // images personnelles, gardées dans ce navigateur et jamais envoyées : portraits des factions, et intrigues en mode DEV
     const s1 = (n) => (n > 1 ? 's' : ''), bloc = (titre, nom, A) => {
-      const d = document.createElement('div'); d.style.cssText = 'margin:4px 0 14px'; d.innerHTML = `<div style="font-weight:600">${titre}</div><div class="pst" style="font-size:13px;margin:4px 0" role="status"></div><label style="display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid currentColor;border-radius:10px;cursor:pointer;position:relative">Importer des zips ou des images<input type="file" multiple accept=".zip,application/zip,image/*" style="position:absolute;inset:0;width:100%;height:100%;opacity:0"></label><button class="pdel" style="width:100%;min-height:44px;margin-top:6px">Tout effacer de cet appareil</button>`;
-      const st = d.querySelector('.pst'), del = d.querySelector('.pdel'), fi = d.querySelector('input'), say = (t) => { const n = A.count(); st.textContent = t || (n ? A.text(n) : 'Aucune image. Elles restent sur cet appareil, rien n’est mis en ligne.'); del.style.display = n ? 'block' : 'none'; };
-      fi.onchange = async () => { const F = [...fi.files]; if (!F.length) return; say('Lecture…'); try { const r = await A.imp(F, (n) => { st.textContent = `Import : ${n}…`; }); say(`${r.ok} image${s1(r.ok)} importée${s1(r.ok)}, ${A.count()} au total.${r.non ? ` ${r.non} ignorée${s1(r.non)} : nom attendu ${nom} (reçu : ${r.noms.join(', ')}).` : ''}`); } catch (e) { say(`Import interrompu : ${e?.message || 'mémoire pleine ou navigation privée'}. ${A.count()} image(s) gardée(s).`); } fi.value = ''; };
+      const d = document.createElement('div'); d.style.cssText = 'margin:4px 0 14px'; const inp = document.createElement('input'), dir = 'webkitdirectory' in inp, btn = (cls, txt, attr) => `<label class="${cls}" style="display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:6px;border:1px solid currentColor;border-radius:10px;cursor:pointer;position:relative">${txt}<input type="file" multiple ${attr} style="position:absolute;inset:0;width:100%;height:100%;opacity:0"></label>`;
+      d.innerHTML = `<div style="font-weight:600">${titre}</div><div class="pst" style="font-size:13px;margin:4px 0" role="status"></div>${dir ? btn('pdir', 'Choisir un dossier', 'webkitdirectory') : ''}${btn('pfil', dir ? 'ou choisir des zips ou des images' : 'Choisir des zips ou des images', 'accept=".zip,application/zip,image/*"')}<div style="font-size:12px;opacity:.8;margin-top:4px">Le jeu ouvre lui-même tous les zips du dossier et prend les images au bon nom. Gardez cette page ouverte pendant l’import.</div><button class="pdel" style="width:100%;min-height:44px;margin-top:6px">Tout effacer de cet appareil</button>`;
+      const st = d.querySelector('.pst'), del = d.querySelector('.pdel'), FI = [...d.querySelectorAll('input')], say = (t) => { const n = A.count(); st.textContent = t || (n ? A.text(n) : 'Aucune image. Elles restent sur cet appareil, rien n’est mis en ligne.'); del.style.display = n ? 'block' : 'none'; };
+      let busy = false; const take = async (fi) => {
+        const F = [...fi.files]; if (busy) return; if (!F.length) return say('Rien dans ce choix. Si le dossier est vide ici, ouvrez-le d’abord dans l’app Fichiers pour que l’iPhone télécharge les zips.'); busy = true; box.dataset.busy = '1'; FI.forEach((x) => { x.disabled = true; }); say('Lecture…');
+        try {
+          const r = await A.imp(F, (q) => { st.textContent = `${q.zips ? `Zip ${q.zip} sur ${q.zips} · ` : ''}${q.ok} image${s1(q.ok)} importée${s1(q.ok)}${q.deja ? `, ${q.deja} déjà là` : ''}…`; });
+          say(`${r.ok} image${s1(r.ok)} importée${s1(r.ok)}${r.zips ? ` depuis ${r.zips} zip${s1(r.zips)}` : ''}${r.deja ? `, ${r.deja} déjà là` : ''}. ${A.count()} au total.${r.non ? ` ${r.non} fichier${s1(r.non)} ignoré${s1(r.non)}${r.ok + r.deja ? '' : ` : nom attendu ${nom} (reçu : ${r.noms.join(', ')})`}.` : ''}${r.rates.length ? ` Zip${s1(r.rates.length)} illisible${s1(r.rates.length)} : ${r.rates.slice(0, 4).join(', ')}.` : ''}`);
+        } catch (e) { say(`Import interrompu : ${e?.message || 'navigation privée'}. ${A.count()} image(s) gardée(s) : relancez le même choix, le jeu reprendra où il en était.`); } finally { busy = false; delete box.dataset.busy; FI.forEach((x) => { x.value = ''; x.disabled = false; }); }
+      }; FI.forEach((x) => { x.onchange = () => take(x); });
       del.onclick = async () => { if (!confirm(`Effacer ces ${A.count()} images de cet appareil ?`)) return; try { await A.clear(); say(); } catch (_) { say('Effacement impossible'); } }; say(); A.load().then(() => say()); return d;
     };
     let rt = 0; mineReady(() => { clearTimeout(rt); rt = setTimeout(() => { if (ui.view) ui.renderSheet(); }, 80); });
     const perso = bloc('Mes images d’intrigues', 'i_ar_1_1.jpg', { count: persoCount, text: (n) => `${n} image${s1(n)} sur cet appareil. Elles n’en sortent pas.`, imp: persoImport, clear: persoClear, load: persoLoad }); perso.style.display = dv ? 'block' : 'none'; row.after(perso);
-    row.after(bloc('Mes portraits de factions', 'l_ar_beys_1.jpg', { count: mineCount, text: (n) => { const S = mineStats(); return `${n} portrait${s1(n)} sur cet appareil, pour ${S.fams} groupes sur ${S.of}. Le jeu y pioche au hasard, en plus des siens. Gardez vos zips : Safari peut effacer ces images si le jeu reste longtemps fermé.`; }, imp: mineImport, clear: mineClear, load: mineLoad }));
+    const mine = bloc('Mes portraits de factions', 'l_ar_beys_1.jpg', { count: mineCount, text: (n) => { const S = mineStats(); return `${n} portrait${s1(n)} sur cet appareil, pour ${S.fams} groupes sur ${S.of}. Le jeu y pioche au hasard, en plus des siens. Gardez vos zips : Safari peut effacer ces images si le jeu reste longtemps fermé.`; }, imp: mineImport, clear: mineClear, load: mineLoad }); row.after(mine);
+    { const b = document.getElementById('mesPortraits'); if (b) b.onclick = () => { document.getElementById('layerMenu').hidden = true; box.style.display = 'block'; mine.scrollIntoView({ block: 'center' }); }; }
   }
   { // taille des décors de bord de route
     let rd = 1; try { const v = localStorage.getItem('inde2_roaddeco'); if (v !== null) rd = +v; } catch (_) {}
