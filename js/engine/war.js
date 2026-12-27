@@ -4,7 +4,7 @@ import { displayBuilding, DEF_BONUS, WALL_BONUS } from '../data/slots.js';
 import { POLITIES } from '../data/polities.js';
 import { navOf, navSpeed, CLASSES, BEATS, TECH_ART_MIN } from '../data/troops.js';
 import { weatherOfSite, edgeClosed } from '../climat.js';
-import { clamp, KM } from './util.js';
+import { clamp, KM, deLieu } from './util.js';
 
 const BEATEN_BY = { cav: 'inf', art: 'cav', inf: 'art' };
 const COUNTER = { att: 'def', def: 'man', man: 'att' };
@@ -50,9 +50,19 @@ export const war = {
       u.force = id;
     }
     if (gid) { const g = this.gen.get(gid); g.force = id; g.since = this.t; }
-    f.name = `Armée de ${this.sites[siteIdx].name}`;
+    f.name = this.forceName(f, this.isFleet(f) ? 'flotte' : 'armée', this.sites[siteIdx].name);
     this.forces.set(id, f);
     return f;
+  },
+  /** Nom d'une force : flotte ou armée, et son lieu de départ. Deux forces d'un royaume n'ont jamais le même : la suivante devient la 2e, la 3e… */
+  forceName(f, kind, place) {
+    const used = new Set(); for (const o of this.forces.values()) if (o.owner === f.owner && o.id !== f.id) used.add(o.name);
+    const base = `${kind} ${deLieu(place)}`; let n = 1, s = base[0].toUpperCase() + base.slice(1); while (used.has(s)) s = `${++n}e ${base}`; return s;
+  },
+  /** Parties d'avant : « Armée de Agra » pour une flotte comme pour une armée. */
+  renameOld() {
+    const seen = []; for (const f of this.forces.values()) { const m = /^(Armée|Détachement) de (.+)$/.exec(f.name || ''); seen.push([f, m && this.sites.some((s) => s.name === m[2]) ? m[2] : this.forceSite(f).name, m?.[1] === 'Détachement']); f.name = ''; }
+    for (const [f, place, det] of seen) f.name = this.forceName(f, this.isFleet(f) ? (det ? 'escadre' : 'flotte') : det ? 'détachement' : 'armée', place);
   },
   removeForce(fid) {
     const f = this.forces.get(fid);
@@ -99,8 +109,8 @@ export const war = {
     f.units = f.units.filter((x) => !uids.includes(x));
     if (this.sites[f.at].kind === 'mer') { const nav = (l) => l.some((id) => this.units.get(id)?.cls === 'ship'); if (!nav(uids) || !nav(f.units)) return null; }   // au large, pas de troupes sans navire
     const nf = { ...f, id: this.newId('f'), units: [...uids], general: null, route: [], edge: null, mode: 'hold', task: null, taskN: 0, auto: null };
-    nf.name = `Détachement de ${this.sites[nf.at].name}`;
     for (const uid of uids) this.units.get(uid).force = nf.id;
+    nf.name = this.forceName(nf, this.isFleet(nf) ? 'escadre' : 'détachement', this.sites[nf.at].name);
     this.forces.set(nf.id, nf); this.emit(false);
     return nf;
   },

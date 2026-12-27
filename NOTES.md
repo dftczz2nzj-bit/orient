@@ -126,3 +126,6 @@ Icônes peintes `u_<nom>_1` : liste `HAVE` et doublures `SAME` dans `data/icones
 ## 14. Écran, cache
 - `js/plein.js` : en application iPhone (`navigator.standalone`), `--low` = bande manquante sous la page ; tout ce qui tient au bas de l'écran la retranche. `camera.cover` : la carte remplit l'écran à l'ouverture.
 - « Vider le cache » : `dropAll` (`zips.js`) supprime les deux bases d'images sans les ouvrir, arrête un import en cours, puis recharge les fichiers. La sauvegarde `inde2_save` et les réglages restent. `game.live` : une vraie partie est en cours, seule condition pour sauvegarder au rechargement.
+
+## 15. Noms des armées et des flottes
+`forceName` (`war.js`) : armée, détachement, flotte ou escadre + lieu de départ, numéroté si le nom existe déjà dans le royaume. `renameOld` reprend les sauvegardes sans `fn`. Essai `tools/test_noms.mjs`. Le joueur peut renommer (`forceNom`) et former une flotte depuis la garnison.

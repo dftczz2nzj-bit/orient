@@ -29,7 +29,7 @@ import { RESOURCES } from './data/resources.js';
 import { CATS, slotName, wallName, TECH_REQ } from './data/slots.js';
 import { CLASSES, NAVS, navSpeed } from './data/troops.js';
 import { ERAS } from './data/eras.js';
-import { MONTHS } from './engine/util.js';
+import { MONTHS, aLieu } from './engine/util.js';
 import { GAME_MONTHS } from './game.js';
 import { Game } from './game.js';
 import { unitIcon, catIcon, ICON, resImg, bImg, quartImg, popImg, siteBuildingKey } from './icons.js';
@@ -284,10 +284,10 @@ export class UI {
     b += `<h4>Garnison ${gar.length}/${g.garrisonCap(s)}</h4>`;
     if (gar.length) {
       b += gar.map((u) => `<label class="row"><span><input type="checkbox" data-act="pickUnit" data-u="${u.id}" ${this.pickedUnits?.has(u.id) ? 'checked' : ''}> ${spriteImg(u.cls, u.cult || POLITIES[u.owner].culture, POLITIES[u.owner].css, NAVLV[u.nav])} ${esc(g.unitName(u))} · ${n0(u.men)}${u.vet ? ' ★' : ''}</span></label>`).join('');
-      b += `<div class="btns"><button data-act="formForce">Former une armée</button><button data-act="disband">Dissoudre</button>${((c) => (c >= 1 ? `<button data-act="rearmGar">Rééquiper · ${n0(c)} or</button>` : ''))(g.equipCost(gar, s))}</div>`;
+      b += `<div class="btns">${gar.some((u) => u.cls !== 'ship') ? '<button data-act="formForce">Former une armée</button>' : ''}${gar.some((u) => u.cls === 'ship') ? '<button data-act="formForce" data-sea="1">Former une flotte</button>' : ''}<button data-act="disband">Dissoudre</button>${((c) => (c >= 1 ? `<button data-act="rearmGar">Rééquiper · ${n0(c)} or</button>` : ''))(g.equipCost(gar, s))}</div>`;
     }
     const fs = [...g.forces.values()].filter((f) => f.at === s.index && f.owner === me);
-    for (const f of fs) b += `<div class="row link" data-act="openForce" data-f="${f.id}"><span>${ICON.flag} ${esc(f.name)} · ${n0(g.forceMen(f))} h</span><span>›</span></div>`;
+    for (const f of fs) b += `<div class="row link" data-act="openForce" data-f="${f.id}"><span>${ICON.flag} ${esc(f.name)} · ${g.isFleet(f) ? pl(g.shipsOf(f), 'navire') : `${n0(g.forceMen(f))} hommes`}</span><span>›</span></div>`;
     return { title, sub, body: this.cityTabs(b, s) };
   }
   /** Bandeau d'une ville : la ville dessinée dans son paysage et sa saison, le drapeau, l'essentiel. */
@@ -414,12 +414,14 @@ export class UI {
   }
   tForces() {
     const g = this.g; const fs = [...g.forces.values()].filter((f) => f.owner === g.player);
-    return this.massArmyHtml() + fs.map((f) => this.forceRow(f)).join('') || '<p class="muted">Aucune force en campagne.</p>';
+    const sea = fs.filter((f) => g.isFleet(f)), land = fs.filter((f) => !g.isFleet(f)), part = (n, L) => (L.length ? `<h4>${n} <small class="muted">${L.length}</small></h4>${L.map((f) => this.forceRow(f)).join('')}` : '');
+    return this.massArmyHtml() + part('Armées', land) + part('Flottes', sea) || '<p class="muted">Aucune force en campagne.</p>';
   }
   forceRow(f) {
     const g = this.g; const gen = g.generalOf(f);
-    const st = f.mode === 'siege' ? 'Siège' : f.route.length || f.edge ? `En marche (${f.route.length + (f.edge ? 1 : 0)} étapes)` : 'En place';
-    return `<div class="row link force" data-act="openForce" data-f="${f.id}"><span class="fi">${g.isFleet(f) ? spriteImg('ship', POLITIES[f.owner].culture, POLITIES[f.owner].css) : spriteImg(this.g.forceUnits(f).length ? (this.mainClassOf(f)) : 'inf', POLITIES[f.owner].culture, POLITIES[f.owner].css)}</span><span class="grow"><b>${esc(f.name)}</b> · ${n0(g.forceMen(f))} h<small>${esc((f.auto ? autoDef(f.auto.k).name + ' · ' : '') + '')}${esc(gen ? gen.name : g.chiefOf(f) ? `suit ${g.chiefOf(f).name}` : 'sans général')} · ${esc(g.forceSite(f).name)} · ${st}</small></span><span class="meters"><i style="--v:${f.morale}%" title="moral"></i><i class="p" style="--v:${f.provisions * 33}%" title="vivres"></i></span></div>`;
+    const fleet = g.isFleet(f), steps = f.route.length + (f.edge ? 1 : 0), here = g.forceSite(f), st = f.mode === 'siege' ? `Assiège ${here.name}` : steps ? `${fleet ? 'En mer' : 'En marche'} vers ${g.sites[f.route[f.route.length - 1] ?? f.edge.to].name}, ${pl(steps, 'étape')}` : here.kind === 'mer' ? `Au large, ${here.name}` : aLieu(here.name)[0].toUpperCase() + aLieu(here.name).slice(1);
+    const what = fleet ? `${pl(g.shipsOf(f), 'navire')} · ${n0(g.forceMen(f))} hommes` : `${n0(g.forceMen(f))} hommes`;
+    return `<div class="row link force" data-act="openForce" data-f="${f.id}"><span class="fi">${g.isFleet(f) ? spriteImg('ship', POLITIES[f.owner].culture, POLITIES[f.owner].css) : spriteImg(this.g.forceUnits(f).length ? (this.mainClassOf(f)) : 'inf', POLITIES[f.owner].culture, POLITIES[f.owner].css)}</span><span class="grow"><b>${esc(f.name)}</b><small>${what} · ${esc(gen ? gen.name : g.chiefOf(f) ? `suit ${g.chiefOf(f).name}` : fleet ? 'sans amiral' : 'sans général')}</small><small>${f.auto ? `${esc(autoDef(f.auto.k).name)} · ` : ''}${esc(st)}</small></span><span class="meters"><i style="--v:${f.morale}%" title="moral"></i><i class="p" style="--v:${f.provisions * 33}%" title="vivres"></i></span></div>`;
   }
   pf(kind, x, big) {
     const u = portraitUrl(kind, x), pid = x.owner || x.k, P = POLITIES[pid], c = P ? P.css : '#888', fl = P ? `;background-image:linear-gradient(rgba(244,234,208,.3),rgba(244,234,208,.12) 45%,rgba(30,20,10,.38)),url(${flagURL(pid, P.css)})` : '';   // le drapeau du maître actuel, ou du pays d'origine
@@ -796,7 +798,7 @@ export class UI {
   // ---------- vue : armées ----------
   vArmees() {
     const g = this.g;
-    return { title: 'Armées', sub: '', body: this.tForces() + '<p class="muted small">Touchez une force, puis « Déplacer » et un lieu sur la carte.</p>' };
+    return { title: 'Armées', sub: '', body: this.tForces() + '<p class="muted small">Barre verte : moral. Barre orange : vivres. Touchez une force, puis « Déplacer » et un lieu sur la carte.</p>' };
   }
   /** Mission autonome : on choisit l'affaire et la cible, le général fait le reste. */
   autoHtml(f) {
@@ -878,7 +880,7 @@ export class UI {
     b += `<h4>Unités</h4>` + g.forceUnits(f).map((u) => `<label class="row"><span><input type="checkbox" data-act="pickUnit" data-u="${u.id}" ${this.pickedUnits?.has(u.id) ? 'checked' : ''}> ${spriteImg(u.cls, u.cult || POLITIES[u.owner].culture, POLITIES[u.owner].css, NAVLV[u.nav])} ${esc(g.unitName(u))}${u.cls === 'ship' ? ` <small class="muted">${NAV_COURT[u.nav] || NAV_COURT.gue} · ${Math.round(CLASSES.ship.speed * navSpeed(u))} km/mois</small>` : ''} · ${n0(u.men)}${u.vet ? ' ★'.repeat(Math.min(3, u.vet)) : ''}</span></label>`).join('');
     if (f.at != null && !fleet) for (const o of [...g.forces.values()].filter((o) => o.owner === f.owner && o.at === f.at && g.isFleet(o))) b += `<div class="btns"><button data-act="embark" data-o="${o.id}">Embarquer sur ${esc(o.name)}<br><small>${n0(Math.max(0, g.holdOf(o)))} places à bord</small></button></div>`;
     if (f.at != null) b += `<div class="btns"><button data-act="splitForce">Détacher la sélection</button>${others.map((o) => `<button data-act="merge" data-o="${o.id}">Fusionner avec ${esc(o.name)}</button>`).join('')}</div>`;
-    return { title: esc(f.name), sub: `<button class="mini" data-act="back">‹ Armées</button>`, body: b };
+    return { title: esc(f.name), sub: `<button class="mini" data-act="back">‹ Armées</button><button class="mini" data-act="forceNom">Renommer</button>`, body: b };
   }
 
   // ---------- vue : diplomatie ----------
@@ -1016,11 +1018,11 @@ export class UI {
       concession(d) { const r = g.concession(g.player, Number(d.i)); if (r) this.toast(r); else { this.toast('Concession obtenue'); this.renderSheet(); } },
       comptoir(d) { const r = g.buildComptoir(Number(d.i)); if (r) this.toast(r); },
       pickUnit(d, el) { const s = this.getUnitsPicked(); el.checked ? s.add(d.u) : s.delete(d.u); },
-      formForce() {
-        const s = g.sites[g.selected]; const ids = [...this.getUnitsPicked()].filter((u) => s.garrison.includes(u));
-        const pick = ids.length ? ids : g.garrisonUnits(s).filter((u) => u.cls !== 'ship').map((u) => u.id);
+      formForce(d) {
+        const s = g.sites[g.selected]; const sea = d?.sea === '1', ids = [...this.getUnitsPicked()].filter((u) => s.garrison.includes(u) && (sea || g.units.get(u)?.cls !== 'ship')), nav = ids.some((u) => g.units.get(u)?.cls === 'ship');   // une flotte peut emporter les troupes cochées, une armée n'emmène pas de navire
+        const pick = ids.length && (!sea || nav) ? ids : [...(sea ? ids : []), ...g.garrisonUnits(s).filter((u) => (u.cls === 'ship') === sea).map((u) => u.id)];
         if (!pick.length) return this.toast('Aucune unité');
-        const gen = g.generalsOf(g.player).find((x) => !x.force);
+        const gen = sea ? g.idleOf(g.player, 'sea').find((x) => x.sea >= 3) : g.generalsOf(g.player).find((x) => !x.force);
         const f = g.createForce(g.player, pick, s.index, gen ? gen.id : null);
         this.pickedUnits = new Set(); this.selForce = f.id; g.recompute(); this.open('force');
       },
@@ -1124,6 +1126,7 @@ export class UI {
       roadJams() { const n = g.buildJams(); this.toast(n ? `${n} chantiers ouverts` : 'Impossible'); this.renderSheet(); },
       voieEquip(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const r = g.equip(d.id, Number(d.i)); this.toast(r.ok ? 'Travaux lancés : 6 mois' : r.reason); },
       voieMap(d) { const v = g.voies[d.id], L = g.fluxAt({ kind: 'voie', id: v.id }); this.closeSheet(); this.voieShow = v; this.fluxShow = L; this.voieFit(); this.toast(v.nom, 2500); this.renderer.requestDraw(); },
+      forceNom() { const f = g.forces.get(this.selForce), n = f && prompt(g.isFleet(f) ? 'Nom de la flotte' : 'Nom de l’armée', f.name); if (n && n.trim()) { f.name = n.replace(/[<>&]/g, '').trim().slice(0, 40) || f.name; this.renderSheet(); this.renderer.requestDraw(); } },
       voieNom(d) { const v = g.voies[d.id], n = prompt('Nom de la route', v.nom); if (n && n.trim()) { v.nom = n.trim().slice(0, 40); this.renderSheet(); } },
       voieNomme(d) { if (d.n) { this.voieN = d.n; this.voieNLibre = false; } else { const n = prompt('Nom de la route', this.voieN || ''); if (n && n.trim()) { this.voieN = n.trim().slice(0, 40); this.voieNLibre = true; } } this.renderSheet(); },
       voieNew() { this.voieN = null; this.voieNLibre = false; this.voiePts = []; g.selected = null; this.open('voie'); },

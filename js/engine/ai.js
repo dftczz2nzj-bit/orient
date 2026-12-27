@@ -520,7 +520,7 @@ export const ai = {
       sites: this.sites.map((s) => { const o = {}; for (const k of SF) o[k] = s[k]; return o; }),
       asks: this.asks, askLast: this.askLast, dry: this.dry, dryLast: this.dryLast, demands: this.demands || [], polities: this.polities, units: [...this.units.values()], forces: [...this.forces.values()],
       gen: [...this.gen.values()], pairs: [...this.pairs.values()],
-      vis: this.vis ? [...this.vis] : null, known: this.known, history: this.history, reports: this.reports.slice(0, 10), chron: this.chron || [], nets: this.nets, netHold: this.netHold, netInv: this.netInv, quarts: this.quarts, roadUp: this.roadUp, voies: this.voies, over: this.over, embV: this.embV || 0, straitHold: this.straitHold || {},
+      vis: this.vis ? [...this.vis] : null, known: this.known, history: this.history, reports: this.reports.slice(0, 10), chron: this.chron || [], nets: this.nets, netHold: this.netHold, netInv: this.netInv, quarts: this.quarts, roadUp: this.roadUp, voies: this.voies, over: this.over, embV: this.embV || 0, straitHold: this.straitHold || {}, fn: 1,
     };
   },
   save() { try { if (typeof localStorage !== 'undefined') localStorage.setItem('inde2_save', JSON.stringify(this.saveData())); } catch (e) { /* plein */ } },
@@ -529,7 +529,7 @@ export const ai = {
     this.start(d.era, d.player, d.seed);
     d.sites.forEach((o, i) => { for (const k in o) if (o[k] !== undefined) this.sites[i][k] = o[k]; }); this._ov++; this._lc = null;
     this.asks = d.asks || []; this.askLast = d.askLast || {}; this.dry = d.dry || {}; this.dryLast = d.dryLast || {}; this.demands = d.demands || []; this.polities = d.polities; this.nextId = d.nextId; this.noCore = d.noCore; this.endless = !!d.endless; this.hadCore = d.hadCore; this.t = d.t; this.evDone = new Set(d.evDone || []); this.knownReg = new Set(d.knownReg || []); this.fogVer = (this.fogVer || 0) + 1;
-    this.units = new Map(d.units.map((u) => [u.id, u])); this.forces = new Map(d.forces.map((f) => [f.id, f]));
+    this.units = new Map(d.units.map((u) => [u.id, u])); this.forces = new Map(d.forces.map((f) => [f.id, f])); if (!d.fn) this.renameOld();
     this.loadPeople(d);
     this._lc = null; this._pw = null;
     this.pairs = new Map(d.pairs.map((p) => [p.a < p.b ? `${p.a}|${p.b}` : `${p.b}|${p.a}`, p]));
