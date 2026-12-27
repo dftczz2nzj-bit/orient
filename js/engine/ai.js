@@ -399,6 +399,7 @@ export const ai = {
       else if (s.content < 25) add({ id: 'unrest' + s.index, type: 'unrest', prio: 2, site: s.index, text: `${s.name} : mécontentement (${Math.round(s.content)})` });
       if (s.foodNet < 0 && s.food < Math.abs(s.foodNet) * 3 && s.pop > 200) add({ id: 'food' + s.index, type: 'food', prio: 2, site: s.index, text: `${s.name} : famine proche` });
     }
+    this.asks = this.asks.filter((a) => this.askValid(a));   // une armée dissoute ou une personne partie n'a plus rien à demander
     for (const a of this.asks) add({ id: 'ask' + a.id, type: 'gov', prio: 2, ask: a.id, text: `Audience : ${this.askView(a).title} (encore ${Math.max(1, 4 - (this.t - a.t))} mois)` });
     (this.demands || []).forEach((d, k) => add({ id: 'demand' + k, type: 'diplo', prio: 1, text: `${this.polityName(d.from)} ${d.type === 'chauth' ? 'exige le chauth' : 'veut percevoir vos impôts'} : répondez sous ${3 - (this.t - d.t)} mois`, view: 'diplo' }));
     for (const { enemy, c, p: pr } of this.pactCalls(me)) { const l = this.pactLeft(me, enemy, pr, c); if (l <= 6) add({ id: 'pact' + enemy, type: 'diplo', prio: l <= 2 ? 1 : 2, text: `${this.polityName(c.ally)} attend votre aide contre ${this.polityName(enemy)} (${l > 0 ? l + ' mois' : 'exclusion imminente'})`, view: 'diplo' }); }
