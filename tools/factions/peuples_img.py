@@ -17,7 +17,7 @@ Q = {
  'hi': ('Inde du Sud et hindous', 'Hindu Indian', [
   'Five small cramped huts of mud with ragged brown thatch, patched walls, a clay hearth, a goat, washing spread to dry. Colours: earth brown, dull straw.',
   'Six neat mud and brick houses with terracotta tiled roofs, small pillared porches, white chalk patterns on the doorstep, brass pots by a well. Colours: terracotta, white, ochre.',
-  'Six two storey houses with carved wooden pillars, wide verandas, tiled roofs, painted doors and an inner courtyard with a basil planter. Colours: terracotta, saffron, teak brown.',
+  'Six two storey houses with carved wooden pillars, wide verandas, tiled roofs, painted doors and an inner courtyard with a brass lamp. Colours: terracotta, saffron, teak brown.',
   'Four rich mansions of carved pink sandstone with hanging balconies, scalloped windows, painted walls, marigold garlands and a pillared courtyard. Colours: pink sandstone, saffron, white, gold.']),
  'bu': ('Siam et Birmanie', 'Siamese and Burmese', [
   'Five small cramped bamboo huts on short stilts, ragged palm leaf roofs, woven walls with holes, baskets and a small boat pulled up beside. Colours: grey bamboo, dull brown.',
@@ -32,7 +32,7 @@ Q = {
  'zh': ('Chine', 'Chinese', [
   'Five small cramped houses of rammed earth with sagging grey tiles and straw patches, paper windows torn, firewood and a handcart. Colours: earth yellow, dull grey.',
   'Six tidy grey brick houses with simple tiled roofs, wooden lattice windows, red paper strips beside the doors and vegetable baskets. Colours: grey brick, brown wood, small red touches.',
-  'Six courtyard houses with whitewashed walls, upturned black tiled roofs, red wooden doors, lattice galleries and potted plum trees. Colours: white walls, black tiles, red doors.',
+  'Six courtyard houses with whitewashed walls, upturned black tiled roofs, red wooden doors, lattice galleries and potted orange trees. Colours: white walls, black tiles, red doors.',
   'Four rich courtyard mansions with sweeping glazed roofs, red lacquered columns, painted beams, a moon gate, silk lanterns and a rock garden with a goldfish pond. Colours: red lacquer, grey tiles, green and gold paint.']),
  'ko': ('Corée', 'Korean', [
   'Five small low houses of mud and straw with sagging rice straw roofs, patched paper doors, stone chimneys and clay jars. Colours: grey straw, earth brown.',
@@ -61,7 +61,11 @@ Q = {
   'Four rich villas with white columns, wide arched verandas, balustrades, tall windows, tiled hipped roofs and a formal garden with a fountain. Colours: white, pale yellow, red tiles, green garden.'])}
 NEW = []
 for c, (nom, adj, T) in Q.items():
-    for i, t in enumerate(T): NEW.append([f'b_pop_{c}_{i + 1}', f'{nom} {NIV[i][0]} · {NIV[i][1]}', G, f'{adj} homes of old times. {t}{END}', 'buildings', 1])
+    for i, t in enumerate(T): END2 = END.replace('block of houses', 'camp of tents').replace('all buildings', 'all tents').replace('whole block', 'whole camp') if c == 'no' else END; NEW.append([f'b_pop_{c}_{i + 1}', f'{nom} {NIV[i][0]} · {NIV[i][1]}', G, f'{adj} homes of old times. {t}{END2}', 'buildings', 1])
+# repart d'un catalogue et d'un atelier sans quartiers, pour pouvoir récrire les prompts
+C0 = json.load(open('tools/sprites.json')); json.dump([e for e in C0 if e[2] != G], open('tools/sprites.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+F0 = 'tools/src/atelier_src.html'; s0 = open(F0).read(); a0 = s0.find("'\n+',\\u005b\"b_pop_pe_1\"")
+if a0 > 0: s0 = s0[:a0] + s0[re.compile(r"'\n?\+?'?\\u005d'\n?\);|\\u005d'\n?\);").search(s0, a0).start():]; open(F0, 'w').write(s0)
 src = open('tools/factions/audiences_img.py').read(); code = src[src.index('C = json.load'):]
 code = code.replace("new = [[f'e_{k}', n, G, p + END, 'evenements', 1] for k, n, p in L if f'e_{k}' not in K]", 'new = [e for e in NEW if e[0] not in K]').replace('add = [e for e in new if', 'add = [e for e in NEW if')
 exec(code)
