@@ -31,9 +31,10 @@ for k in N:
     if old[k] == N[k]: continue
     s, m = re.subn(cut.join(re.escape(c) for c in esc(old[k])), lambda _: esc(N[k]), s); n += m
 print('prompts changés', n)
-V = [k + '_1' for k in N]; recu = [k for k in lire(s, 'RECU') if k not in V]
+V = ['b_pop_no_1_1', 'b_pop_no_3_1'];   # NOMADES : seules images encore à refaire
+recu = [k for k in lire(s, 'RECU') if k not in V]
 if sys.argv[1:]: recu += [k for k in open(sys.argv[1]).read().split() if k not in V and k not in recu]
-s = bloc(s, 'RECU', recu); s = bloc(s, 'REV2', V); i = s.index('function rev2Once'); s = s[:i] + s[i:].replace("'#5'", "'#6'")
+s = bloc(s, 'RECU', recu); s = bloc(s, 'REV2', V); i = s.index('function rev2Once'); s = s[:i] + s[i:].replace("'#6'", "'#7'")
 def sub(a, b):
     global s
     if b in s: return

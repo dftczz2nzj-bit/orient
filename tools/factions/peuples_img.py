@@ -45,9 +45,9 @@ Q = {
   'Six two storey houses with dark tiled roofs, fine wooden lattice fronts, white plastered storehouses with thick shutters, small pine gardens. Colours: dark tiles, white plaster, brown wood.',
   'Four rich residences with large layered tiled roofs, wide wooden galleries, painted sliding screens, a roofed gate and a garden with a pond, stone lantern and red maple. Colours: dark tiles, white, gold leaf, red.']),
  'no': ('Nomades', 'Mongol and Turkic steppe', [
-  'Four small patched round felt tents, grey and worn, ropes mended with cloth, dung fuel in a pile, two thin sheep and a broken cart. Colours: grey felt, dull brown.',
+  'Four small worn Mongolian gers, each a low round drum shaped felt house with an upright cylindrical wall and a shallow dome roof, grey patched felt, ropes mended with cloth, dung fuel in a pile, two thin sheep and a broken cart. Colours: grey felt, dull brown.',
   'Five clean white round felt tents with wooden doors, a rope line with two horses, a wooden cart and milk pails. Colours: white felt, orange doors.',
-  'Five large white round felt tents with patterned bands and painted doors, carpets airing on racks, chests, a low mud brick store house. Colours: white felt, red and blue patterns.',
+  'Five large Mongolian gers, each a round drum shaped felt house with an upright cylindrical wall and a shallow dome roof, white felt with patterned bands, painted wooden doors, carpets airing on racks, chests, a low mud brick store house. Colours: white felt, red and blue patterns.',
   'Four splendid great round tents of white felt covered with embroidered red and blue cloth, gilded roof crowns, carved doors, carpets on the ground and a silk awning on poles. Colours: white, red, blue, gold.']),
  'af': ("Afrique de l'Est", 'East African', [
   'Five small round mud huts with worn conical thatch, cracked walls, a grinding stone, clay pots and a patched fence of branches. Colours: earth brown, grey straw.',
@@ -61,7 +61,7 @@ Q = {
   'Four rich villas with white columns, wide arched verandas, balustrades, tall windows, tiled hipped roofs and a formal garden with a fountain. Colours: white, pale yellow, red tiles, green garden.'])}
 NEW = []
 for c, (nom, adj, T) in Q.items():
-    for i, t in enumerate(T): END2 = END.replace('block of houses', 'camp of tents').replace('all buildings', 'all tents').replace('whole block', 'whole camp') if c == 'no' else END; NEW.append([f'b_pop_{c}_{i + 1}', f'{nom} {NIV[i][0]} · {NIV[i][1]}', G, f'{adj} homes of old times. {t}{END2}', 'buildings', 1])
+    for i, t in enumerate(T): END2 = END.replace('block of houses', 'camp of gers').replace('all buildings', 'all gers').replace('whole block', 'whole camp') if c == 'no' else END; NEW.append([f'b_pop_{c}_{i + 1}', f'{nom} {NIV[i][0]} · {NIV[i][1]}', G, f'{adj} homes of old times. {t}{END2}', 'buildings', 1])
 # repart d'un catalogue et d'un atelier sans quartiers, pour pouvoir récrire les prompts
 C0 = json.load(open('tools/sprites.json')); json.dump([e for e in C0 if e[2] != G], open('tools/sprites.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 F0 = 'tools/src/atelier_src.html'; s0 = open(F0).read(); a0 = s0.find("'\n+',\\u005b\"b_pop_pe_1\"")
