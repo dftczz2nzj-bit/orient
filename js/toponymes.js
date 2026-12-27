@@ -71,7 +71,18 @@ export class Toponymes {
   powers() {
     const g = this.r.game, k = `${g._ov}|${g.t}|${g.fogVer || 0}`; if (this.pk === k && this.pg === g) return this.pw; this.pk = k; this.pg = g;
     const by = new Map(); for (const s of g.sites) if (s.owner && s.kind !== 'pont' && s.kind !== 'mer' && this.r.siteShown(s)) { if (!by.has(s.owner)) by.set(s.owner, []); by.get(s.owner).push(s); }
-    const out = []; for (const [id, S] of by) { let b = S[0], bn = -1; for (const s of S) { let n = 0; for (const t of S) if (Math.hypot(t.x - s.x, t.y - s.y) < 9) n++; if (n > bn) { bn = n; b = s; } } const C = S.filter((t) => Math.hypot(t.x - b.x, t.y - b.y) < 10); out.push({ id, n: S.length, x: C.reduce((a, s) => a + s.x, 0) / C.length, y: C.reduce((a, s) => a + s.y, 0) / C.length }); }
+    const out = [];
+    for (const [id, S] of by) {
+      let b = S[0], bn = -1; for (const s of S) { let n = 0; for (const t of S) if (Math.hypot(t.x - s.x, t.y - s.y) < 9) n++; if (n > bn) { bn = n; b = s; } }
+      // corps du pays : de proche en proche autour de son cœur, sans les comptoirs lointains
+      const C = [b], left = new Set(S); left.delete(b); for (let i = 0; i < C.length; i++) for (const q of left) if (Math.hypot(q.x - C[i].x, q.y - C[i].y) < 5) { C.push(q); left.delete(q); }
+      const n = C.length, mx = C.reduce((a, s) => a + s.x, 0) / n, my = C.reduce((a, s) => a + s.y, 0) / n; let xx = 0.3, yy = 0.3, xy = 0; for (const s of C) { xx += (s.x - mx) ** 2; yy += (s.y - my) ** 2; xy += (s.x - mx) * (s.y - my); }
+      let an = 0.5 * Math.atan2(2 * xy, xx - yy); an = Math.max(-0.6, Math.min(0.6, Math.abs(an) > 1.2 ? 0 : an)); const co = Math.cos(an), si = Math.sin(an), U = C.map((s) => [(s.x - mx) * co + (s.y - my) * si, -(s.x - mx) * si + (s.y - my) * co]).sort((p, q) => p[0] - q[0]), cut = Math.floor(n * 0.04), u0 = U[cut][0], u1 = U[n - 1 - cut][0];
+      // courbe du nom : une parabole douce qui suit les terres
+      let s0 = 0, s2 = 0, s4 = 0, t0 = 0, t2 = 0; const um = (u0 + u1) / 2, hw = (u1 - u0) / 2 || 1; for (const [u, v] of U) { const z = (u - um) / hw; if (Math.abs(z) > 1.2) continue; s0++; s2 += z * z; s4 += z ** 4; t0 += v; t2 += v * z * z; } const det = s0 * s4 - s2 * s2; let k = det > 1e-6 ? (s0 * t2 - s2 * t0) / det : 0; k = Math.max(-0.22 * hw, Math.min(0.22 * hw, k)); const v0 = (t0 - k * s2) / (s0 || 1);
+      const dv = U.map(([u, v]) => Math.abs(v - v0 - k * ((u - um) / hw) ** 2)).sort((p, q) => p - q)[Math.floor(n * 0.75)] || 0.5;
+      out.push({ id, n: S.length, x: mx, y: my, len: u1 - u0 + 1, thick: 2 * dv + 0.8, at: (z) => { const u = um + z * hw, v = v0 + k * z * z; return [mx + u * co - v * si, my + u * si + v * co]; } });
+    }
     return (this.pw = out.sort((a, b) => b.n - a.n));
   }
   /** Routes nées ou fondées pendant la partie, et routes de mer historiques. */
@@ -81,10 +92,23 @@ export class Toponymes {
   }
   color(id, l = 26) { const h = POLITIES[id].hsl; return `hsl(${h[0]} ${Math.min(85, h[1])}% ${l}%)`; }
 
-  /** Avant les noms de villes : les puissances, maîtresses de la vue tant qu'on est loin. */
+  /** Nom d'une puissance étalé sur ses terres : plus le pays est grand, plus les lettres le sont. Renvoie la taille, ou 0 s'il n'y a pas la place. */
+  spread(o, big) {
+    const { ctx, cam } = this.r, s = cam.scale, text = POLITIES[o.id].short.toUpperCase(), ch = [...text], W1 = widths(ctx, `700 20px ${F}`, text), w1 = W1.reduce((a, b) => a + b, 0) / 20, span = o.len * s * 0.86;
+    const sz = Math.min(64, span / (w1 * 1.12), o.thick * s * 0.62); if (sz < 13.5) return 0; const sp = Math.min(sz * 1.5, (span - w1 * sz) / Math.max(1, ch.length - 1)), T = w1 * sz + sp * (ch.length - 1), f = T / (o.len * s);
+    const font = `700 ${sz.toFixed(1)}px ${F}`, W = W1.map((w) => (w * sz) / 20), P = []; let d = -T / 2; for (let i = 0; i < ch.length; i++) { const z = ((d + W[i] / 2) / (T / 2)) * f, p = cam.toScreen(...o.at(z)), q0 = cam.toScreen(...o.at(z - 0.02)), q1 = cam.toScreen(...o.at(z + 0.02)); P.push([p[0], p[1], Math.atan2(q1[1] - q0[1], q1[0] - q0[0])]); d += W[i] + sp; }
+    const bs = P.map((p) => [p[0] - sz * 0.45, p[1] - sz * 0.45, p[0] + sz * 0.45, p[1] + sz * 0.45]); if (bs.some((b) => big.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]))) return 0; big.push(...bs); if (!P.some((p) => p[0] > -sz && p[0] < cam.w + sz && p[1] > -sz && p[1] < cam.h + sz)) return sz;
+    const al = s > 30 ? 0.3 : sz > 34 ? 0.5 : sz > 22 ? 0.66 : 0.9; ctx.save(); ctx.globalAlpha = al; ctx.font = font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, sz * 0.13); ctx.strokeStyle = 'rgba(250,243,222,0.9)'; ctx.fillStyle = this.color(o.id, 24);
+    for (const pass of [0, 1]) P.forEach((p, i) => { ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(p[2]); if (pass) ctx.fillText(ch[i], 0, 0); else ctx.strokeText(ch[i], 0, 0); ctx.restore(); }); ctx.restore();
+    if (al >= 0.9) this.boxes.push(...bs); return sz;
+  }
+  /** Avant les noms de villes : les puissances, étalées sur leurs terres. CAPITALES en couleur = régime ; italique = géographie ; romain = villes. */
   before() {
-    this.boxes = []; const s = this.r.cam.scale; if (s >= 22) return this.boxes;
-    for (const o of this.powers()) { if (o.n < (s < 9 ? 8 : 3)) continue; const sz = clamp(7 + Math.sqrt(o.n) * (s < 9 ? 0.65 : 1), 10.5, 22); this.flat(o.x, o.y, POLITIES[o.id].short.toUpperCase(), `700 ${sz}px ${F}`, sz, this.color(o.id), H, s < 9 ? 1.5 : 3); }
+    this.boxes = []; const s = this.r.cam.scale, big = []; if (s >= 55) return this.boxes;
+    for (const o of this.powers()) {
+      if (o.n < (s < 9 ? 8 : 3)) continue; if (this.spread(o, big) || s >= 22) continue; const sz = clamp(7 + Math.sqrt(o.n) * (s < 9 ? 0.65 : 1), 10.5, 15), [x, y] = this.r.cam.toScreen(o.x, o.y), t = POLITIES[o.id].short.toUpperCase(), hw = t.length * sz * 0.42; if (big.some((q) => x - hw < q[2] && x + hw > q[0] && y - sz * 0.6 < q[3] && y + sz * 0.6 > q[1])) continue;
+      if (this.flat(o.x, o.y, t, `700 ${sz}px ${F}`, sz, this.color(o.id), H, s < 9 ? 1 : 2)) big.push(this.boxes[this.boxes.length - 1]);
+    }
     return this.boxes;
   }
 
@@ -92,11 +116,11 @@ export class Toponymes {
   after() {
     const s = this.r.cam.scale, d = data(this.r.game.sites);
     const seas = () => { const z = clamp(s * 0.62, 11, 17); for (const [n, x, y, k] of d.reg) if (k === 'sea') this.flat(x, y, n, `italic ${z}px ${F}`, z, 'rgba(40,86,125,0.9)', 'rgba(235,235,215,0.5)', 2); };
-    const land = (up, a) => { for (const [n, x, y, k] of d.reg) if (k === 'land') this.flat(x, y, up ? n.toUpperCase() : n, `${up ? '' : 'italic '}600 12px ${F}`, 12, `rgba(86,62,34,${a})`, up ? H2 : H, up ? 5 : 2); };
+    const land = (up, a) => { for (const [n, x, y, k] of d.reg) if (k === 'land') this.flat(x, y, n, `italic 600 12px ${F}`, 12, `rgba(86,62,34,${a})`, up ? H2 : H, up ? 5 : 2); };
     const river = (all, z) => { for (const [n, L] of d.riv) { if (!all && !BIG.has(n)) continue; for (let i = 0; i < Math.min(4, L.length); i++) if (this.along(L[i], n, `italic 600 ${z}px ${F}`, z, '#1f5f86', 1.2)) break; } };
-    const mass = (lv, z) => { for (const [n, L, l] of d.mass) if (l <= lv) this.along(L, n, `600 ${z}px ${F}`, z, '#6b4423', s < 20 ? 1.5 : 4); };
+    const mass = (lv, z) => { for (const [n, L, l] of d.mass) if (l <= lv) this.along(L, n, `italic 600 ${z}px ${F}`, z, '#6b4423', s < 20 ? 1.5 : 4); };
     const pts = () => { for (const [n, x, y, z, w] of d.pts) if (s >= z) this.flat(x, y, n, `italic 600 11.5px ${F}`, 12, w ? '#1f5f86' : 'rgba(86,62,34,0.9)', H, 1); };
-    if (s < 9) { for (const [n, x, y] of d.cont) this.flat(x, y, n.toUpperCase(), `500 10px ${F}`, 10, 'rgba(86,62,34,0.75)', H2, 4); seas(); return; }
+    if (s < 9) { for (const [n, x, y] of d.cont) this.flat(x, y, n, `italic 500 12px ${F}`, 12, 'rgba(86,62,34,0.8)', H2, 3); seas(); return; }
     if (s < 22) { mass(1, 12); river(false, 11.5); land(false, 0.8); pts(); seas(); return; }
     for (const [n, L] of this.born()) for (const q of L) if (this.along(q, n, `italic 600 11px ${F}`, 11, '#8a2f1c', 0.8, -9)) break;
     for (const [n, L] of d.routes) for (const q of L) if (this.along(q, n, `italic 600 11px ${F}`, 11, '#8a2f1c', 0.8, -9)) break;

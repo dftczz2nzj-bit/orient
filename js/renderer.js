@@ -14,7 +14,7 @@ import { paintWash, scatterDecor, isLandAt } from './terrain.js';
 import { bakeDecor, tinyFauna } from './bake.js';
 import { CULT_FONT } from './fonts.js';
 import { Toponymes } from './toponymes.js';
-import { snowLayer } from './saisons.js';
+import { snowLayer, seaLayer, riverState, RIVER_LOOK } from './saisons.js';
 import { drawSeasonSprites } from './saisonsprites.js';
 import { calquesView, renderCalque, calqueSig } from './calques.js';
 import { TileCache, renderBase } from './livetiles.js';
@@ -175,7 +175,7 @@ export class MapRenderer {
     this.landPath = buildLandPath();
     this.simple = {};
     { const tot = {}; for (const r of RIVERS) if (r.name) tot[r.name] = (tot[r.name] || 0) + r.pts.length; const mx = Math.max(...Object.values(tot));
-      this.rivers = RIVERS.map((r) => ({ path: smoothPath(r.pts), major: !!r.major, imp: Math.min(1, Math.pow((tot[r.name] || 4) / mx, 0.55) * (r.major ? 1 : 0.7)) })); }
+      this.rivers = RIVERS.map((r) => ({ path: smoothPath(r.pts), pts: r.pts, major: !!r.major, imp: Math.min(1, Math.pow((tot[r.name] || 4) / mx, 0.55) * (r.major ? 1 : 0.7)) })); }
     this.mountains = generateMountains();
     this.noise = this.ctx.createPattern(makeNoise(), 'repeat');
     this.terrCanvas = document.createElement('canvas');
@@ -509,6 +509,8 @@ export class MapRenderer {
       }
     }
 
+    // teinte de la mer selon le mois
+    { const m = this.seasonMonth(); if (m >= 0 && this.useSprites) { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(seaLayer(m), 0, 0, WORLD_W, WORLD_H); } }
     // terres
     ctx.fillStyle = st.land;
     ctx.fill(this.landPath, 'evenodd');
@@ -618,9 +620,13 @@ export class MapRenderer {
       for (const pass of [0, 1]) {
         for (const r of this.rivers) {
           const px = (1.1 + r.imp * (2.6 + s * 0.085)) * st.river.scale;
-          ctx.lineWidth = (pass === 0 ? px + 2.4 : Math.max(0.9, px)) / s;
-          ctx.strokeStyle = pass === 0 ? (st.river.bank || 'rgba(246,238,214,0.8)') : st.river.water;
-          ctx.stroke(r.path);
+          const mo = this.useSprites ? this.seasonMonth() : -1;
+          for (const [k, path] of mo >= 0 ? this.riverParts(r, mo) : [['std', r.path]]) {
+            const [col, f] = RIVER_LOOK[k];
+            ctx.lineWidth = (pass === 0 ? px * f + 2.4 : Math.max(0.9, px * f)) / s;
+            ctx.strokeStyle = pass === 0 ? (k === 'gel' ? 'rgba(120,150,175,0.75)' : st.river.bank || 'rgba(246,238,214,0.8)') : col || st.river.water;
+            ctx.stroke(path);
+          }
         }
       }
       ctx.restore();
@@ -789,6 +795,13 @@ export class MapRenderer {
     ctx.restore();
   }
 
+  /** Tronçons d'un fleuve par état du mois (gel, crue, étiage…), un tracé par état. */
+  riverParts(r, m) {
+    const C = (r.byM ||= []); if (C[m]) return C[m]; const st = r.pts.map(([a, b]) => riverState(a, b, m)); for (let i = 1; i < st.length - 1; i++) if (st[i] !== st[i - 1] && st[i] !== st[i + 1]) st[i] = st[i - 1];
+    if (st.every((x) => x === st[0])) return (C[m] = [[st[0], r.path]]); const P = r.pts.map(([a, b]) => project(a, b)), n = P.length, out = {}, mid = (i) => [(P[i][0] + P[i + 1][0]) / 2, (P[i][1] + P[i + 1][1]) / 2];
+    for (let i = 0; i < n; i++) { const p = (out[st[i]] ||= new Path2D()), a = i ? mid(i - 1) : P[0], b = i < n - 1 ? mid(i) : P[n - 1]; p.moveTo(a[0], a[1]); p.quadraticCurveTo(P[i][0], P[i][1], b[0], b[1]); }   // mêmes courbes que le tracé entier
+    return (C[m] = Object.entries(out));
+  }
   /** Tous les sprites de scène, placés sans chevauchement (data/placed.js). Scènes DEV : placeholder habillé hors DEV, vrai sprite en DEV, selon le mois. Fondu selon la taille à l'écran. */
   /** mois affiché : celui du jeu (-1, par défaut), un mois forcé (0 à 11) ou aucun (-2) */
   seasonMonth() { return this.season >= 0 ? this.season : this.season === -2 ? -1 : (this.game && this.game.month) || 0; }

@@ -73,3 +73,32 @@ export function snowLayer(m) {
   x.putImageData(im, 0, 0); snowC.set(m, c); return c;
 }
 export const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+
+// ---------- mer et fleuves ----------
+// banquises d'hiver : lat min, lat max, lon min, lon max, force par mois (janvier d'abord)
+const ICE = [[44.5, 62, 141.5, 165, [1, 1, 1, 0.6, 0, 0, 0, 0, 0, 0, 0.2, 0.7]], [46.5, 56, 137, 142.5, [1, 1, 0.9, 0.4, 0, 0, 0, 0, 0, 0, 0.3, 0.8]], [38.4, 41.3, 117, 122.3, [0.6, 0.5, 0.1, 0, 0, 0, 0, 0, 0, 0, 0, 0.3]], [43.2, 47, 57.5, 62.2, [1, 1, 0.7, 0.1, 0, 0, 0, 0, 0, 0, 0.1, 0.7]], [44.3, 47.6, 46, 54, [0.9, 0.9, 0.4, 0, 0, 0, 0, 0, 0, 0, 0, 0.5]], [51, 56, 103, 110.5, [1, 1, 1, 0.8, 0.2, 0, 0, 0, 0, 0, 0.1, 0.7]], [44.5, 47.5, 72.5, 80, [1, 1, 0.8, 0.1, 0, 0, 0, 0, 0, 0, 0.2, 0.8]], [45.2, 47.6, 34.5, 39.6, [0.7, 0.6, 0.1, 0, 0, 0, 0, 0, 0, 0, 0, 0.2]], [41.8, 43.5, 76, 78.6, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]];
+// panaches de limon : lat, lon, rayon (degrés), mois de crue
+const SILT = [[37.8, 119.6, 2.2, [6, 7, 8, 9]], [31.4, 122.6, 2, [5, 6, 7, 8]], [21.2, 90.2, 2.8, [6, 7, 8, 9]], [23.6, 67, 1.8, [6, 7, 8]], [9.6, 107, 1.8, [7, 8, 9, 10]], [15.3, 95.4, 2, [6, 7, 8, 9]], [31.8, 31.4, 1.6, [7, 8, 9]], [29.6, 49, 1.4, [2, 3, 4]], [16.2, 82.4, 1.4, [6, 7, 8, 9]], [20.6, 106.9, 1.4, [6, 7, 8]]];
+const win = (x, a, b, f) => Math.max(0, Math.min(1, (x - a) / f + 1, (b - x) / f + 1));   // 1 dans l'intervalle, fondu dehors
+const seaC = new Map();
+/** Teinte de la mer pour un mois : ardoise l'hiver au nord, turquoise l'été sous les tropiques, sombre sous la mousson, limon des crues, glaces. */
+export function seaLayer(m) {
+  if (seaC.has(m)) return seaC.get(m);
+  const w = 540, h = Math.round((w * WORLD_H) / WORLD_W), c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), im = x.createImageData(w, h), cold = 0.5 + 0.5 * Math.cos(((m - 0.8) / 12) * Math.PI * 2), mon = [0, 0, 0, 0, 0.35, 1, 1, 1, 0.6, 0.1, 0, 0][m], ty = [0, 0, 0, 0, 0, 0.3, 0.7, 1, 1, 0.6, 0.1, 0][m];
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const X = ((i + 0.5) / w) * WORLD_W, Y = ((j + 0.5) / h) * WORLD_H, [lat, lon] = unproject(X, Y), q = nz(X, Y, 0.5, 5) - 0.5, q2 = nz(X, Y, 2.2, 23) - 0.5, k = (j * w + i) * 4; let col = [120, 200, 200], al = 0.2 * (1 - sm(18, 34, lat)) * (0.5 + 0.5 * (1 - cold));
+    const mix = (t, a, u) => { if (u <= 0) return; const A = a * u, n = al + A * (1 - al); if (n > 0) col = col.map((v, z) => (v * al * (1 - A) + t[z] * A) / n); al = n; };
+    mix([112, 136, 162], 0.42, sm(16, 40, lat + q * 6) * cold); mix([98, 176, 178], 0.22, sm(24, 38, lat) * (1 - cold));
+    mix([66, 112, 112], 0.42, mon * win(lat, 4, 24, 4) * win(lon, 48, 98, 5) * (0.8 + q)); mix([84, 118, 144], 0.3, ty * win(lat, 10, 31, 4) * win(lon, 109, 140, 4) * (0.8 + q));
+    for (const [la, lo, r, M] of SILT) if (M.includes(m)) { const d = Math.hypot(lat - la, (lon - lo) * 0.9); if (d < r * 1.5) mix([200, 172, 112], 0.62, sm(1.35, 0.25, d / r + q2 * 0.5)); }
+    for (const [a, b, e, f, F] of ICE) if (F[m]) { const z = Math.min(win(lat, a, b, 0.6), win(lon, e, f, 0.8)) * F[m]; if (z > 0) mix([244, 249, 252], 0.9, sm(0.35, 0.7, z * 0.95 + q * 0.5 + q2 * 0.45)); }
+    im.data[k] = col[0] + q2 * 10; im.data[k + 1] = col[1] + q2 * 10; im.data[k + 2] = col[2] + q2 * 8; im.data[k + 3] = Math.min(1, al) * 255;
+  }
+  x.putImageData(im, 0, 0); seaC.set(m, c); return c;
+}
+/** États d'un fleuve : gel, crue chargée de limon, hautes eaux, étiage, cours ordinaire. [couleur, largeur relative] */
+export const RIVER_LOOK = { gel: ['#eef5f8', 0.95], crue: ['#b9a06a', 1.35], haut: ['#5f9a94', 1.15], bas: ['#b7cdd0', 0.68], std: [null, 1] };
+export function riverState(lat, lon, m) {
+  let T = 0, fl = 0, wet = 0, ar = 0; for (const [n, wt] of regionsNear(lat, lon)) { const w = weather(n, lat, m); T += w.T * wt; fl += w.flood * wt; wet += w.wet * wt; ar += w.ar * wt; }
+  return T < -5 ? 'gel' : fl > 0.45 ? 'crue' : wet > 0.55 || (fl > 0.2 && T > 0) ? 'haut' : (ar > 0.45 && T > 24) || (T > 24 && wet < 0.1 && lat > 8 && lat < 32) ? 'bas' : 'std';
+}

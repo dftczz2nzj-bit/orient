@@ -110,14 +110,14 @@ export class Overlay {
   regionGrid() {
     if (this.rg) return this.rg;
     const g = this.game, W = 500, H = Math.round(W * WORLD_H / WORLD_W), mask = getLandMask(), k = TW / W;
-    const reg = new Int16Array(W * H).fill(-1), land = new Uint8Array(W * H);
+    const near = (this.sg = new Int16Array(W * H).fill(-1)), reg = new Int16Array(W * H).fill(-1), land = new Uint8Array(W * H);
     const sx = g.sites.map((s) => s.x * W / WORLD_W), sy = g.sites.map((s) => s.y * W / WORLD_W), sr = g.sites.map((s) => s.region ?? -1);
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
       if (!mask[Math.min(TH - 1, Math.floor((j + 0.5) * k)) * TW + Math.min(TW - 1, Math.floor((i + 0.5) * k))]) continue;
       land[j * W + i] = 1;
       let best = 1e9, b = -1;
       for (let n = 0; n < sx.length; n++) { const d = (sx[n] - i) ** 2 + (sy[n] - j) ** 2; if (d < best) { best = d; b = n; } }
-      reg[j * W + i] = sr[b];
+      reg[j * W + i] = sr[b]; near[j * W + i] = b;
     }
     return (this.rg = { W, H, reg, land });
   }
@@ -199,29 +199,27 @@ export class Overlay {
     for (const [r, m] of cnt) for (const [o, n] of Object.entries(m)) if (n / tot.get(r) >= 0.7) res.set(r, o);
     this.pmVer = g.version; return (this.pm = res);
   }
-  /** Fond coloré par province dont un maître détient 70 % : calque de la taille du monde, adouci. */
+  /** Territoire de chaque puissance, case par case (plus proche lieu) : teinte légère au cœur, bande appuyée le long de ses frontières. */
   provTint() {
-    const g = this.game, key = g.version + '|' + (g.fogVer || 0);
+    const g = this.game, key = g.version + '|' + (g._ov || 0) + '|' + (g.fogVer || 0);
     if (this.ptKey === key && this.pt) return this.pt;
-    const { W, H, reg } = this.regionGrid(), pm = this.provMaster();
+    const { W, H } = this.regionGrid(), S = g.sites, sg = this.sg, ids = [''], num = {}; const own = new Uint8Array(W * H);
+    for (let i = 0; i < W * H; i++) { const o = sg[i] >= 0 ? S[sg[i]].owner : null; if (o) own[i] = num[o] ||= ids.push(o) - 1; }
+    // distance à la frontière, sur quatre cases
+    const D = new Uint8Array(W * H).fill(9); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const n = j * W + i; if (sg[n] < 0) continue; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i + a, y = j + b; if (x >= 0 && y >= 0 && x < W && y < H && sg[y * W + x] >= 0 && own[y * W + x] !== own[n]) { D[n] = 0; break; } } }
+    for (let r = 0; r < 3; r++) for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) { const n = j * W + i; if (D[n] === 9 && own[n] && [n - 1, n + 1, n - W, n + W].some((q) => D[q] === r && own[q] === own[n])) D[n] = r + 1; }
     if (!this.ptRaw) { this.ptRaw = document.createElement('canvas'); this.ptRaw.width = W; this.ptRaw.height = H; this.pt = document.createElement('canvas'); this.pt.width = 1500; this.pt.height = Math.round(1500 * H / W); }
-    const c = this.ptRaw.getContext('2d'), im = c.createImageData(W, H);
-    for (let i = 0; i < W * H; i++) {
-      const o = reg[i] >= 0 ? pm.get(reg[i]) : null; if (!o) continue;
-      const col = POLITIES[o].rgb; im.data[i * 4] = col[0]; im.data[i * 4 + 1] = col[1]; im.data[i * 4 + 2] = col[2]; im.data[i * 4 + 3] = 96;
-    }
+    const c = this.ptRaw.getContext('2d'), im = c.createImageData(W, H), A = [235, 200, 150, 112];
+    for (let i = 0; i < W * H; i++) { if (!own[i]) continue; const col = POLITIES[ids[own[i]]].rgb; im.data[i * 4] = col[0]; im.data[i * 4 + 1] = col[1]; im.data[i * 4 + 2] = col[2]; im.data[i * 4 + 3] = A[D[i]] || 78; }
     c.putImageData(im, 0, 0);
-    const t = this.pt.getContext('2d'); t.clearRect(0, 0, this.pt.width, this.pt.height);
-    t.imageSmoothingEnabled = true; t.imageSmoothingQuality = 'high';
-    if ('filter' in t) t.filter = 'blur(2px)';
-    t.drawImage(this.ptRaw, 0, 0, this.pt.width, this.pt.height);
-    if ('filter' in t) t.filter = 'none';
+    const t = this.pt.getContext('2d'); t.clearRect(0, 0, this.pt.width, this.pt.height); t.imageSmoothingEnabled = true; t.imageSmoothingQuality = 'high';
+    if ('filter' in t) t.filter = 'blur(1.6px)'; t.drawImage(this.ptRaw, 0, 0, this.pt.width, this.pt.height); if ('filter' in t) t.filter = 'none';
     this.ptKey = key; return this.pt;
   }
   drawProvinces(ctx) {
     const g = this.game, cam = this.cam, s = cam.scale, dpr = this.r.dpr || 1;
     if (s < 2.2) return;
-    const own = this.provOwners(), known = g.knownReg || new Set();
+    const own = this.provMaster(), known = g.knownReg || new Set();
     const [ox, oy] = cam.toScreen(0, 0);
     ctx.save();
     ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy);
@@ -229,15 +227,11 @@ export class Overlay {
     const px = 1 / s;
     for (const c of this.provChains()) {
       if (this.fogOn && !known.has(c.a) && !known.has(c.b)) continue;
-      const ca = own.get(c.a), cb = own.get(c.b), col = ca || cb;
-      if (col) {
-        const [h, sa, l] = POLITIES[col].hsl;
-        ctx.strokeStyle = `hsla(${h} ${sa}% ${l}% / 0.10)`; ctx.lineWidth = 6 * px; ctx.stroke(c.path);
-        ctx.strokeStyle = `hsla(${h} ${Math.min(80, sa)}% ${Math.max(18, l - 22)}% / 0.5)`; ctx.lineWidth = 1.5 * px; ctx.stroke(c.path);
-      }
-      ctx.strokeStyle = 'rgba(26,18,12,0.05)'; ctx.lineWidth = 2.6 * px; ctx.stroke(c.path);   // bavure de l'encre
-      ctx.save(); ctx.translate(0.5 * px, 0.35 * px); ctx.strokeStyle = 'rgba(26,18,12,0.15)'; ctx.lineWidth = 0.8 * px; ctx.stroke(c.path); ctx.restore();
-      ctx.strokeStyle = 'rgba(26,18,12,0.38)'; ctx.lineWidth = 1.0 * px; ctx.stroke(c.path);
+      const ca = own.get(c.a), cb = own.get(c.b), split = ca !== cb, col = split ? ca || cb : null;
+      if (split) {   // deux maîtres : une vraie frontière, encre et couleur
+        if (col) { const [h, sa, l] = POLITIES[col].hsl; ctx.strokeStyle = `hsla(${h} ${Math.min(80, sa)}% ${Math.max(18, l - 20)}% / 0.6)`; ctx.lineWidth = 3 * px; ctx.stroke(c.path); }
+        ctx.strokeStyle = 'rgba(26,18,12,0.62)'; ctx.lineWidth = 1.3 * px; ctx.stroke(c.path);
+      } else { ctx.save(); ctx.setLineDash([5 * px, 3.5 * px]); ctx.strokeStyle = 'rgba(255,248,225,0.4)'; ctx.lineWidth = 2.4 * px; ctx.stroke(c.path); ctx.strokeStyle = 'rgba(48,32,18,0.55)'; ctx.lineWidth = 1.1 * px; ctx.stroke(c.path); ctx.restore(); }   // simple limite de province
     }
     ctx.restore();
   }
