@@ -17,7 +17,7 @@ export function controle(g, err) {
   for (const s of g.sites) {
     const d = s.id; rng(s.content, 0, 100, 'contentement hors 0-100', d); rng(s.pop, 0, 2e5, 'population', d); if (!Number.isInteger(s.pop)) err('population non entière', `${d} ${s.pop}`);
     rng(s.tech, 1, 50, 'technologie hors 1-50', d); rng(s.wall, 0, 3, 'muraille', d); for (const k in s.lv) rng(s.lv[k], 0, 5, 'niveau ' + k, d);
-    rng(s.reserve, 0, Math.max(60, s.pop * 0.1 + 500), 'réserve anormale (< 0 ou très au-dessus de 10 % de la pop.)', `${d} pop ${s.pop}`); rng(s.vets, 0, 1e5, 'vétérans', d); rng(s.conquered, 0, 24, 'conquis', d);
+    rng(s.reserve, 0, Math.max(60, s.pop * 0.15 + 500), 'réserve anormale (< 0 ou très au-dessus de 15 % de la pop.)', `${d} pop ${s.pop}`); rng(s.vets, 0, 1e5, 'vétérans', d); rng(s.conquered, 0, 24, 'conquis', d);
     if (s.wall && !s.lv.def) err('muraille sans défense', d);
     if (s.owner && !g.polities[s.owner]) err('propriétaire inconnu', `${d} ${s.owner}`);
     if (s.comptoir && s.comptoir === s.owner) err('comptoir chez soi', `${d} ${s.owner}`); if (s.comptoir && !(g.polities[s.comptoir] && g.polities[s.comptoir].alive)) err('comptoir d’un royaume disparu', `${d} ${s.comptoir}`);

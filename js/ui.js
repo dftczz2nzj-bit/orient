@@ -145,7 +145,7 @@ export class UI {
     const na = g.alerts.length;
     $('alertBadge').textContent = na; $('alertBadge').hidden = !na;
     if (g.selected != null && this.view !== 'site' && !this.moveMode && !this.multiMode) this.view = 'site';
-    if (g.selected == null && this.view === 'site') { this.view = null; }
+    if (g.selected == null && this.view === 'site') { this.view = null; $('sheet').classList.remove('on', 'tall', 'full'); }
     this.updateNav();
     if (this.view) this.renderSheet(); else $('sheet').classList.remove('on');
     this.renderBulk();
@@ -159,6 +159,7 @@ export class UI {
     const sh = $('sheet');
     const v = this.view;
     if (!v) { sh.classList.remove('on'); return; }
+    if (v === 'site' && this.g.selected == null) { this.view = null; sh.classList.remove('on', 'tall', 'full'); return; }
     const R = { site: () => this.vSite(), royaume: () => this.vRoyaume(), armees: () => this.vArmees(), force: () => this.vForce(), route: () => this.vRoute(), flux: () => this.vFlux(), person: () => this.vPerson(), diplo: () => this.vDiplo(), alertes: () => this.vAlertes(), govs: () => this.vGovs(), voie: () => this.vVoie(), cour: () => this.vCour(), prov: () => this.vProv() }[v];
     if (!R) return;
     const fx0 = this.fluxShow; this.fluxShow = null; const { title, body, sub } = R(); if (fx0 !== this.fluxShow) this.renderer.requestDraw();
