@@ -127,7 +127,7 @@ export const economy = {
       gold: { ...R, trade, tribIn, tribOut, admin: p.admin || 0, units, gens, ng, grant, dom, grainIn: p.grainIn || 0, grainOut: p.grainOut || 0, leak: p.leak || 0, income: p.income, upkeep: p.upkeep, court: p.court || 0, metro: p.metroC || 0, dipIn: (p.dipIn || 0) - (p.tollIn || 0), toll: p.tollIn || 0, dipOut: p.dipOut || 0, emb: p.embC || 0, imp: p.impC || 0, other: p.income - listed, net: p.income - p.upkeep - (p.court || 0) - (p.metroC || 0) + (p.trade || 0) + (p.dipIn || 0) - (p.dipOut || 0) - (p.embC || 0) - (p.impC || 0) - (p.leak || 0) },
       byCls, perRes: Object.values(perRes).sort((a, b) => b.gold + b.farm - a.gold - a.farm),
       top: sitesGold.slice(0, 5), worst: sitesGold.slice(-3).reverse(), regions: Object.values(regions).sort((a, b) => b.pop - a.pop),
-      food: { farm: R.farm, base: R.base, need: R.need, relFood: R.relFood, net: p.foodNet, granary: p.granary || 0, cap: 150 + 40 * n },
+      food: { farm: R.farm, base: R.base, need: R.need, relFood: R.relFood, net: p.foodNet, granary: p.granary || 0, cap: this.granCap(pid) },
       pop: { total: pop, delta: [...this.sites].filter((s) => s.owner === pid && s.kind !== 'pont').reduce((a, s) => a + (s.popD || 0), 0), grow, famine, starving, unhappy, capped },
       bad: bad.slice(0, 10),
     };
@@ -200,7 +200,7 @@ export const economy = {
 
   /** Revenus, dépenses, solde des royaumes (sans modifier l'état). */
   economyPreview() {
-    this.refreshNat(); this._amb = null;
+    this.refreshNat(); this._amb = null; this.findCuts();
     for (const p of Object.values(this.polities)) { p.income = 0; p.foodNet = 0; p.upkeep = 0; p.trade = 0; }
     for (const s of this.sites) {
       const e = this.siteEco(s);
@@ -408,7 +408,7 @@ export const economy = {
     // grenier national : l'État stocke une part de l'excédent de vivres, qui ravitaille les armées en campagne
     for (const p of Object.values(this.polities)) {
       if (!p.alive) continue;
-      const cap = 150 + 40 * this.countOwned(p.id);
+      const cap = this.granCap(p.id);
       let gr = (p.granary || 0) * 0.99 + (p.foodNet > 0 ? p.foodNet * 0.7 : p.foodNet * 0.3);
       p.granary = Math.max(0, Math.min(cap, gr));
     }
@@ -511,7 +511,7 @@ export const economy = {
   /** Transferts de nourriture entre lieux voisins d'un même royaume : un lieu en pénurie puise chez ses voisins (jusqu'à 3 routes). */
   flowFood(notes) {
     for (const s of this.sites) {
-      if (s.food >= 0 || !s.owner) continue;
+      if (s.food >= 0 || !s.owner || this.cutBy(s)) continue;
       const seen = new Set([s.index]); let frontier = [s.index];
       for (let d = 0; d < 3 && s.food < 0; d++) {
         const next = [];
@@ -519,7 +519,7 @@ export const economy = {
           if (e.kind !== 'land' || seen.has(e.to)) continue;
           seen.add(e.to);
           const n = this.sites[e.to];
-          if (n.owner !== s.owner) continue;
+          if (n.owner !== s.owner || this.cutBy(n)) continue;
           next.push(e.to);
           const give = Math.min(n.food - Math.max(0, n.pop / 100), -s.food);
           if (give > 0) { n.food -= give; s.food += give; }
@@ -528,7 +528,7 @@ export const economy = {
       }
     }
     // par mer : un port affamé reçoit les surplus des autres ports du royaume, un quart se perd en route
-    const P = {}; for (const s of this.sites) if (s.owner && s.lv.port > 0 && !s.siege) (P[s.owner] ||= []).push(s);
+    const P = {}; for (const s of this.sites) if (s.owner && s.lv.port > 0 && !s.siege && !this.cutBy(s)) (P[s.owner] ||= []).push(s);
     for (const L of Object.values(P)) for (const s of L) { if (s.food >= 0) continue; for (const n of L) { const g = Math.min(n.food - Math.max(0, n.pop / 50), -s.food / 0.75); if (n !== s && g > 0) { n.food -= g; s.food += g * 0.75; } if (s.food >= -1e-6) { s.food = Math.max(0, s.food); break; } } }
   },
 };

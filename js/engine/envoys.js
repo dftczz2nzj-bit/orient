@@ -10,7 +10,7 @@ export const AMB = {
   legiste: { name: 'Légiste', good: ['incident'], text: (n) => `traités acceptés avec ${3 * n} points de relation de moins` },
   observateur: { name: 'Observateur', good: ['or', 'savoir'], text: () => 'révèle son trésor, ses armées et leurs projets' },
   intrigant: { name: 'Intrigant', good: ['brouille', 'poison', 'guerre'], text: (n) => `missions secrètes +${3 * n} % de réussite, mais relation −0,1 par mois` },
-  aventurier: { name: 'Aventurier', good: ['sabotage', 'emeute'], text: () => 'se fait rarement prendre' },
+  aventurier: { name: 'Aventurier', good: ['sabotage', 'emeute', 'grenier'], text: () => 'se fait rarement prendre' },
   fastueux: { name: 'Fastueux', good: ['amitie'], pay: 2, text: (n) => `cadeaux +${8 * n} % d’effet et réputation +${(0.03 * n).toFixed(2).replace('.', ',')} par mois ; coûte le double` },
 };
 /** Missions. open : à visage découvert, sans risque. */
@@ -22,6 +22,7 @@ export const MISSIONS = {
   or: { name: 'Voler le trésor', cost: 60, p: 0.05, text: 'jusqu’à 5 % de son trésor' },
   savoir: { name: 'Voler un savoir', cost: 80, p: 0, text: 'technologie pour votre capitale' },
   sabotage: { name: 'Saboter une place forte', cost: 90, p: -0.05, text: 'un niveau de muraille ou de défense en moins' },
+  grenier: { name: 'Brûler les greniers', cost: 90, p: 0, text: 'sa réserve de grain perd 40 %, et une région la moitié de ses stocks' },
   emeute: { name: 'Soulever une province', cost: 90, p: 0, text: 'contentement −15 dans une région' },
   poison: { name: 'Empoisonner un général', cost: 150, p: -0.15, text: 'il perd un niveau, et parfois la vie' },
 };
@@ -78,6 +79,7 @@ export const envoys = {
       else if (m === 'or') { const g = Math.floor(Math.min(P[q].gold * 0.05, 150 + 150 * lv)); P[q].gold -= g; P[me].gold += g; t = `vole ${g} or`; }
       else if (m === 'savoir') { const c = this.sites[this.capitalOf(me)]; if (c) c.techPts += 25 + 25 * lv; t = 'rapporte des plans et des livres'; }
       else if (m === 'sabotage') { const s = this.sabotSite(q); if (s.wall > 0) s.wall--; else s.lv.def--; t = `sabote les défenses de ${s.name}`; }
+      else if (m === 'grenier') { const R = [...new Set(this.sites.filter((s) => s.owner === q && s.kind === 'ville').map((s) => s.region))], k = R[Math.floor(this.rand() * R.length)]; P[q].granary = (P[q].granary || 0) * 0.6; for (const s of this.sites) if (s.owner === q && s.region === k && s.food > 0) s.food *= 0.5; t = `brûle des greniers${k != null ? ` : ${this.regions[k].name}` : ''}`; }
       else if (m === 'emeute') { const L = {}; for (const s of this.sites) if (s.owner === q && s.kind !== 'pont') (L[s.region] ||= []).push(s); const R = Object.values(L).sort((a, b) => b.length - a.length).slice(0, 4), S = R[Math.floor(this.rand() * R.length)] || []; for (const s of S) s.content = Math.max(0, s.content - 15); t = S[0] ? `agite la région ${this.regions[S[0].region].name}` : 'ne trouve personne à soulever'; }
       else if (m === 'brouille') { const o = this.bestFriend(q, me), r = this.pair(q, o); r.rel = clamp(r.rel - 20, -100, 100); t = `brouille ${N(q)} et ${N(o)}`; }
       else if (m === 'poison') { const g = this.generalsOf(q).sort((a, b) => b.lvl - a.lvl)[0]; if (g.lvl <= 1 || this.rand() < 0.25) { this.farewell(g, 'empoisonné', notes); this.vacate(g); g.owner = null; g.status = 'dead'; t = `empoisonne ${g.name}, qui en meurt`; } else { g.lvl--; g.tact = Math.max(0, g.tact - 1); t = `empoisonne ${g.name}, affaibli`; } }

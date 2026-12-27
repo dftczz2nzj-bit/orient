@@ -87,10 +87,11 @@ export const trade = {
     for (let i = 0; i < r.path.length; i++) {
       const u = r.path[i], at = u % n, s = S[at], w = i ? r.path[i - 1] : -1;
       if (u < n) {
+        { const z = this._cutZ?.length && this.cutRoad(pid, s, u >= n); if (z) { out.stop = `coupée par ${this.polityName(z)}`; return out; } }
         if (!this.canTrade(pid, s.owner)) { out.stop = `passage refusé par ${this.polityName(s.owner)}`; return out; }
         if (w >= 0 && w < n && edgeClosed(S[w], s, this.month)) { out.stop = 'col fermé par la neige'; out.snow = 1; return out; }
         if (s.owner && s.owner !== last && s.owner !== pid && (i < r.path.length - 1 || s.owner !== B.owner)) cut(s.owner, this.tollRate(s.owner, pid)); if (s.owner) last = s.owner;
-      } else if (w >= n) for (const x of this.tradeSea()[w % n].find((e) => e.to === at)?.st || []) { const h = (this.straitHold || {})[x]; if (!h || h === pid) continue; if (this.atWar(h, pid)) { out.stop = `détroit fermé par ${this.polityName(h)}`; return out; } cut(h, this.tollRate(h, pid)); }
+      } else if (this._cutZ?.length && this.cutRoad(pid, s, true)) { out.stop = `blocus de ${this.polityName(this.cutRoad(pid, s, true))}`; return out; } else if (w >= n) for (const x of this.tradeSea()[w % n].find((e) => e.to === at)?.st || []) { const h = (this.straitHold || {})[x]; if (!h || h === pid) continue; if (this.atWar(h, pid)) { out.stop = `détroit fermé par ${this.polityName(h)}`; return out; } cut(h, this.tollRate(h, pid)); }
     }
     cut(B.owner, this.duty(pid, B)); out.v = v * Math.max(0.3, 1 + (out.net = this.netRoute(pid, B.owner) + this.holdRoute(pid, r.a, r.b))) * (1 + (out.voie = this.voieBonus(r.path)).b); return out;
   },

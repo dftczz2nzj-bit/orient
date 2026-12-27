@@ -12,7 +12,7 @@ const RULES = [
   [/meurt à|empoisonné|laisse un héritage/, 'deuil', 1], [/empoisonne /, 'poison'], [/versent .* pour sa guerre|vous offrent .* pour lui faire|réunissent des fonds/, 'bourse'],
   [/démasqu|en plein complot|exécuté/, 'demasque'], [/prise par|cède \d+ lieux/, 'prise', 1], [/mutinée|dispersée faute|solde impayée/, 'mutinerie'], [/^Siège de/, 'siege', 1],
   [/grande campagne/, 'campagne'], [/paie le chauth|sous la protection|tribut secret à/, 'tribut'], [/^La flotte de .* revient/, 'presents'], [/expulsés :|trouvent refuge|quittent /, 'exil'],
-  [/corsaire|^Prise en mer|^Descente de/, 'corsaires'], [/fermé par la neige/, 'neige'], [/manque de vivres/, 'vivres'], [/métropole/, 'renforts'], [/^Route .*(perdue|coupée)/, 'route'], [/s’installent à/, 'marchands'], [/: technologie niveau/, 'savoir'],
+  [/corsaire|^Prise en mer|^Descente de/, 'corsaires'], [/fermé par la neige/, 'neige'], [/la mousson n’est pas venue|la sécheresse brûle/, 'disette'], [/^Vos greniers s’ouvrent/, 'greniers'], [/n’est plus ravitaillée/, 'convois'], [/manque de vivres/, 'vivres'], [/métropole/, 'renforts'], [/^Route .*(perdue|coupée)/, 'route'], [/s’installent à/, 'marchands'], [/: technologie niveau/, 'savoir'],
 ];
 export const EVENT_KEYS = [...new Set(RULES.map((r) => r[1])), 'victoire', 'defaite', 'naval'];
 /** [clé de l'image, rang] d'une nouvelle, ou null. */

@@ -28,7 +28,7 @@ export const campaign = {
       if (this.t - c.t0 >= 24 && !c.foes.some((q) => (this.pair(pid, q).act || 0) > c.t0)) { p.camp = null; p.campNext = this.t + 6; return; }   // rien en deux ans : on renonce
       p.mobil = Math.max(p.mobil || 0, this.t + 6);
       // l'intendance achète des vivres pour les convois
-      const cap = 150 + 40 * owned.length, g = p.granary || 0;
+      const cap = this.granCap(pid), g = p.granary || 0;
       if (g < cap * 0.7 && p.gold > 1000) { const buy = Math.min(cap * 0.7 - g, p.gold * 0.08); p.gold -= buy; p.granary = g + buy; }
       return;
     }

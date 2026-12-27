@@ -8,7 +8,7 @@ export const TASKS = {
   amb: { name: 'Embuscade', text: 'cachée après un mois : +50 % de puissance au premier choc en montagne ou sur un pont, +25 % ailleurs' },
   camp: { name: 'Camp retranché', text: 'défense +15 % par mois, jusqu’à +45 % ; 10 or par mois' },
   rav: { name: 'Ravager le pays', text: 'or et vivres pris à l’ennemi, sa population souffre ; réputation −1 par mois' },
-  conv: { name: 'Couper les convois', text: 'les armées ennemies des environs perdent leurs vivres ; mieux avec de la cavalerie' },
+  conv: { name: 'Couper les convois', text: 'les villes ennemies voisines ne reçoivent plus de grain et leurs routes marchandes sont coupées ; les armées ennemies des environs perdent leurs vivres' },
   evit: { name: 'Esquiver le combat', text: 'se dérobe devant une armée plus lente' },
   drill: { name: 'Exercice', text: 'moral, et un grade de vétéran au bout de six mois ; 2 or par unité et par mois' },
 };

@@ -4,6 +4,7 @@ import { clamp } from './util.js';
 export const SEATASKS = {
   pat: { name: 'Patrouiller', text: 'les corsaires et les flottes ennemies prennent bien moins de navires marchands aux alentours' },
   crs: { name: 'Guerre de course', text: 'prend les cargaisons ennemies qui passent à proximité' },
+  bloc: { name: 'Blocus', text: 'les ports ennemis proches ne reçoivent plus ni grain ni marchands ; une flotte aussi forte peut le lever' },
   bomb: { name: 'Bombarder la côte', text: 'la ville ennemie souffre, et perd un niveau de défense tous les trois mois ; 15 or par mois' },
   raz: { name: 'Descente à terre', text: 'pille le port ennemi puis rembarque ; réputation −1 par mois' },
   rvt: { name: 'Ravitailler l’armée', text: 'vos armées et celles de vos alliés près de la côte reçoivent des vivres ; 8 or par mois' },
@@ -22,6 +23,7 @@ const gapTo = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, l = dx * dx +
 export const marine = {
   canSeaTask(f, k) {
     if (!SEATASKS[k]) return 'Réservé aux armées de terre'; const s = this.sites[f.at], foe = s.owner && this.atWar(f.owner, s.owner);
+    if (k === 'bloc') return this.sites.some((x) => x.owner && x.lv.port > 0 && near(x, s, 3) && this.atWar(f.owner, x.owner)) ? null : 'Aucun port ennemi à portée';
     if (k === 'bomb' || k === 'raz') return !foe ? 'Seulement devant un port ennemi' : k === 'raz' && this.isScorched(s) ? 'Il n’y a plus rien à prendre' : null; return (k === 'crs' || k === 'rvt') && !this.warsOf(f.owner).length ? 'Seulement en guerre' : null;
   },
   shipsOf(f) { return this.forceUnits(f).filter((u) => u.cls === 'ship').length; },
@@ -53,7 +55,7 @@ export const marine = {
       const own = this.sites.filter((x) => x.region === A.to && x.owner === me && x.lv.port > 0); if (!own.length) { this.autoEnd(f, notes, 'plus aucun port à garder, la mission s’arrête'); return; }
       const T = foes.filter((o) => this.forcePower(o) < pw * 1.15 && own.some((x) => near(x, this.forceSite(o), 6))).map((o) => this.forceSite(o)).sort(here); if (T.length) this.autoGo(f, T); else if (idle) { if (own.length > 1 && f.taskN >= 6) this.autoGo(f, own.filter((x) => x !== s)); else if (!own.includes(s)) this.autoGo(f, own.sort(here)); else stay('pat'); }
     } else if (A.k === 'escumer') {
-      const T = foes.filter((o) => o.owner === A.to && this.forcePower(o) * 0.95 < pw).map((o) => this.forceSite(o)).sort(here); if (T.length) { if (f.mode === 'siege') this.setTask(f.id, 'pat'); this.autoGo(f, T); } else if (idle) { const L = ports(A.to); if (f.mode === 'siege' || (L[0] && near(L[0], s, 5))) stay('pat'); else this.autoGo(f, L); }
+      const T = foes.filter((o) => o.owner === A.to && this.forcePower(o) * 0.95 < pw).map((o) => this.forceSite(o)).sort(here); if (T.length) { if (f.mode === 'siege') this.setTask(f.id, 'pat'); this.autoGo(f, T); } else if (idle) { const L = ports(A.to); if (f.mode === 'siege' || (L[0] && near(L[0], s, 5))) stay(this.canTask(f, 'bloc') ? 'pat' : 'bloc'); else this.autoGo(f, L); }
     } else if (A.k === 'course') {
       if (!idle) return; const S = this.sites, N = S.length, pts = new Map(); for (const r of this.routesOf(A.to)) if (r.sea && !r.stop) for (const u of r.path) if (u >= N) pts.set(u % N, (pts.get(u % N) || 0) + (r.v || 0));
       const L = [...pts].map(([i, v]) => [S[i], v / (1 + Math.hypot(S[i].x - s.x, S[i].y - s.y) / 25)]).filter(([x]) => !x.owner || !W.has(x.owner)).sort((a, b) => b[1] - a[1]).map(([x]) => x); if (L.length && f.task !== 'crs' && !near(L[0], s, 5)) this.autoGo(f, L); else stay('crs');
