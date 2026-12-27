@@ -107,3 +107,5 @@ Essai : `tools/test_monde.mjs`.
 - Icônes : `js/data/icones.js`, dessins de game-icons.net (CC BY 3.0, crédit dans le menu des calques). Une image `u_<nom>_1` dans `assets/v2/resources` remplace le dessin toute seule.
 - Atelier : `tools/factions/interface_img.py` (19 icônes, École des interprètes, Cabinet noir, quartier Huis IV).
 - Principes retenus : cibles de 44 points, un mot sous chaque icône, information séparée des actions, chaque chiffre explicable.
+- **Rester en place** (`js/reste.js`, essai `tools/test_place.py`) : après une action, les volets ouverts le restent et l'élément touché garde sa place à l'écran. Position retrouvée en revenant d'une fiche ou en rouvrant un menu.
+- Les icônes gravées sont gardées : pas de sprites d'icônes à faire.

@@ -4,6 +4,7 @@ import { METRO } from './engine/colony.js';
 import { COURT_FROM, BUDGETS } from './engine/charges.js';
 import { SCHOOLS, STAGES } from './engine/carrieres.js';
 import { ui as uiIcon } from './data/icones.js';
+import { Reste } from './reste.js';
 import { MARKETS } from './data/marches.js';
 import { AGK, AGSPEC, COVERS, AG_SPEC, SALON_COST, SALON_PAY, FAME_KNOWN } from './engine/agentes.js';
 import { flagURL, specURL, syncFlags } from './flags.js';
@@ -82,12 +83,12 @@ export class UI {
     document.addEventListener('click', (e) => {
       const el = e.target.closest('[data-act]');
       if (!el) return;
-      const a = el.dataset.act;
+      const a = el.dataset.act; this.touched(el);
       this.guard(() => { if (this.acts[a]) this.acts[a].call(this, el.dataset, el, e); });
     });
     document.addEventListener('change', (e) => {
       const el = e.target.closest('[data-chg]');
-      if (el && this.chg[el.dataset.chg]) this.guard(() => this.chg[el.dataset.chg].call(this, el.dataset, el.value, el));
+      if (el && this.chg[el.dataset.chg]) this.touched(el); if (el && this.chg[el.dataset.chg]) this.guard(() => this.chg[el.dataset.chg].call(this, el.dataset, el.value, el));
     });
     document.addEventListener('input', (e) => {
       const el = e.target.closest('[data-inp]');
@@ -111,6 +112,9 @@ export class UI {
   toast(t, ms = 2200) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(this._tt); this._tt = setTimeout(() => el.classList.remove('on'), ms); }
 
   // ---------- fenêtres ----------
+  touched(el) { (this.rS ||= new Reste($('sheetBody'))).touch(el); (this.rM ||= new Reste($('modal'))).touch(el); }
+  /** Page affichée : la même après une action, une autre quand on navigue. */
+  pageId() { const v = this.view, g = this.g; return [v, { site: `${g.selected}|${this.cityTab}`, royaume: this.tab, cour: this.tab, person: this.pId, force: this.selForce, diplo: this.diploTarget || '', prov: this.provCur, route: this.voieCur }[v] ?? ''].join('|'); }
   open(view, extra = {}) { this.view = view; Object.assign(this, extra); this.moveMode = false; this.renderSheet(); }
   /** Feuille au doigt : tirer vers le haut l'agrandit, vers le bas la réduit puis la ferme ; toucher la poignée alterne. */
   bindSheetDrag() {
@@ -153,14 +157,12 @@ export class UI {
     const sh = $('sheet');
     const v = this.view;
     if (!v) { sh.classList.remove('on'); return; }
-    const scroll = $('sheetBody').scrollTop;
     const R = { site: () => this.vSite(), royaume: () => this.vRoyaume(), armees: () => this.vArmees(), force: () => this.vForce(), route: () => this.vRoute(), flux: () => this.vFlux(), person: () => this.vPerson(), diplo: () => this.vDiplo(), alertes: () => this.vAlertes(), voie: () => this.vVoie(), cour: () => this.vCour(), prov: () => this.vProv() }[v];
     if (!R) return;
     const fx0 = this.fluxShow; this.fluxShow = null; const { title, body, sub } = R(); if (fx0 !== this.fluxShow) this.renderer.requestDraw();
-    $('sheetTitle').innerHTML = title; $('sheetSub').innerHTML = sub || '';
-    $('sheetBody').innerHTML = body;
+    { const S = $('sheetSub'), T = [...S.querySelectorAll('.tabs')].map((x) => x.scrollLeft); $('sheetTitle').innerHTML = title; S.innerHTML = sub || ''; S.querySelectorAll('.tabs').forEach((x, i) => { if (T[i]) x.scrollLeft = T[i]; }); }
+    { const id = this.pageId(), vid = v === 'site' ? `site|${this.cityTab}` : v === 'person' || v === 'force' ? v : id; (this.rS ||= new Reste($('sheetBody'))).write(id, vid, body, { back: ['royaume', 'cour', 'diplo', 'armees', 'prov', 'alertes'].includes(v), stay: this._stay }); this._stay = false; }
     sh.classList.add('on'); sh.classList.toggle('tall', v === 'royaume' || v === 'cour' || v === 'person' || v === 'diplo' || v === 'route' || v === 'prov'); sh.classList.toggle('city', v === 'site');
-    $('sheetBody').scrollTop = scroll;
     this.updateNav();
   }
   renderBulk() {
@@ -546,7 +548,8 @@ export class UI {
     const A = MASS_BUILD.map((c) => row(`b|${c}|up`, `<b>Améliorer : ${esc(c === 'wall' ? 'Enceintes' : CATS[c].name)}</b>`)).join(''), B = MASS_BUILD.filter((c) => c !== 'wall').map((c) => { const all = g.massPlan(`b|${c}|`, ids).n, up = g.massPlan(`b|${c}|up`, ids).n; return all > up ? row(`b|${c}|`, `<b>Bâtir ou améliorer : ${esc(CATS[c].name)}</b>`, ` · dont ${all - up} à créer`) : ''; }).join(''), R = MASS_REC.map((c) => row(`r|${c}`, `<b>${esc(NAVS[c.split(':')[1]]?.name || CLASS_NAMES[c])}</b>`, ' · une unité par lieu')).join('') + row('e|', '<b>Rééquiper les garnisons</b>');
     return `<div class="dlg mass"><h3>${esc(this.massT)}</h3><p class="muted small">${ids.length} ${ids.length > 1 ? 'lieux' : 'lieu'} · trésor ${n0(or)} or. Les plus importants passent d’abord, tant que l’or suffit.</p><h4>Améliorer</h4>${A || none}<h4>Bâtir</h4>${B || none}<h4>Troupes</h4>${R || none}${L.length ? `<h4>Statut d’un peuple dans ces villes</h4><div class="btns">${L.map((c) => `<button data-act="massC" data-c="${c}" class="${c === lc ? 'on' : ''}">${esc(g.cultName(c))}</button>`).join('')}</div>${Object.entries(LAWS).map(([l, X]) => row(`l|${lc}|${l}`, `<b>${X.name}</b>`, ` · ${esc(X.text)}`)).join('') || none}${row('x|', '<b>Revenir à la loi du royaume</b>')}` : ''}<div class="btns"><button class="primary" data-act="massClose">Fermer</button></div></div>`;
   }
-  showMass(ids, title) { this.massIds = [...ids]; this.massT = title; const md = $('modal'); md.hidden = false; md.innerHTML = this.massHtml(); }
+  showMass(ids, title) { this.massIds = [...ids]; this.massT = title; const md = $('modal'); md.hidden = false; if (this.rM) this.rM.id = null; this.massWrite(); }
+  massWrite() { (this.rM ||= new Reste($('modal'))).write(`mass|${this.massT}`, 'mass', this.massHtml(), { scroller: () => $('modal').querySelector('.dlg') }); }
   /** Ordres donnés à toutes les armées de terre. */
   massArmyHtml() {
     const g = this.g, n = g.massArmies().length; if (n < 2) return ''; const row = (k, t, sub) => { const p = g.armyPlan(k); return p.n ? `<div class="row"><span class="grow"><b>${t}</b><small class="muted">${pl(p.n, 'armée')}${p.cost ? ` · ${n0(p.cost)} or` : ''} · ${sub}</small></span><button class="mini" data-act="armyDo" data-k="${k}">Ordonner</button></div>` : ''; };
@@ -998,7 +1001,7 @@ export class UI {
       frise(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const r = g.rise(this.selForce, !!d.f); this.toast(!r.ok ? r.reason : `${pl(r.units, 'unité')} de partisans${r.won ? `, ${r.won} ville${r.won > 1 ? 's' : ''} libérée${r.won > 1 ? 's' : ''}` : ''}`, 2600); this.renderSheet(); },
       ffree(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const r = g.freeSlaves(this.selForce); this.toast(r.ok ? `Affranchis : ${pl(r.units, 'unité')} de plus dans l’armée` : r.reason, 2400); this.renderSheet(); },
       cityTab(d) { this.cityTab = d.t; this.renderSheet(); $('sheetBody').scrollTop = 0; },
-      siteStep(d) { const list = this.siteOrder(); const i = list.findIndex((s) => s.index === g.selected); const n = list[(i + Number(d.d) + list.length) % list.length]; this.goSite(n.index); },
+      siteStep(d) { const list = this.siteOrder(); const i = list.findIndex((s) => s.index === g.selected); const n = list[(i + Number(d.d) + list.length) % list.length]; this._stay = true; this.goSite(n.index); },
       goSite(d) { this.goSite(Number(d.i)); },
       build(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const i = d.i != null ? Number(d.i) : g.selected; if (!g.build(i, d.cat)) this.toast('Impossible (or insuffisant ?)'); },
       raze(d) { if (d.k) { if (confirm(`Raser : ${PALACE[d.k].name} ?`)) g.razePalace(d.k); return; } const s = g.sites[g.selected]; const what = d.cat === 'wall' ? 'l’enceinte' : g.slotLabel(s, d.cat); if (!window.confirm(`Raser ${what} à ${s.name} ? Aucun remboursement.`)) return; if (g.demolish(s.index, d.cat)) this.toast('Rasé : emplacement libéré'); },
@@ -1088,9 +1091,9 @@ export class UI {
       provBack() { this.tab = 'regions'; this.open('royaume'); },
       massOpen() { this.showMass(this.multi, 'Actions groupées'); },
       massProv(d) { const e = g.provStats().find((x) => x.r === Number(d.r)); if (e) this.showMass(e.sites, g.regions[e.r].name); },
-      massC(d) { this.massC = d.c; $('modal').innerHTML = this.massHtml(); },
+      massC(d) { this.massC = d.c; this.massWrite(); },
       massClose() { $('modal').hidden = true; $('modal').innerHTML = ''; this.renderSheet(); },
-      massDo(d) { const r = g.massDo(d.k, this.massIds); this.toast(r.n ? `${pl(r.n, 'ordre')} donné${r.n > 1 ? 's' : ''}${r.cost > 0 ? ` · ${n0(r.cost)} or` : ''}${r.poor ? ` · ${r.poor} sans or` : ''}` : 'Or insuffisant'); const D = document.querySelector('#modal .dlg'), y = D ? D.scrollTop : 0; $('modal').innerHTML = this.massHtml(); const E = document.querySelector('#modal .dlg'); if (E) E.scrollTop = y; },
+      massDo(d) { const r = g.massDo(d.k, this.massIds); this.toast(r.n ? `${pl(r.n, 'ordre')} donné${r.n > 1 ? 's' : ''}${r.cost > 0 ? ` · ${n0(r.cost)} or` : ''}${r.poor ? ` · ${r.poor} sans or` : ''}` : 'Or insuffisant'); this.massWrite(); },
       armyTog() { this.armyOpen = !this.armyOpen; setTimeout(() => this.renderSheet(), 0); },
       armyDo(d) { this.armyOpen = true; const r = g.armyDo(d.k); this.toast(r.n ? `${pl(r.n, 'armée')}${r.cost > 0 ? ` · ${n0(r.cost)} or` : ''}` : 'Or insuffisant'); },
       fillGovs() { const n = g.fillGovs(); this.toast(n ? `${pl(n, 'gouverneur')} en poste` : 'Personne de libre, ou toutes les provinces sont pourvues'); },
@@ -1255,7 +1258,7 @@ export class UI {
   }
 
   // ---------- interactions carte ----------
-  goSite(i) { $('sheetBody').scrollTop = 0; this.cam.focus(this.g.sites[i].x, this.g.sites[i].y, Math.max(this.cam.scale, 32)); this.reveal(i); this.g.select(i); this.renderer.requestDraw(); }
+  goSite(i) { this.cam.focus(this.g.sites[i].x, this.g.sites[i].y, Math.max(this.cam.scale, 32)); this.reveal(i); this.g.select(i); this.renderer.requestDraw(); }
   /** Garde le lieu dans la moitié haute de l'écran, au-dessus de la fiche. */
   revealPt(x, y) { const [sx, sy] = this.cam.toScreen(x, y); if (sy > this.cam.h * 0.42 || sy < 120 || sx < 30 || sx > this.cam.w - 30) { this.cam.panBy(this.cam.w / 2 - sx, this.cam.h * 0.28 - sy); } }
   reveal(i) { const s = this.g.sites[i]; const [, sy] = this.cam.toScreen(s.x, s.y); const want = this.cam.h * 0.28; if (sy > this.cam.h * 0.42 || sy < 120) this.cam.panBy(0, want - sy); }
