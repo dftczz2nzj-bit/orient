@@ -122,3 +122,7 @@ Icônes peintes `u_<nom>_1` : liste `HAVE` et doublures `SAME` dans `data/icones
 - Parties de 480 mois : le royaume `player` ne reçoit jamais `aiMonth` ; pour un essai tout ordinateur, prendre un petit royaume et appeler `g.aiMonth(g.player, [])` après chaque tour, sinon il s'effondre.
 - `aiBuild` : un royaume riche cherche jusqu'à trouver où bâtir. `aiRelief` : 4 % par mois du trésor au-delà de 20 000 or va aux villes mécontentes.
 - Contrôle du palais : 6 bâtiments permis (monument dans la capitale).
+
+## 14. Écran, cache
+- `js/plein.js` : en application iPhone (`navigator.standalone`), `--low` = bande manquante sous la page ; tout ce qui tient au bas de l'écran la retranche. `camera.cover` : la carte remplit l'écran à l'ouverture.
+- « Vider le cache » : `dropAll` (`zips.js`) supprime les deux bases d'images sans les ouvrir, arrête un import en cours, puis recharge les fichiers. La sauvegarde `inde2_save` et les réglages restent. `game.live` : une vraie partie est en cours, seule condition pour sauvegarder au rechargement.

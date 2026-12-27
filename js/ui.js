@@ -4,6 +4,7 @@ import { METRO } from './engine/colony.js';
 import { COURT_FROM, BUDGETS } from './engine/charges.js';
 import { SCHOOLS, STAGES } from './engine/carrieres.js';
 import { ui as uiIcon } from './data/icones.js';
+import { dropAll } from './zips.js';
 import { Reste } from './reste.js';
 import { MARKETS } from './data/marches.js';
 import { AGK, AGSPEC, COVERS, AG_SPEC, SALON_COST, SALON_PAY, FAME_KNOWN } from './engine/agentes.js';
@@ -1174,9 +1175,14 @@ export class UI {
       propose(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const opts = d.opts ? JSON.parse(d.opts.replace(/&quot;/g, '"')) : {}; const r = g.propose(d.type, g.player, this.diploTarget, opts); this.toast(r.ok ? 'Accepté' : r.reason); },
       declare(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); if (confirm(`Déclarer la guerre à ${POLITIES[this.diploTarget].short} ?`)) g.declareWar(g.player, this.diploTarget); g.recompute(); g.emit(true); },
       cancelTreaty(d) { g.cancelTreaty(d.k, g.player, this.diploTarget); },
+      async wipe() {
+        if (!confirm('Vider le cache ?\n\nEffacé : tous vos portraits et images importés, et les fichiers du jeu gardés par le navigateur.\nGardé : votre partie et vos réglages.\n\nLe jeu se rechargera ensuite.')) return;
+        $('layerMenu').hidden = true; this.toast('Cache en cours de vidage…', 6000); const ok = await dropAll(); try { sessionStorage.setItem('orient_vide', ok ? '1' : '0'); } catch (e) {}
+        return this.acts.refresh.call(this);
+      },
       async refresh() {
         $('layerMenu').hidden = true; this.toast('Mise à jour…');
-        try { if (g.save) g.save(); } catch (e) {}
+        try { if (g.live) g.save(); } catch (e) {}   // sur l'écran d'accueil, la partie affichée n'est qu'un décor
         try { if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); } catch (e) {}
         try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); } catch (e) {}
         try {

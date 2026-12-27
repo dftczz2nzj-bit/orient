@@ -3,7 +3,7 @@
 import { importAll } from './zips.js';
 const OK = /^(i_(?:ar|af|pe|in|hi|sk|zh|no|ja|ko|bu|ma|eu)_[123]_(?:[1-9]|1[0-2]))\.(jpe?g|png|webp)$/i, URLS = new Map(), MAX = 8e6, MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 let dbP = null;
-const db = () => (dbP ||= new Promise((ok, ko) => { const r = indexedDB.open('inde2_perso', 1); r.onupgradeneeded = () => r.result.createObjectStore('img'); r.onsuccess = () => ok(r.result); r.onerror = () => { dbP = null; ko(r.error); }; }));
+const db = () => (dbP ||= new Promise((ok, ko) => { const r = indexedDB.open('inde2_perso', 1); r.onupgradeneeded = () => r.result.createObjectStore('img'); r.onsuccess = () => { const d = r.result; d.onversionchange = () => { d.close(); dbP = null; }; ok(d); }; r.onerror = () => { dbP = null; ko(r.error); }; }));
 const tx = async (mode, f) => { const d = await db(); return new Promise((ok, ko) => { const t = d.transaction('img', mode), r = f(t.objectStore('img')); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => ko(t.error || new Error('stockage plein')); }); };
 const show = (k, o) => { const u = URLS.get(k); if (u) URL.revokeObjectURL(u); URLS.set(k, URL.createObjectURL(new Blob([o.b], { type: o.t }))); };
 

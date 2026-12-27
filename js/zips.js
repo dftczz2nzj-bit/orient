@@ -2,6 +2,14 @@
 const isZip = (n, t = '') => /\.zip$/i.test(n) || /zip/.test(t), hid = (n) => /(^|\/)(__MACOSX|\.)/.test(n) || n.endsWith('/'), last = (n) => n.split('/').pop();
 const cut = async (b, a, z) => new DataView(await b.slice(a, z).arrayBuffer());
 
+let halt = false;
+/** Efface les images importées sans même les ouvrir : marche aussi quand un import les a abîmées. Un import en cours s'arrête. Renvoie false si l'appareil refuse. */
+export async function dropAll() {
+  halt = true; if (typeof indexedDB === 'undefined') return true;
+  const L = await Promise.all(['inde2_portraits', 'inde2_perso'].map((n) => new Promise((ok) => { const t = setTimeout(() => ok(false), 5000), end = (v) => () => { clearTimeout(t); ok(v); }; try { const r = indexedDB.deleteDatabase(n); r.onsuccess = end(true); r.onerror = end(false); } catch (_) { end(false)(); } })));
+  try { localStorage.removeItem('orient_portraits'); } catch (_) { /* rien */ } return L.every(Boolean);
+}
+
 /** Contenu d'un zip : { name, size, blob() } par fichier. */
 export async function entries(b) {
   const tail = Math.max(0, b.size - 65557), v = await cut(b, tail, b.size); let e = v.byteLength - 22; while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) throw new Error('zip illisible');
@@ -21,6 +29,7 @@ export async function importAll(files, { want, put, have = () => false, max, ste
   const F = [...files].filter((f) => !hid(f.webkitRelativePath || f.name)), R = { ok: 0, deja: 0, non: 0, noms: [], zips: F.filter((f) => isZip(f.name, f.type)).length, zip: 0, rates: [] }, no = (n) => { R.non++; if (R.noms.length < 3 && !R.noms.includes(last(n))) R.noms.push(last(n)); };
   let lock = null; try { lock = await navigator.wakeLock?.request('screen'); } catch (_) { /* facultatif : garde l'écran allumé */ } try { await navigator.storage?.persist?.(); } catch (_) { /* facultatif */ }
   const one = async (name, size, blob) => {
+    if (halt) throw new Error('images effacées');
     const k = want(last(name)); if (!k || !size || size > max) return no(name); if (have(k, size)) { R.deja++; if (R.deja % 25 === 0) step(R); return; } let b; try { b = await (await blob()).arrayBuffer(); } catch (_) { return no(name); }
     try { await put(k, b, name); } catch (e) { if (/quota|plein|abort/i.test(`${e?.name} ${e?.message}`)) throw new Error('mémoire de l’appareil pleine'); return no(name); } R.ok++; step(R);
   };

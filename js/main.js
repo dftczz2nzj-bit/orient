@@ -1,3 +1,4 @@
+import { plein } from './plein.js';
 import { ui as uiIcon, ICONES_CREDIT } from './data/icones.js';
 import { mineLoad, mineImport, mineClear, mineCount, mineStats, mineReady } from './portraits_perso.js';
 import { persoLoad, persoImport, persoClear, persoCount } from './perso.js';
@@ -33,13 +34,13 @@ let ui;
 function restart(arg, player, begin) {
   if (arg === 'load') {
     try { game.loadData(JSON.parse(localStorage.getItem('inde2_save'))); } catch (e) { ui.toast('Sauvegarde illisible'); return ui.showStart(false); }
-    document.getElementById('modal').hidden = true; centerOnPlayer(); return;
+    document.getElementById('modal').hidden = true; game.live = true; centerOnPlayer(); return;
   }
   if (arg === undefined) { ui.multi.clear(); return ui.showStart(hasSave()); }
-  if (!begin) { game.start(arg, firstPolity(arg), 1); ui.showPolities(arg); return; }
+  if (!begin) { game.live = false; game.start(arg, firstPolity(arg), 1); ui.showPolities(arg); return; }
   game.start(arg, player, (Date.now() % 9973) + 1);
   ui.multi.clear(); ui.selForce = null; ui.view = null;
-  centerOnPlayer(); game.save();
+  centerOnPlayer(); game.live = true; game.save();
 }
 const firstPolity = (era) => ({ 1: 'pt', 2: 'mu', 3: 'mu', 4: 'gb', 5: 'gb' }[era]);
 const hasSave = () => { try { return !!localStorage.getItem('inde2_save'); } catch (e) { return false; } };
@@ -52,6 +53,7 @@ function centerOnPlayer() {
   const lim = Math.max(6, d[Math.floor(d.length * 0.85)] * 1.1);
   const core = mine.filter((s) => Math.hypot(s.x - mx, s.y - my) <= lim);
   camera.fitBox(Math.min(...core.map((s) => s.x)), Math.min(...core.map((s) => s.y)), Math.max(...core.map((s) => s.x)), Math.max(...core.map((s) => s.y)));
+  const cap = game.sites[game.capitalOf(game.player) ?? mine[0].index]; camera.cover(cap.x, cap.y);
   renderer.requestDraw();
 }
 ui = new UI(game, renderer, camera, restart);
@@ -70,6 +72,7 @@ navIcons(); ui.navIcons = navIcons; { const cr = document.getElementById('credit
 
 function startUp() {
   ui.showStart(hasSave());
+  { let v = null; try { v = sessionStorage.getItem('orient_vide'); sessionStorage.removeItem('orient_vide'); } catch (_) { /* rien */ } if (v) ui.toast(v === '1' ? 'Cache vidé. Votre partie est toujours là.' : 'Fichiers du jeu rafraîchis, mais les images résistent : fermez les autres onglets du jeu, puis recommencez.', 6000); }
   ui.update();
   renderer.requestDraw();
 }
@@ -152,14 +155,14 @@ const setSpr = async () => { const on = await renderer.toggleSprites(); sprBtn.c
 sprBtn.onclick = setSpr;
 try { if (localStorage.getItem('inde2_spr') !== '0') setSpr(); } catch (_) { setSpr(); }
 { const sm = document.getElementById('ver'); if (sm) sm.textContent = `${VERSION} · ${BUILD_DATE}`; }
-{ const v = document.createElement('div'); v.textContent = VERSION; v.style.cssText = 'position:fixed;left:8px;bottom:calc(74px + env(safe-area-inset-bottom));z-index:5;font:10px system-ui;color:#3d2c1c;opacity:.55;pointer-events:none;text-shadow:0 0 3px #f1e6c8'; document.body.appendChild(v); }
+{ const v = document.createElement('div'); v.textContent = VERSION; v.style.cssText = 'position:fixed;left:8px;bottom:calc(74px + env(safe-area-inset-bottom) - var(--low));z-index:5;font:10px system-ui;color:#3d2c1c;opacity:.55;pointer-events:none;text-shadow:0 0 3px #f1e6c8'; document.body.appendChild(v); }
 // réglage de la taille des décors (curseurs)
 {
   const defs = [['animaux', 'Animaux de terre'], ['relief', 'Montagnes et arbres'], ['mer', 'Créatures marines']];
   let vals = { animaux: 2.3, relief: 0.6, mer: 1.15 };
   try { Object.assign(vals, JSON.parse(localStorage.getItem('inde2_sz2') || '{}')); } catch (_) {}
   const box = document.createElement('div');
-  box.style.cssText = 'position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:30;background:rgba(30,22,12,.92);color:#f1e2b8;border:1px solid #8a7240;border-radius:12px;padding:10px 12px;font:13px system-ui;display:none;max-height:72vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain';
+  box.style.cssText = 'position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom) - var(--low));z-index:30;background:rgba(30,22,12,.92);color:#f1e2b8;border:1px solid #8a7240;border-radius:12px;padding:10px 12px;font:13px system-ui;display:none;max-height:72vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain';
   box.innerHTML = defs.map(([k, l]) => `<div style="margin:6px 0"><label>${l} : <b id="sz_${k}">${vals[k].toFixed(2)}</b>×</label><input id="rg_${k}" type="range" min="0.3" max="2.5" step="0.05" value="${vals[k]}" style="width:100%"></div>`).join('') + '<div style="opacity:.7;font-size:11px">Le fond se refait au relâchement (la 1re fois, charge les sprites).</div>';
   document.body.appendChild(box);
   { // taille des villes et villages (immédiat, sans régénérer la carte)
@@ -263,13 +266,13 @@ try { if (localStorage.getItem('inde2_spr') !== '0') setSpr(); } catch (_) { set
     el.oninput = () => { renderer.roadDecoW = +el.value; row.querySelector('b').textContent = (+el.value).toFixed(2); renderer.requestDraw(); try { localStorage.setItem('inde2_roaddeco', el.value); } catch (_) {} };
   }
   { // courbes de niveau (0 = masquées)
-    let ca = 0.7; try { const v = localStorage.getItem('inde2_cont'); if (v !== null) ca = +v; } catch (_) {}
+    let ca = 0.1; try { const v = localStorage.getItem('inde2_cont2'); if (v !== null) ca = +v; } catch (_) {}
     renderer.contourA = ca;
     const row = document.createElement('div'); row.style.margin = '6px 0 10px';
     row.innerHTML = `<label>Courbes de niveau : <b>${ca.toFixed(2)}</b></label><input type="range" min="0" max="1" step="0.05" value="${ca}" style="width:100%">`;
     box.insertBefore(row, box.firstChild);
     const el = row.querySelector('input');
-    el.oninput = () => { renderer.contourA = +el.value; row.querySelector('b').textContent = (+el.value).toFixed(2); renderer.requestDraw(); try { localStorage.setItem('inde2_cont', el.value); } catch (_) {} };
+    el.oninput = () => { renderer.contourA = +el.value; row.querySelector('b').textContent = (+el.value).toFixed(2); renderer.requestDraw(); try { localStorage.setItem('inde2_cont2', el.value); } catch (_) {} };
   }
   document.getElementById('cfg').onclick = () => { box.style.display = box.style.display === 'none' ? 'block' : 'none'; };
   for (const [k] of defs) {
@@ -278,7 +281,7 @@ try { if (localStorage.getItem('inde2_spr') !== '0') setSpr(); } catch (_) { set
     el.onchange = async () => { try { localStorage.setItem('inde2_sz2', JSON.stringify(vals)); } catch (_) {} if (!renderer.useSprites) await renderer.toggleSprites(); await renderer.rebake(vals); };
   }
 }
-window.addEventListener('resize', () => renderer.resize());
+window.addEventListener('resize', () => renderer.resize()); plein(() => renderer.resize());
 
 renderer.resize();
 startUp();

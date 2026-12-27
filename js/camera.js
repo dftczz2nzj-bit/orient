@@ -57,6 +57,12 @@ export class Camera {
     this.clampPosition();
   }
 
+  /** À l'ouverture, la carte remplit tout l'écran ; si le royaume n'y tient plus, on se cale sur sa capitale. On peut ensuite dézoomer. */
+  cover(x, y) {
+    const s = Math.max(this.w / WORLD_W, this.h / WORLD_H); if (this.scale < s) { this.scale = s; this.cx = x; this.cy = y; }
+    const hw = this.w / (2 * this.scale), hh = this.h / (2 * this.scale); this.cx = clamp(this.cx, hw, WORLD_W - hw); this.cy = clamp(this.cy, hh, WORLD_H - hh);
+  }
+
   focus(x, y, minScale = 0) {
     this.cx = x;
     this.cy = y;
