@@ -13,11 +13,11 @@ export async function persoLoad() { if (typeof indexedDB === 'undefined') return
 export async function persoClear() { await tx('readwrite', (s) => s.clear()); for (const u of URLS.values()) URL.revokeObjectURL(u); URLS.clear(); }
 
 /** Fichiers d'un zip (rangés tels quels ou compressés). */
-async function* unzip(buf) {
+export async function* unzip(buf, OK2 = OK, max = MAX) {
   const v = new DataView(buf), dec = new TextDecoder(); let e = buf.byteLength - 22; const low = Math.max(0, e - 65535); while (e >= low && v.getUint32(e, true) !== 0x06054b50) e--; if (e < low) throw new Error('zip illisible');
   let p = v.getUint32(e + 16, true); for (let n = v.getUint16(e + 10, true); n > 0; n--) {
     if (v.getUint32(p, true) !== 0x02014b50) throw new Error('zip abîmé'); const m = v.getUint16(p + 10, true), cs = v.getUint32(p + 20, true), us = v.getUint32(p + 24, true), nl = v.getUint16(p + 28, true), at = v.getUint32(p + 42, true), name = dec.decode(new Uint8Array(buf, p + 46, nl)); p += 46 + nl + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
-    if (!OK.test(name.split('/').pop())) { yield { name }; continue; } if (us > MAX) { yield { name }; continue; }
+    if (!OK2.test(name.split('/').pop())) { yield { name }; continue; } if (us > max) { yield { name }; continue; }
     const st = at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true), raw = buf.slice(st, st + cs); if (m === 0) yield { name, data: raw }; else if (m === 8 && typeof DecompressionStream !== 'undefined') yield { name, data: await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer() }; else yield { name };
   }
 }

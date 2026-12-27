@@ -2,6 +2,7 @@
 import { POLITIES } from './data/polities.js';
 import { PFAC } from './data/portraits_factions.js';
 import { FACT } from './data/factions.js';
+import { mineOf, mineUrl } from './portraits_perso.js';
 import { ALIAS } from './data/portrait_alias.js';
 
 const HAVE = new Set();
@@ -27,7 +28,7 @@ const POOL = {};
 const famUrl = (x) => {
   const F = FACT[x.fam]; if (!F) return ''; const k = F.id + (F.s === 'x' ? (x.female ? '_f' : '_m') : ''); let L = POOL[k];
   if (!L) { L = POOL[k] = (PFAC[k] || '').split(' ').filter((q) => q && HAVE.has(q)); for (let n = 1; n <= 24; n++) if (HAVE.has(`p_${k}_${n}`)) L.push(`p_${k}_${n}`); }
-  return L.length ? `assets/v2/portraits/${L[hash(x.id) % L.length]}.webp?v=7` : '';
+  const mine = mineOf(k), n = L.length + mine.length; if (!n) return ''; const i = hash(x.id) % n; return i < L.length ? `assets/v2/portraits/${L[i]}.webp?v=7` : mineUrl(mine[i - L.length]);   // ceux du jeu et ceux de l'appareil, au hasard mais toujours le même pour une même personne
 };
 
 /** URL du portrait d'une personne (x.pk : 'g' homme de guerre, 'v' homme de cour), ou '' si aucun n'est disponible. */

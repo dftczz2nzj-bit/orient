@@ -1,3 +1,4 @@
+import { mineLoad, mineImport, mineClear, mineCount, mineStats, mineReady } from './portraits_perso.js';
 import { persoLoad, persoImport, persoClear, persoCount } from './perso.js';
 import { MOIS } from './saisons.js';
 import { loadFonts } from './fonts.js';
@@ -229,13 +230,16 @@ try { if (localStorage.getItem('inde2_spr') !== '0') setSpr(); } catch (_) { set
     box.insertBefore(row, box.firstChild);
     row.querySelector('input').onchange = (e) => { try { localStorage.setItem('inde2_dev', e.target.checked ? '1' : '0'); } catch (_) {} window.__dev = e.target.checked; perso.style.display = e.target.checked ? 'block' : 'none'; };
     window.__dev = dv;
-    // images personnelles des intrigues galantes : gardées dans ce navigateur, jamais envoyées
-    const perso = document.createElement('div'); perso.style.cssText = `margin:4px 0 12px;display:${dv ? 'block' : 'none'}`;
-    perso.innerHTML = '<div style="font-weight:600">Mes images d’intrigues</div><div class="pst" style="font-size:13px;margin:4px 0" role="status"></div><label style="display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid currentColor;border-radius:10px;cursor:pointer;position:relative">Importer un zip ou des images<input type="file" multiple accept=".zip,application/zip,image/*" style="position:absolute;inset:0;width:100%;height:100%;opacity:0"></label><button class="pdel" style="width:100%;min-height:44px;margin-top:6px">Tout effacer de cet appareil</button>';
-    row.after(perso); const st = perso.querySelector('.pst'), del = perso.querySelector('.pdel'), fi = perso.querySelector('input'), say = (t) => { const n = persoCount(); st.textContent = t || (n ? `${n} image${n > 1 ? 's' : ''} sur cet appareil. Elles n’en sortent pas.` : 'Aucune image. Elles restent sur cet appareil, rien n’est mis en ligne.'); del.style.display = n ? 'block' : 'none'; };
-    fi.onchange = async () => { const F = [...fi.files]; if (!F.length) return; say('Lecture…'); try { const r = await persoImport(F, (n) => { st.textContent = `Import : ${n}…`; }); say(`${r.ok} image${r.ok > 1 ? 's' : ''} importée${r.ok > 1 ? 's' : ''}, ${persoCount()} au total.${r.non ? ` ${r.non} ignorée${r.non > 1 ? 's' : ''} : nom attendu i_ar_1_1.jpg (reçu : ${r.noms.join(', ')}).` : ''}`); } catch (e) { say(`Import interrompu : ${e?.message || 'mémoire pleine ou navigation privée'}. ${persoCount()} image(s) gardée(s).`); } fi.value = ''; };
-    del.onclick = async () => { if (!confirm(`Effacer ces ${persoCount()} images de cet appareil ?`)) return; try { await persoClear(); say(); } catch (_) { say('Effacement impossible'); } };
-    say(); persoLoad().then(() => say());
+    // images personnelles, gardées dans ce navigateur et jamais envoyées : portraits des factions, et intrigues en mode DEV
+    const s1 = (n) => (n > 1 ? 's' : ''), bloc = (titre, nom, A) => {
+      const d = document.createElement('div'); d.style.cssText = 'margin:4px 0 14px'; d.innerHTML = `<div style="font-weight:600">${titre}</div><div class="pst" style="font-size:13px;margin:4px 0" role="status"></div><label style="display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid currentColor;border-radius:10px;cursor:pointer;position:relative">Importer des zips ou des images<input type="file" multiple accept=".zip,application/zip,image/*" style="position:absolute;inset:0;width:100%;height:100%;opacity:0"></label><button class="pdel" style="width:100%;min-height:44px;margin-top:6px">Tout effacer de cet appareil</button>`;
+      const st = d.querySelector('.pst'), del = d.querySelector('.pdel'), fi = d.querySelector('input'), say = (t) => { const n = A.count(); st.textContent = t || (n ? A.text(n) : 'Aucune image. Elles restent sur cet appareil, rien n’est mis en ligne.'); del.style.display = n ? 'block' : 'none'; };
+      fi.onchange = async () => { const F = [...fi.files]; if (!F.length) return; say('Lecture…'); try { const r = await A.imp(F, (n) => { st.textContent = `Import : ${n}…`; }); say(`${r.ok} image${s1(r.ok)} importée${s1(r.ok)}, ${A.count()} au total.${r.non ? ` ${r.non} ignorée${s1(r.non)} : nom attendu ${nom} (reçu : ${r.noms.join(', ')}).` : ''}`); } catch (e) { say(`Import interrompu : ${e?.message || 'mémoire pleine ou navigation privée'}. ${A.count()} image(s) gardée(s).`); } fi.value = ''; };
+      del.onclick = async () => { if (!confirm(`Effacer ces ${A.count()} images de cet appareil ?`)) return; try { await A.clear(); say(); } catch (_) { say('Effacement impossible'); } }; say(); A.load().then(() => say()); return d;
+    };
+    let rt = 0; mineReady(() => { clearTimeout(rt); rt = setTimeout(() => { if (ui.view) ui.renderSheet(); }, 80); });
+    const perso = bloc('Mes images d’intrigues', 'i_ar_1_1.jpg', { count: persoCount, text: (n) => `${n} image${s1(n)} sur cet appareil. Elles n’en sortent pas.`, imp: persoImport, clear: persoClear, load: persoLoad }); perso.style.display = dv ? 'block' : 'none'; row.after(perso);
+    row.after(bloc('Mes portraits de factions', 'l_ar_beys_1.jpg', { count: mineCount, text: (n) => { const S = mineStats(); return `${n} portrait${s1(n)} sur cet appareil, pour ${S.fams} groupes sur ${S.of}. Le jeu y pioche au hasard, en plus des siens. Gardez vos zips : Safari peut effacer ces images si le jeu reste longtemps fermé.`; }, imp: mineImport, clear: mineClear, load: mineLoad }));
   }
   { // taille des décors de bord de route
     let rd = 1; try { const v = localStorage.getItem('inde2_roaddeco'); if (v !== null) rd = +v; } catch (_) {}
