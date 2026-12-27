@@ -44,9 +44,9 @@ import { famOf } from './evenements.js';
 import { GRADES } from './engine/elites.js';
 import { ULT } from './engine/canonniere.js';
 /** Onglets : méthode qui les écrit, et bannière à défaut de la leur. */
-const TABF = { apercu: 'tApercu', lieux: 'tLieux', libres: 'tLibres', chantiers: 'tChantiers', forces: 'tForces', gens: 'tGens', factions: 'tFactions', savoir: 'tSavoir', peuples: 'tPeuples', palais: 'tPalais', regions: 'tRegions', commerce: 'tCommerce', monde: 'tMonde', voies: 'tVoies', confreries: 'tConfreries', vivres: 'tVivres', mer: 'tMer', tresor: 'tTresor', eco: 'tEco' };
-const PARENT = { factions: 'gens', savoir: 'gens', peuples: 'gens', monde: 'commerce', voies: 'commerce', confreries: 'commerce', vivres: 'commerce', mer: 'commerce', apercu: 'regions' };
-const COURT = [['gens', 'Personnes'], ['factions', 'Factions'], ['savoir', 'Formation'], ['peuples', 'Peuples'], ['palais', 'Palais']], INCOURT = new Set(COURT.map((x) => x[0]));
+const TABF = { apercu: 'tApercu', lieux: 'tLieux', libres: 'tLibres', chantiers: 'tChantiers', forces: 'tForces', gens: 'tGens', factions: 'tFactions', savoir: 'tSavoir', intrigue: 'tIntrigue', peuples: 'tPeuples', palais: 'tPalais', regions: 'tRegions', commerce: 'tCommerce', monde: 'tMonde', voies: 'tVoies', confreries: 'tConfreries', vivres: 'tVivres', mer: 'tMer', tresor: 'tTresor', eco: 'tEco' };
+const PARENT = { intrigue: 'gens', factions: 'gens', savoir: 'gens', peuples: 'gens', monde: 'commerce', voies: 'commerce', confreries: 'commerce', vivres: 'commerce', mer: 'commerce', apercu: 'regions' };
+const COURT = [['gens', 'Personnes'], ['factions', 'Factions'], ['savoir', 'Formation'], ['intrigue', 'Intrigues'], ['peuples', 'Peuples'], ['palais', 'Palais']], INCOURT = new Set(COURT.map((x) => x[0]));
 const FLAG_PATS = [['solid', 'Uni'], ['bord', 'Bordure'], ['h2', '2 bandes'], ['h3', '3 bandes'], ['v2', '2 pals'], ['v3', '3 pals'], ['cross', 'Croix'], ['saltire', 'Sautoir']];
 const FLAG_EMB = [['', 'Aucun'], ['star', 'Étoile'], ['sun', 'Soleil'], ['disc', 'Disque'], ['crescent', 'Croissant'], ['lotus', 'Lotus'], ['wheel', 'Roue'], ['dragon', 'Dragon'], ['mountain', 'Montagne'], ['yinyang', 'Yin-yang'], ['stripes', 'Griffes']];
 const FLAG_N = { solid: 1, bord: 2, h2: 2, h3: 3, v2: 2, v3: 3, cross: 2, saltire: 2 };
@@ -352,8 +352,8 @@ export class UI {
 
   // ---------- vue : cour ----------
   vCour() {
-    const g = this.g, me = g.player; if (!INCOURT.has(this.tab)) this.tab = this._lastC || 'gens'; this._lastC = this.tab; const par = PARENT[this.tab], fam = famOf(me);
-    const sub = `<div class="tabs grp">${COURT.map(([k, n]) => `<button data-act="tab" data-t="${k}" class="${this.tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>`, B = this.tab === 'gens' ? '' : band([`t_${this.tab}_${fam}`, `t_${this.tab}`, ...(par ? [`t_${par}_${fam}`, `t_${par}`] : [])]);
+    const g = this.g, me = g.player; if (!INCOURT.has(this.tab)) this.tab = this._lastC || 'gens'; if (this.tab === 'intrigue' && !window.__dev) this.tab = 'gens'; this._lastC = this.tab; const par = PARENT[this.tab], fam = famOf(me);
+    const sub = `<div class="tabs grp">${COURT.filter(([k]) => k !== 'intrigue' || window.__dev).map(([k, n]) => `<button data-act="tab" data-t="${k}" class="${this.tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>`, B = this.tab === 'gens' ? '' : band([`t_${this.tab}_${fam}`, `t_${this.tab}`, ...(par ? [`t_${par}_${fam}`, `t_${par}`] : [])]);
     return { title: `Cour · ${esc(POLITIES[me].short)}`, sub, body: B + this[TABF[this.tab]]() };
   }
   // ---------- vue : royaume ----------
@@ -498,17 +498,37 @@ export class UI {
     }).join('') + ((P.imports || []).length ? '<h4>Vos achats à l’étranger</h4>' + P.imports.map((x) => `<div class="row">${resImg(x.res)}<span class="grow">${RESOURCES[x.res].name} <small class="muted">de ${esc(g.sites[x.site].name)} · ${g.importCost(me, g.sites[x.site], x.km)} or par mois</small></span><button class="mini bad" data-act="noImport" data-r="${x.res}">Arrêter</button></div>`).join('') : '');
   }
   tFactions() { const g = this.g, me = g.player; return `<div class="stats"><div><i>Budgets</i><b class="neg">−${n0(g.courtCost(me))}</b></div><div><i>Réclamé</i><b>${n0(g.courtDemand(me))}</b></div><div><i>Éclat</i><b>${Math.round(100 * g.courtForce(me))} %</b></div></div>` + this.chargesHtml() + `<h4>Factions</h4><p class="muted small">Chacune veut de l’or, des postes et des produits. Plus le royaume grandit, plus elles réclament. Une partie du peuple suit chacune d’elles : choyée, elle apaise la rue ; à bout, elle la soulève.</p>` + this.factHtml() + this.feudHtml(); }
-  tSavoir() { return (this.schoolsHtml() + this.agentsHtml()).replaceAll('<details class="eco"><summary><b>', '<details class="eco" open><summary><b>'); }
+  tIntrigue() {
+    const g = this.g, me = g.player, P = Object.values(g.polities).filter((p) => p.alive && p.id !== me && this.knowsPolity(p.id)).sort((a, b) => !!g.lureJob(b.id) - !!g.lureJob(a.id) || g.hasEmb(me, b.id) - g.hasEmb(me, a.id) || g.power(b.id) - g.power(a.id));
+    return this.agentsHtml().replace('<details class="eco"><summary>', '<details class="eco" open><summary>') + '<h4>Monter une affaire chez…</h4><p class="muted small">Touchez un pays : les intrigues galantes et les missions de vos agentes sont sur sa page.</p>'
+      + P.map((p) => { const j = g.lureJob(p.id); return `<div class="row link" data-act="intrigueAt" data-p="${p.id}"><span class="grow"><b>${esc(g.polityName(p.id))}</b>${j ? `<small class="fx">Intrigue en cours, encore ${j.left} mois</small>` : g.hasEmb(me, p.id) ? '<small>Ambassade ouverte</small>' : ''}</span><span>›</span></div>`; }).join('');
+  }
+  /** Filtres du vivier : d'où vient la personne, sa culture, sa faction, son sexe. */
+  gensFilter(L) {
+    const g = this.g, me = g.player, F = (this.gFlt ||= {}), cu = (x) => POLITIES[x.k]?.culture || '';
+    const K = { nat: ['Pays', (x) => x.k || '', (v) => (v === me ? 'Mon pays' : g.polityName(v))], cult: ['Culture', cu, (v) => g.cultName(v)], fam: ['Faction', (x) => x.fam || '', (v) => FACT[v]?.name || v], sex: ['Sexe', (x) => (x.female ? 'f' : 'm'), (v) => (v === 'f' ? 'Femmes' : 'Hommes')] };
+    const pass = (x, skip) => Object.entries(K).every(([k, [, get]]) => k === skip || !F[k] || (F[k] === 'autre' ? get(x) !== me : get(x) === F[k]));
+    const html = Object.entries(K).map(([k, [name, get, label]]) => {
+      const n = {}; for (const x of L) if (pass(x, k) && get(x)) n[get(x)] = (n[get(x)] || 0) + 1;
+      if (F[k] && F[k] !== 'autre') n[F[k]] ||= 0;
+      const O = Object.keys(n).sort((a, b) => (b === me) - (a === me) || label(a).localeCompare(label(b))), away = Object.entries(n).reduce((s, [v, c]) => s + (v === me ? 0 : c), 0);
+      return `<select data-chg="gFlt" data-k="${k}" class="${F[k] ? 'on' : ''}" aria-label="${name}"><option value="">${name} : tout</option>${k === 'nat' ? `<option value="autre" ${F[k] === 'autre' ? 'selected' : ''}>Étrangers (${away})</option>` : ''}${O.map((v) => `<option value="${v}" ${F[k] === v ? 'selected' : ''}>${esc(label(v))} (${n[v]})</option>`).join('')}</select>`;
+    }).join('');
+    const on = Object.values(F).some(Boolean);
+    return { list: L.filter((x) => pass(x)), html: `<div class="filtres">${html}</div>${on ? '<div class="btns"><button class="mini" data-act="gFltOff">Effacer les filtres</button></div>' : ''}` };
+  }
+  tSavoir() { return this.schoolsHtml().replaceAll('<details class="eco"><summary><b>', '<details class="eco" open><summary><b>'); }
   tPeuples() { return (this.peuplesHtml() + this.netsMini()).replaceAll('<details class="eco"><summary><b>', '<details class="eco" open><summary><b>') + this.subjHtml(); }
   /** Tous les personnages : les vôtres par poste, ceux que l'on peut engager, et les étrangers que l'on connaît. */
   tGens() {
     const g = this.g, me = g.player, A = g.courtOf(me), by = this.hireBy || 'lvl', post = { charge: 'charge', general: 'general', amiral: 'amiral', gouv: 'gouverneur', amb: 'ambassadeur', cour: 'cour', voyage: 'voyage' };
     const known = [...g.gen.values()].filter((x) => x.owner && x.owner !== me && x.status === 'hired' && (x.at === me || g.knowsPerson(x))), free = [...g.gen.values()].filter((x) => x.status === 'free' && !g.isCrown(x, me));
     const FT = [['tous', 'Les vôtres', A], ['cour', 'Sans poste', A.filter((x) => g.postOf(x) === 'cour')], ['charge', 'Ministres', A.filter((x) => x.ch)], ['general', 'Généraux', A.filter((x) => g.postOf(x) === 'general')], ['amiral', 'Amiraux', A.filter((x) => g.postOf(x) === 'amiral')], ['gouv', 'Gouverneurs', A.filter((x) => x.region != null)], ['amb', 'Ambassadeurs', A.filter((x) => x.at)], ['voyage', 'En voyage', A.filter((x) => g.postOf(x) === 'voyage')], ['libre', 'À engager', free], ['etr', 'Étrangers', known]].filter(([k, , L]) => L.length || k === 'tous' || k === 'libre');
-    const cur = FT.find(([k]) => k === this.gF) || FT[0], [f, , L0] = cur, val = (x) => (by === 'lvl' ? x.lvl : by === 'loy' ? -x.loy : by === 'inf' ? g.influence(x) : by === 'cha' ? x.cha : g.talent(x, by)) + (f === 'libre' && x.k === me ? 1.5 : 0), L = [...L0].sort((a, b) => (f === 'etr' ? (b.at === me) - (a.at === me) : 0) || val(b) - val(a) || a.name.localeCompare(b.name)), n = this.gAll ? 200 : 24;
+    const cur = FT.find(([k]) => k === this.gF) || FT[0], [f, , L0] = cur, val = (x) => (by === 'lvl' ? x.lvl : by === 'loy' ? -x.loy : by === 'inf' ? g.influence(x) : by === 'cha' ? x.cha : g.talent(x, by)) + (f === 'libre' && x.k === me ? 1.5 : 0), Fl = this.gensFilter(L0), L = [...Fl.list].sort((a, b) => (f === 'etr' ? (b.at === me) - (a.at === me) : 0) || val(b) - val(a) || a.name.localeCompare(b.name)), n = this.gAll ? 200 : 24;
     let b = `<div class="stats"><div><i>Cour</i><b>${A.length} / ${g.courtMax(me)}</b></div><div><i>Salaires</i><b class="neg">−${n0(A.reduce((a, x) => a + g.salaryOf(x), 0))}</b></div><div><i>Loyauté</i><b>${Math.round(A.reduce((a, x) => a + x.loy, 0) / Math.max(1, A.length))}</b></div></div>`;
     b += `<div class="chips">${FT.map(([k, nm, X]) => `<button data-act="gF" data-k="${k}" class="${k === f ? 'on' : ''}">${nm} <i>${X.length}</i></button>`).join('')}</div>`;
     b += `<div class="bar"><small class="muted">Trier par</small><select data-chg="hireBy">${[['lvl', 'Niveau'], ['loy', 'Loyauté, les plus fragiles'], ['inf', 'Influence'], ...Object.entries(TALENTS).map(([k, [nm]]) => [k, nm]), ['cha', 'Charisme']].filter(([k]) => k !== 'loy' || f !== 'libre').map(([k, nm]) => `<option value="${k}" ${by === k ? 'selected' : ''}>${nm}</option>`).join('')}</select><button class="mini ${this.gGrid ? 'on' : ''}" data-act="gGrid">${this.gGrid ? 'Liste' : 'Portraits'}</button></div>`;
+    b += Fl.html;
     b += this.gGrid ? `<div class="pgrid">${L.slice(0, n).map((x) => `<button data-act="openPerson" data-g="${x.id}">${this.pf('p', x, true)}<b>${esc(x.name)}</b><small>${this.topTal(x)}</small></button>`).join('')}</div>` : L.slice(0, n).map((x) => this.pRow(x, f)).join('');
     if (!L.length) b += '<p class="muted small">Personne.</p>'; if (L.length > n) b += `<div class="btns"><button class="mini" data-act="gMore">Voir les ${L.length}</button></div>`;
     if (f === 'libre') b += '<p class="muted small">Un étranger coûte le double et reste moins loyal.</p>'; if (f === 'etr') b += '<p class="muted small">Vos ambassades font connaître leurs gouverneurs, vos éclaireurs leurs généraux. Ouvrez une fiche pour tenter de débaucher quelqu’un.</p>'; if (f === 'tous') b += '<p class="muted small">Chacun tient un seul poste à la fois et s’y améliore ; en changer demande deux mois de route.</p>' + `<details class="eco"><summary><b>Grandes figures et héritages</b></summary>${this.hallHtml()}</details>`;
@@ -1234,6 +1254,8 @@ export class UI {
       stage(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const r = g.stage(d.g, d.k); this.toast(r.ok ? 'Il part en formation' : r.reason); this.renderSheet(); },
       agHire(d) { const r = g.hireAgent(d.id); this.toast(r.ok ? 'Elle rejoint votre équipe' : r.reason); this.renderSheet(); },
       farBest(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); let b = null; const L = g.sites.filter((s) => s.owner === g.player && s.res === d.r && s.lv.res > 0 && !g.routesOf(g.player).some((r) => r.a === s.index)).sort((x, y) => y.lv.res - x.lv.res).slice(0, 6); for (const s of L) for (const x of g.tradeFrom(g.player, s.index, 99)) if (x.mk === d.k && (!b || x.v > b.v)) b = x; if (!b) return this.toast('Aucun chemin ouvert vers cette porte'); if (!confirm(`${RESOURCES[d.r].name} de ${g.sites[b.a].name} vers ${g.destName(b)} : environ ${n0(b.v)} or par mois. Ouvrir la route pour ${b.cost} or ?`)) return; this.toast(g.openRoute(b) ? 'Route ouverte' : 'Or insuffisant'); this.renderSheet(); },
+      gFltOff() { this.gFlt = {}; this.renderSheet(); },
+      intrigueAt(d) { this.diploTarget = d.p; this.open('diplo'); $('sheetBody').scrollTop = 0; },
       gF(d) { this.gF = d.k; this.gAll = false; this.renderSheet(); },
       gGrid() { this.gGrid = !this.gGrid; this.renderSheet(); },
       gMore() { this.gAll = true; this.renderSheet(); },
@@ -1300,6 +1322,7 @@ export class UI {
       prio(d, v) { g.regionCfg(g.player, Number(d.r)).prio = v; this.renderSheet(); },
       agCover(d, v) { if (!v) return; const a = g.agentOf(d.id); if (a.cov?.x >= 10 && !confirm('Changer de couverture : tout sera à refaire. Confirmer ?')) return this.renderSheet(); g.setCover(d.id, v); this.renderSheet(); },
       agPupil(d, v) { const r = g.setPupil(d.id, v || null); this.toast(!r.ok ? r.reason : v ? 'Elle prend une élève' : 'Leçons terminées'); this.renderSheet(); },
+      gFlt(d, v) { (this.gFlt ||= {})[d.k] = v; this.gAll = false; this.renderSheet(); },
       hireBy(d, v) { this.hireBy = v; this.renderSheet(); },
       charge(d, v) { if (!v) return; const r = g.setCharge(v, d.k); this.toast(r.ok ? 'Nommé' : r.reason); this.renderSheet(); },
       fgen(d, v) { const f = g.forces.get(this.selForce); if (!v) { if (f.general) g.recall(f.general); } else g.assignGeneral(f.id, v); },
