@@ -83,7 +83,7 @@ Rien de ce qui suit n'est codé. Les points « vérifié » ont été mesurés d
 ## 8. Agentes (DEV), v2.386
 `js/engine/agentes.js`, essai `tools/test_agentes.mjs` : spécialité au niveau 5 avec mission réservée, mentorat, couverture ancrée dans un seul pays, salon à l'étranger, renommée, retraite (cour ou Cabinet noir).
 
-## 9. État des routes, local, pas encore publié
+## 9. État des routes, v2.387
 `js/engine/routes.js`, essai `tools/test_routes.mjs`.
 - Cinq niveaux par tronçon (sentier, piste, chemin, route, grande route). Départ : routes de l'histoire, puis abords des grandes villes ; un cran de moins en montagne.
 - Capacité commune : convois d'armée d'abord, marchands et grain ensuite. Trop chargé, tout passe moins bien (`jamOf`), et les marchands contournent. En mer, le port et ses navires fixent la capacité.
