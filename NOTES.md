@@ -1,0 +1,66 @@
+# Orient : notes du 27 décembre et relecture du moteur
+
+Rien de ce qui suit n'est codé. Les points « vérifié » ont été mesurés dans une vraie partie ou lus dans le code.
+
+## 1. Erreurs trouvées
+
+| Problème | Preuve | Correction prévue |
+|---|---|---|
+| 8 cultures sur 11 ne peuvent jamais recruter leur unité spéciale (samouraïs, dromadaires, marins bugis, arbalétriers…) | vérifié : refus même avec tous les bâtiments au niveau 5 | une condition par culture |
+| Relief difficile tracé au trait : tout ce qui est au nord du 34e parallèle compte comme montagne | vérifié : 330 lieux de plaine concernés (Pékin, Nankin, Edo, Samarcande), et Lhassa oubliée | se servir de l'altitude, déjà connue du jeu |
+| Mousson partout de juin à septembre : vivres des armées divisés par deux, canons affaiblis, fièvre des Européens, même en Sibérie | lu : war.js, trois endroits | se servir de la météo de chaque région |
+| Vivres comptés deux fois : 70 % de l'excédent va au grenier d'État et reste aussi dans les villes | vérifié : +211 au grenier et +237 dans les villes pour 324 produits | un vivre va à un seul endroit |
+| Statut d'un peuple décidé pour une ville : il reste après la conquête par un autre royaume | vérifié | l'effacer au changement de maître |
+| Colons de la métropole ajoutés à toute la ville, pas au quartier européen | lu : colony.js | les verser au quartier européen |
+| Convois d'armée à vol d'oiseau depuis un grenier abstrait : ils traversent mers et ennemis | lu : supplyMonth | remplacé par les routes de ravitaillement |
+| Commentaire « 16 % » mais coalition à 22 % de la carte | lu : ai.js | choisir une valeur |
+
+## 2. Doublons à fusionner
+
+1. **Avantages nationaux** : priorité de la cour, bâtiments du palais, factions, ressources, gouverneurs, grands disparus et métropole donnent les mêmes bonus. Les grandes charges remplaceraient la priorité de la cour.
+2. **La cour existe deux fois** : un coût abstrait (1 014 or pour les Moghols) et des personnes presque gratuites (31 or de salaires). Une seule cour, payée par ses factions.
+3. **Colons** : ceux de la métropole, le vivier de volontaires, les soldats-colons. Un seul vivier.
+4. **Commerce** : routes marchandes, achats à l'étranger et grain ont trois calculs. Les achats ignorent trajets et blocus. Tout doit passer par les mêmes routes.
+5. **Ravitaillement** : grenier, provisions d'armée, convois coupés, flotte de ravitaillement. Un seul système de convois.
+6. **Course en mer** : corsaires d'un port et guerre de course d'une flotte.
+7. **Statuts** : charte, tolérance, taxe et expulsion des confréries ; protégés, égaux, surtaxés et déportation des peuples. Mêmes mots, même écran.
+8. **Changement de maître d'une ville** : écrit à neuf endroits, avec des effets différents (fuite des habitants, sac, agitation). Une seule fonction.
+9. **Impôts d'une ville** : deux copies du même calcul. Égales aujourd'hui, risque d'écart demain.
+10. **Six jauges proches** : contentement, humeur, acceptation, loyauté, opinion, relation. À garder, mais avec des noms et des explications clairs.
+
+## 3. Notes de la conversation
+
+### Routes et ravitaillement
+- Chaque route de terre a une capacité historique, partagée par le commerce, les vivres et les convois d'armée. On l'améliore contre de l'or, et le dessin de la route le montre.
+- Consolidation par un royaume, avec l'accord des pays traversés, ou par une confrérie qui tient la plupart des comptoirs. Les quartiers marchands du trajet montent.
+- Vitesse et pertes des armées selon la route, la taille de l'armée et ses canons.
+- Convois d'armée comme les routes marchandes : une zone de collecte, un nœud, une route, que l'on coupe ou que l'on garde.
+- En mer, pas de niveau de route : la capacité dépend des navires, et les convois ont besoin d'une escorte.
+- Déjà en place : équipement d'étapes, prospérité des grandes routes, garde des routes, coupure des convois. À relier, pas à refaire.
+
+### Marchés hors carte
+- Sorties : cap de Bonne-Espérance (Lisbonne, Amsterdam), Alep et Alexandrie (Venise), Astrakhan et Kiakhta (Russie), Manille (Acapulco).
+- Ouverts à tous. Le prix baisse quand beaucoup de royaumes exportent le même produit. Pas de prix par époque.
+- Ressources à mieux répartir. Le Sindh n'a rien à exporter. Treize provinces n’ont que des produits bon marché : Pendjab, Plateau iranien, Baloutchistan, Orissa, Hedjaz, Arabie, Perse, Égypte, Nubie, Cambodge, Siam, Himalaya et Steppe kirghize.
+
+### Cour et factions
+- Grandes charges parmi : commerce, production, agriculture, armée, marine, diplomatie, religion et savoir (une seule charge). Intrigue en mode DEV. Chaque civilisation n'en a qu'une partie, selon l'histoire.
+- Pas de favori, pas de simulation de vie, pas de réseau religieux. Un peu plus de personnes par faction, à voir avec l'atelier.
+- Ambassadeur de la faction qui domine la cour étrangère : gros bonus de relation. Envoyé d'une faction puissante mais écartée : relais locaux pour les intrigues.
+- Une partie du peuple, par quartier, est sensible à une faction.
+- Plus l'empire grossit, plus factions et cour coûtent cher ; impayées, elles se révoltent.
+
+### Diplomatie
+- Solidarité culturelle : un grand royaume défend ses voisins amis de même culture contre un conquérant étranger. Aujourd'hui, la culture commune ne donne que +10 de relation au départ.
+
+### Interface
+- Tout refaire à la fin. Chaque chiffre dit d'où il vient, par exemple le moral d'une armée ou le contentement d'une ville.
+
+## 4. Ordre proposé
+1. Corriger les erreurs de la partie 1.
+2. Fusionner les doublons 2, 3, 8 et 9, qui bloquent la suite.
+3. Routes : capacité, armées, convois, puis achats et grain sur les mêmes routes.
+4. Marchés hors carte et ressources.
+5. Grandes charges, coût des factions, sympathies des quartiers, ambassadeurs.
+6. Solidarité culturelle.
+7. Interface et explications.
