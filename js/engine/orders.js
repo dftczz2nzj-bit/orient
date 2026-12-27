@@ -98,7 +98,7 @@ export const orders = {
   // ---------- missions autonomes ----------
   /** Cibles possibles d'une mission : [identifiant, nom]. */
   autoTargets(f, k) {
-    const me = f.owner, s0 = this.forceSite(f), W = new Set(this.warsOf(me)); const sea = this.isFleet(f); if (!!SEAAUTO[k] !== sea) return []; if (autoDef(k).on === 'voie') return this.voieTargets(f); if (autoDef(k).on === 'pays') return [...W].filter((q) => this.sites.some((s) => s.owner === q && this.isKnown(s.index))).map((q) => [q, this.polityName(q)]);
+    const me = f.owner, s0 = this.forceSite(f), W = new Set(this.warsOf(me)); const sea = this.isFleet(f); if (!!SEAAUTO[k] !== sea) return []; if (autoDef(k).on === 'voie') return this.voieTargets(f); if (autoDef(k).on === 'noeud') return this.nodeTargets(f, k); if (autoDef(k).on === 'pays') return [...W].filter((q) => this.sites.some((s) => s.owner === q && this.isKnown(s.index))).map((q) => [q, this.polityName(q)]);
     const R = new Map(); for (const s of this.sites) { if (s.kind === 'pont' || (sea && !s.lv.port) || !(k === 'prendre' ? s.owner && W.has(s.owner) && this.isKnown(s.index) : s.owner === me)) continue; const d = Math.hypot(s.x - s0.x, s.y - s0.y); if (!(R.get(s.region) <= d)) R.set(s.region, d); } return [...R].sort((a, b) => a[1] - b[1]).slice(0, 14).map(([r]) => [r, this.regions[r].name]);
   },
   setAuto(fid, k, to) {

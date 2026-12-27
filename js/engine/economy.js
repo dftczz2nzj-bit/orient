@@ -3,7 +3,7 @@ import { COLONY_UP } from './colony.js';
 import { POLITIES } from '../data/polities.js';
 import { RESOURCES, FOOD_PROD, GOLD_MULT, NAT_CAP } from '../data/resources.js';
 import { COST, PORT_COST, WALL_COST, DEF_COST, DEF_UP, WALL_UP, DEF_BONUS, WALL_BONUS, BUILD_MONTHS, TECH_REQ, POP_MAX, displayBuilding, slotName, wallName } from '../data/slots.js';
-import { CLASSES, TECH_ART_MIN } from '../data/troops.js';
+import { NAVS, navOf, CLASSES, TECH_ART_MIN } from '../data/troops.js';
 import { TROOP_NAMES, ART_NAMES, SHIP_NAMES, tierOf } from '../data/cultures.js';
 import { weatherOfSite } from '../climat.js';
 import { clamp, isMonsoon, MONTHS } from './util.js';
@@ -192,7 +192,7 @@ export const economy = {
   },
 
   unitUpkeep(u) {
-    const base = 1.0 * CLASSES[u.cls].up * (u.men / CLASSES[u.cls].men);
+    const base = (u.cls === 'ship' ? navOf(u).up : 1) * CLASSES[u.cls].up * (u.men / CLASSES[u.cls].men);
     const nat = this.nv(u.owner, 'upkeep');
     return base * (u.force ? 1 : u.site != null && this.sites[u.site].colony ? 0.2 : 0.5) * (1 + nat / 100) * (u.merc ? 1.0 : 1);
   },
@@ -309,18 +309,20 @@ export const economy = {
   // ---------- troupes ----------
   unitName(u) {
     if (u.cls === 'art') return ART_NAMES[tierOf(u.tech)];
-    if (u.cls === 'ship') return SHIP_NAMES[tierOf(u.tech)];
+    if (u.cls === 'ship') return (NAVS[u.nav]?.names || SHIP_NAMES)[tierOf(u.tech)];
     if (u.cls === 'spe') return TROOP_NAMES[u.cult].spe;
     return TROOP_NAMES[u.cult][u.cls][tierOf(u.tech)];
   },
+  /** « ship:leg » désigne un type de navire ; sans précision, c'est un navire de guerre. */
   recruitCost(polity, cls, site, merc = false) {
-    let c = CLASSES[cls].cost;
+    const nav = cls.split(':')[1]; cls = cls.split(':')[0]; let c = CLASSES[cls].cost * (cls === 'ship' ? navOf({ nav }).cost : 1);
     const key = { cav: 'cavCost', art: 'artCost', ship: 'shipCost' }[cls];
     if (key) c *= 1 + this.nv(polity, key) / 100;
     if (merc) c *= 2 * (1 + this.nv(polity, 'mercCost') / 100 * 0.5);
     return Math.round(c);
   },
-  recruitReq(i, cls, polity = this.player, forced = false) {
+  recruitReq(i, full, polity = this.player, forced = false) {
+    const cls = full.split(':')[0], nav = full.split(':')[1];
     const s = this.sites[i];
     if (!s || s.owner !== polity) return 'Ce lieu n’est pas à vous';
     if (s.kind === 'pont') return 'Impossible sur un pont';
@@ -329,12 +331,12 @@ export const economy = {
       inf: L.urb >= 1 || L.def >= 1,
       cav: L.urb >= 3 || (s.res === 'chevaux' && L.res >= 1),
       art: L.def >= 2 && this.effTech(s) >= TECH_ART_MIN,
-      ship: L.port >= 2,
+      ship: L.port >= (nav === 'leg' || nav === 'tra' ? 1 : 2),
       spe: ({ hi: this.nv(polity, 'elephants') > 0 && (L.urb >= 1 || L.def >= 1), mu: L.urb >= 3, bu: L.rel >= 2, sk: L.rel >= 2, tr: L.urb >= 1 || L.def >= 1, eu: L.port >= 1 })[s.culture],
     }[cls];
     if (!ok) return {
       inf: 'Il faut un bâtiment urbain ou de défense', cav: 'Urbain de niveau 3 ou haras requis', art: `Défense 2 et technologie ${TECH_ART_MIN} requises`,
-      ship: 'Port de niveau 2 requis', spe: 'Bâtiment de la spécialité requis',
+      ship: nav === 'leg' || nav === 'tra' ? 'Port requis' : 'Port de niveau 2 requis', spe: 'Bâtiment de la spécialité requis',
     }[cls];
     const men = CLASSES[cls].men;
     const cap = forced ? 2 : 1;
@@ -342,13 +344,13 @@ export const economy = {
     if (s.content < 40 && !forced) return 'Contentement trop bas';
     const cnt = s.queue.filter((q) => q.kind === 'recruit').length;
     if (cnt >= Math.max(2, Math.ceil(Math.max(L.urb, L.def, L.port) / 2))) return 'Capacité de recrutement atteinte ce mois-ci';
-    if (this.polities[polity].gold < this.recruitCost(polity, cls, s)) return 'Or insuffisant';
+    if (this.polities[polity].gold < this.recruitCost(polity, full, s)) return 'Or insuffisant';
     return null;
   },
   recruit(i, cls, polity = this.player, forced = false) {
     if (!this.sites[i]) return false;
     if (this.recruitReq(i, cls, polity, forced)) return false;
-    const s = this.sites[i]; const c = CLASSES[cls];
+    const s = this.sites[i]; const c = CLASSES[cls.split(':')[0]];
     const cost = this.recruitCost(polity, cls, s);
     this.polities[polity].gold -= cost;
     s.reserve = Math.max(0, s.reserve - c.men); s.pop = Math.max(0, s.pop - c.men);
@@ -358,14 +360,16 @@ export const economy = {
     return true;
   },
   /** Mercenaires pour le joueur : deux fois plus chers, sur place tout de suite, sans puiser dans la réserve ; l'armée ne dépasse pas ce que le pays peut porter (30 % des habitants). */
-  mercReq(i, cls, pid = this.player) {
+  mercReq(i, full, pid = this.player) {
+    const cls = full.split(':')[0], nav = full.split(':')[1];
     const s = this.sites[i]; if (!s || s.owner !== pid || s.kind === 'pont') return 'Impossible ici'; const L = s.lv;
-    if (!(cls === 'inf' ? L.urb >= 1 || L.def >= 1 : cls === 'cav' ? L.urb >= 3 : cls === 'art' ? L.def >= 2 && this.effTech(s) >= TECH_ART_MIN : cls === 'ship' ? L.port >= 1 : false)) return 'Bâtiment insuffisant';
+    if (!(cls === 'inf' ? L.urb >= 1 || L.def >= 1 : cls === 'cav' ? L.urb >= 3 : cls === 'art' ? L.def >= 2 && this.effTech(s) >= TECH_ART_MIN : cls === 'ship' ? L.port >= (nav === 'gue' ? 2 : 1) : false)) return 'Bâtiment insuffisant';
     if (s.siege) return 'Lieu assiégé'; let men = 0, pop = 0; for (const u of this.units.values()) if (u.owner === pid && u.cls !== 'ship') men += u.men; for (const x of this.sites) if (x.owner === pid) pop += x.pop;
-    if (cls !== 'ship' && men + CLASSES[cls].men > this.menCap(pop, true)) return 'Votre pays ne peut pas porter plus de soldats'; if (this.polities[pid].gold < this.recruitCost(pid, cls, s, true)) return 'Or insuffisant'; return null;
+    if (cls !== 'ship' && men + CLASSES[cls].men > this.menCap(pop, true)) return 'Votre pays ne peut pas porter plus de soldats'; if (this.polities[pid].gold < this.recruitCost(pid, full, s, true)) return 'Or insuffisant'; return null;
   },
   hireMerc(i, cls, pid = this.player) { if (this.mercReq(i, cls, pid)) return false; const s = this.sites[i]; this.polities[pid].gold -= this.recruitCost(pid, cls, s, true); this.makeUnit(pid, cls, s, { merc: true }); this.recompute(); this.emit(false); return true; },
   makeUnit(owner, cls, site, opts = {}) {
+    let nav = opts.nav || cls.split(':')[1]; cls = cls.split(':')[0]; if (cls === 'ship' && !nav) nav = ['gue', 'leg', 'gue', 'leg', 'tra'][(this._navN = (this._navN || 0) + 1) % 5];   // l'ordinateur panache
     const c = CLASSES[cls];
     const eu = opts.cult === 'eu';
     const id = this.newId('u');
@@ -373,7 +377,7 @@ export const economy = {
       id, owner, cls, cult: opts.cult || site.culture, tech: opts.tech || site.tech, men: c.men, max: c.men,
       origin: site ? site.index : null, vet: opts.vet || 0, site: site ? site.index : null, force: null, merc: !!opts.merc,
     };
-    if (eu && !opts.tech) u.tech = site.tech;
+    if (nav && cls === 'ship') u.nav = nav; if (eu && !opts.tech) u.tech = site.tech;
     this.units.set(id, u);
     if (site) site.garrison.push(id);
     return u;

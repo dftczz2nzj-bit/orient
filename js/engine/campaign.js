@@ -154,7 +154,7 @@ export const campaign = {
     let fleet = fleets.find((f) => this.forces.has(f.id) && f.at === c.base);
     if (docked.length) { if (!fleet) fleet = this.createForce(pid, docked.map((u) => u.id), c.base, null); else for (const u of docked) this.addToForce(u.id, fleet.id); }
     const ships = fleet ? this.forceUnits(fleet).filter((u) => u.cls === 'ship').length : 0, men = army ? this.forceMen(army) : 0, need = clamp(Math.ceil(men / 2000), 1, 8);
-    for (let k = ships, cost = this.recruitCost(pid, 'ship', B, true); k < Math.max(2, need) && k < ships + 3 && p.gold > cost + 300; k++) { p.gold -= cost; this.makeUnit(pid, 'ship', B, { merc: true }); }   // navires affrétés
+    for (let k = ships, cost = this.recruitCost(pid, 'ship:tra', B, true); k < Math.max(2, need) && k < ships + 3 && p.gold > cost + 300; k++) { p.gold -= cost; this.makeUnit(pid, k % 3 === 0 ? 'ship:gue' : 'ship:tra', B, { merc: true }); }   // navires affrétés
     if (!army || !fleet || ships < need || this.t - c.t0 < 7 || army.morale < 45) return;
     const P = this.forcePower(army), L = [], d = this.seaDist(c.base, this.oceanCapable(pid));
     for (const i of this.coastIdx()) { const s = S[i]; if (!c.foes.includes(s.owner) || d[i] > 3000) continue; const def = this.unitsPower(this.garrisonUnits(s)) * (1 + this.fortBonus(s)); if (def * 1.15 > P) continue; L.push([this.weight(s) * 2 - d[i] / 250 - 6 * def / Math.max(1, P) - this.siegeNeed(s) / 12, i]); }

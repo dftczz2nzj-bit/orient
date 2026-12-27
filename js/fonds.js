@@ -30,6 +30,9 @@ const LAND = { desert: 'Nubie,Soudan,Arabie,Baloutchistan,Rajputana,Somalie,Gobi
 const SHORE = { desert: 'cote_aride', plateaux: 'cote_aride', iran: 'cote_aride', gange: 'tropique', deccan: 'tropique', rizieres: 'tropique', karst: 'cote_pins', loess: 'cote_pins', taiga: 'cote_pins' };
 const OF = {}; for (const k in LAND) for (const r of LAND[k].split(',')) OF[r] = k;
 export function landOf(s, region) { const k = OF[region] || 'gange'; return s.coastal ? SHORE[k] || k : k; }
+/** Bandeau dessiné en tête d'un écran ; la première image livrée parmi les clés, ou rien. */
+export const bandUrl = (...keys) => { const k = keys.find((x) => x && FH.has(`f_${x}_1`)); return k ? `assets/v2/fonds/f_${k}_1.webp` : ''; };
+export const band = (keys, cap = '', alt = '') => { const u = bandUrl(...[].concat(keys)); return u || alt ? `<div class="hero band" style="${u ? `background-image:url(${u})` : alt}">${cap ? `<div class="hcap">${cap}</div>` : ''}</div>` : ''; };
 /** Style CSS du fond d'une ville. */
 export function cityBg(s, month, region) {
   const k = landOf(s, region), w = month <= 1 || month === 11 ? `f_${k}_h` : `f_${k}`, f = [`${w}_1`, `${w}_2`, `f_${k}_1`, `f_${k}_2`].find((x) => FH.has(x));

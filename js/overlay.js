@@ -38,16 +38,25 @@ export class Overlay {
   }
   /** Routes marchandes du joueur (onglet Commerce, ou lieu choisi au départ ou à l'arrivée) : caravanes brunes, navires bleus, rouges si elles sont coupées. */
   drawTrade(ctx) {
-    const g = this.game, cam = this.cam, S = g.sites, n = S.length, all = this.tradeOn && this.tradeOn(), L = g.routesOf(g.player).filter((r) => all || r.a === g.selected || r.b === g.selected), W = this.ui.voieShow; if (W) L.push({ path: W.path, gold: 1 }); if (!L.length) return;
-    if (!this._rp || this._rp.r !== g.roads) { const m = new Map(); for (const r of g.roads) if (r.path) { const w = r.kind === 'land' ? 0 : 1, q = r.path.map(([la, lo]) => project(la, lo)); m.set(`${r.a}|${r.b}|${w}`, q); m.set(`${r.b}|${r.a}|${w}`, [...q].reverse()); } this._rp = { r: g.roads, m }; }
+    const g = this.game, cam = this.cam, S = g.sites, n = S.length, FX = this.ui.fluxShow, all = this.tradeOn && this.tradeOn(), L = FX ? [] : g.routesOf(g.player).filter((r) => all || r.a === g.selected || r.b === g.selected), W = this.ui.voieShow; if (W?.path) L.push({ path: W.path, gold: 1 });
+    if (FX) { const sel = this.ui.fluxSel; for (const x of [...FX].reverse()) if (!sel || sel === `${x.p}|${x.r.a}`) L.push({ path: x.r.path, stop: x.r.stop, fx: x }); } if (!L.length) return;
+    this.roadPts();
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     for (const r of L) for (const sea of [0, 1]) {
       ctx.beginPath(); let any = false;
       for (let i = 1; i < r.path.length; i++) { const u = r.path[i - 1], v = r.path[i]; if ((u >= n) !== (v >= n) || (v >= n ? 1 : 0) !== sea) continue; const a = S[u % n], b = S[v % n], q = this._rp.m.get(`${a.index}|${b.index}|${sea}`); any = true; ctx.moveTo(...cam.toScreen(a.x, a.y)); for (const [x, y] of q || []) ctx.lineTo(...cam.toScreen(x, y)); ctx.lineTo(...cam.toScreen(b.x, b.y)); }
-      if (!any) continue; ctx.setLineDash([]); if (r.gold) { ctx.setLineDash([]); ctx.strokeStyle = 'rgba(70,40,10,.8)'; ctx.lineWidth = 6.5; ctx.stroke(); ctx.strokeStyle = sea ? '#7fc4ee' : '#ffd34d'; ctx.lineWidth = 3.6; ctx.stroke(); continue; } ctx.setLineDash([]); ctx.strokeStyle = 'rgba(255,248,225,.75)'; ctx.lineWidth = 5; ctx.stroke(); ctx.setLineDash([8, 5]); ctx.strokeStyle = r.stop ? '#c0392b' : sea ? '#1f5f9a' : '#8a4b12'; ctx.lineWidth = 2.6; ctx.stroke();
+      if (!any) continue; ctx.setLineDash([]); if (r.fx) { const R = RESOURCES[r.fx.r.res], w = 2 + Math.min(4.5, Math.sqrt(Math.max(0, r.fx.g)) * 0.5); ctx.globalAlpha = 0.85; ctx.strokeStyle = 'rgba(255,248,225,.85)'; ctx.lineWidth = w + 2.4; ctx.stroke(); if (r.stop) ctx.setLineDash([6, 6]); ctx.strokeStyle = r.stop ? '#c0392b' : g.atWar(g.player, r.fx.p) ? '#a3222a' : R.food ? '#4c8a35' : { 1: '#8a5a24', 2: '#c98a12', 3: '#8d3aa0' }[R.cat]; ctx.lineWidth = w; ctx.stroke(); ctx.globalAlpha = 1; continue; } if (r.gold) { ctx.setLineDash([]); ctx.strokeStyle = 'rgba(70,40,10,.8)'; ctx.lineWidth = 6.5; ctx.stroke(); ctx.strokeStyle = sea ? '#7fc4ee' : '#ffd34d'; ctx.lineWidth = 3.6; ctx.stroke(); continue; } ctx.setLineDash([]); ctx.strokeStyle = 'rgba(255,248,225,.75)'; ctx.lineWidth = 5; ctx.stroke(); ctx.setLineDash([8, 5]); ctx.strokeStyle = r.stop ? '#c0392b' : sea ? '#1f5f9a' : '#8a4b12'; ctx.lineWidth = 2.6; ctx.stroke();
     }
     if (W) for (const i of W.et) { const [x, y] = cam.toScreen(S[i].x, S[i].y); ctx.beginPath(); ctx.arc(x, y, 5.5, 0, 7); ctx.fillStyle = '#ffd34d'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#46280a'; ctx.stroke(); }
     ctx.restore();
+  }
+  /** Tracé de chaque tronçon, d'après le dessin des routes. */
+  roadPts() { const g = this.game; if (this._rp && this._rp.r === g.roads) return this._rp.m; const m = new Map(); for (const r of g.roads) if (r.path) { const w = r.kind === 'land' ? 0 : 1, q = r.path.map(([la, lo]) => project(la, lo)); m.set(`${r.a}|${r.b}|${w}`, q); m.set(`${r.b}|${r.a}|${w}`, [...q].reverse()); } this._rp = { r: g.roads, m }; return m; }
+  /** Courant affiché ou grande route sous le doigt. */
+  pickLine(sx, sy) {
+    const g = this.game, S = g.sites, n = S.length, cam = this.cam, m = this.roadPts(); const near = (path) => { let b = 99; for (let i = 1; i < path.length; i++) { const u = path[i - 1], v = path[i]; if ((u >= n) !== (v >= n)) continue; const a = S[u % n], c = S[v % n], P = [[a.x, a.y], ...(m.get(`${a.index}|${c.index}|${v >= n ? 1 : 0}`) || []), [c.x, c.y]].map((p) => cam.toScreen(p[0], p[1])); for (let j = 1; j < P.length; j++) { const [x1, y1] = P[j - 1], [x2, y2] = P[j], dx = x2 - x1, dy = y2 - y1, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((sx - x1) * dx + (sy - y1) * dy) / l)) : 0, d = Math.hypot(sx - x1 - t * dx, sy - y1 - t * dy); if (d < b) b = d; } } return b; };
+    if (this.ui.fluxShow && this.ui.view) { let k = null, b = 12; for (const x of this.ui.fluxShow) { const d = near(x.r.path); if (d < b) { b = d; k = `${x.p}|${x.r.a}`; } } return k ? { flux: k } : null; }
+    let k = null, b = 9; for (const v of g.voieList()) { if (!v.path || !v.et.some((i) => g.isKnown(i))) continue; const d = near(v.path); if (d < b) { b = d; k = v.id; } } return k ? { voie: k } : null;
   }
   /** Routes maritimes ouvertes par la présence continue de navires (3 mois). */
   drawLanes(ctx) {

@@ -51,6 +51,7 @@ export const fog = {
       const cav = us.some((u) => u.cls === 'cav');
       const g = this.generalOf(f);
       let r = (cav ? 90 : 60) * (1 + 0.03 * (g ? g.march : 0));
+      if (this.isFleet(f)) r = us.some((u) => u.nav === 'leg') ? 330 : 150;   // en mer on voit loin, surtout les navires légers
       const site = this.forceSite(f);
       if (site.lat > 31.2 || site.culture === 'tr') r *= 0.5;
       sources.push([x, y, r / KM]);

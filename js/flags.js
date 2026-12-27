@@ -1,6 +1,7 @@
 // Drapeaux historiques simplifiés, dessinés en code (canvas). Repère : rectangle 0..w × 0..h.
 import { POLITIES2 } from './data/polities2.js';
 import { drawFlagSpec } from './flags2.js';
+import { setFlagYear, timedFlag } from './flagtime.js';
 const TAU = Math.PI * 2;
 const rect = (c, col, x, y, w, h) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
 const disc = (c, col, x, y, r) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); };
@@ -52,8 +53,8 @@ const FLAGS = {
 
 const OWN = {};
 /** Drapeaux créés en cours de partie : renvoie true si l'un d'eux a changé (les images en cache sont alors refaites). */
-export function syncFlags(polities) {
-  let ch = false; for (const id in polities) { const v = polities[id].flag || null; if ((OWN[id] || null) === v) continue; ch = true; if (v) OWN[id] = v; else delete OWN[id]; delete cache[id]; for (const k in discs) if (k.startsWith(id + '|')) delete discs[k]; }
+export function syncFlags(polities, year) {
+  let ch = false; const drop = (id) => { ch = true; delete cache[id]; for (const k in discs) if (k.startsWith(id + '|')) delete discs[k]; }; if (year) for (const id of setFlagYear(year)) drop(id); for (const id in polities) { const v = polities[id].flag || null; if ((OWN[id] || null) === v) continue; ch = true; if (v) OWN[id] = v; else delete OWN[id]; delete cache[id]; for (const k in discs) if (k.startsWith(id + '|')) delete discs[k]; }
   return ch;
 }
 /** Image d'un drapeau d'après sa description. */
@@ -65,7 +66,8 @@ export function drawFlag(ctx, pid, x, y, w, h, fallback = '#888') {
   ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.clip();
   const f = FLAGS[pid];
   if (OWN[pid]) { ctx.restore(); drawFlagSpec(ctx, OWN[pid], x, y, w, h); return; }
-  if (f) f(ctx, w, h);
+  const T = timedFlag(pid); if (T) { if (typeof T === 'function') T(ctx, w, h); else { ctx.restore(); drawFlagSpec(ctx, T, x, y, w, h); return; } }
+  else if (f) f(ctx, w, h);
   else if (POLITIES2[pid]) { ctx.restore(); drawFlagSpec(ctx, POLITIES2[pid].flag, x, y, w, h); return; }
   else { ctx.fillStyle = fallback; ctx.fillRect(0, 0, w, h); }
   ctx.restore();

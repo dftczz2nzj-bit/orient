@@ -14,7 +14,7 @@ const seg = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + d
 
 export const trade = {
   routesOf(pid) { return this.polities[pid]?.routes || []; },
-  tollRate(o, pid) { if (!o || o === pid) return 0; const p = this.pair(o, pid); if (p.lord) return 0; const r = TOLLS[this.polities[o]?.toll ?? 1][1]; return p.alliance ? r / 2 : r; },
+  tollRate(o, pid) { if (!o || o === pid) return 0; const p = this.pair(o, pid); if (p.lord || (p.open?.by === pid && p.open.end > this.t)) return 0; const r = TOLLS[this.polities[o]?.toll ?? 1][1]; return p.alliance ? r / 2 : r; },
   /** Les marchands de pid peuvent-ils traverser les terres de o ? */
   canTrade(pid, o) { if (!o || o === pid) return true; const p = this.pair(pid, o); return !p.war && p.rel > -45; },
   /** Voies de mer, avec les détroits que chacune franchit. */
@@ -97,13 +97,25 @@ export const trade = {
   },
   /** Or du commerce de tous les royaumes : p.tradeR (ses routes), p.tollIn (péages et droits reçus). */
   tradeFlows() {
-    this.netSizes(); const P = this.polities, K = this.tradeMarket(), n = this.sites.length; this.traffic = new Map(); for (const p of Object.values(P)) { p.tradeR = 0; p.tollIn = 0; }
+    this.netSizes(); const P = this.polities, K = this.tradeMarket(), n = this.sites.length; this.traffic = new Map(); this.seaTr = new Map(); for (const p of Object.values(P)) { p.tradeR = 0; p.tollIn = 0; }
     for (const p of Object.values(P)) {
       if (!p.alive || !p.routes) continue;
-      for (const r of p.routes) { const x = this.tradeRun(p.id, r, K); r.v = Math.round(x.v * 10) / 10; r.g = Math.round(x.g * 10) / 10; r.stop = x.stop; if (x.stop) { r.v = 0; continue; } p.tradeR += r.v; for (const [o, g] of x.pay) if (P[o]) P[o].tollIn += g; for (const u of r.path) if (u < n) this.traffic.set(u, (this.traffic.get(u) || 0) + x.g); }
+      for (const r of p.routes) { const x = this.tradeRun(p.id, r, K); r.v = Math.round(x.v * 10) / 10; r.g = Math.round(x.g * 10) / 10; r.stop = x.stop; if (x.stop) { r.v = 0; continue; } p.tradeR += r.v; for (const [o, g] of x.pay) if (P[o]) P[o].tollIn += g; r.pay = x.pay; for (const u of r.path) { const m = u < n ? this.traffic : this.seaTr; m.set(u % n, (m.get(u % n) || 0) + x.g); } }
     }
     for (const p of Object.values(P)) { p.netG = p.alive ? this.netGold(p.id) : 0; p.trade += p.tradeR + p.netG + (p.grainIn || 0) - (p.grainOut || 0); p.dipIn += p.tollIn; }
     this.voieFlows();
+  },
+
+  // ---------- flux ----------
+  /** Tous les courants marchands qui passent par un lieu, ou qui suivent une grande route, du plus riche au plus modeste. */
+  fluxAt(o) {
+    const n = this.sites.length, L = []; for (const p of Object.values(this.polities)) if (p.alive) for (const r of p.routes || []) if (o.kind === 'voie' ? this.voieShare(r.path)[o.id] > 0 : r.path.some((u) => u % n === o.i)) L.push({ p: p.id, r, g: r.g || 0, food: r.food || 0 });
+    return L.sort((a, b) => b.g - a.g || b.food - a.food);
+  },
+  /** Bilan d'une liste de courants : or et vivres du mois, parts par royaume, péages perçus, perte infligée à nos ennemis si l'on coupe ici. */
+  fluxSum(L, me = this.player) {
+    const by = {}, toll = {}; let g = 0, food = 0, foe = 0, own = 0; for (const x of L) { if (x.r.stop) continue; g += x.g; food += x.food; by[x.p] = (by[x.p] || 0) + x.g; if (x.p === me) own += x.g; else if (this.atWar(me, x.p)) foe += x.r.v || 0; for (const [o, v] of x.r.pay || []) toll[o] = (toll[o] || 0) + v; }
+    const top = (m) => Object.entries(m).filter(([, v]) => v >= 0.5).sort((a, b) => b[1] - a[1]).slice(0, 5); return { g, food, foe, own, by: top(by), toll: top(toll) };
   },
 
   // ---------- mois ----------

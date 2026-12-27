@@ -121,6 +121,6 @@ export function unitSpriteURL(cls, cult = 'hi', tint = '#b9462f', lvl = 0) {
   const c = cv.getContext('2d'); drawUnitSprite(c, cls, 32, 58, 48, { cult, tint });
   return (cache[k] = cv.toDataURL());
 }
-export const spriteImg = (cls, cult, tint) => `<img class="usp" src="${unitSpriteURL(cls, cult, tint)}" alt="">`;
+export const spriteImg = (cls, cult, tint, lvl) => `<img class="usp" src="${unitSpriteURL(cls, cult, tint, lvl)}" alt="">`;
 
 export const hasUnitImage = (cls, cult, lvl) => !!pick(cls, cult, lvl);

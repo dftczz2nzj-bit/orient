@@ -35,6 +35,10 @@ const K = {
   cadeau: { w: 1.5, m: 0.6, make: (g) => { const q = pick(g, kin(g).filter((q) => g.pair(g.player, q).rel > 0)); return q ? { q } : null; }, title: (a, g) => `${g.polityName(a.q)} envoie des présents`, text: () => 'Un coffre, deux faucons et un compliment très long. L’usage veut qu’on réponde.', ch: [['Rendre plus beau encore', 'relations +12', (g, a) => rel(g, a.q, 12), 1], ['Remercier et garder l’or', 'un peu d’or, relations +2', (g, a) => { gold(g, Math.round(a.c / 2)); rel(g, a.q, 2); return `Le coffre contenait ${Math.round(a.c / 2)} or`; }], ['Renvoyer les présents', 'relations −8', (g, a) => rel(g, a.q, -8)]] },
 };
 
+// Une flotte étrangère devant un de vos ports : jamais tirée au sort, posée par diplomatie de la canonnière.
+const YIELD = { or: (g, a) => `payer ${Math.min(Math.round(g.polities[g.player].gold), g.ultGold(g.player))} or`, comptoir: () => 'accorder un comptoir', droits: () => 'laisser entrer ses marchands sans péage pendant 15 ans', port: (g, a) => `céder ${a.S.name}`, paix: () => 'faire la paix' };
+K.canonniere = { w: 0, m: 0, make: () => null, title: (a, g) => `${g.polityName(a.q)} pointe ses canons sur ${a.S.name}`, text: (a, g) => `Son amiral exige : ${YIELD[a.u](g, a)}. Il attend une réponse, mèches allumées.`, ch: [['Céder', 'il obtient ce qu’il demande et s’en va, relations −12', (g, a) => { g.ultYield(a.q, a.S, a.u); return 'La flotte lève l’ancre'; }], ['Refuser', 'il tirera peut-être sur la ville ; relations −8', (g, a) => { const p = g.pair(g.player, a.q); p.rel = clamp(p.rel - 8, -100, 100); (p.non ||= {})[a.q] = g.t; const f = g.forces.get(a.fl); if (f && f.at === a.s && g.rand() < 0.6) { const r = g.shell(a.fl); if (r.ok) return `${a.S.name} est bombardée`; } return 'La flotte s’en va sans tirer'; }]] };
+
 export const audiences = {
   /** Demande complétée de ses personnages et lieux, prête à afficher. */
   askView(a) {
@@ -59,7 +63,7 @@ export const audiences = {
     for (const a of this.asks.filter((a) => this.t - a.t >= WAIT)) { const v = this.askView(a); this.asks.splice(this.asks.indexOf(a), 1); K[a.k].ch[K[a.k].ch.length - 1][2](this, v.x); notes.push({ type: 'gov', site: a.s, text: `Sans réponse de vous : ${v.title} (${v.choices[v.choices.length - 1].e})` }); }
     const mode = p.askMode ?? 2; if (!p.alive || !mode || this.t < 1 || this.asks.length >= MAX) return; const calm = !notes.some((n) => n.p?.includes(me) || (n.site != null && this.sites[n.site].owner === me));
     if (this.rand() > (calm ? 0.55 : 0.12) * (mode === 1 ? 0.4 : 1)) return; const rich = p.gold > Math.max(2500, 10 * p.income);
-    const L = Object.entries(K).filter(([k, x]) => (!x.rich || rich) && this.t - (this.askLast[k] ?? -99) >= REST_KIND && !this.asks.some((a) => a.k === k));
+    const L = Object.entries(K).filter(([k, x]) => x.w && (!x.rich || rich) && this.t - (this.askLast[k] ?? -99) >= REST_KIND && !this.asks.some((a) => a.k === k));
     for (let n = 0; n < 5 && L.length; n++) {
       let v = this.rand() * L.reduce((s, [, x]) => s + x.w * (x.rich ? 2 : 1), 0), i = 0; while (i < L.length - 1 && (v -= L[i][1].w * (L[i][1].rich ? 2 : 1)) > 0) i++; const [k, x] = L.splice(i, 1)[0], t = x.make(this); if (!t) continue;
       this.askLast[k] = this.t; this.asks.push({ id: this.newId('a'), k, t: this.t, c: x.m ? this.askCost(x.m) : 0, ...t }); return;

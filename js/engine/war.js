@@ -1,7 +1,7 @@
 import { Heap } from './campaign.js';
 import { displayBuilding, DEF_BONUS, WALL_BONUS } from '../data/slots.js';
 import { POLITIES } from '../data/polities.js';
-import { CLASSES, BEATS, TECH_ART_MIN } from '../data/troops.js';
+import { navOf, navSpeed, CLASSES, BEATS, TECH_ART_MIN } from '../data/troops.js';
 import { weatherOfSite, edgeClosed } from '../climat.js';
 import { clamp, KM, isMonsoon, isHarvest, MONTHS } from './util.js';
 
@@ -34,7 +34,7 @@ export const war = {
       const port = ranked.find((s) => s.lv.port >= 1 && s.coastal) || (POLITIES[pid].culture === 'eu' ? ranked.find((s) => s.coastal) : null);
       if (port) {
         const n = POLITIES[pid].culture === 'eu' ? 3 : 1;
-        const ids = []; for (let i = 0; i < n; i++) ids.push(this.makeUnit(pid, 'ship', port).id);
+        const ids = []; for (let i = 0; i < n; i++) ids.push(this.makeUnit(pid, i === 2 ? 'ship:leg' : 'ship:gue', port).id);
         const adm = this.idleOf(pid, 'sea')[0]; this.createForce(pid, ids, port.index, adm && adm.sea >= 3 ? adm.id : null);
       }
     }
@@ -70,7 +70,7 @@ export const war = {
   forceSpeed(f) {
     const us = this.forceUnits(f);
     const fleet = us.some((u) => u.cls === 'ship');
-    let v = Math.min(...us.filter((u) => (fleet ? u.cls === 'ship' : true)).map((u) => CLASSES[u.cls].speed));
+    let v = Math.min(...us.filter((u) => (fleet ? u.cls === 'ship' : true)).map((u) => CLASSES[u.cls].speed * (u.cls === 'ship' ? navSpeed(u) : 1)));
     const g = f.general ? this.gen.get(f.general) : null;
     v *= 1 + 0.05 * (g ? (fleet ? g.sea : g.march) : 0);
     { const ws = weatherOfSite(this.forceSite(f), this.month); v *= fleet ? ws.sea : ws.speed; } // météo de la région : neige, boue, pluies, crues, chaleur, tempêtes
@@ -107,15 +107,17 @@ export const war = {
   /** Débarque les troupes terrestres d'une flotte dans le même lieu. */
   disembark(fid) {
     const f = this.forces.get(fid);
-    if (!f || f.at == null) return null;
+    if (!f || f.at == null || !this.canEnter(f.owner, this.sites[f.at].owner)) return null;
     const land = this.forceUnits(f).filter((u) => u.cls !== 'ship').map((u) => u.id);
     if (!land.length || land.length === f.units.length) return null;
     return this.splitForce(fid, land);
   },
+  /** Places de soldats encore libres à bord. */
+  holdOf(f) { return this.forceUnits(f).reduce((a, u) => a + (u.cls === 'ship' ? navOf(u).hold : -u.men), 0); },
   /** Embarque une force terrestre sur une flotte amie présente dans le même port. */
   embark(landFid, fleetFid) {
     const L = this.forces.get(landFid); const F = this.forces.get(fleetFid);
-    if (!L || !F || L.at == null || L.at !== F.at || L.owner !== F.owner || this.isFleet(L) || !this.isFleet(F)) return false;
+    if (!L || !F || L.at == null || L.at !== F.at || L.owner !== F.owner || this.isFleet(L) || !this.isFleet(F)) return false; if (!this.polities[L.owner].ai && this.forceMen(L) > this.holdOf(F)) return false;
     for (const uid of L.units) { this.units.get(uid).force = F.id; F.units.push(uid); }
     if (L.general && !F.general) { F.general = L.general; this.gen.get(L.general).force = F.id; L.general = null; }
     L.units = []; this.removeForce(L.id); this.emit(false); return true;
@@ -143,7 +145,7 @@ export const war = {
   // ---------- puissance ----------
   unitPower(u) {
     let p = (u.men / 100) * CLASSES[u.cls].k * (1 + 0.03 * u.tech) * (1 + 0.1 * u.vet);
-    if (u.cls === 'inf') p *= 1 + this.nv(u.owner, 'infPower') / 100;
+    if (u.cls === 'inf') p *= 1 + this.nv(u.owner, 'infPower') / 100; else if (u.cls === 'ship') p *= navOf(u).k;
     if (u.cult === 'eu') p *= 1.1; // discipline, feu roulant et artillerie des Européens
     return p;
   },
@@ -199,9 +201,9 @@ export const war = {
   },
   seaKm(a, b, pol) { return this.seaDist(a, this.oceanCapable(pol))[b]; },
   seaEdges(u, pol) {
-    if (!this.sites[u].coastal) return [];
+    if (!this.sites[u].coastal && this.sites[u].kind !== 'mer') return [];
     const d = this.seaDist(u, this.oceanCapable(pol));
-    return this.coastIdx().filter((v) => v !== u && d[v] < Infinity).map((v) => ({ to: v, kind: 'sea', km: d[v] }));
+    return (this._seaStops ||= [...this.coastIdx(), ...this.sites.filter((s) => s.kind === 'mer').map((s) => s.index)]).filter((v) => v !== u && d[v] < Infinity).map((v) => ({ to: v, kind: 'sea', km: d[v] }));
   },
   route(from, to, polity, sea = false, allow = null) {
     const n = this.sites.length;
@@ -215,7 +217,7 @@ export const war = {
         if (sea ? e.kind !== 'sea' : e.kind !== 'land') continue;
         if (!sea && edgeClosed(this.sites[u], this.sites[e.to], this.month)) continue; // col fermé par la neige
         const t = this.sites[e.to];
-        if (!this.canEnter(polity, t.owner) && t.owner !== allow) continue;
+        if (!sea && !this.canEnter(polity, t.owner) && t.owner !== allow) continue;   // la mer est à tous : on mouille au large de n'importe quel port
         const d = dist[u] + this.edgeKm(u, e.to, e);
         if (d < dist[e.to]) { dist[e.to] = d; prev[e.to] = u; H.push(d, e.to); }
       }
@@ -252,7 +254,7 @@ export const war = {
             if (f.owner === this.player) notes.push({ type: 'move', text: `${f.name} : col fermé par la neige vers ${this.sites[next].name}` });
             break; // on attend la belle saison au pied du col
           }
-          if (!e || !this.canEnter(f.owner, this.sites[next].owner)) {
+          if (!e || (!sea && !this.canEnter(f.owner, this.sites[next].owner))) {
             if (f.owner === this.player) notes.push({ type: 'move', text: `${f.name} : route fermée vers ${this.sites[next].name}` });
             f.route = []; f.mode = 'hold'; break;
           }
@@ -387,6 +389,9 @@ export const war = {
       if (!same) continue;
       if (a.edge.done + b.edge.done >= a.edge.km - 1e-6) list.push({ att: a, def: b, site: null, edge: a.edge });
     }
+    // en mer, une flotte qui patrouille, bloque ou court la mer intercepte celles qui passent à portée
+    for (const a of fs) { if (a.at == null || !['pat', 'bloc', 'crs'].includes(a.task) || !this.isFleet(a)) continue; const s = this.sites[a.at], fast = this.forceUnits(a).some((u) => u.nav === 'leg');
+      for (const b of fs) { if (!b.edge || !this.atWar(a.owner, b.owner) || !this.isFleet(b)) continue; const [x, y] = this.forcePos(b); if (Math.hypot(x - s.x, y - s.y) < 3 && this.rand() < (fast ? 0.8 : 0.5) && this.forcePower(a) > 0.6 * this.forcePower(b)) { list.push({ att: a, def: b, site: null, edge: b.edge, near: s }); break; } } }
     return list;
   },
   chooseStance(f, enemyStance, force) {
@@ -439,6 +444,7 @@ export const war = {
     const mA = attF ? 0.7 + 0.5 * attF.morale / 100 : 1; const mD = defF ? 0.7 + 0.5 * defF.morale / 100 : 1;
     let PA = this.sidePower(attUs, defUs, sa, sd, ctx, false) * (ctx.sortie ? 0.6 : 1) * (1 + 0.04 * this.command(attF, ga)) * mA * (0.9 + 0.2 * this.rand());
     let PD = this.sidePower(defUs, attUs, sd, sa, ctx, true) * (1 + 0.04 * this.command(defF, gd)) * mD * defBonus * (0.9 + 0.2 * this.rand());
+    if (site && attF && defF && !this.isFleet(attF) && !this.isFleet(defF)) { PA *= this.gunHelp(attF.owner, site); PD *= this.gunHelp(defF.owner, site); }   // canons des navires proches
     PA *= this.taskPower(attF, false, site); PD *= this.taskPower(defF, true, site);
     const ambush = defF && defF.task === 'amb' && defF.taskN >= 1; if (defF && defF.task === 'amb') { defF.task = null; defF.taskN = 0; }
     const attWins = PA > PD;
@@ -565,7 +571,7 @@ export const war = {
         b._restore = involved.stance === 'ask' ? null : keep;
       }
       const garrison = b.site && b.def.owner === b.site.owner ? this.garrisonUnits(b.site) : [];
-      const res = this.fight(b.att, b.def, { site: b.site, garrison, rough: !b.site });
+      const res = this.fight(b.att, b.def, { site: b.site, garrison, rough: !b.site && !b.near });
       this.finishBattle(res, b, notes);
       if (involved && !(b._restore)) involved.stance = 'ask';
     }
@@ -574,9 +580,9 @@ export const war = {
     const { rep, attWins, loseF, winF } = res;
     this.reports.unshift(rep); this.reports.length = Math.min(this.reports.length, 40);
     if (b.site) this.hot.set(b.site.index, this.t);
-    const name = b.site ? b.site.name : 'en route';
+    const name = b.site ? b.site.name : b.near ? `en mer (${b.near.name})` : 'en route'; if (b.near) this.hot.set(b.near.index, this.t);
     const text = `Bataille ${b.site ? 'à ' + name : name} : ${this.polityName(rep.att)} ${attWins ? 'l’emporte sur' : 'est battu par'} ${this.polityName(rep.def)} (pertes ${rep.casA} / ${rep.casD})${rep.broken ? ' — armée brisée !' : ''}${rep.ambush ? ' — embuscade' : ''}`;
-    if (rep.att === this.player || rep.def === this.player) notes.push({ type: 'battle', site: b.site ? b.site.index : null, text, won: (rep.att === this.player) === !!attWins, sea: !!(winF && this.isFleet(winF)) || !!(loseF && this.isFleet(loseF)) });
+    if (rep.att === this.player || rep.def === this.player) notes.push({ type: 'battle', site: b.site ? b.site.index : b.near ? b.near.index : null, text, won: (rep.att === this.player) === !!attWins, sea: !!(winF && this.isFleet(winF)) || !!(loseF && this.isFleet(loseF)) });
     if (loseF && this.forces.has(loseF.id)) {
       if (b.site && b.site.siege && loseF.owner !== b.site.owner) b.site.siege = null;
       this.retreat(loseF);
