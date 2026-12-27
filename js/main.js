@@ -250,7 +250,7 @@ try { if (localStorage.getItem('inde2_spr') !== '0') setSpr(); } catch (_) { set
     };
     let rt = 0; mineReady(() => { clearTimeout(rt); rt = setTimeout(() => { if (ui.view) ui.renderSheet(); }, 80); });
     const perso = bloc('Mes images d’intrigues', 'i_ar_1_1.jpg', { count: persoCount, text: (n) => `${n} image${s1(n)} sur cet appareil. Elles n’en sortent pas.`, imp: persoImport, clear: persoClear, load: persoLoad }); perso.style.display = dv ? 'block' : 'none'; row.after(perso);
-    const mine = bloc('Mes portraits de factions', 'l_ar_beys_1.jpg', { count: mineCount, text: (n) => { const S = mineStats(); return `${n} portrait${s1(n)} sur cet appareil, pour ${S.fams} groupes sur ${S.of}. Le jeu y pioche au hasard, en plus des siens. Gardez vos zips : Safari peut effacer ces images si le jeu reste longtemps fermé.`; }, imp: mineImport, clear: mineClear, load: mineLoad }); row.after(mine);
+    const mine = bloc('Mes portraits de factions', 'l_ar_beys_1.jpg', { count: mineCount, text: (n) => { const S = mineStats(); return `${n} portrait${s1(n)} sur cet appareil, pour ${S.fams} groupes sur ${S.of}. Ils remplacent ceux du jeu dans ces groupes. Gardez vos zips : Safari peut effacer ces images si le jeu reste longtemps fermé.`; }, imp: mineImport, clear: mineClear, load: mineLoad }); row.after(mine);
     { const b = document.getElementById('mesPortraits'); if (b) b.onclick = () => { document.getElementById('layerMenu').hidden = true; box.style.display = 'block'; mine.scrollIntoView({ block: 'center' }); }; }
   }
   { // taille des décors de bord de route

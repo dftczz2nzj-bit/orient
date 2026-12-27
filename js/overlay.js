@@ -206,7 +206,7 @@ export class Overlay {
     for (const [r, m] of cnt) for (const [o, n] of Object.entries(m)) if (n / tot.get(r) >= 0.7) res.set(r, o);
     this.pmVer = g.version; return (this.pm = res);
   }
-  /** Territoire de chaque puissance, case par case (plus proche lieu) : teinte légère au cœur, bande appuyée le long de ses frontières. */
+  /** Territoire de chaque puissance, case par case (plus proche lieu) : teinte légère au cœur, fin liseré le long de ses frontières. */
   provTint() {
     const g = this.game, key = g.version + '|' + (g._ov || 0) + '|' + (g.fogVer || 0);
     if (this.ptKey === key && this.pt) return this.pt;
@@ -216,7 +216,7 @@ export class Overlay {
     const D = new Uint8Array(W * H).fill(9); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const n = j * W + i; if (sg[n] < 0) continue; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i + a, y = j + b; if (x >= 0 && y >= 0 && x < W && y < H && sg[y * W + x] >= 0 && own[y * W + x] !== own[n]) { D[n] = 0; break; } } }
     for (let r = 0; r < 3; r++) for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) { const n = j * W + i; if (D[n] === 9 && own[n] && [n - 1, n + 1, n - W, n + W].some((q) => D[q] === r && own[q] === own[n])) D[n] = r + 1; }
     if (!this.ptRaw) { this.ptRaw = document.createElement('canvas'); this.ptRaw.width = W; this.ptRaw.height = H; this.pt = document.createElement('canvas'); this.pt.width = 1500; this.pt.height = Math.round(1500 * H / W); }
-    const c = this.ptRaw.getContext('2d'), im = c.createImageData(W, H), A = [235, 200, 150, 112];
+    const c = this.ptRaw.getContext('2d'), im = c.createImageData(W, H), A = [205, 122, 90, 80];
     for (let i = 0; i < W * H; i++) { if (!own[i]) continue; const col = POLITIES[ids[own[i]]].rgb; im.data[i * 4] = col[0]; im.data[i * 4 + 1] = col[1]; im.data[i * 4 + 2] = col[2]; im.data[i * 4 + 3] = A[D[i]] || 78; }
     c.putImageData(im, 0, 0);
     const t = this.pt.getContext('2d'); t.clearRect(0, 0, this.pt.width, this.pt.height); t.imageSmoothingEnabled = true; t.imageSmoothingQuality = 'high';
@@ -236,9 +236,9 @@ export class Overlay {
       if (this.fogOn && !known.has(c.a) && !known.has(c.b)) continue;
       const ca = own.get(c.a), cb = own.get(c.b), split = ca !== cb, col = split ? ca || cb : null;
       if (split) {   // deux maîtres : une vraie frontière, encre et couleur
-        if (col) { const [h, sa, l] = POLITIES[col].hsl; ctx.strokeStyle = `hsla(${h} ${Math.min(80, sa)}% ${Math.max(18, l - 20)}% / 0.6)`; ctx.lineWidth = 3 * px; ctx.stroke(c.path); }
-        ctx.strokeStyle = 'rgba(26,18,12,0.62)'; ctx.lineWidth = 1.3 * px; ctx.stroke(c.path);
-      } else { ctx.save(); ctx.setLineDash([5 * px, 3.5 * px]); ctx.strokeStyle = 'rgba(255,248,225,0.4)'; ctx.lineWidth = 2.4 * px; ctx.stroke(c.path); ctx.strokeStyle = 'rgba(48,32,18,0.55)'; ctx.lineWidth = 1.1 * px; ctx.stroke(c.path); ctx.restore(); }   // simple limite de province
+        if (col) { const [h, sa, l] = POLITIES[col].hsl; ctx.strokeStyle = `hsla(${h} ${Math.min(80, sa)}% ${Math.max(18, l - 20)}% / 0.6)`; ctx.lineWidth = 1.7 * px; ctx.stroke(c.path); }
+        ctx.strokeStyle = 'rgba(26,18,12,0.62)'; ctx.lineWidth = 0.8 * px; ctx.stroke(c.path);
+      } else { ctx.save(); ctx.setLineDash([5 * px, 3.5 * px]); ctx.strokeStyle = 'rgba(255,248,225,0.4)'; ctx.lineWidth = 1.5 * px; ctx.stroke(c.path); ctx.strokeStyle = 'rgba(48,32,18,0.55)'; ctx.lineWidth = 0.7 * px; ctx.stroke(c.path); ctx.restore(); }   // simple limite de province
     }
     ctx.restore();
   }
