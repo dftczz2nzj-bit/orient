@@ -24,7 +24,7 @@ Rien de ce qui suit n'est codé. Les points « vérifié » ont été mesurés d
 5. **Ravitaillement** : grenier, provisions d'armée, convois coupés, flotte de ravitaillement. Un seul système de convois.
 6. **Course en mer** : corsaires d'un port et guerre de course d'une flotte.
 7. **Statuts** : charte, tolérance, taxe et expulsion des confréries ; protégés, égaux, surtaxés et déportation des peuples. Mêmes mots, même écran.
-8. **Changement de maître d'une ville** : écrit à neuf endroits, avec des effets différents (fuite des habitants, sac, agitation). Une seule fonction.
+8. **Changement de maître d'une ville** : écrit à une dizaine d’endroits, avec des effets différents (fuite des habitants, sac, agitation). Une seule fonction.
 9. **Impôts d'une ville** : deux copies du même calcul. Égales aujourd'hui, risque d'écart demain.
 10. **Six jauges proches** : contentement, humeur, acceptation, loyauté, opinion, relation. À garder, mais avec des noms et des explications clairs.
 
