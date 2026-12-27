@@ -42,8 +42,6 @@ const P = {
 };
 /** Nom dans le jeu → dessin. */
 const M = {"palais_in": "indian-palace", "palais_ea": "pagoda", "palais_eu": "tower-flag", "armees": "crossed-sabres", "armees_eu": "crossed-swords", "tour": "hourglass", "diplo": "shaking-hands", "cour": "throne-king", "apercu": "spyglass", "provinces": "treasure-map", "commerce": "camel", "finances": "coins", "gold": "two-coins", "food": "wheat", "crown": "crown", "bell": "ringing-bell", "layers": "stack", "flag": "flying-flag", "scroll": "tied-scroll", "eye": "spyglass", "inf": "musket", "cav": "cavalry", "art": "cannon", "ship": "galleon", "spe": "elephant-head", "res": "wheat", "urb": "village", "def": "hill-fort", "port": "anchor", "wall": "brick-wall", "star": "laurel-crown", "war": "crossed-sabres", "gov": "scales", "dip": "peace-dove", "intr": "spy", "road": "horizon-road", "school": "open-book"};
-// Des images peintes remplacent ces dessins dès qu'elles existent : assets/v2/resources/u_<nom>_1.webp
-const HAVE = new Set(); const waits = [];
-if (typeof fetch === 'function') fetch('assets/v2/resources/manifest.json?v=3').then((r) => (r.ok ? r.json() : [])).then((n) => { n.forEach((k) => k.startsWith('u_') && HAVE.add(k.slice(2).replace(/_1$/, ''))); if (HAVE.size) waits.forEach((f) => f()); }).catch(() => {});
-export const onUi = (f) => waits.push(f);
-export const ui = (k, cls = '') => { const b = k.split('_')[0]; const h = HAVE.has(k) ? k : HAVE.has(b) ? b : ''; return h ? `<img class="ic uim ${cls}" src="assets/v2/resources/u_${h}_1.webp" alt="">` : `<svg class="ic gi ${cls}" viewBox="0 0 512 512" aria-hidden="true">${P[M[k] || M[b]] || ''}</svg>`; };
+// Images peintes (assets/v2/resources/u_<nom>_1.webp) : elles passent avant le dessin gravé, qui reste pour les autres noms.
+const HAVE = new Set('apercu armees art bell cav commerce cour crown diplo finances food gold inf layers provinces royaume ship spe tour'.split(' ')), SAME = { palais_in: 'royaume', palais_ea: 'crown', palais_eu: 'crown', eye: 'apercu', war: 'armees', res: 'food' };
+export const ui = (k, cls = '') => { const b = k.split('_')[0], h = SAME[k] || (HAVE.has(k) ? k : HAVE.has(b) ? b : ''); return h ? `<img class="ic uim ${cls}" src="assets/v2/resources/u_${h}_1.webp?v=1" alt="">` : `<svg class="ic gi ${cls}" viewBox="0 0 512 512" aria-hidden="true">${P[M[k] || M[b]] || ''}</svg>`; };

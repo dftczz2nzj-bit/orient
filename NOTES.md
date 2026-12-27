@@ -115,6 +115,8 @@ Essai : `tools/test_monde.mjs`.
 
 Les portraits de factions importés passent avant ceux du jeu (`famUrl`). Frontières affinées dans `overlay.js` (`provTint`, `drawProvinces`).
 
+Icônes peintes `u_<nom>_1` : liste `HAVE` et doublures `SAME` dans `data/icones.js`, dessin gravé sinon.
+
 ## 13. Intrigantes de toutes les cultures, parties entières
 - `lureCults()` : notre culture puis chaque peuple présent dans nos villes. `lureList` et `agentPool` proposent trois femmes par culture, six s'il n'y en a qu'une ; chacune connaît l'intrigue de sa culture (`w.m`). Même culture que la cible : +8 % (intrigue), +5 % (agente).
 - Parties de 480 mois : le royaume `player` ne reçoit jamais `aiMonth` ; pour un essai tout ordinateur, prendre un petit royaume et appeler `g.aiMonth(g.player, [])` après chaque tour, sinon il s'effondre.

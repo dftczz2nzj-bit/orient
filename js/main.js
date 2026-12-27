@@ -1,4 +1,4 @@
-import { ui as uiIcon, onUi, ICONES_CREDIT } from './data/icones.js';
+import { ui as uiIcon, ICONES_CREDIT } from './data/icones.js';
 import { mineLoad, mineImport, mineClear, mineCount, mineStats, mineReady } from './portraits_perso.js';
 import { persoLoad, persoImport, persoClear, persoCount } from './perso.js';
 import { MOIS } from './saisons.js';
@@ -66,7 +66,7 @@ game.onChange((structural) => {
 // barre du bas et bandeau : dessins gravés, remplacés par des images peintes dès qu'elles existent
 const PAL = { zh: 'ea', ja: 'ea', ko: 'ea', bu: 'ea', no: 'ea', eu: 'eu' };
 const navIcons = () => { const c = game.player && game.polities?.[game.player] ? game.cultOf(game.player) : 'pe', e = PAL[c] || 'in'; for (const [id, k] of [['n1', `palais_${e}`], ['n2', c === 'eu' ? 'armees_eu' : 'armees'], ['n3', 'tour'], ['n4', 'diplo'], ['n5', 'cour'], ['bell', 'bell'], ['layIc', 'layers'], ['icG', 'gold'], ['icF', 'food'], ['icP', 'crown']]) { const el = document.getElementById(id); if (el) el.innerHTML = uiIcon(k); } };
-navIcons(); onUi(navIcons); ui.navIcons = navIcons; { const cr = document.getElementById('credits'); if (cr) cr.textContent = ICONES_CREDIT; }
+navIcons(); ui.navIcons = navIcons; { const cr = document.getElementById('credits'); if (cr) cr.textContent = ICONES_CREDIT; }
 
 function startUp() {
   ui.showStart(hasSave());
