@@ -1,6 +1,6 @@
 // Cabinet du renseignement (mode DEV, joueur seulement) : agentes recrutées, leur spécialité, couverture, renommée, salon à l'étranger, mentorat et retraite.
 import { FACT, facCult } from '../data/factions.js';
-import { LURE_NAMES, JOBS } from '../data/intrigues.js';
+import { LURE_NAMES, JOBS, LURES } from '../data/intrigues.js';
 import { clamp } from './util.js';
 
 export const AGK = { charm: 'Charme', disc: 'Discrétion', net: 'Réseau' };
@@ -23,10 +23,10 @@ export const agentes = {
   agentMax(pid = this.player) { return 1 + (this.holderOf(pid, 'intrigue') ? 1 : 0) + (this.palaceLv(pid, 'cabinet') > 1 ? 1 : 0); },
   agentLvl(a) { return Math.round((a.charm + a.disc + a.net) / 3); },
   agentAge(a) { return a.age + (a.t0 == null ? 0 : Math.floor((this.t - a.t0) / 12)); },
-  /** Candidates, renouvelées tous les six mois : deux des nôtres et une par autre peuple du royaume, trois au moins. */
+  /** Candidates, renouvelées tous les six mois : trois par culture du royaume, six s'il n'y en a qu'une. */
   agentPool() {
-    const me = this.player, w = Math.floor(this.t / 6), h = (i) => { let v = (this.seed ^ (w * 7919) ^ (i * 104729)) >>> 0; v = Math.imul(v ^ (v >>> 15), 2246822507) >>> 0; return (v ^ (v >>> 13)) >>> 0; }, had = new Set([...this.agents(me).map((a) => a.id), ...(this.polities[me].agGone || [])]), C = this.lureCults(me), L = [C[0], ...(C.length < 2 ? [C[0]] : []), C[0], ...C.slice(1)];
-    return L.map((z, i) => { const r = (n) => 2 + (h(i * 10 + n) % 4), N = LURE_NAMES[z.code] || LURE_NAMES[z.c] || LURE_NAMES.eu; return { id: `ag_${w}_${z.own ? '' : z.c}${i}`, name: N[(h(77) + i * 4) % N.length], k: me, c: z.c, code: z.code, m: z.m, art: `i_${z.code}_${(i % 3) + 1}`, face: h(50 + i), female: true, pk: 'v', fictional: true, job: JOBS[z.c] || 'dame de compagnie', age: 25 + (h(60 + i) % 9), charm: r(1), disc: r(2), net: r(3), ms: 0, fame: 0, pr: {} }; }).filter((a) => !had.has(a.id));
+    const me = this.player, w = Math.floor(this.t / 6), h = (i) => { let v = (this.seed ^ (w * 7919) ^ (i * 104729)) >>> 0; v = Math.imul(v ^ (v >>> 15), 2246822507) >>> 0; return (v ^ (v >>> 13)) >>> 0; }, had = new Set([...this.agents(me).map((a) => a.id), ...(this.polities[me].agGone || [])]), C = this.lureCults(me), K = this.lureN3(C), L = C.flatMap((z) => Array(K).fill(z));
+    return L.map((z, i) => { const n3 = i % K, j = (i - n3) / K, r = (n) => 2 + (h(i * 10 + n) % 4), N = LURE_NAMES[z.code] || LURE_NAMES[z.c] || LURE_NAMES.eu; return { id: `ag_${w}_${z.own ? '' : z.c}${i}`, name: N[(h(77 + j) + n3) % N.length], k: me, c: z.c, code: z.code, m: z.m, art: `i_${z.code}_${(n3 % 3) + 1}`, face: h(1050 + j) + Math.floor(n3 / 3), female: true, pk: 'v', fictional: true, job: JOBS[z.c] || LURES[z.m].job || 'dame de compagnie', age: 25 + (h(2060 + i) % 9), charm: r(1), disc: r(2), net: r(3), ms: 0, fame: 0, pr: {} }; }).filter((a) => !had.has(a.id));
   },
   agentCost(a) { return 30 * (a.charm + a.disc + a.net); },
   hireAgent(id) { const p = this.polities[this.player], a = this.agentPool().find((x) => x.id === id); if (!a) return no('Elle est partie'); if (this.agents(this.player).length >= this.agentMax()) return no('Équipe complète : il faut un chef du renseignement, puis un cabinet de niveau 2'); const c = this.agentCost(a); if (p.gold < c) return no(`Or insuffisant (${c})`); p.gold -= c; a.t0 = this.t; (p.ag ||= []).push(a); this.recompute(); this.emit(false); return { ok: true }; },

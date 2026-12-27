@@ -11,12 +11,14 @@ export const intrigues = {
   lureKind(pid = this.player) { return lureOf(pid, POLITIES[pid].culture); },
   /** Cultures où l'on peut recruter : la nôtre, puis chaque peuple présent dans nos villes. Mêmes règles pour toutes. */
   lureCults(pid = this.player) { const own = facCult(this.cultOf(pid)), L = [{ c: own, code: lureCode(pid, POLITIES[pid].culture), m: this.lureKind(pid), own: 1 }]; for (const e of this.peoplesOf(pid)) { const c = facCult(e.c); if (c === own || L.some((x) => x.c === c)) continue; L.push({ c, code: lureCode('', c), m: lureOf('', c), share: e.share }); } return L; },
-  /** Femmes engagées pour partir chez q : trois des nôtres, une par autre peuple du royaume, et notre équipe. Chacune connaît l'intrigue de SA culture ; la liste change tous les six mois. */
+  /** Trois femmes par culture du royaume, six s'il n'y en a qu'une. */
+  lureN3(C) { return C.length > 1 ? 3 : 6; },
+  /** Femmes engagées pour partir chez q : trois par culture du royaume (six s'il n'y en a qu'une), et notre équipe. Chacune connaît l'intrigue de SA culture ; la liste change tous les six mois. */
   lureList(q) {
     const me = this.player, w = Math.floor(this.t / 6), h = mix(`${this.seed}|${q}|${w}`), at = (a, i) => a[0] + (mix(`${h}|${i}`) % (a[1] - a[0] + 1)), C = this.lureCults(me), tie = (c) => c === facCult(this.cultOf(q));
-    const make = (z, i, j) => { const L = LURES[z.m], N = LURE_NAMES[z.code] || LURE_NAMES[z.c] || LURE_NAMES.eu, [kind, k, A, B] = LURE_KIND[i], u = z.own ? i : 10 * j + i; return { id: `lure_${q}_${w}_${u}`, name: N[(h + u * 5) % N.length], k: me, c: z.c, code: z.code, m: z.m, tie: tie(z.c), art: `i_${z.code}_${i + 1}`, face: mix(`${h}|v${u}`), female: true, pk: 'v', fictional: true, kind, job: JOBS[z.c] || L.job, age: 26 + i * 4 + (mix(`${h}|a${u}`) % 3), charm: at(A, u), calm: at(B, 9 + u), cost: Math.round((L.cost * k) / 10) * 10 }; };
+    const make = (z, i, j) => { const L = LURES[z.m], N = LURE_NAMES[z.code] || LURE_NAMES[z.c] || LURE_NAMES.eu, [kind, k, A, B] = LURE_KIND[i % 3], u = 10 * j + i; return { id: `lure_${q}_${w}_${u}`, name: N[(mix(`${h}|n${z.c}`) + i) % N.length], k: me, c: z.c, code: z.code, m: z.m, tie: tie(z.c), art: `i_${z.code}_${(i % 3) + 1}`, face: mix(`${h}|v${j}`) + Math.floor(i / 3), female: true, pk: 'v', fictional: true, kind, job: JOBS[z.c] || L.job, age: 26 + (i % 3) * 4 + (mix(`${h}|a${u}`) % 3), charm: at(A, u), calm: at(B, 9 + u), cost: Math.round((L.cost * k) / 10) * 10 }; };
     const team = this.agents(me).filter((a) => !this.agentFree(a, q)).map((a) => { const m = a.m || this.lureKind(me), c = a.c || C[0].c; return { id: a.id, name: a.name, k: a.k, c, code: a.code || C[0].code, m, tie: tie(c), art: a.art, face: a.face, female: true, pk: 'v', fictional: true, job: a.cov ? COVERS[a.cov.k].name.toLowerCase() : a.job, age: this.agentAge(a), charm: a.charm, net: a.net, ag: a.id, kind: 'De votre équipe', calm: a.disc, cost: Math.round(LURES[m].cost * 0.4 / 10) * 10 }; });
-    return [...team, ...LURE_KIND.map((_, i) => make(C[0], i, 0)), ...C.slice(1).map((z, j) => make(z, mix(`${h}|k${z.c}`) % 3, j + 1))];
+    return [...team, ...C.flatMap((z, j) => Array.from({ length: this.lureN3(C) }, (_, i) => make(z, i, j)))];
   },
   lureJob(q, pid = this.player) { return (this.polities[pid].lures || []).find((x) => x.q === q && x.left > 0); },
   /** La personne visée chez q, ou null s'il n'y a personne à piéger. */
