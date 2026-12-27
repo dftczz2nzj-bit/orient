@@ -71,11 +71,11 @@ export const grain = {
       for (const r of p.routes || []) {
         r.food = 0; if (r.stop) continue; const A = S[r.a], B = S[r.b];
         if (RESOURCES[r.res].food) {   // la route de vivres : la récolte part vraiment
-          const q = Math.min(FOOD_PROD[A.lv.res] * 0.6, Math.max(0, (A.over || 0) + A.food - 2 * need(A)), Math.max(0, stockMax(B) - B.food) + 1.5 * need(B));
+          const q = Math.min(FOOD_PROD[A.lv.res] * 0.6, Math.max(0, (A.over || 0) + A.food - 2 * need(A)), Math.max(0, stockMax(B) - B.food) + 1.5 * need(B)) * (r.jam?.k ?? 1);
           if (q > 0.1) { const o = Math.min(A.over || 0, q); A.over -= o; A.food -= q - o; this.haul(B, q); r.food = q; }
         }
         const regs = new Set(r.path.filter((u) => S[u % n].owner === pid).map((u) => S[u % n].region)), L = [...regs].flatMap((k) => R[pid]?.[k] || []); if (!L.length) continue;
-        const q = take(L, 8 + 3 * A.lv.res + (r.sea ? 8 : 0)); if (q < 0.1) continue;
+        const q = take(L, (8 + 3 * A.lv.res + (r.sea ? 8 : 0)) * (r.jam?.k ?? 1)); if (q < 0.1) continue;
         const g = this.unload(pid, q, [...new Set(r.path.map((u) => S[u % n]))].filter((s) => s !== A), B); give(L, q - g); r.food += g;
       }
     }

@@ -131,7 +131,7 @@ export const economy = {
     const trade = (p.trade || 0) - tribIn - (p.grainIn || 0) + (p.grainOut || 0);
     return {
       sites: n, natTech: this.natTech(pid), men,
-      gold: { ...R, trade, tribIn, tribOut, admin: p.admin || 0, units, gens, ng, grant, dom, grainIn: p.grainIn || 0, grainOut: p.grainOut || 0, income: p.income, upkeep: p.upkeep, court: p.court || 0, metro: p.metroC || 0, dipIn: (p.dipIn || 0) - (p.tollIn || 0), toll: p.tollIn || 0, dipOut: p.dipOut || 0, emb: p.embC || 0, imp: p.impC || 0, other: p.income - listed, net: p.income - p.upkeep - (p.court || 0) - (p.metroC || 0) + (p.trade || 0) + (p.dipIn || 0) - (p.dipOut || 0) - (p.embC || 0) - (p.impC || 0) },
+      gold: { ...R, trade, tribIn, tribOut, admin: p.admin || 0, road: p.roadC || 0, units, gens, ng, grant, dom, grainIn: p.grainIn || 0, grainOut: p.grainOut || 0, income: p.income, upkeep: p.upkeep, court: p.court || 0, metro: p.metroC || 0, dipIn: (p.dipIn || 0) - (p.tollIn || 0), toll: p.tollIn || 0, dipOut: p.dipOut || 0, emb: p.embC || 0, imp: p.impC || 0, other: p.income - listed, net: p.income - p.upkeep - (p.court || 0) - (p.metroC || 0) + (p.trade || 0) + (p.dipIn || 0) - (p.dipOut || 0) - (p.embC || 0) - (p.impC || 0) },
       byCls, perRes: Object.values(perRes).sort((a, b) => b.gold + b.farm - a.gold - a.farm),
       top: sitesGold.slice(0, 5), worst: sitesGold.slice(-3).reverse(), regions: Object.values(regions).sort((a, b) => b.pop - a.pop),
       food: { farm: R.farm, base: R.base, need: R.need, relFood: R.relFood, net: p.foodNet, granary: p.granary || 0, cap: this.granCap(pid) },
@@ -207,7 +207,7 @@ export const economy = {
       const tribute = Math.max(0, this.polities[pr.vassal].income) * 0.1;
       this.polities[pr.vassal].upkeep += tribute; this.polities[pr.lord].trade += tribute;
     }
-    this.pactFlows(); this.tradeFlows(); this.importFlows(); this.embFlows(); this.envCheck();
+    this.roadUpkeep(); this.pactFlows(); this.tradeFlows(); this.importFlows(); this.embFlows(); this.envCheck();
     for (const p of Object.values(this.polities)) { p.court = p.alive ? this.courtCost(p.id) : 0; p.metroC = p.alive ? this.metroCost(p.id) : 0; p.net = p.income + p.trade + p.dipIn - p.dipOut - p.upkeep - p.court - p.metroC - p.embC - p.impC; }
   },
   /** Un royaume commence toujours avec un budget qui tient : le domaine du souverain comble l'écart, des unités partent si cela ne suffit pas. */

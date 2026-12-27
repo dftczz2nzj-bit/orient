@@ -1,3 +1,4 @@
+import { ROAD } from './routes.js';
 import { Heap } from './campaign.js';
 import { displayBuilding, DEF_BONUS, WALL_BONUS } from '../data/slots.js';
 import { POLITIES } from '../data/polities.js';
@@ -151,7 +152,7 @@ export const war = {
   unitsPower(us) { return us.reduce((a, u) => a + this.unitPower(u), 0); },
 
   // ---------- itinéraires ----------
-  edgeKm(from, to, e) { const a = this.sites[from]; const b = this.sites[to]; return e.kind === 'sea' ? e.km : e.km * (this.isRough(a) || this.isRough(b) ? 1.5 : 1); },
+  edgeKm(from, to, e) { const a = this.sites[from]; const b = this.sites[to]; return e.kind === 'sea' ? e.km : e.km * (this.isRough(a) || this.isRough(b) ? 1.5 : 1) * ROAD[e.rl ?? 1].k; },
   /** Plus court chemin (en km) : { path, km } ou null. */
   // ---------- réseau maritime : cabotage ouvert à tous, grandes traversées réservées aux grandes puissances ----------
   coastIdx() { return this._coast || (this._coast = this.sites.filter((s) => s.coastal && s.kind !== 'pont' && s.kind !== 'mer').map((s) => s.index)); },
@@ -230,7 +231,7 @@ export const war = {
     const r = this.route(f.at, to, f.owner, this.isFleet(f));
     if (!r) return null;
     f.route = r.path; f.mode = 'move'; f.task = null; f.taskN = 0; f.auto = null;
-    f.eta = Math.ceil(r.km / this.forceSpeed(f));
+    f.eta = this.marchEta(f, r.path).m;
     this.emit(false);
     return r;
   },
@@ -256,7 +257,7 @@ export const war = {
             if (f.owner === this.player) notes.push({ type: 'move', text: `${f.name} : route fermée vers ${this.sites[next].name}` });
             f.route = []; f.mode = 'hold'; break;
           }
-          const km = this.edgeKm(f.at, next, e);
+          const km = this.edgeKm(f.at, next, e) * (sea ? 1 : this.marchMul(f, this.roadAt(f.at, next)));
           if (!Number.isFinite(km)) { f.route = []; f.mode = 'hold'; break; }   // plus de passage par mer
           f.edge = { from: f.at, to: next, km, done: 0 };
           f.at = null;
@@ -265,7 +266,7 @@ export const war = {
         if (sea) this.lanes.set(`${Math.min(f.edge.from, f.edge.to)}|${Math.max(f.edge.from, f.edge.to)}`, { a: f.edge.from, b: f.edge.to, t: this.t, owner: f.owner });
         f.edge.done += step; budget -= step;
         if (f.edge.done >= f.edge.km - 1e-6) {
-          const to = f.edge.to;
+          const to = f.edge.to; if (!sea) this.marchStep(f, f.edge.from, to);
           f.at = to; f.edge = null; f.route.shift(); f.arrived = true;
           if (this.arrive(f, this.sites[to], notes)) break;
         }

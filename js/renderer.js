@@ -917,7 +917,7 @@ export class MapRenderer {
       { const k = this.voieKey(); if (k !== this._vkey) { this._vkey = k; this.roadSprites = null; this.roadSide = null; } }
       if (!this.roadSprites) { this.roadSprites = buildRoadSprites(this.game, T, (st) => this.siteShown(st)); let hq = 7; for (const q of this.roadSprites) hq = (Math.imul(hq, 31) + q.ri) | 0; this._rsig = hq; }
 // routes rendues une fois par tuile, puis réutilisées ; secondaires pâlies à 30 %
-      this._rvis = vis; const minor = (q) => !q.hid && !q.big && Math.max(siteLevel(q.a), siteLevel(q.b)) > this._rvis;
+      this._rvis = vis; const minor = (q) => !q.hid && !q.big && q.lv < 3 && Math.max(siteLevel(q.a), siteLevel(q.b)) > this._rvis;
       if (!this.tcRoad) this.tcRoad = new TileCache((c, x, y, S, K) => {
         const v = [x, y, x + S, y + S], z = K / this.dpr, w = this.roadW ?? 0.1;
         drawRoadSprites(c, this.roadSprites, z, w, v, (q) => (minor(q) ? 1 : 0));
@@ -972,7 +972,7 @@ export class MapRenderer {
     screen();
   }
 
-  voieKey() { let k = ''; for (const v of Object.values(this.game.voies || {})) if (!v.off && !v.left) k += `${v.id}:${v.tex || ''}:${v.ink ?? ''},`; return k; }
+  voieKey() { let k = `${this.game.roadVer || 0}|`; for (const v of Object.values(this.game.voies || {})) if (!v.off && !v.left) k += `${v.id}:${v.tex || ''}:${v.ink ?? ''},`; return k; }
   /** Tracés en mer des grandes routes vivantes que le joueur connaît. */
   voieSea() {
     const g = this.game, k = `${this.voieKey()}|${this.fogKey()}`; if (this._vs && this._vsk === k && this._vsg === g) return this._vs; this._vsk = k; this._vsg = g; const n = g.sites.length;

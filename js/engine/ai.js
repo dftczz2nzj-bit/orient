@@ -437,7 +437,7 @@ export const ai = {
     this.monthEconomy(notes);
     this.metropoleMonth(notes);
     this.palaceMonth(notes); this.chargesMonth(); this.careersMonth(notes); this.elitesMonth(notes); this.peuplesMonth(notes);
-    this.tradeMonth(notes); this.netMonth(notes);
+    this.roadsMonth(notes); this.tradeMonth(notes); this.netMonth(notes);
     this.payMonth(notes);
     this.diploMonth(notes);
     // des troupes sans navire au large sont perdues
@@ -511,7 +511,7 @@ export const ai = {
       sites: this.sites.map((s) => { const o = {}; for (const k of SF) o[k] = s[k]; return o; }),
       asks: this.asks, askLast: this.askLast, dry: this.dry, dryLast: this.dryLast, demands: this.demands || [], polities: this.polities, units: [...this.units.values()], forces: [...this.forces.values()],
       gen: [...this.gen.values()], pairs: [...this.pairs.values()],
-      vis: this.vis ? [...this.vis] : null, known: this.known, history: this.history, reports: this.reports.slice(0, 10), chron: this.chron || [], nets: this.nets, netHold: this.netHold, netInv: this.netInv, quarts: this.quarts, voies: this.voies, over: this.over, embV: this.embV || 0, straitHold: this.straitHold || {},
+      vis: this.vis ? [...this.vis] : null, known: this.known, history: this.history, reports: this.reports.slice(0, 10), chron: this.chron || [], nets: this.nets, netHold: this.netHold, netInv: this.netInv, quarts: this.quarts, roadUp: this.roadUp, voies: this.voies, over: this.over, embV: this.embV || 0, straitHold: this.straitHold || {},
     };
   },
   save() { try { if (typeof localStorage !== 'undefined') localStorage.setItem('inde2_save', JSON.stringify(this.saveData())); } catch (e) { /* plein */ } },
@@ -528,6 +528,7 @@ export const ai = {
     this.rng = ((s) => () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; })(d.seed * 31 + d.t);
     for (const s of this.sites) s.building = displayBuilding(s);
     for (const p of Object.values(this.polities)) delete p.convoys; for (const p of this.pairs.values()) delete p.trade; this.straitHold = d.straitHold || {};
+    this.roadUp = d.roadUp || {}; this.initRoads();
     if (d.voies) { this.voies = d.voies; for (const v of Object.values(this.voies)) if (!v.tex && v.ink == null) this.voieLook(v); this.voieNet(); }
     this.refreshNat(); if (d.embV) this.embV = d.embV; else this.initEmbassies(); this.peuplesCtx(); for (const [k, p] of Object.entries(this.polities)) if (p.alive && !p.ch) this.fillCharges(k);   // sauvegarde d'avant les ambassades
     this.recompute(); this.emit(true);

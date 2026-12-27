@@ -4,6 +4,7 @@ import { RESOURCES } from '../data/resources.js';
 import { FACT } from '../data/factions.js';
 import { POLITIES } from '../data/polities.js';
 import { edgeClosed } from '../climat.js';
+import { FOOD_W } from './routes.js';
 import { Heap } from './campaign.js';
 import { clamp } from './util.js';
 
@@ -31,11 +32,11 @@ export const trade = {
     while (H.size) {
       const [d, u] = H.pop(); if (d > D[u]) continue; if (d > FAR) break; const at = u % n, s = S[at];
       if (u < n) {
-        for (const e of this.adj[at]) { if (e.kind !== 'land') continue; const t = S[e.to], x = info(t.owner); if (!x.ok) continue; const k = this.edgeKm(at, e.to, e) * (1 - 0.3 * (e.vk || 0)), f = t.owner && t.owner !== s.owner && t.owner !== pid ? 1 - x.r : 1; go(u, e.to, d + k * (1 + 4 * x.r) + (f < 1 ? 900 * x.r : 0), e.km, f, wet[u]); }
-        if (s.lv.port > 0) go(u, u + n, d + 180, 0, 1, 1);
+        for (const e of this.adj[at]) { if (e.kind !== 'land') continue; const t = S[e.to], x = info(t.owner); if (!x.ok) continue; const k = this.edgeKm(at, e.to, e) * (1 - 0.3 * (e.vk || 0)) * this.crowdRoad(at, e.to), f = t.owner && t.owner !== s.owner && t.owner !== pid ? 1 - x.r : 1; go(u, e.to, d + k * (1 + 4 * x.r) + (f < 1 ? 900 * x.r : 0), e.km, f, wet[u]); }
+        if (s.lv.port > 0) go(u, u + n, d + 180 + this.crowdPort(at), 0, 1, 1);
       } else {
         for (const e of sea[at]) { if (e.ocean && !cap) continue; let c = e.km * 0.6 * (1 - 0.3 * (e.vk || 0)), f = 1, shut = false; for (const x of e.st || []) { const h = hold.get(x); if (!h || h === pid) continue; if (this.atWar(h, pid)) { shut = true; break; } const r = this.tollRate(h, pid); f *= 1 - r; c += 900 * r; } if (!shut) go(u, e.to + n, d + c, e.km, f, 1); }
-        if (s.lv.port > 0 && info(s.owner).ok) { const x = info(s.owner), f = s.owner && s.owner !== pid ? 1 - x.r : 1; go(u, at, d + 180 + 900 * (1 - f), 0, f, 1); }
+        if (s.lv.port > 0 && info(s.owner).ok) { const x = info(s.owner), f = s.owner && s.owner !== pid ? 1 - x.r : 1; go(u, at, d + 180 + this.crowdPort(at) + 900 * (1 - f), 0, f, 1); }
       }
     }
     return { D, km, keep, wet, prev, n };
@@ -66,7 +67,7 @@ export const trade = {
   tradeFrom(pid, a, n = 4, K = this.tradeMarket()) {
     const A = this.sites[a]; if (A.owner !== pid || !A.res || A.lv.res < 1 || this.routesOf(pid).some((r) => r.a === a)) return []; const M = this.tradeMap(a, pid), L = [], seen = {};
     for (const B of this.sites) { const b = B.index; if (b === a || B.region === A.region || M.D[b] > FAR || !this.isMarket(pid, B) || (B.res === A.res && B.lv.res > 0)) continue; const g = this.tradeGross(pid, a, b, M.km[b], M.wet[b], K), v = g * M.keep[b] * (1 - this.duty(pid, B)); if (v >= 2) L.push({ a, b, res: A.res, g, v, km: Math.round(M.km[b]), sea: M.wet[b], cost: this.tradeCost(v) }); }
-    L.sort((x, y) => y.v - x.v); const out = L.filter((x) => { const k = this.sites[x.b].region; return seen[k] ? false : (seen[k] = 1); }).slice(0, n); for (const x of out) x.path = this.tradePath(M, x.b); return out;
+    L.sort((x, y) => y.v - x.v); const out = L.filter((x) => { const k = this.sites[x.b].region; return seen[k] ? false : (seen[k] = 1); }).slice(0, n); for (const x of out) { x.path = this.tradePath(M, x.b); x.jam = this.jamOf(x.path, x.g); x.v *= x.jam.k * (1 + this.roadBonus(x.path)); } return out;
   },
   /** Idées de routes du royaume : les produits les plus précieux d'abord. */
   tradeIdeas(pid, n = 5, tries = 10) {
@@ -98,14 +99,17 @@ export const trade = {
         if (s.owner && s.owner !== last && s.owner !== pid && (i < r.path.length - 1 || s.owner !== B.owner)) cut(s.owner, this.tollRate(s.owner, pid)); if (s.owner) last = s.owner;
       } else if (w >= n) for (const x of this.tradeSea()[w % n].find((e) => e.to === at)?.st || []) { const h = (this.straitHold || {})[x]; if (h && h !== pid) cut(h, this.tollRate(h, pid)); }
     }
-    cut(B.owner, this.duty(pid, B)); out.v = v * Math.max(0.3, 1 + (out.net = this.netRoute(pid, B.owner) + this.holdRoute(pid, r.a, r.b))) * (1 + (out.voie = this.voieBonus(r.path)).b); return out;
+    cut(B.owner, this.duty(pid, B)); out.v = v * Math.max(0.3, 1 + (out.net = this.netRoute(pid, B.owner) + this.holdRoute(pid, r.a, r.b))) * (1 + (out.voie = this.voieBonus(r.path)).b) * (1 + (out.road = this.roadBonus(r.path))); out.raw = out.g; if (r.jam && r.jam.k < 1) { out.jam = r.jam; out.v *= r.jam.k; out.g *= r.jam.k; for (const x of out.pay) x[1] *= r.jam.k; } return out;
   },
   /** Or du commerce de tous les royaumes : p.tradeR (ses routes), p.tollIn (péages et droits reçus). */
   tradeFlows() {
     this.netSizes(); const P = this.polities, K = this.tradeMarket(), n = this.sites.length; this.traffic = new Map(); this.seaTr = new Map(); for (const p of Object.values(P)) { p.tradeR = 0; p.tollIn = 0; }
+    // ce que tous veulent faire passer, puis ce qui passe vraiment
+    const X = new Map(), all = []; for (const p of Object.values(P)) if (p.alive) { for (const r of p.routes || []) { r.jam = null; const x = this.tradeRun(p.id, r, K); X.set(r, x); if (!x.stop) all.push({ path: r.path, w: x.g + (r.food || 0) * FOOD_W }); } for (const x of p.imports || []) if (x.path && this.importOk(p.id, x)) all.push({ path: x.path, w: this.importCost(p.id, this.sites[x.site], x.km) }); }
+    this.roadFlows(all);
     for (const p of Object.values(P)) {
       if (!p.alive || !p.routes) continue;
-      for (const r of p.routes) { const x = this.tradeRun(p.id, r, K); r.v = Math.round(x.v * 10) / 10; r.g = Math.round(x.g * 10) / 10; r.stop = x.stop; if (x.stop) { r.v = 0; continue; } p.tradeR += r.v; for (const [o, g] of x.pay) if (P[o]) P[o].tollIn += g; r.pay = x.pay; for (const u of r.path) { const m = u < n ? this.traffic : this.seaTr; m.set(u % n, (m.get(u % n) || 0) + x.g); } }
+      for (const r of p.routes) { const x = X.get(r), k = (r.jam = this.jamOf(r.path)).k; if (k < 1) { x.v *= k; x.g *= k; for (const y of x.pay) y[1] *= k; } r.v = Math.round(x.v * 10) / 10; r.g = Math.round(x.g * 10) / 10; r.stop = x.stop; if (x.stop) { r.v = 0; continue; } p.tradeR += r.v; for (const [o, g] of x.pay) if (P[o]) P[o].tollIn += g; r.pay = x.pay; for (const u of r.path) { const m = u < n ? this.traffic : this.seaTr; m.set(u % n, (m.get(u % n) || 0) + x.g); } }
     }
     for (const p of Object.values(P)) { p.netG = p.alive ? this.netGold(p.id) : 0; p.trade += p.tradeR + p.netG + (p.grainIn || 0) - (p.grainOut || 0); p.dipIn += p.tollIn; }
     this.voieFlows();

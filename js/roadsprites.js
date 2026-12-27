@@ -36,7 +36,7 @@ export function roadPoints(rd, a, b) {
   return pts;
 }
 
-const WID = { 1: 0.24, 2: 0.32, 3: 0.44 };
+const WID = { 1: 0.24, 2: 0.32, 3: 0.44 }, WLV = [0.2, 0.26, 0.38, 0.62, 0.9];
 /** Prépare les routes terrestres (points + texture) ; `shown(site)` filtre selon le brouillard. */
 export function buildRoadSprites(game, T, shown) {
   const hist = new Map(); ROUTES_HIST.forEach((rt, ri) => rt.routes.forEach((q) => hist.set(q, rt.id)));
@@ -51,7 +51,7 @@ export function buildRoadSprites(game, T, shown) {
     if (rd.kind !== 'land') return;
     const a = S[rd.a], b = S[rd.b]; if (a.kind === 'mer' || b.kind === 'mer' || !shown(a) || !shown(b)) return;
     const pts = roadPoints(rd, a, b); if (pts.length < 2) return;
-    const tier = Math.min(a.tier || 3, b.tier || 3), imp = tier <= 1 ? 3 : tier === 2 ? 2 : 1;
+    const tier = Math.min(a.tier || 3, b.tier || 3), st = game.roadAt?.(rd.a, rd.b), imp = st ? [1, 1, 2, 3, 3][st.l] : tier <= 1 ? 3 : tier === 2 ? 2 : 1;
     const hid = hist.get(ri);
     const mid = pts[pts.length >> 1], [lat, lon] = unproject(mid[0], mid[1]);
     const mine = !hid && own.get(`${rd.a}|${rd.b}`), cut = mine ? mine.lastIndexOf('_') : 0, sp = mine && T[mine.slice(0, cut)]?.[mine.slice(cut + 1) - 1];
@@ -60,7 +60,7 @@ export function buildRoadSprites(game, T, shown) {
     const tex = sp || (hid ? arr[(hid.length * 3) % arr.length] : arr[hh % arr.length]);
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     for (const p of pts) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; }
-    out.push({ pts, tex, wd: hid || sp ? 1.3 : WID[imp], big: !!sp, imp, a, b, x0, y0, x1, y1, ri, hid, lat, lon });
+    out.push({ pts, tex, wd: hid || sp ? 1.3 + 0.2 * Math.max(0, st ? st.l - st.l0 : 0) : st ? WLV[st.l] : WID[imp], big: !!sp, imp, lv: st ? st.l : 0, a, b, x0, y0, x1, y1, ri, hid, lat, lon });
   });
   return out;
 }

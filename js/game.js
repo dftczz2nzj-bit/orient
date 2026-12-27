@@ -1,6 +1,7 @@
 import { charges } from './engine/charges.js';
 import { agentes } from './engine/agentes.js';
 import { carrieres } from './engine/carrieres.js';
+import { routes } from './engine/routes.js';
 import { convois } from './engine/convois.js';
 import { socle } from './engine/socle.js';
 import { masse } from './engine/masse.js';
@@ -115,7 +116,7 @@ export class Game {
       p.gold = Math.round(300 + 9 * this.points(p.id, true));
     }
     this.hadCore = this.sites.some((s) => s.owner === player && s.tier <= 2 && s.kind !== 'pont');
-    this.initVoies();
+    this.roadUp = {}; this.initRoads(); this.initVoies();
     this.initPeople();
     this.initArmies();
     for (const id of Object.keys(this.polities)) this.capitalOf(id);
@@ -206,4 +207,4 @@ export class Game {
   recompute() { if (this.busy) return; this.economyPreview(); this.refreshFog(); this.buildAlerts(); }
 }
 
-Object.assign(Game.prototype, socle, charges, carrieres, agentes, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, fog, events);
+Object.assign(Game.prototype, socle, charges, carrieres, agentes, routes, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, fog, events);

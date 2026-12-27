@@ -31,7 +31,7 @@ export const convois = {
   /** Livre le mois d'une armée ; renvoie les vivres arrivés. */
   supplyBy(f, want, notes) {
     const c = this.convoyOf(f), was = f.conv; if (c.none) { f.conv = { cut: c.cut, none: 1 }; if (f.owner === this.player && !was?.none) notes.push({ type: 'supply', force: f.id, text: c.cut ? `${f.name} n’est plus ravitaillée : ${this.polityName(c.cut)} coupe la route des convois` : `${f.name} est trop loin : aucun convoi ne peut la rejoindre` }); return 0; }
-    const eff = clamp(1 - c.km / 2600, 0.3, 0.95), got = this.collect(f.owner, c.b, want / eff) * eff; f.conv = { b: c.b, km: c.km, path: c.path, sea: c.sea, eff: Math.round(eff * 100), got: Math.round((100 * got) / (want || 1)) }; return got;
+    const prey = this.convPrey(f.owner, c), eff = clamp(1 - c.km / 2600, 0.3, 0.95) * (1 - (prey?.v || 0)), room = this.convRoom(c.path), sent = this.collect(f.owner, c.b, Math.min(want / eff, room)), got = sent * eff; this.convTake(c.path, sent); if (prey && f.owner === this.player && !was?.prey) notes.push({ type: 'supply', force: f.id, text: `Des navires de ${this.polityName(prey.o)} prennent une part des convois de ${f.name} : une flotte en patrouille les écarterait` }); f.conv = { b: c.b, km: c.km, path: c.path, sea: c.sea, eff: Math.round(eff * 100), got: Math.round((100 * got) / (want || 1)), q: Math.round(sent), full: want / eff > room ? 1 : 0, prey: prey ? { o: prey.o, v: Math.round(prey.v * 100) } : null }; return got;
   },
-  indexForces() { this._byAt = new Map(); for (const f of this.forces.values()) if (f.at != null) { let l = this._byAt.get(f.at); if (!l) this._byAt.set(f.at, l = []); l.push(f); } },
+  indexForces() { this._byAt = new Map(); this._cm = null; for (const f of this.forces.values()) if (f.at != null) { let l = this._byAt.get(f.at); if (!l) this._byAt.set(f.at, l = []); l.push(f); } },
 };

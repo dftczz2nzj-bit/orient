@@ -39,7 +39,7 @@ export class Overlay {
   /** Routes marchandes du joueur (onglet Commerce, ou lieu choisi au départ ou à l'arrivée) : caravanes brunes, navires bleus, rouges si elles sont coupées. */
   drawTrade(ctx) {
     const g = this.game, cam = this.cam, S = g.sites, n = S.length, FX = this.ui.fluxShow, all = this.tradeOn && this.tradeOn(), L = FX ? [] : g.routesOf(g.player).filter((r) => all || r.a === g.selected || r.b === g.selected), W = this.ui.voieShow; if (W?.path) L.push({ path: W.path, gold: 1 });
-    if (FX) { const sel = this.ui.fluxSel; for (const x of [...FX].reverse()) if (!sel || sel === `${x.p}|${x.r.a}`) L.push({ path: x.r.path, stop: x.r.stop, fx: x }); } if (!L.length) return;
+    if (FX) { const sel = this.ui.fluxSel; for (const x of [...FX].reverse()) if (!sel || sel === `${x.p}|${x.r.a}`) L.push({ path: x.r.path, stop: x.r.stop, fx: x }); } if (all && g.jams) this.drawJams(ctx); if (!L.length) return;
     this.roadPts();
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     for (const r of L) for (const sea of [0, 1]) {
@@ -48,6 +48,13 @@ export class Overlay {
       if (!any) continue; ctx.setLineDash([]); if (r.fx) { const R = RESOURCES[r.fx.r.res], w = 2 + Math.min(4.5, Math.sqrt(Math.max(0, r.fx.g)) * 0.5); ctx.globalAlpha = 0.85; ctx.strokeStyle = 'rgba(255,248,225,.85)'; ctx.lineWidth = w + 2.4; ctx.stroke(); if (r.stop) ctx.setLineDash([6, 6]); ctx.strokeStyle = r.stop ? '#c0392b' : g.atWar(g.player, r.fx.p) ? '#a3222a' : R.food ? '#4c8a35' : { 1: '#8a5a24', 2: '#c98a12', 3: '#8d3aa0' }[R.cat]; ctx.lineWidth = w; ctx.stroke(); ctx.globalAlpha = 1; continue; } if (r.gold) { ctx.setLineDash([]); ctx.strokeStyle = 'rgba(70,40,10,.8)'; ctx.lineWidth = 6.5; ctx.stroke(); ctx.strokeStyle = sea ? '#7fc4ee' : '#ffd34d'; ctx.lineWidth = 3.6; ctx.stroke(); continue; } ctx.setLineDash([]); ctx.strokeStyle = 'rgba(255,248,225,.75)'; ctx.lineWidth = 5; ctx.stroke(); ctx.setLineDash([8, 5]); ctx.strokeStyle = r.stop ? '#c0392b' : sea ? '#1f5f9a' : '#8a4b12'; ctx.lineWidth = 2.6; ctx.stroke();
     }
     if (W) for (const i of W.et) { const [x, y] = cam.toScreen(S[i].x, S[i].y); ctx.beginPath(); ctx.arc(x, y, 5.5, 0, 7); ctx.fillStyle = '#ffd34d'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#46280a'; ctx.stroke(); }
+    ctx.restore();
+  }
+  /** Onglet Commerce : tronçons et ports encombrés du royaume, en orange. */
+  drawJams(ctx) {
+    const g = this.game, cam = this.cam, S = g.sites, m = this.roadPts(); ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const [r] of g.jams(g.player)) { const a = S[r.a], b = S[r.b]; ctx.beginPath(); ctx.moveTo(...cam.toScreen(a.x, a.y)); for (const [x, y] of m.get(`${r.a}|${r.b}|0`) || []) ctx.lineTo(...cam.toScreen(x, y)); ctx.lineTo(...cam.toScreen(b.x, b.y)); ctx.strokeStyle = 'rgba(230,110,20,.55)'; ctx.lineWidth = 11; ctx.stroke(); }
+    for (const [i, l] of g.portLoad || []) if (S[i].owner === g.player && l > g.portCap(i)) { ctx.beginPath(); ctx.arc(...cam.toScreen(S[i].x, S[i].y), 13, 0, 7); ctx.strokeStyle = 'rgba(230,110,20,.8)'; ctx.lineWidth = 4; ctx.stroke(); }
     ctx.restore();
   }
   /** Tracé de chaque tronçon, d'après le dessin des routes. */
