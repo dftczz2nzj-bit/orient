@@ -64,17 +64,17 @@ export const elites = {
   homeOf(c, cults = {}) { const best = Object.keys(cults).sort((a, b) => cults[b] - cults[a])[0], L = Object.keys(POLITIES).filter((k) => facCult(POLITIES[k].culture) === c); return L.find((k) => this.polities[k]?.alive && POLITIES[k].culture === best) || L.find((k) => this.polities[k] && POLITIES[k].culture === best) || L.find((k) => POLITIES[k].culture === best) || L[0]; },
   /** Factions que l'on peut inviter : celles des cultures dont on tient au moins trois villes. */
   invitable(pid) { const S = this.subjects(pid); return Object.keys(S).filter((c) => S[c].n >= 3 && BY[c]).map((c) => ({ c, ...S[c], a: this.polities[pid].elite?.[c] || 0, facs: BY[c] })); },
-  inviteCost(pid, fam) { const F = FACT[fam]; return Math.round((160 + 0.35 * Math.max(0, this.polities[pid].income)) * (0.7 + 0.3 * F.pay) * (F.a === 'royale' ? 1.6 : 1) / 10) * 10; },
-  canInvite(pid, fam) {
+  inviteFactCost(pid, fam) { const F = FACT[fam]; return Math.round((160 + 0.35 * Math.max(0, this.polities[pid].income)) * (0.7 + 0.3 * F.pay) * (F.a === 'royale' ? 1.6 : 1) / 10) * 10; },
+  canInviteFact(pid, fam) {
     const F = FACT[fam], S = F && this.subjects(pid)[F.c], p = this.polities[pid]; if (!S || S.n < 3) return 'Il faut tenir au moins trois villes de cette culture'; const w = INVITE_WAIT - (this.t - (p.inv?.[F.c] ?? -99)); if (w > 0) return `Déjà fait : encore ${w} mois`;
-    if (this.courtRoom(pid) <= 0) return 'Votre cour est complète'; const c = this.inviteCost(pid, fam); return p.gold < c ? `Or insuffisant (${c})` : null;
+    if (this.courtRoom(pid) <= 0) return 'Votre cour est complète'; const c = this.inviteFactCost(pid, fam); return p.gold < c ? `Or insuffisant (${c})` : null;
   },
   /** Fait entrer n membres d'une faction étrangère à la cour. */
   welcome(pid, fam, n) {
     const F = FACT[fam], S = this.subjects(pid)[F.c], k = this.homeOf(F.c, S?.cults), L = []; for (let i = 0; i < n && this.courtRoom(pid) > 0; i++) { const kind = F.good.some((g) => ['tact', 'siege', 'march', 'sea'].includes(g)) ? 'g' : 'v', x = this.mkPerson(k, kind, F.s === 'f' || (F.s === 'x' && this.rand() < 0.5), null, fam); x.owner = pid; x.status = 'hired'; x.loy = 58; x.seen = this.t; x.conq = 1; x.lvl = Math.max(x.lvl, 2); L.push(x); }
     const p = this.polities[pid]; (p.elite ||= {})[F.c] = Math.min(100, (p.elite[F.c] || 0) + 3 * L.length); return L;
   },
-  invite(fam, pid = this.player) { const w = this.canInvite(pid, fam); if (w) return { ok: false, reason: w }; const p = this.polities[pid]; p.gold -= this.inviteCost(pid, fam); (p.inv ||= {})[FACT[fam].c] = this.t; const L = this.welcome(pid, fam, 2); this.recompute(); this.emit(false); return { ok: true, names: L.map((x) => x.name) }; },
+  inviteFact(fam, pid = this.player) { const w = this.canInviteFact(pid, fam); if (w) return { ok: false, reason: w }; const p = this.polities[pid]; p.gold -= this.inviteFactCost(pid, fam); (p.inv ||= {})[FACT[fam].c] = this.t; const L = this.welcome(pid, fam, 2); this.recompute(); this.emit(false); return { ok: true, names: L.map((x) => x.name) }; },
   /** De temps en temps, une faction d'un pays conquis offre d'elle-même ses services. */
   elitesCall(pid, p, S) {
     if (this.asks.length >= 2 || this.rand() > 0.035 || this.t - (p.callT ?? -99) < 14) return; const C = Object.keys(S).filter((c) => S[c].n >= 3 && BY[c]); if (!C.length) return; const c = C[Math.floor(this.rand() * C.length)], F = BY[c].filter((f) => FACT[f].a !== 'royale'), fam = F[Math.floor(this.rand() * F.length)]; p.callT = this.t;
@@ -82,7 +82,7 @@ export const elites = {
   },
   aiElites(pid, p, S) {
     if (this.t % 6 !== pid.charCodeAt(0) % 6) return; for (const c in S) {
-      if (S[c].share > 0.2 && p.gold > 900 && p.net > 10 && this.rand() < 0.25) { const F = BY[c].filter((f) => FACT[f].a !== 'royale'), f = F[Math.floor(this.rand() * F.length)]; if (!this.canInvite(pid, f)) this.invite(f, pid); }
+      if (S[c].share > 0.2 && p.gold > 900 && p.net > 10 && this.rand() < 0.25) { const F = BY[c].filter((f) => FACT[f].a !== 'royale'), f = F[Math.floor(this.rand() * F.length)]; if (!this.canInviteFact(pid, f)) this.inviteFact(f, pid); }
       for (const x of this.idleOf(pid)) if (this.cultOfPerson(x) === c && this.talent(x, 'gov') >= 3) { const r = [...new Set(this.sites.filter((s) => s.owner === pid && facCult(s.culture) === c).map((s) => s.region))].find((r) => !p.gov[r]?.gov); if (r != null) this.setGovernor(pid, r, x.id); }
     }
     for (const f of this.forces.values()) { if (f.owner !== pid || f.at == null || p.gold < 900) continue; const s = this.sites[f.at], us = this.forceUnits(f); if (s.owner === pid && this.equipCost(us, s) > 0 && this.equipCost(us, s) < p.gold * 0.25) this.rearm(us, s, pid); }
