@@ -2,6 +2,7 @@
 import { clamp } from './util.js';
 import { FACT, facCult } from '../data/factions.js';
 import { CULTURES } from '../data/cultures.js';
+import { PLUS } from '../data/audiences_plus.js';
 
 const MAX = 2, WAIT = 4, REST_KIND = 20;
 const c100 = (v) => clamp(v, 0, 100), rd = (v) => Math.max(20, Math.round(v / 10) * 10);
@@ -53,11 +54,72 @@ K.peuple = { w: 0, m: 0, make: () => null, title: (a) => `${a.X.name} plaide pou
   ['Secourir leurs quartiers', 'prospérité +8 dans ces quartiers, loyauté +5', (g, a) => { for (const s of g.sites) if (s.owner === g.player && s.qs) { const q = g.quarter(s, a.cu); if (q) q.p = c100(q.p + 8); } loy(a.X, 5); }, 1],
   ['Refuser', 'loyauté −10, acceptation −4', (g, a) => { loy(a.X, -10); const E = (g.polities[g.player].elite ||= {}), f = facCult(a.cu); E[f] = Math.max(0, (E[f] || 0) - 4); }]] };
 
+// ---------- les affaires du quotidien (data/audiences_plus.js) : textes et effets en données, l'annonce de l'effet est tirée des mêmes données ----------
+const TGT = {
+  v: (g, ok) => some(g, ok), g: (g, ok) => some(g, (s) => s.lv.urb >= 2 && ok(s)), p: (g, ok) => some(g, (s) => s.lv.port > 0 && ok(s)),
+  x: (g) => { const x = pick(g, g.courtOf(g.player)); return x ? { x: x.id } : null; },
+  q: (g) => { const q = pick(g, kin(g)); return q ? { q } : null; },
+  f: (g) => { const f = pick(g, [...g.forces.values()].filter((f) => f.owner === g.player && f.units.length && !g.isFleet(f))); return f ? { f: f.id } : null; },
+  n: () => ({}),
+};
+const sg = (n) => (n > 0 ? '+' : '−') + Math.abs(n).toLocaleString('fr-FR');
+const WORD = { c: (n) => `contentement ${sg(n)}`, p: (n) => `population ${sg(n)} %`, r: (n) => `réserve ${sg(n)} hommes`, t: (n) => (n ? `technologie ${sg(n)}` : ''), q: (n) => `prospérité d’un quartier ${sg(n)}`, f: (n) => `vivres ${sg(n)} mois`, rep: (n) => `réputation ${sg(n)}`, l: (n) => `sa loyauté ${sg(n)}`, L: (n) => `loyauté de la cour ${sg(n)}`, rel: (n) => `relations ${sg(n)}`, m: (n) => `moral ${sg(n)}` };
+/** « c+8 o-1 ?60(rep+2)(rep-3) >suite:12 » → liste d'effets */
+const parse = (str) => {
+  const L = [], re = /\?(\d+)\(([^)]*)\)\(([^)]*)\)|>(\w+)(?::(\d+))?|([a-zA-Z]+)([+-][\d.]+)/g;
+  for (let m; (m = re.exec(str));) L.push(m[1] ? { pc: +m[1], a: parse(m[2]), b: parse(m[3]) } : m[4] ? { next: m[4], in: +(m[5] || 6) } : { k: m[6], n: +m[7] });
+  return L;
+};
+const goldOf = (g, n) => rd(g.askCost(1) * Math.abs(n)) * Math.sign(n);
+const tell = (g, L) => L.map((e) => (e.pc ? `${e.pc} chances sur 100 : ${tell(g, e.a) || 'rien'} ; sinon ${tell(g, e.b) || 'rien'}` : e.next || !e.n ? '' : e.k === 'o' ? `or ${sg(goldOf(g, e.n))}` : WORD[e.k]?.(e.n) || '')).filter(Boolean).join(', ');
+const apply = (g, a, L, out) => {
+  for (const e of L) {
+    if (e.pc) { const win = g.rand() * 100 < e.pc, B = win ? e.a : e.b; out.push(`${win ? 'La chance vous sourit' : 'Cela tourne mal'} : ${tell(g, B) || 'sans conséquence'}`); apply(g, a, B, out); continue; }
+    if (e.next) { (g.askNext ||= []).push({ k: `s_${e.next}`, at: g.t + e.in, s: a.s, x: a.x, q: a.q, f: a.f }); continue; }
+    const n = e.n, S = a.S, P = g.polities[g.player];
+    if (e.k === 'c' && S) joy(g, S, n);
+    else if (e.k === 'p' && S) { if (n > 0) g.addPeople(S, S.culture, S.pop * n / 100); else g.takePeople(S, S.culture, S.pop * -n / 100); }
+    else if (e.k === 'r' && S) S.reserve += n;
+    else if (e.k === 't' && S) S.tech = Math.min(50, S.tech + n);
+    else if (e.k === 'q' && S) { const q = S.qs && g.quarter(S, S.qs[0].c); if (q) q.p = c100(q.p + n); }
+    else if (e.k === 'f' && S) S.food = Math.max(-S.pop / 20, S.food + n * S.pop / 130);
+    else if (e.k === 'o') gold(g, goldOf(g, n));
+    else if (e.k === 'rep') rep(g, n);
+    else if (e.k === 'l') loy(a.X, n);
+    else if (e.k === 'L') { for (const x of g.courtOf(g.player)) loy(x, n); }
+    else if (e.k === 'rel' && a.q && g.polities[a.q]) rel(g, a.q, n);
+    else if (e.k === 'm' && a.F) a.F.morale = c100(a.F.morale + n);
+  }
+};
+const fill = (t, a, g) => t.replace(/\{v\}/g, () => a.S?.name || 'la ville').replace(/\{x\}/g, () => a.X?.name || 'un courtisan').replace(/\{q\}/g, () => g.polityName(a.q)).replace(/\{f\}/g, () => a.F?.name || 'l’armée');
+const PLUS_KEYS = [];
+/** culture : null pour tous ; « dev » seulement en mode DEV */
+function add(key, [tgt, m, img, title, text, ...ch], cult, w) {
+  const C = []; for (let i = 0; i < ch.length; i += 2) C.push([ch[i], parse(ch[i + 1])]);
+  const own = (g) => (cult && cult !== 'dev' ? g.cultOf(g.player) === cult : true);
+  K[key] = {
+    w, m, img, tgt, plus: true, cult,
+    make: (g) => {
+      if (cult === 'dev' && !globalThis.window?.__dev) return null;
+      if (tgt === 'v' || tgt === 'g' || tgt === 'p') return TGT[tgt](g, (s) => !cult || cult === 'dev' || s.culture === cult);   // une coutume se rencontre dans les villes de cette culture
+      return own(g) ? TGT[tgt](g) : null;
+    },
+    title: (a, g) => fill(title, a, g), text: (a, g) => fill(text, a, g),
+    ch: C.map(([n, L], i) => [(a, g) => fill(n, a, g), (g) => tell(g, L) || 'sans conséquence', (g, a) => { const out = []; apply(g, a, L, out); return out.join(' · ') || null; }, m && i === 0 ? 1 : 0]),
+  };
+  if (w) PLUS_KEYS.push(key);
+}
+for (const [c, L] of Object.entries(PLUS)) if (c !== 'suites') L.forEach((e, i) => add(`${c}_${i}`, e, c === 'all' || c === 'vie' ? null : c, 1));
+for (const [k, e] of Object.entries(PLUS.suites)) add(`s_${k}`, e, null, 0);
+/** clés des affaires en données, pour les vérifications */
+export const PLUS_ALL = Object.keys(K).filter((k) => K[k].plus);
+export { K as ASKS };
+
 export const audiences = {
   /** Demande complétée de ses personnages et lieux, prête à afficher. */
   askView(a) {
     const k = K[a.k], x = { ...a, S: a.s != null ? this.sites[a.s] : null, F: a.f ? this.forces.get(a.f) : null, X: a.x ? this.gen.get(a.x) : null, Y: a.y ? this.gen.get(a.y) : null };
-    return { x, title: k.title(x, this), text: k.text(x, this), choices: k.ch.map(([n, e, , pay]) => ({ n: typeof n === 'function' ? n(x) : n, e, cost: pay ? a.c : 0 })) };
+    return { x, img: k.img || a.k, title: k.title(x, this), text: k.text(x, this), choices: k.ch.map(([n, e, , pay]) => ({ n: typeof n === 'function' ? n(x, this) : n, e: typeof e === 'function' ? e(this) : e, cost: pay ? a.c : 0 })) };
   },
   askValid(a) {
     const me = this.player; if (!K[a.k]) return false; if (a.s != null && this.sites[a.s].owner !== me) return false; if (a.f && this.forces.get(a.f)?.owner !== me) return false; if (a.q && (!this.polities[a.q]?.alive || this.atWar(me, a.q))) return false;
@@ -69,7 +131,7 @@ export const audiences = {
     const i = this.asks.findIndex((a) => a.id === id), a = this.asks[i]; if (!a) return { ok: false, reason: 'Cette audience est finie' }; const ch = K[a.k].ch[c]; if (!ch) return { ok: false, reason: 'Impossible' };
     if (!this.askValid(a)) { this.asks.splice(i, 1); return { ok: false, reason: 'Cette demande n’a plus d’objet' }; }
     if (ch[3]) { if (this.polities[this.player].gold < a.c) return { ok: false, reason: `Or insuffisant (${a.c})` }; gold(this, -a.c); }
-    this.asks.splice(i, 1); const text = ch[2](this, this.askView(a).x); this.recompute(); this.emit(false); return { ok: true, text: text || ch[1] };
+    const view = this.askView(a); this.asks.splice(i, 1); const text = ch[2](this, view.x); this.recompute(); this.emit(false); return { ok: true, text: text || view.choices[c].e };
   },
   /** Une fois par mois : les demandes sans réponse se fâchent, une nouvelle peut arriver, plus volontiers quand le mois est calme. */
   askMonth(notes) {
@@ -77,10 +139,25 @@ export const audiences = {
     for (const a of this.asks.filter((a) => this.t - a.t >= WAIT)) { const v = this.askView(a); this.asks.splice(this.asks.indexOf(a), 1); K[a.k].ch[K[a.k].ch.length - 1][2](this, v.x); notes.push({ type: 'gov', site: a.s, text: `Sans réponse de vous : ${v.title} (${v.choices[v.choices.length - 1].e})` }); }
     const mode = p.askMode ?? 2; if (!p.alive || !mode || this.t < 1 || this.asks.length >= MAX) return; const calm = !notes.some((n) => n.p?.includes(me) || (n.site != null && this.sites[n.site].owner === me));
     if (this.rand() > (calm ? 0.55 : 0.12) * (mode === 1 ? 0.4 : 1)) return; const rich = p.gold > Math.max(2500, 10 * p.income);
-    const L = Object.entries(K).filter(([k, x]) => x.w && (!x.rich || rich) && this.t - (this.askLast[k] ?? -99) >= REST_KIND && !this.asks.some((a) => a.k === k));
+    const push = (k, t) => { this.askLast[k] = this.t; this.asks.push({ id: this.newId('a'), k, t: this.t, c: K[k].m ? this.askCost(K[k].m) : 0, ...t }); };
+    // une histoire commencée revient à son heure
+    const nx = (this.askNext || []).find((n) => n.at <= this.t);
+    if (nx) { this.askNext.splice(this.askNext.indexOf(nx), 1); const a = { k: nx.k, s: nx.s ?? undefined, x: nx.x, q: nx.q, f: nx.f }; for (const i of Object.keys(a)) if (a[i] == null) delete a[i]; if (K[nx.k] && this.askValid(a)) { push(nx.k, a); return; } }
+    // le plus souvent une affaire du quotidien, jamais vue tant qu'il en reste ; parfois une grande demande
+    if (this.rand() < 0.72) {
+      const seen = (k) => this.askLast[k] != null, ok = PLUS_KEYS.filter((k) => !this.asks.some((a) => a.k === k) && (K[k].cult !== 'dev' || globalThis.window?.__dev));
+      let L = ok.filter((k) => !seen(k)); if (L.length < 12) L = ok.filter((k) => !seen(k) || this.t - this.askLast[k] >= 120);
+      // la culture du royaume et les curiosités reviennent un peu plus souvent que la moyenne
+      const wt = (k) => (K[k].cult === 'dev' ? 3 : K[k].cult ? 2 : k.startsWith('vie_') ? 1.5 : 1);
+      for (let n = 0; n < 40 && L.length; n++) {
+        let v = this.rand() * L.reduce((s, k) => s + wt(k), 0), i = 0; while (i < L.length - 1 && (v -= wt(L[i])) > 0) i++; const k = L.splice(i, 1)[0], t = K[k].make(this); if (!t) continue;
+        push(k, t); return;
+      }
+    }
+    const L = Object.entries(K).filter(([k, x]) => x.w && !x.plus && (!x.rich || rich) && this.t - (this.askLast[k] ?? -99) >= REST_KIND && !this.asks.some((a) => a.k === k));
     for (let n = 0; n < 5 && L.length; n++) {
       let v = this.rand() * L.reduce((s, [, x]) => s + x.w * (x.rich ? 2 : 1), 0), i = 0; while (i < L.length - 1 && (v -= L[i][1].w * (L[i][1].rich ? 2 : 1)) > 0) i++; const [k, x] = L.splice(i, 1)[0], t = x.make(this); if (!t) continue;
-      this.askLast[k] = this.t; this.asks.push({ id: this.newId('a'), k, t: this.t, c: x.m ? this.askCost(x.m) : 0, ...t }); return;
+      push(k, t); return;
     }
   },
 };
