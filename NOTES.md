@@ -112,3 +112,9 @@ Essai : `tools/test_monde.mjs`.
 
 ## 12. Portraits personnels (v2.390)
 `js/zips.js` : un dossier (iOS 18.4 ou plus), des zips ou des images. Lecture morceau par morceau, zips imbriqués, reprise sans refaire ce qui est déjà là. Bouton « Mes portraits… » dans le menu des calques.
+
+## 13. Intrigantes de toutes les cultures, parties entières
+- `lureCults()` : notre culture puis chaque peuple présent dans nos villes. `lureList` et `agentPool` proposent une femme par peuple (trois et deux des nôtres) ; chacune connaît l'intrigue de sa culture (`w.m`). Même culture que la cible : +8 % (intrigue), +5 % (agente).
+- Parties de 480 mois : le royaume `player` ne reçoit jamais `aiMonth` ; pour un essai tout ordinateur, prendre un petit royaume et appeler `g.aiMonth(g.player, [])` après chaque tour, sinon il s'effondre.
+- `aiBuild` : un royaume riche cherche jusqu'à trouver où bâtir. `aiRelief` : 4 % par mois du trésor au-delà de 20 000 or va aux villes mécontentes.
+- Contrôle du palais : 6 bâtiments permis (monument dans la capitale).

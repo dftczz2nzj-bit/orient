@@ -10,7 +10,7 @@ export function controle(g, err) {
   for (const p of Object.values(g.polities)) {
     rng(p.gold, 0, 1e7, 'or hors bornes', p.id); rng(p.rep, 0, 100, 'réputation hors 0-100', p.id); rng(p.weary, 0, 200, 'lassitude > 200 ou < 0', p.id); rng(p.tax, 0, 2, 'impôt', p.id);
     if (p.granary !== undefined) rng(p.granary, 0, 1e6, 'grenier négatif', p.id);
-    for (const k in p.palace || {}) rng(p.palace[k], 1, 3, 'palais : niveau', `${p.id} ${k}`); if (Object.keys(p.palace || {}).length > 5) err('palais : trop de bâtiments', p.id); if (p.alive && p.capital != null && g.sites[p.capital].owner !== p.id) err('capitale hors du royaume', p.id);
+    for (const k in p.palace || {}) rng(p.palace[k], 1, 3, 'palais : niveau', `${p.id} ${k}`); if (Object.keys(p.palace || {}).length > 6) err('palais : trop de bâtiments', p.id); if (p.alive && p.capital != null && g.sites[p.capital].owner !== p.id) err('capitale hors du royaume', p.id);
     const n = g.countOwned(p.id); if (p.alive && !n) err('royaume vivant sans lieu', p.id); if (!p.alive && n) err('royaume mort avec des lieux', `${p.id} ${n}`);
     if (p.alive && p.nsites !== undefined && p.nsites !== g.sites.filter((s) => s.owner === p.id && s.kind !== 'pont').length && p.nsites !== n) err('compteur nsites faux', `${p.id} ${p.nsites}/${n}`);
   }

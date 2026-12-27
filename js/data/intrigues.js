@@ -21,4 +21,6 @@ export const LURE_NAMES = {
 };
 export const LURE_KIND = [['Débutante audacieuse', 0.7, [3, 5], [2, 4]], ['Femme d’expérience', 1, [6, 7], [5, 7]], ['Légende de la ville', 1.8, [8, 9], [6, 9]]];
 export const lureName = (m, culture) => (m === 'vizir' && !['ar', 'pe'].includes(culture) ? 'Piéger le premier ministre' : LURES[m].name);
+/** Code d'images et de prénoms d'une culture ; les royaumes de l'Inde ont le leur. */
+export const lureCode = (pid, culture) => (INDE.has(pid) ? 'in' : culture === 'tr' ? 'hi' : culture);
 export const isInde = (pid) => INDE.has(pid);

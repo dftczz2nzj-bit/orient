@@ -1,7 +1,6 @@
 // Cabinet du renseignement (mode DEV, joueur seulement) : agentes recrutées, leur spécialité, couverture, renommée, salon à l'étranger, mentorat et retraite.
 import { FACT, facCult } from '../data/factions.js';
-import { LURE_NAMES, JOBS, isInde } from '../data/intrigues.js';
-import { POLITIES } from '../data/polities.js';
+import { LURE_NAMES, JOBS } from '../data/intrigues.js';
 import { clamp } from './util.js';
 
 export const AGK = { charm: 'Charme', disc: 'Discrétion', net: 'Réseau' };
@@ -24,10 +23,10 @@ export const agentes = {
   agentMax(pid = this.player) { return 1 + (this.holderOf(pid, 'intrigue') ? 1 : 0) + (this.palaceLv(pid, 'cabinet') > 1 ? 1 : 0); },
   agentLvl(a) { return Math.round((a.charm + a.disc + a.net) / 3); },
   agentAge(a) { return a.age + (a.t0 == null ? 0 : Math.floor((this.t - a.t0) / 12)); },
-  /** Trois candidates, renouvelées tous les six mois. */
+  /** Candidates, renouvelées tous les six mois : deux des nôtres et une par autre peuple du royaume, trois au moins. */
   agentPool() {
-    const me = this.player, c = POLITIES[me].culture, w = Math.floor(this.t / 6), N = LURE_NAMES[isInde(me) ? 'in' : c] || LURE_NAMES.eu, h = (i) => { let v = (this.seed ^ (w * 7919) ^ (i * 104729)) >>> 0; v = Math.imul(v ^ (v >>> 15), 2246822507) >>> 0; return (v ^ (v >>> 13)) >>> 0; }, had = new Set([...this.agents(me).map((a) => a.id), ...(this.polities[me].agGone || [])]);
-    return [0, 1, 2].map((i) => { const r = (n) => 2 + (h(i * 10 + n) % 4); return { id: `ag_${w}_${i}`, name: N[(h(77) + i * 4) % N.length], k: me, art: `i_${isInde(me) ? 'in' : c}_${i + 1}`, face: h(50 + i), female: true, pk: 'v', fictional: true, job: JOBS[c] || 'dame de compagnie', age: 25 + (h(60 + i) % 9), charm: r(1), disc: r(2), net: r(3), ms: 0, fame: 0, pr: {} }; }).filter((a) => !had.has(a.id));
+    const me = this.player, w = Math.floor(this.t / 6), h = (i) => { let v = (this.seed ^ (w * 7919) ^ (i * 104729)) >>> 0; v = Math.imul(v ^ (v >>> 15), 2246822507) >>> 0; return (v ^ (v >>> 13)) >>> 0; }, had = new Set([...this.agents(me).map((a) => a.id), ...(this.polities[me].agGone || [])]), C = this.lureCults(me), L = [C[0], ...(C.length < 2 ? [C[0]] : []), C[0], ...C.slice(1)];
+    return L.map((z, i) => { const r = (n) => 2 + (h(i * 10 + n) % 4), N = LURE_NAMES[z.code] || LURE_NAMES[z.c] || LURE_NAMES.eu; return { id: `ag_${w}_${z.own ? '' : z.c}${i}`, name: N[(h(77) + i * 4) % N.length], k: me, c: z.c, code: z.code, m: z.m, art: `i_${z.code}_${(i % 3) + 1}`, face: h(50 + i), female: true, pk: 'v', fictional: true, job: JOBS[z.c] || 'dame de compagnie', age: 25 + (h(60 + i) % 9), charm: r(1), disc: r(2), net: r(3), ms: 0, fame: 0, pr: {} }; }).filter((a) => !had.has(a.id));
   },
   agentCost(a) { return 30 * (a.charm + a.disc + a.net); },
   hireAgent(id) { const p = this.polities[this.player], a = this.agentPool().find((x) => x.id === id); if (!a) return no('Elle est partie'); if (this.agents(this.player).length >= this.agentMax()) return no('Équipe complète : il faut un chef du renseignement, puis un cabinet de niveau 2'); const c = this.agentCost(a); if (p.gold < c) return no(`Or insuffisant (${c})`); p.gold -= c; a.t0 = this.t; (p.ag ||= []).push(a); this.recompute(); this.emit(false); return { ok: true }; },
@@ -58,7 +57,7 @@ export const agentes = {
   coverGrow(a, q, n) { if (!a.cov) return; if (a.cov.q !== q) { a.cov.q = q; a.cov.x = 0; } a.cov.x = Math.min(100, a.cov.x + n); },
   addFame(a, n, notes) { const old = a.fame || 0; a.fame = clamp(old + n, 0, 10); if (old < FAME_KNOWN && a.fame >= FAME_KNOWN) notes?.push({ type: 'gov', text: `On parle trop de ${a.name} : laissez-la se faire oublier au pays` }); },
   /** Ce que son métier ajoute à ses chances chez q : couverture, salon, spécialité, renommée. */
-  agentEdge(id, q) { const a = this.agentOf(id); if (!a) return 0; return this.coverIn(a, q) * (a.cov?.k === 'poete' ? 0.15 : 0.08) + (a.sal?.q === q ? 0.06 * (a.spec === 'res' ? 1.5 : 1) : 0) + (a.spec === 'sed' ? 0.08 : 0) + 0.012 * (a.fame || 0); },
+  agentEdge(id, q) { const a = this.agentOf(id); if (!a) return 0; return this.coverIn(a, q) * (a.cov?.k === 'poete' ? 0.15 : 0.08) + (a.sal?.q === q ? 0.06 * (a.spec === 'res' ? 1.5 : 1) : 0) + (a.spec === 'sed' ? 0.08 : 0) + 0.012 * (a.fame || 0) + (a.c && a.c === facCult(this.cultOf(q)) ? 0.05 : 0); },
   /** Part des échecs qui tournent au scandale : la renommée la trahit, la discrétion et la couverture la protègent. */
   exposure(a, q) { return clamp(0.55 - 0.04 * a.disc + 0.045 * (a.fame || 0) - this.coverIn(a, q) * (a.cov?.k === 'musicienne' ? 0.25 : 0.15), 0.05, 0.9) * (a.spec === 'esp' ? 0.5 : 1); },
 
@@ -115,7 +114,7 @@ export const agentes = {
     const me = this.player, p = this.polities[me], a = this.agentOf(id), w = a ? this.canRetire(a) : 'Impossible'; if (w) return no(w);
     if (as === 'prof') { if (!this.palaceLv(me, 'cabinet')) return no('Cabinet noir à bâtir au palais'); if (p.prof) return no(`${p.prof.name} y enseigne déjà`); p.prof = { name: a.name, t: this.t, art: a.art, face: a.face }; }
     else {
-      if (this.courtRoom(me) <= 0) return no('Votre cour est complète'); const c = facCult(this.cultOf(me)), F = Object.values(FACT).find((f) => f.c === c && f.a === 'courtisane' && f.s !== 'm'), x = this.mkPerson(me, 'v', true, me, F?.id || null);
+      if (this.courtRoom(me) <= 0) return no('Votre cour est complète'); const c = a.c || facCult(this.cultOf(me)), F = Object.values(FACT).find((f) => f.c === c && f.a === 'courtisane' && f.s !== 'm'), x = this.mkPerson(me, 'v', true, me, F?.id || null);
       x.name = a.name; x.trait = 'Ancienne agente du renseignement'; x.lvl = clamp(this.agentLvl(a), 2, 9); x.intr = clamp(Math.round((a.disc + a.net) / 2) + 1, 1, 10); x.cha = clamp(a.charm, 1, 10); x.dip = Math.max(x.dip, Math.round(a.charm * 0.6)); x.loy = 80; delete x.pot; x.born = null; this.life(x); x.born = this.t - this.agentAge(a) * 12; x.pot = Math.max(x.pot, x.lvl); x.seen = this.t;
       if (!this.holderOf(me, 'intrigue')) { (p.ch ||= {}).intrigue = x.id; x.ch = 'intrigue'; x.since = this.t; }
     }

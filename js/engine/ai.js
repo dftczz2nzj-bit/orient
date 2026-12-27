@@ -93,6 +93,7 @@ export const ai = {
     this.aiFortify(pid, owned);
     this.aiRansom(pid, owned);
     this.aiBuild(pid, prof, owned.filter((s) => !this.ransomed(s)));   // l'argent des rançons sert à bâtir au pays
+    this.aiRelief(pid, owned);
     this.aiColony(pid, owned);
     this.aiMonument(pid, owned);
     this.aiRecruit(pid, prof, owned);
@@ -106,14 +107,21 @@ export const ai = {
     const prio = PROFILE_PRIO[prof] || 'bal';
     let tries = 0;
     const rich = Math.min(14, Math.floor(budget / 2500)); // les royaumes fortunés investissent davantage au lieu de thésauriser
-    const order = [...owned].sort(() => this.rand() - 0.5).slice(0, 16 + rich * 2);
+    const order = [...owned].sort(() => this.rand() - 0.5).slice(0, 16 + rich * 6);
     for (const s of order) {
-      if (budget < 40 || tries++ > 5 + rich) break;
+      if (budget < 40 || tries > 5 + rich) break;
+      if (!rich) tries++;
       if (s.queue.length >= 2) continue;
       const pk = s.food < 0 ? 'food' : this.neighborsAtWar(pid, s) ? 'def' : prio;
       const b = this.bestBuild(pid, s, pk, budget);
-      if (b && this.build(s.index, b.cat, pid)) budget -= b.cost;
+      if (b && this.build(s.index, b.cat, pid)) { budget -= b.cost; if (rich) tries++; }   // un riche cherche jusqu'à trouver où bâtir
     }
+  },
+  /** Un trésor qui dort finit en secours et en dons : 4 % par mois de ce qui dépasse 20 000 or, pour les villes les plus mécontentes. */
+  aiRelief(pid, owned) {
+    const p = this.polities[pid], x = Math.round((p.gold - 20000) * 0.04); if (x < 100) return;
+    p.gold -= x; const L = owned.filter((s) => s.kind === 'ville').sort((a, b) => a.content - b.content).slice(0, 8);
+    for (const s of L) s.content = Math.min(90, s.content + Math.min(4, x / L.length / 60));
   },
   /** Reprend les lieux libres voisins (révoltés ou jamais conquis). */
   aiClaim(pid, owned) {
