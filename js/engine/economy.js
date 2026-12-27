@@ -516,5 +516,8 @@ export const economy = {
         frontier = next;
       }
     }
+    // par mer : un port affamé reçoit les surplus des autres ports du royaume, un quart se perd en route
+    const P = {}; for (const s of this.sites) if (s.owner && s.lv.port > 0 && !s.siege) (P[s.owner] ||= []).push(s);
+    for (const L of Object.values(P)) for (const s of L) { if (s.food >= 0) continue; for (const n of L) { const g = Math.min(n.food - Math.max(0, n.pop / 50), -s.food / 0.75); if (n !== s && g > 0) { n.food -= g; s.food += g * 0.75; } if (s.food >= -1e-6) { s.food = Math.max(0, s.food); break; } } }
   },
 };

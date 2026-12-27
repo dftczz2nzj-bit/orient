@@ -73,6 +73,12 @@ export const colony = {
   metroCost(pid) { return METRO[this.metroLevel(pid)].pct / 100 * Math.max(0, this.polities[pid].income || 0); },
   metroNat(pid) { return TECH[this.metroSupport(pid)]; },
   setMetro(pid, lv) { if (POLITIES[pid].culture !== 'eu' || this.cultOf(pid) !== 'eu' || !METRO[lv]) return false; const p = this.polities[pid]; p.metro = lv; p.metroS = p.metroS ?? 1; this.recompute(); this.emit(false); return true; },
+  /** Subside que la métropole verse chaque mois aux petits royaumes européens, en plus de leurs revenus. */
+  metroSub(pid) {
+    const p = this.polities[pid], S = this.metroSupport(pid); if (!S || p.gold >= 15000) return 0; const mine = this.sites.filter((s) => s.owner === pid && s.kind !== 'pont'); if (mine.length > 18 || !mine.some((s) => s.lv.port > 0 || (s.coastal && s.lv.urb > 0))) return 0;
+    let upk = 0; for (const u of this.units.values()) if (u.owner === pid) upk += this.unitUpkeep(u);
+    return (10 + 5 * mine.filter((s) => s.lv.port > 0).length + Math.min(30, mine.length) + 0.5 * upk + 1.5 * this.natTech(pid) + (mine.length <= 3 ? 15 : 0)) * GIFT[S];
+  },
   metropoleMonth(notes) {
     for (const [pid, p] of Object.entries(this.polities)) {
       if (!p.alive || POLITIES[pid].culture !== 'eu' || this.cultOf(pid) !== 'eu') continue;
@@ -85,8 +91,7 @@ export const colony = {
       const ports = mine.filter((s) => s.lv.port > 0 || (s.coastal && s.lv.urb > 0)); if (!ports.length) continue;
       const harbours = mine.filter((s) => s.lv.port > 0).length, rank = [...ports].sort((a, b) => (b.lv.port * 3 + b.lv.urb + b.lv.def) - (a.lv.port * 3 + a.lv.urb + a.lv.def)), hub = rank[0];
       if (mine.length <= 18) {   // subsides : seulement les petits comptoirs, pas les empires installés
-        let upk = 0; for (const u of this.units.values()) if (u.owner === pid) upk += this.unitUpkeep(u);
-        if (p.gold < 15000) p.gold += (10 + 5 * harbours + Math.min(30, mine.length) + 0.5 * upk + 1.5 * this.natTech(pid) + (mine.length <= 3 ? 15 : 0)) * GIFT[S];
+        p.gold += this.metroSub(pid);
       }
       if (mine.length <= 18 || S >= 2) {
         const land = [...this.units.values()].filter((u) => u.owner === pid && u.cls !== 'ship').length;

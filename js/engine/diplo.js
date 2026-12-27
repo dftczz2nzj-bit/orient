@@ -227,6 +227,7 @@ export const diplo = {
     if (p.war) return 'En guerre';
     if (!this.hasEmb(me, s.owner)) return 'Il faut d’abord une ambassade chez eux';
     if (p.rel < 10) return 'Relations insuffisantes (10 requis)';
+    if (!this.sites.some((x) => x.owner === me && x.coastal && this.seaKm(x.index, s.index, me) < Infinity)) return 'Aucune route de mer depuis vos ports';
     if (this.polities[me].gold < 150) return 'Or insuffisant (150)';
     this.polities[me].gold -= 150; s.comptoir = me; p.rel = clamp(p.rel + 2, -100, 100);
     this.recompute(); this.emit(true);
@@ -238,7 +239,7 @@ export const diplo = {
     if (!s || !s.owner || s.owner === buyer || s.kind === 'pont' || !s.coastal || !this.polities[buyer] || POLITIES[buyer].culture !== 'eu') return null;
     const seller = s.owner;
     if (POLITIES[seller].culture === 'eu' || this.atWar(buyer, seller) || s.siege) return null;
-    if (this.countOwned(seller) <= 4 || s.tier < 2 || s.lv.urb > 3) return null;
+    if (this.countOwned(seller) <= 4 || s.tier < 2 || s.lv.urb > 3 || this.capitalOf(seller) === s.index) return null;   // une capitale ne se vend pas
     const p = this.pair(buyer, seller);
     if (p.rel + (this.polities[buyer].rep - 60) / 10 < -12) return null; // une relation froide se paie plus cher
     if (p.concT !== undefined && this.t - p.concT < 12) return null;

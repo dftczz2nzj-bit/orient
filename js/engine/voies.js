@@ -104,7 +104,8 @@ export const voies = {
   /** Étapes d'un trajet : les villes et ports qui comptent, assez espacés. keep : étapes imposées. */
   voieStops(path, keep = []) {
     const S = this.sites, n = S.length, sea = this.seaNet(), key = new Set(keep), C = []; let km = 0;
-    path.forEach((u, i) => { const w = path[i - 1]; if (i && (u < n) === (w < n)) { const e = (u < n ? this.adj[w] : sea[w % n]).find((x) => x.to === u % n); km += e ? e.km : 0; } const s = S[u % n]; if (C.some((c) => c.i === s.index)) return; if (key.has(s.index) || (s.kind === 'ville' && s.owner && s.lv.urb >= 2 && (u < n || s.lv.port > 0))) C.push({ i: s.index, km, w: s.lv.urb + s.lv.port, k: key.has(s.index) }); });
+    path.forEach((u, i) => { const w = path[i - 1]; if (i && (u < n) === (w < n)) { const e = (u < n ? this.adj[w] : sea[w % n]).find((x) => x.to === u % n); km += e ? e.km : 0; } const s = S[u % n]; if (C.some((c) => c.i === s.index) || (i < path.length - 1 && s.index === path[path.length - 1] % n)) return;   // l'arrivée ne compte qu'à la fin, même si la route est déjà passée devant
+      if (key.has(s.index) || (s.kind === 'ville' && s.owner && s.lv.urb >= 2 && (u < n || s.lv.port > 0))) C.push({ i: s.index, km, w: s.lv.urb + s.lv.port, k: key.has(s.index) }); });
     for (let gap = 220; ; gap += 60) { const out = []; for (const c of C) { const l = out[out.length - 1]; if (!l || c.km - l.km >= gap) out.push(c); else if (c.k && l.k) out.push(c); else if (c.k || (!l.k && c.w > l.w && out.length > 1)) out[out.length - 1] = c; } if (out.length <= 10 || gap > 3000) return out.map((c) => c.i); }
   },
   foundCount(pid) { return this.voieList(true).filter((v) => v.by === pid && !v.off).length; },

@@ -114,7 +114,7 @@ function loadLayer(slug, m, v, redraw) {
 const WN = 3, WM = 2;   // vue d'ensemble fine : 3×2 tuiles
 /** calques du mois à dessiner selon la densité d = pixels réels par unité : ensemble, ensemble fin, régions. view = [x0, y0, x1, y1]. */
 export function calquesView(m, yc, view, d, redraw, far = false) {
-  if (METAP === null) { METAP = fetch('assets/v2/calques/meta.json?v=9').then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => { META = j; window.__calquesJP = !!(j && j.Japon); redraw && redraw(); }); }
+  if (METAP === null) { METAP = fetch('assets/v2/calques/meta.json?v=10').then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => { META = j; window.__calquesJP = !!(j && j.Japon); redraw && redraw(); }); }
   if (!META) return [];
   const out = [], W = META['*']; lf++;
   const whole = () => { const im = loadLayer(W.slug, m, 'n', redraw); return im ? [{ im, ...W }] : []; };

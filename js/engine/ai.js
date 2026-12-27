@@ -26,6 +26,7 @@ export const ai = {
       if (polity !== this.player && !s.fort && ((cat === 'def' && lv > 2) || (cat === 'wall' && lv > 1))) continue;   // grandes fortifications : réservées aux points stratégiques (aiFortify)
       let sc = (cat === 'wall' ? 0.8 : w[cat]) / (1 + lv * 0.4) / Math.sqrt(c.cost);
       if (cat === 'urb' && s.food < 0) sc *= 0.3;
+      if (cat === 'rel' && (s.food < 0 || (s.foodNet ?? 1) < Math.min(1, s.pop / 1500))) continue;   // un clergé de plus affamerait la ville
       if (cat === 'port' && s.coastal && POLITIES[polity].culture === 'eu') sc *= s.lv.port === 0 ? 5 : 2; // les Européens vivent de la mer
       if (cat === 'res' && s.res && this.nat[polity] && !this.nat[polity]._have.has(s.res)) sc *= 1.4;
       if (cat === 'def' && this.neighborsAtWar(polity, s)) sc *= 2.5;

@@ -490,7 +490,7 @@ export const war = {
     for (let k = 0; k < n; k++) {
       let best = null, bs = -1;
       for (const s of this.sites) {
-        if (s.owner !== loser || s.kind === 'pont') continue;
+        if (s.owner !== loser || s.kind === 'pont' || this.polities[loser].capital === s.index) continue;   // on ne cède pas sa capitale par traité
         const touch = this.adj[s.index].some((e) => this.sites[e.to].owner === winner);
         if (!touch) continue;
         const sc = this.weight(s) + this.rand();
