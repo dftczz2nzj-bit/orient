@@ -1,3 +1,4 @@
+import { TYPES, typeOf } from './engine/effectifs.js';
 import { EXPED_COST, EXPED_MONTHS } from './engine/naval.js';
 import { DIWANI_COST } from './engine/statecraft.js';
 import { METRO } from './engine/colony.js';
@@ -282,10 +283,10 @@ export class UI {
     // garnison et forces
     b += '<!--arm-->';
     const gar = g.garrisonUnits(s);
-    b += `<h4>Garnison ${gar.length}/${g.garrisonCap(s)}</h4>`;
+    b += `<h4>Garnison${gar.length ? ` · ${n0(gar.reduce((a, u) => a + (u.cls === 'ship' ? 0 : u.men), 0))} hommes` : ''}</h4><small class="muted">Casernes occupées à ${Math.round(100 * g.garrisonLoad(s) / g.garrisonCap(s))} %</small>`;
     if (gar.length) {
-      b += gar.map((u) => `<label class="row"><span><input type="checkbox" data-act="pickUnit" data-u="${u.id}" ${this.pickedUnits?.has(u.id) ? 'checked' : ''}> ${spriteImg(u.cls, u.cult || POLITIES[u.owner].culture, POLITIES[u.owner].css, NAVLV[u.nav])} ${esc(g.unitName(u))} · ${n0(u.men)}${u.vet ? ' ★' : ''}</span></label>`).join('');
-      b += `<div class="btns">${gar.some((u) => u.cls !== 'ship') ? '<button data-act="formForce">Former une armée</button>' : ''}${gar.some((u) => u.cls === 'ship') ? '<button data-act="formForce" data-sea="1">Former une flotte</button>' : ''}<button data-act="disband">Dissoudre</button>${((c) => (c >= 1 ? `<button data-act="rearmGar">Rééquiper · ${n0(c)} or</button>` : ''))(g.equipCost(gar, s))}</div>`;
+      b += this.troopRows(gar);
+      b += `<div class="btns"><button class="primary" data-act="xfer" data-i="${s.index}">Transférer des troupes</button>${((c) => (c >= 1 ? `<button data-act="rearmGar">Rééquiper · ${n0(c)} or</button>` : ''))(g.equipCost(gar, s))}</div>`;
     }
     const fs = [...g.forces.values()].filter((f) => f.at === s.index && f.owner === me);
     { const U = g.mergeGroups(me).filter((L) => L[0].at === s.index); if (U.length) b += `<div class="btns col ords">${U.map((L) => this.uniteBtn(L)).join('')}</div>`; }
@@ -300,7 +301,7 @@ export class UI {
   /** Range la fiche en quatre onglets : vue d'ensemble, bâtiments, commerce, armée. Les chantiers en cours restent visibles dans les deux premiers. */
   cityTabs(b, s) {
     const g = this.g, i = b.indexOf('</div></div>') + 12, hero = b.slice(0, i), T = { vue: '', com: '', bat: '', arm: '', file: '' }, L = ('vue-->' + b.slice(i)).split('<!--'); for (const x of L) { const j = x.indexOf('-->'); T[x.slice(0, j)] += x.slice(j + 3); }
-    const t = ['vue', 'bat', 'com', 'arm'].includes(this.cityTab) ? this.cityTab : 'vue', free = g.openSlots(s) + (s.coastal && !s.lv.port && g.canBuild(s.index, 'port', 1).ok ? 1 : 0), gar = g.garrisonUnits(s).length, tabs = [['vue', 'Ville', ''], ['bat', 'Bâtir', free ? free : ''], ['com', 'Commerce', ''], ['arm', 'Armée', gar || '']];
+    const t = ['vue', 'bat', 'com', 'arm'].includes(this.cityTab) ? this.cityTab : 'vue', free = g.openSlots(s) + (s.coastal && !s.lv.port && g.canBuild(s.index, 'port', 1).ok ? 1 : 0), gar = g.garrisonUnits(s).reduce((a, x) => a + (x.cls === 'ship' ? 0 : x.men), 0), tabs = [['vue', 'Ville', ''], ['bat', 'Bâtir', free ? free : ''], ['com', 'Commerce', ''], ['arm', 'Armée', gar ? (gar >= 1000 ? `${Math.round(gar / 1000)} k` : gar) : '']];
     return hero + `<div class="ctabs">${tabs.map(([k, n, c]) => `<button data-act="cityTab" data-t="${k}" class="${k === t ? 'on' : ''}">${n}${c !== '' ? ` <i>${c}</i>` : ''}</button>`).join('')}</div>` + (T[t] || '<p class="muted small">Rien pour l’instant.</p>') + (t === 'vue' || t === 'bat' ? T.file : '');
   }
   freeChoices(s) {
@@ -887,6 +888,40 @@ export class UI {
     const b = band([`v_${v.id}`, v.h ? '' : v.sea ? 'v_mer' : 'v_terre'], `<span class="tagc gold">${esc(voieState(v))}</span><span class="tagc">${pl(v.et.length, 'étape')}</span>`, cityBg(m, g.date.month, g.regions[m.region]?.name)) + `<span class="vbar big"><i style="width:${v.off || v.left ? 0 : Math.round(v.pros)}%"></i></span>` + this.voieBody(v) + this.fluxHtml({ kind: 'voie', id: v.id });
     return { title: esc(v.nom), sub: '<button class="mini" data-act="voieBack">‹ Commerce</button>', body: b };
   }
+  /** Ligne par type de troupe : nombre de soldats (ou de navires), sans détail de régiments. */
+  troopRows(us, speed) {
+    const g = this.g, T = g.byType(us);
+    return TYPES.filter((k) => T[k]).map((k) => { const L = us.filter((u) => typeOf(u) === k), u0 = L.reduce((a, b) => (b.men > a.men ? b : a)), ship = u0.cls === 'ship', vet = Math.round(avg(L, (u) => u.vet || 0));
+      return `<div class="row"><span class="grow">${spriteImg(u0.cls, u0.cult || POLITIES[u0.owner].culture, POLITIES[u0.owner].css, NAVLV[u0.nav])} <b>${this.typeName(k)}</b><small>${esc([...new Set(L.map((u) => g.unitName(u)))].join(', '))}${vet ? ` ${'★'.repeat(Math.min(3, vet))}` : ''}${ship && speed ? ` · ${Math.round(CLASSES.ship.speed * navSpeed(u0))} km/mois` : ''}</small></span><b>${n0(T[k])}</b></div>`; }).join('');
+  }
+  typeName(k) { const [c, nav] = k.split(':'); return nav ? NAVS[nav].name : CLASS_NAMES[c]; }
+  xferTargets() {
+    const g = this.g, x = this.xf, s = g.sites[x.i], me = g.player, L = [];
+    if (x.A.f && s.owner === me && s.kind !== 'mer') L.push({ side: { g: true }, name: 'Garnison', attr: 'data-g="1"' });
+    for (const f of g.forces.values()) if (f.owner === me && f.at === x.i && f.id !== x.A.f) L.push({ side: { f: f.id }, name: f.name, attr: `data-f="${f.id}"` });
+    L.push({ side: { neuf: true }, name: x.A.f ? 'Nouveau détachement' : 'Nouvelle force', attr: 'data-neuf="1"' });
+    if (x.A.g) L.push({ side: { out: true }, name: 'Renvoyer chez eux', attr: '' });
+    return L;
+  }
+  xferOpen(i, A) {
+    this.xf = { i, A, B: null, d: {} };
+    const L = this.xferTargets(); this.xf.B = L[0].side;
+    $('modal').hidden = false; if (this.rM) this.rM.id = null; this.xferWrite();
+  }
+  /** Types proposés : les navires ne vont pas dans une armée de terre. */
+  xferKeys() {
+    const g = this.g, x = this.xf, s = g.sites[x.i];
+    x.a = g.byType(g.sideUnits(s, x.A)); x.b = g.byType(g.sideUnits(s, x.B));
+    const land = (S) => S.f && !g.isFleet(g.forces.get(S.f));
+    return TYPES.filter((k) => (x.a[k] || x.b[k]) && !(k.startsWith('ship') && (land(x.A) || land(x.B))));
+  }
+  xferWrite() {
+    const g = this.g, x = this.xf, L = this.xferTargets(), same = (a, b) => a.f === b.f && !!a.g === !!b.g && !!a.neuf === !!b.neuf && !!a.out === !!b.out;
+    const nameA = x.A.g ? 'Garnison' : g.forces.get(x.A.f).name, nameB = L.find((t) => same(t.side, x.B)).name, keys = this.xferKeys();
+    $('modal').innerHTML = `<div class="dlg xfer"><h3>Transférer des troupes</h3><p class="muted">${esc(g.sites[x.i].name)}</p><div class="btns">${L.map((t) => `<button data-act="xferTo" ${t.attr} class="${same(t.side, x.B) ? 'on' : ''}">${esc(t.name)}</button>`).join('')}</div><div class="xhead"><b>${esc(nameA)}</b><span>⇄</span><b>${esc(nameB)}</b></div>${keys.map((k) => { const a = x.a[k] || 0, b = x.b[k] || 0, m = x.d[k] || 0; return `<div class="xrow"><div>${this.typeName(k)}</div><div class="xline"><b data-l="${k}">${n0(a - m)}</b><input type="range" min="0" max="${a + b}" step="1" value="${b + m}" data-inp="xq" data-k="${k}" aria-label="${this.typeName(k)}"><b data-r="${k}">${n0(b + m)}</b></div></div>`; }).join('') || '<p class="muted">Rien à transférer ici.</p>'}<p class="small neg" id="xwhy">${esc(this.xferWhy())}</p><div class="btns xfoot"><button data-act="xferClose">Annuler</button><button data-act="xferAll">Tout déplacer</button><button class="primary" data-act="xferOk">Valider</button></div></div>`;
+  }
+  xferWhy() { const x = this.xf; return Object.values(x.d).some(Boolean) ? this.g.transferCheck(x.i, x.A, x.B, x.d) || '' : ''; }
+
   vForce() {
     const g = this.g; const f = g.forces.get(this.selForce);
     if (!f) { this.view = 'armees'; return this.vArmees(); }
@@ -912,9 +947,9 @@ export class UI {
       b += `<div class="btns"><button data-act="negotiate">Négocier la reddition</button><label class="chk"><input type="checkbox" data-chg="fpill" ${f.pillage ? 'checked' : ''}> Piller à la prise</label></div>`;
     }
     b += (fleet ? this.ultHtml(f) : '') + this.autoHtml(f) + (fleet ? this.seaHtml(f) : this.ordersHtml(f));
-    b += `<h4>Unités</h4>` + g.forceUnits(f).map((u) => `<label class="row"><span><input type="checkbox" data-act="pickUnit" data-u="${u.id}" ${this.pickedUnits?.has(u.id) ? 'checked' : ''}> ${spriteImg(u.cls, u.cult || POLITIES[u.owner].culture, POLITIES[u.owner].css, NAVLV[u.nav])} ${esc(g.unitName(u))}${u.cls === 'ship' ? ` <small class="muted">${NAV_COURT[u.nav] || NAV_COURT.gue} · ${Math.round(CLASSES.ship.speed * navSpeed(u))} km/mois</small>` : ''} · ${n0(u.men)}${u.vet ? ' ★'.repeat(Math.min(3, u.vet)) : ''}</span></label>`).join('');
+    b += `<h4>Effectifs</h4>` + this.troopRows(g.forceUnits(f), true);
+    if (f.at != null) b += `<div class="btns"><button class="primary" data-act="xfer" data-i="${f.at}" data-f="${f.id}">Transférer des troupes</button></div>`;
     if (f.at != null && !fleet) for (const o of [...g.forces.values()].filter((o) => o.owner === f.owner && o.at === f.at && g.isFleet(o))) b += `<div class="btns"><button data-act="embark" data-o="${o.id}">Embarquer sur ${esc(o.name)}<br><small>${n0(Math.max(0, g.holdOf(o)))} places à bord</small></button></div>`;
-    if (f.at != null) b += `<div class="btns"><button data-act="splitForce">Détacher la sélection</button></div>`;
     return { title: esc(f.name), sub: `<button class="mini" data-act="back">‹ Armées</button><button class="mini" data-act="forceNom">Renommer</button>`, body: b };
   }
 
@@ -1023,7 +1058,6 @@ export class UI {
     b = band('v_nouvelle') + b; return { title: 'Nouvelle route', sub: '<button class="mini" data-act="voieBack">‹ Commerce</button>', body: b };
   }
   // ---------- actions ----------
-  getUnitsPicked() { if (!this.pickedUnits) this.pickedUnits = new Set(); return this.pickedUnits; }
   withTurn(fn) { fn(); this.g.recompute(); this.g.emit(false); }
 
   get acts() {
@@ -1054,16 +1088,17 @@ export class UI {
       claim(d) { if (!g.claim(Number(d.i))) this.toast('Revendication impossible'); },
       concession(d) { const r = g.concession(g.player, Number(d.i)); if (r) this.toast(r); else { this.toast('Concession obtenue'); this.renderSheet(); } },
       comptoir(d) { const r = g.buildComptoir(Number(d.i)); if (r) this.toast(r); },
-      pickUnit(d, el) { const s = this.getUnitsPicked(); el.checked ? s.add(d.u) : s.delete(d.u); },
-      formForce(d) {
-        const s = g.sites[g.selected]; const sea = d?.sea === '1', ids = [...this.getUnitsPicked()].filter((u) => s.garrison.includes(u) && (sea || g.units.get(u)?.cls !== 'ship')), nav = ids.some((u) => g.units.get(u)?.cls === 'ship');   // une flotte peut emporter les troupes cochées, une armée n'emmène pas de navire
-        const pick = ids.length && (!sea || nav) ? ids : [...(sea ? ids : []), ...g.garrisonUnits(s).filter((u) => (u.cls === 'ship') === sea).map((u) => u.id)];
-        if (!pick.length) return this.toast('Aucune unité');
-        const gen = sea ? g.idleOf(g.player, 'sea').find((x) => x.sea >= 3) : g.generalsOf(g.player).find((x) => !x.force);
-        const f = g.createForce(g.player, pick, s.index, gen ? gen.id : null);
-        this.pickedUnits = new Set(); this.selForce = f.id; g.recompute(); this.open('force');
+      xfer(d) { this.xferOpen(Number(d.i), d.f ? { f: d.f } : { g: true }); },
+      xferTo(d) { this.xf.B = d.f ? { f: d.f } : d.g ? { g: true } : d.neuf ? { neuf: true } : { out: true }; this.xf.d = {}; this.xferWrite(); },
+      xferAll() { const x = this.xf; x.d = {}; for (const k of this.xferKeys()) x.d[k] = x.a[k] || 0; this.xferWrite(); },
+      xferClose() { $('modal').hidden = true; $('modal').innerHTML = ''; this.xf = null; },
+      xferOk() {
+        const x = this.xf; if (x.B.out && !window.confirm('Renvoyer ces troupes chez elles ? C’est définitif.')) return;
+        const r = g.transfer(x.i, x.A, x.B, x.d); if (!r.ok) return this.toast(r.reason, 2600);
+        $('modal').hidden = true; $('modal').innerHTML = ''; this.xf = null;
+        if (this.view === 'force') { this.selForce = r.a || r.b; if (!this.selForce) return this.open('armees'); }
+        this.toast('Troupes transférées'); this.renderSheet(); this.renderer.requestDraw();
       },
-      disband() { const ids = [...this.getUnitsPicked()]; ids.forEach((u) => g.disband(u)); this.pickedUnits = new Set(); },
       openForce(d) { this.selForce = d.f; const f = g.forces.get(d.f); g.selected = null; this.open('force'); if (f) { const [x, y] = g.forcePos(f); this.revealPt(x, y); } this.renderer.requestDraw(); },
       back() { if (this.view === 'diplo') { this.diploTarget = null; this.renderSheet(); } else { this.selForce = null; this.preview = null; this.open('armees'); this.renderer.requestDraw(); } },
       moveMode() { this.moveMode = true; this.view = 'force'; $('sheet').classList.remove('on'); this.toast('Touchez la destination sur la carte', 3500); },
@@ -1072,9 +1107,8 @@ export class UI {
       garrison() { g.garrisonForce(this.selForce); this.selForce = null; this.open('armees'); },
       disembark() { const nf = g.disembark(this.selForce); if (nf) { this.selForce = nf.id; this.renderSheet(); } else this.toast('Pas de troupes à débarquer'); },
       centerForce() { const f = g.forces.get(this.selForce); const [x, y] = g.forcePos(f); this.cam.focus(x, y, 50); $('sheet').classList.remove('on'); this.renderer.requestDraw(); setTimeout(() => { this.view = 'force'; this.renderSheet(); }, 900); },
-      splitForce() { const ids = [...this.getUnitsPicked()]; const nf = g.splitForce(this.selForce, ids); if (nf) { this.pickedUnits = new Set(); this.selForce = nf.id; this.renderSheet(); } else this.toast('Cochez une partie des unités'); },
       embark(d) { if (g.embark(this.selForce, d.o)) { this.selForce = d.o; this.renderSheet(); } else { const a = g.forces.get(this.selForce), F = g.forces.get(d.o); this.toast(a && F && g.forceMen(a) > g.holdOf(F) ? `Trop de monde : il reste ${n0(Math.max(0, g.holdOf(F)))} places. Ajoutez des transports` : 'Embarquement impossible', 3000); } },
-      unite(d) { const L = d.f.split(','), f = g.unite(L); if (!f) return this.toast('Elles ne sont plus au même endroit'); const c = g.generalOf(f); g.recompute(); this.pickedUnits = new Set(); if (this.view === 'force') this.selForce = f.id; this.toast(`${f.name} : ${n0(g.forceMen(f))} hommes${c ? `, sous ${c.name}` : ''}`, 3200); this.renderSheet(); this.renderer.requestDraw(); },
+      unite(d) { const L = d.f.split(','), f = g.unite(L); if (!f) return this.toast('Elles ne sont plus au même endroit'); const c = g.generalOf(f); g.recompute(); if (this.view === 'force') this.selForce = f.id; this.toast(`${f.name} : ${n0(g.forceMen(f))} hommes${c ? `, sous ${c.name}` : ''}`, 3200); this.renderSheet(); this.renderer.requestDraw(); },
       armTab(d) { this.armTab = d.t; this.renderSheet(); $('sheetBody').scrollTop = 0; },
       warAll(d) { this.warAll = d.p; this.renderSheet(); },
       openWars() { this.armTab = 'guerres'; this.open('armees'); },
@@ -1275,6 +1309,7 @@ export class UI {
   get inp() {
     const g = this.g;
     return {
+      xq(d, v, el) { const x = this.xf; if (!x) return; const k = d.k, max = Number(el.max); let n = Number(v); if (!k.startsWith('ship')) { n = n <= 25 ? 0 : n >= max - 25 ? max : Math.round(n / 50) * 50; } x.d[k] = n - (x.b[k] || 0); $('modal').querySelector(`[data-l="${k}"]`).textContent = n0(max - n); $('modal').querySelector(`[data-r="${k}"]`).textContent = n0(n); $('xwhy').textContent = this.xferWhy(); },
       chs(d, v, el) { this.chSlider[d.k] = Number(v); el.nextElementSibling.textContent = this.chantierText(d.k, Number(v)); },
       gpct(d, v, el) { const c = g.regionCfg(g.player, Number(d.r)); c.pct = Number(v); el.nextElementSibling.textContent = `${v} % · réserve ${n0(c.carry)}`; },
     };

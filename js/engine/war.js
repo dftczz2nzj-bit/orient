@@ -145,7 +145,7 @@ export const war = {
     if (s.owner !== f.owner) return false;
     for (const uid of [...f.units]) {
       const u = this.units.get(uid);
-      if (this.garrisonUnits(s).length >= this.garrisonCap(s)) break;
+      if (this.garrisonLoad(s) + (u.cls === 'ship' ? 1 : u.max / CLASSES[u.cls].men) > this.garrisonCap(s) + 0.001) continue;
       u.force = null; u.site = s.index; s.garrison.push(uid);
       f.units = f.units.filter((x) => x !== uid);
     }

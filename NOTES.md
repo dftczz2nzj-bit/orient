@@ -134,3 +134,6 @@ Icônes peintes `u_<nom>_1` : liste `HAVE` et doublures `SAME` dans `data/icones
 - `guerres.js` : `pair.wl` = journal de la guerre (batailles, morts 60 % et blessés 40 % des pertes, lieux pris) ; `warsPast` = guerres finies du joueur ; `p.wear` = morts hors combat. Écran : Armées > Guerres (`warsHtml`). `unite` réunit des forces au même endroit. La lassitude du joueur n'a encore aucun effet ; celle des autres les pousse à la paix à partir de 10.
 - `batir.js` : `buildables` est la seule source de « À bâtir », de l'aperçu et de `openSlots`. Essai exhaustif `tools/test_batir.mjs`.
 - Corsaires : `routeName`, `note.rt`, `r.hit` ; `showRoute` montre la route sur la carte.
+
+## 17. Effectifs par type et transferts à curseurs
+`js/engine/effectifs.js` : le joueur voit des totaux par type (jamais de régiments) ; `transfer(lieu, A, B, d)` coupe et recolle les unités en coulisse. Casernes comptées en effectif. Test : `tools/test_effectifs.mjs`.

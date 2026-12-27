@@ -343,7 +343,7 @@ export const ai = {
       } else if (here.owner !== pid) {
         const home = owned.reduce((a, s) => (!a || Math.hypot(s.x - here.x, s.y - here.y) < Math.hypot(a.x - here.x, a.y - here.y) ? s : a), null);
         if (home) this.aiOrder(f, home.index);
-      } else if (f.units.length < 2 && this.garrisonUnits(here).length < this.garrisonCap(here)) this.garrisonForce(f.id);
+      } else if (f.units.length < 2 && this.garrisonLoad(here) < this.garrisonCap(here)) this.garrisonForce(f.id);
     }
     // force réduite → rejoindre la garnison
     for (const f of mine) if (f.at != null && f.mode !== 'siege' && !f.route.length && this.sites[f.at].owner === pid && this.forceMen(f) < 250) this.garrisonForce(f.id);

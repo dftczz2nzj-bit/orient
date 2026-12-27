@@ -197,3 +197,12 @@ html.app { min-height: calc(100% + env(safe-area-inset-top, 0px)); }
 
 /* écran des guerres */
 .warbar { height: 8px; border-radius: 4px; background: #8e2a22; overflow: hidden; margin: 6px 0 2px; } .warbar i { display: block; height: 100%; background: #6f9a3c; border-right: 2px solid #f1e2b8; } .wart { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 14px; } .wart th { text-align: left; font-weight: 400; color: var(--muted); padding: 5px 2px; } .wart td { text-align: right; padding: 5px 2px; font-variant-numeric: tabular-nums; } .wart tr + tr { border-top: 1px solid rgba(214, 182, 106, 0.12); }
+.xfer h3, .xfer > p.muted { text-align: center; margin: 2px 0; }
+.xfer .btns button.on { background: var(--gold); color: #1b150d; font-weight: 700; }
+.xhead { display: flex; justify-content: space-between; gap: 8px; margin: 10px 0 4px; }
+.xhead b:last-child { text-align: right; }
+.xrow { border-top: 1px solid rgba(255,255,255,.1); padding: 6px 0; }
+.xline { display: flex; align-items: center; gap: 10px; }
+.xline b { min-width: 52px; text-align: center; font-size: 18px; }
+.xline input { flex: 1; min-width: 0; height: 40px; touch-action: none; accent-color: var(--gold); }
+.xfoot button { flex: 1; min-height: 44px; }
