@@ -1371,14 +1371,14 @@ export class UI {
       cancelTreaty(d) { g.cancelTreaty(d.k, g.player, this.diploTarget); },
       async wipe() {
         if (!confirm('Vider le cache ?\n\nEffacé : tous vos portraits et images importés, et les fichiers du jeu gardés par le navigateur.\nGardé : votre partie et vos réglages.\n\nLe jeu se rechargera ensuite.')) return;
-        $('layerMenu').hidden = true; this.toast('Cache en cours de vidage…', 6000); const ok = await dropAll(); try { sessionStorage.setItem('orient_vide', ok ? '1' : '0'); } catch (e) {}
+        this._vide = true; $('layerMenu').hidden = true; this.toast('Cache en cours de vidage…', 6000); const ok = await dropAll(); try { sessionStorage.setItem('orient_vide', ok ? '1' : '0'); } catch (e) {}
         return this.acts.refresh.call(this);
       },
       async refresh() {
         $('layerMenu').hidden = true; this.toast('Mise à jour…');
         try { if (g.live) g.save(); } catch (e) {}   // sur l'écran d'accueil, la partie affichée n'est qu'un décor
         try { if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); } catch (e) {}
-        try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); } catch (e) {}
+        try { if (window.caches) for (const k of await caches.keys()) if (k !== 'orient-images' || this._vide) await caches.delete(k); } catch (e) {}   // les images restent, sauf « vider le cache »
         try {
           const urls = new Set([location.pathname, 'index.html', 'manifest.webmanifest', 'assets/units/manifest.json', 'assets/buildings/manifest.json']);
           for (const e of performance.getEntriesByType('resource')) if (e.name.startsWith(location.origin)) urls.add(e.name);

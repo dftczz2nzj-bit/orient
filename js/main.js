@@ -1,3 +1,4 @@
+import { preloadUnits } from './unitsprites.js';
 import { readSave } from './engine/sauvegarde.js';
 import { plein } from './plein.js';
 import { ui as uiIcon, ICONES_CREDIT } from './data/icones.js';
@@ -35,15 +36,19 @@ let ui;
 game.onSaveFail = () => ui.toast('Impossible d’enregistrer : la mémoire du navigateur est pleine', 6000);
 function restart(arg, player, begin) {
   if (arg === 'load') {
-    readSave(localStorage.getItem('inde2_save')).then((d) => { game.loadData(d); document.getElementById('modal').hidden = true; game.live = true; centerOnPlayer(); }).catch(() => { ui.toast('Sauvegarde illisible'); ui.showStart(false); });
+    readSave(localStorage.getItem('inde2_save')).then((d) => { game.loadData(d); document.getElementById('modal').hidden = true; game.live = true; centerOnPlayer(); prepareImages(); }).catch(() => { ui.toast('Sauvegarde illisible'); ui.showStart(false); });
     return;
   }
   if (arg === undefined) { ui.multi.clear(); return ui.showStart(hasSave()); }
   if (!begin) { game.live = false; game.start(arg, firstPolity(arg), 1); ui.showPolities(arg); return; }
   game.start(arg, player, (Date.now() % 9973) + 1);
   ui.multi.clear(); ui.selForce = null; ui.view = null;
-  centerOnPlayer(); game.live = true; game.save();
+  centerOnPlayer(); game.live = true; game.save(); prepareImages();
 }
+// les images gardées sur l'appareil (voir sw.js)
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+/** Peu après le début : les unités du royaume et de ses voisins, sans gêner l'affichage de la carte. */
+function prepareImages() { setTimeout(() => { try { const P = [game.player, ...game.neighborsOf(game.player)]; preloadUnits(new Set(P.map((p) => game.cultOf(p)))); } catch (e) {} }, 800); }
 const firstPolity = (era) => ({ 1: 'pt', 2: 'mu', 3: 'mu', 4: 'gb', 5: 'gb' }[era]);
 const hasSave = () => { try { return !!localStorage.getItem('inde2_save'); } catch (e) { return false; } };
 function centerOnPlayer() {

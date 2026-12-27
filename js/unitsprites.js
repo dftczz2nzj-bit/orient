@@ -73,6 +73,8 @@ function v2(cls, c, n) {
   if (!o) { if (!['inf', 'cav', 'art', 'spe', 'ship'].includes(cls) || n > (cls === 'ship' ? 5 : 1)) return null; const im = new Image(); o = V2[k] = { im, ok: false }; im.onload = () => { o.ok = true; if (onUnit && !unitT) unitT = setTimeout(() => { unitT = 0; onUnit(); }, 30); }; im.src = `assets/v2/units/${k}.webp?v=5`; }
   return o.ok ? o.im : null;
 }
+/** Charge d'avance les unités de ces cultures, pour qu'elles soient là quand on les montre. */
+export function preloadUnits(cults) { for (const c of cults) for (const cls of ['inf', 'cav', 'art', 'spe', 'ship']) v2(cls, c, 1); }
 const group = (cult) => (cult === 'eu' ? 'eu' : 'ind');
 const pick = (cls, cult, lvl = 1) => v2(cls, cult, lvl) || v2(cls, cult, 1) || IMGS[`${cls}_${cult}`] || IMGS[`${cls}_${group(cult)}`];
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
