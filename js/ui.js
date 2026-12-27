@@ -695,7 +695,7 @@ export class UI {
       return `<div class="row link" data-act="diploWith" data-p="${p.id}"><img class="flag" src="${flagURL(p.id, POLITIES[p.id].css)}"><span class="grow"><b>${esc(POLITIES[p.id].short)}</b><small>${CULTURES[POLITIES[p.id].culture].name} · ${g.countOwned(p.id)} lieux · puissance ${n0(g.power(p.id))}</small>${tags}</span><span class="rel ${pr.rel < 0 ? 'neg' : 'pos'}">${Math.round(pr.rel)}</span></div>`;
     }).join('');
     const EL = g.embList(me), eb = `<p class="muted small">${EL.length} ambassade${EL.length > 1 ? 's' : ''} · ${(this.me().embC || 0).toFixed(1).replace('.', ',')} or par mois. Sans ambassade, on ne peut que faire la guerre ou demander la paix.</p>`;
-    return { title: 'Diplomatie', sub: '', body: dem + eb + (b || '<p class="muted">Aucun royaume connu.</p>') };
+    return { title: 'Diplomatie', sub: '', body: band('d_liste') + dem + eb + (b || '<p class="muted">Aucun royaume connu.</p>') };
   }
   knowsPolity(pid) { return this.g.sites.some((s) => s.owner === pid && this.g.isKnown(s.index)); }
   vDiploOne() {
