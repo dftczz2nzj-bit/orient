@@ -426,7 +426,22 @@ export class UI {
     const sea = fs.filter((f) => g.isFleet(f)), land = fs.filter((f) => !g.isFleet(f)), part = (n, L) => (L.length ? `<h4>${n} <small class="muted">${L.length}</small></h4>${L.map((f) => this.forceRow(f)).join('')}` : '');
     const U = g.mergeGroups().map((L) => this.uniteBtn(L)).join('');
     const gather = fs.length || g.sites.some((s) => s.owner === g.player && s.garrison.length) ? '<div class="btns"><button data-act="rallyOpen">Rassembler les troupes…</button></div>' : '';
-    return gather + this.massArmyHtml() + (U ? `<div class="btns col ords">${U}</div>` : '') + part('Armées', land) + part('Flottes', sea) || '<p class="muted">Aucune force en campagne.</p>';
+    return gather + this.massArmyHtml() + (U ? `<div class="btns col ords">${U}</div>` : '') + (part('Armées', land) + part('Flottes', sea) || '<p class="muted">Aucune force en campagne.</p>') + this.garsHtml();
+  }
+  /** Les garnisons de toutes les villes, province par province, les plus fournies en tête. Toucher une ville ouvre son onglet Armée. */
+  garsHtml() {
+    const g = this.g, P = new Map(); let men = 0, ships = 0, n = 0;
+    for (const s of g.sites) {
+      if (s.owner !== g.player || !s.garrison.length) continue;
+      const us = g.garrisonUnits(s); if (!us.length) continue;
+      const e = { s, men: 0, ships: 0, types: {} };
+      for (const u of us) { if (u.cls === 'ship') e.ships++; else { e.men += u.men; e.types[u.cls] = (e.types[u.cls] || 0) + u.men; } }
+      const r = P.get(s.region) || P.set(s.region, { men: 0, ships: 0, L: [] }).get(s.region); r.L.push(e); r.men += e.men; r.ships += e.ships; men += e.men; ships += e.ships; n++;
+    }
+    if (!n) return '<h4>Garnisons</h4><p class="muted">Aucune ville n’a de garnison.</p>';
+    const tot = (m, b) => [m ? `${n0(m)} hommes` : '', b ? pl(b, 'navire') : ''].filter(Boolean).join(' · ');
+    const row = (e) => `<div class="row link" data-act="goGar" data-i="${e.s.index}"><span class="grow"><b>${esc(e.s.name)}</b>${e.s.siege ? ' <span class="neg">assiégée</span>' : ''}<small class="muted">${[...Object.entries(e.types).map(([c, m]) => `${CLASS_NAMES[c]} ${n0(m)}`), e.ships ? pl(e.ships, 'navire') : ''].filter(Boolean).join(' · ')}</small></span><span>${e.men ? n0(e.men) : ''} ›</span></div>`;
+    return `<h4>Garnisons <small class="muted">${pl(n, 'ville')} · ${tot(men, ships)}</small></h4>` + [...P].sort((a, b) => b[1].men - a[1].men).map(([rg, r]) => `<h4><small>${esc(g.regions[rg]?.name || '')}</small> <small class="muted">${tot(r.men, r.ships)}</small></h4>${r.L.sort((a, b) => b.men - a.men || b.ships - a.ships).map(row).join('')}`).join('');
   }
   forceRow(f) {
     const g = this.g; const gen = g.generalOf(f);
@@ -1176,6 +1191,7 @@ export class UI {
       siteStep(d) { const list = this.siteOrder(); const i = list.findIndex((s) => s.index === g.selected); const n = list[(i + Number(d.d) + list.length) % list.length]; this._stay = true; this.goSite(n.index); },
       goSite(d) { this.goSite(Number(d.i)); },
       goBat(d) { this.cityTab = 'bat'; this.goSite(Number(d.i)); },
+      goGar(d) { this.cityTab = 'arm'; this.goSite(Number(d.i)); },
       batAll(d) { this.batAll = d.k; this.renderSheet(); },
       build(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const i = d.i != null ? Number(d.i) : g.selected; if (!g.build(i, d.cat)) this.toast('Impossible (or insuffisant ?)'); },
       raze(d) { if (d.k) { if (confirm(`Raser : ${PALACE[d.k].name} ?`)) g.razePalace(d.k); return; } const s = g.sites[g.selected]; const what = d.cat === 'wall' ? 'l’enceinte' : g.slotLabel(s, d.cat); if (!window.confirm(`Raser ${what} à ${s.name} ? Aucun remboursement.`)) return; if (g.demolish(s.index, d.cat)) this.toast('Rasé : emplacement libéré'); },
