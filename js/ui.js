@@ -159,12 +159,12 @@ export class UI {
     const sh = $('sheet');
     const v = this.view;
     if (!v) { sh.classList.remove('on'); return; }
-    const R = { site: () => this.vSite(), royaume: () => this.vRoyaume(), armees: () => this.vArmees(), force: () => this.vForce(), route: () => this.vRoute(), flux: () => this.vFlux(), person: () => this.vPerson(), diplo: () => this.vDiplo(), alertes: () => this.vAlertes(), voie: () => this.vVoie(), cour: () => this.vCour(), prov: () => this.vProv() }[v];
+    const R = { site: () => this.vSite(), royaume: () => this.vRoyaume(), armees: () => this.vArmees(), force: () => this.vForce(), route: () => this.vRoute(), flux: () => this.vFlux(), person: () => this.vPerson(), diplo: () => this.vDiplo(), alertes: () => this.vAlertes(), govs: () => this.vGovs(), voie: () => this.vVoie(), cour: () => this.vCour(), prov: () => this.vProv() }[v];
     if (!R) return;
     const fx0 = this.fluxShow; this.fluxShow = null; const { title, body, sub } = R(); if (fx0 !== this.fluxShow) this.renderer.requestDraw();
     { const S = $('sheetSub'), T = [...S.querySelectorAll('.tabs')].map((x) => x.scrollLeft); $('sheetTitle').innerHTML = title; S.innerHTML = sub || ''; S.querySelectorAll('.tabs').forEach((x, i) => { if (T[i]) x.scrollLeft = T[i]; }); }
-    { const id = this.pageId(), vid = v === 'site' ? `site|${this.cityTab}` : v === 'person' || v === 'force' ? v : id; (this.rS ||= new Reste($('sheetBody'))).write(id, vid, body, { back: ['royaume', 'cour', 'diplo', 'armees', 'prov', 'alertes'].includes(v), stay: this._stay }); this._stay = false; }
-    sh.classList.add('on'); sh.classList.toggle('tall', v === 'royaume' || v === 'cour' || v === 'person' || v === 'diplo' || v === 'route' || v === 'prov' || (v === 'armees' && this.armTab === 'levees') || (v === 'armees' && this.armTab === 'guerres')); sh.classList.toggle('city', v === 'site');
+    { const id = this.pageId(), vid = v === 'site' ? `site|${this.cityTab}` : v === 'person' || v === 'force' ? v : id; (this.rS ||= new Reste($('sheetBody'))).write(id, vid, body, { back: ['royaume', 'cour', 'diplo', 'armees', 'prov', 'alertes', 'govs'].includes(v), stay: this._stay }); this._stay = false; }
+    sh.classList.add('on'); sh.classList.toggle('tall', v === 'govs' || v === 'royaume' || v === 'cour' || v === 'person' || v === 'diplo' || v === 'route' || v === 'prov' || (v === 'armees' && this.armTab === 'levees') || (v === 'armees' && this.armTab === 'guerres')); sh.classList.toggle('city', v === 'site');
     this.updateNav();
   }
   renderBulk() {
@@ -542,7 +542,7 @@ export class UI {
     return `<div class="prow"><span data-act="openPerson" data-g="${x.id}">${this.pf('p', x)}</span><span class="grow" data-act="openPerson" data-g="${x.id}"><b>${esc(x.name)}</b> <em>niv. ${x.lvl}</em><small>${sub}</small><small class="muted">${esc(famName(x))} · <span class="fx">${this.topTal(x)}</span></small>${mine ? `<i class="lb"><i style="width:${v}%" class="${v < 35 ? 'bad' : v > 65 ? 'ok' : ''}"></i></i>` : ''}</span>${f === 'libre' ? `<button class="mini" data-act="hire" data-g="${x.id}">${g.hireCost(x, me)} or</button>` : mine ? `<small class="${v < 35 ? 'neg' : v > 65 ? 'pos' : ''}">${v}</small>` : '<span>›</span>'}</div>`;
   }
   tRegions() {
-    const g = this.g; const me = g.player; let b = this.provsHtml() + '<h4>Gouverneurs</h4><p class="muted small">Un gouverneur gère une région : il reçoit un % des revenus de la région et construit selon sa priorité. 0 % = gestion manuelle.</p>';
+    const g = this.g; const me = g.player; let b = this.provsHtml() + '<h4>Gouverneurs</h4><div class="btns"><button class="primary" data-act="openGovs">Nommer les gouverneurs</button></div><p class="muted small">Un gouverneur gère une région : il reçoit un % des revenus de la région et construit selon sa priorité. 0 % = gestion manuelle.</p>';
     const regions = [...new Set(g.sites.filter((s) => s.owner === me).map((s) => s.region))];
     const govs = g.courtOf(me).filter((v) => v.region != null || g.isIdle(v)).sort((a, b) => g.talent(b, 'gov') - g.talent(a, 'gov'));
     for (const rg of regions) {
@@ -1054,6 +1054,26 @@ export class UI {
     return `<div class="card"><b>Pas d’ambassade chez eux</b><p class="muted small">Il en faut une pour offrir de l’or, commercer ou signer un traité.${sub}</p>${c.cost ? `<button data-act="openEmb" class="${c.ok ? '' : 'dis'}" ${c.ok ? '' : `data-why="${esc(c.reason)}"`}>Envoyer un émissaire · ${c.cost} or, puis ${f1(g.embUpkeep(me, t))} par mois (par ${c.by})</button>` : `<small class="why">${esc(c.reason)}</small>`}</div>`;
   }
 
+  // ---------- vue : nommer les gouverneurs ----------
+  govText(e) { const f = (v, unit, digits = 0) => { const x = Number(v.toFixed(digits)); return x ? `<span class="${x > 0 ? 'pos' : 'neg'}">${x > 0 ? '+' : '−'}${n0(Math.abs(x))} ${unit}</span>` : ''; }; return [f(e.gold, 'or / mois'), f(e.content, 'contentement'), e.build ? `<span class="${e.build > 0 ? 'pos' : 'neg'}">chantiers ${e.build > 0 ? '−' : '+'}${Math.abs(e.build)} %</span>` : ''].filter(Boolean).join(' · ') || '<span class="muted">aucun effet sensible</span>'; }
+  govCard(e, idle, free) {
+    const g = this.g, me = g.player, cfg = g.regions[e.r] && (g.polities[me].gov[e.r] || { pct: 0, prio: 'bal' }), now = g.govEffect(me, e.r, e.gov), cur = e.gov ? g.gen.get(e.gov) : null, more = this.govMore === e.r;
+    const rank = (L) => L.map((x) => ({ x, d: g.govGain(me, e.r, x.id, now) })).sort((a, b) => b.d.score - a.d.score);
+    const line = ({ x, d }, hire) => `<div class="row"><span data-act="openPerson" data-g="${x.id}">${this.pf('p', x)}</span><span class="grow"><b>${esc(x.name)}</b> <small class="muted">gestion ${Math.round(g.talent(x, 'gov'))}</small><small>${this.govText(d)}</small></span><button class="mini" data-act="${hire ? 'govHire' : 'govSet'}" data-r="${e.r}" data-id="${x.id}">${hire ? `Engager<br>${g.hireCost(x, me)} or` : 'Nommer'}</button></div>`;
+    const R = rank(idle), F = R.length < 3 || more ? rank(free).slice(0, more ? 8 : 3 - Math.min(2, R.length)) : [];
+    let b = `<div class="card"><div class="row"><b class="grow">${esc(g.regions[e.r].name)}</b><small class="muted">${e.n} lieu${e.n > 1 ? 'x' : ''}</small></div>`;
+    if (cur) b += `<div class="row"><span data-act="openPerson" data-g="${cur.id}">${this.pf('p', cur)}</span><span class="grow"><b>${esc(cur.name)}</b><small>Apporte : ${this.govText((({ gold, content, build }) => ({ gold: now.gold - gold, content: now.content - content, build: now.build - build }))(g.govEffect(me, e.r, null)))}</small></span><button class="mini bad" data-act="govSet" data-r="${e.r}" data-id="">Retirer</button></div><div class="row"><select data-chg="gpctSel" data-r="${e.r}">${[0, 10, 20, 30, 50, 70, 100].map((v) => `<option value="${v}" ${cfg.pct === v ? 'selected' : ''}>${v ? `Bâtit ${v} % · ${n0(e.rev * v / 100)} or` : 'Ne bâtit rien'}</option>`).join('')}</select><select data-chg="prio" data-r="${e.r}">${Object.entries(PRIO).map(([k, v]) => `<option value="${k}" ${cfg.prio === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>`;
+    if (!cur || more) b += (R.length ? R.slice(0, more ? 30 : 2).map((c) => line(c, false)).join('') : '<p class="muted small">Personne de libre à la cour.</p>') + (F.length ? `<small class="muted">À engager</small>${F.map((c) => line(c, true)).join('')}` : '');
+    return b + (more ? '' : `<div class="btns"><button class="mini" data-act="govMore" data-r="${e.r}">${cur ? 'Remplacer' : 'Voir plus de candidats'}</button></div>`) + '</div>';
+  }
+  vGovs() {
+    const g = this.g, me = g.player, P = g.govProvinces(), none = P.filter((e) => !e.gov), L = this.govShowAll ? P : none, idle = g.idleOf(me).filter((x) => !x.stu);
+    const free = [...g.gen.values()].filter((x) => x.status === 'free' && !g.isCrown(x, me)).sort((a, b) => g.talent(b, 'gov') - g.talent(a, 'gov')).slice(0, 8);
+    let b = `<div class="stats"><div><i>Sans gouverneur</i><b class="${none.length ? 'neg' : 'pos'}">${none.length} / ${P.length}</b></div><div><i>Libres à la cour</i><b>${idle.length}</b></div><div><i>Places à la cour</i><b>${Math.max(0, g.courtRoom(me))}</b></div></div>`;
+    b += `<div class="btns">${none.length && idle.length ? '<button class="primary" data-act="govBest">Nommer les meilleurs partout</button>' : ''}<button data-act="govAll">${this.govShowAll ? 'Seulement les provinces vides' : 'Voir toutes les provinces'}</button></div><p class="muted small">L’effet affiché est celui du mois prochain. Un nouveau gouverneur reçoit 20 % des revenus de sa province pour bâtir ; vous pouvez changer.</p>`;
+    return { title: 'Gouverneurs', sub: '', body: b + (L.slice(0, 15).map((e) => this.govCard(e, idle, free)).join('') || '<p class="muted">Toutes vos provinces ont un gouverneur.</p>') + (L.length > 15 ? `<p class="muted small">Encore ${L.length - 15} provinces : elles apparaissent à mesure que vous nommez.</p>` : '') };
+  }
+
   // ---------- vue : alertes ----------
   vAlertes() {
     const g = this.g;
@@ -1271,6 +1291,12 @@ export class UI {
       buyGrain() { const r = g.buyGrain(); this.toast(r.q >= 1 ? `${n0(r.q)} vivres achetés pour ${n0(r.cost)} or` : 'Rien à acheter'); this.renderSheet(); },
       levy(d) { const n = (this.levyN || {})[d.c] || 0; if (!n) return this.toast('Choisissez le nombre avec le curseur'); const r = g.levyDo(d.c, n); this.levyN[d.c] = 0; this.toast(r.n ? `${r.n} levée${r.n > 1 ? 's' : ''} lancée${r.n > 1 ? 's' : ''} pour ${n0(r.cost)} or` : 'Or insuffisant', 2600); this.renderSheet(); },
       levyAll(d) { this.levyN ||= {}; this.levyN[d.c] = g.levyPlaces(d.c).reduce((a, e) => a + e.k, 0); this.renderSheet(); },
+      openGovs() { this.govMore = null; this.open('govs'); $('sheetBody').scrollTop = 0; },
+      govMore(d) { this.govMore = Number(d.r); this.renderSheet(); },
+      govAll() { this.govShowAll = !this.govShowAll; this.renderSheet(); },
+      govSet(d) { const r = Number(d.r); if (g.setGovernor(g.player, r, d.id || null)) { if (d.id && !g.regionCfg(g.player, r).pct) g.regionCfg(g.player, r).pct = 20; g.recompute(); this.toast(d.id ? `${g.gen.get(d.id).name} gouverne ${g.regions[r].name}` : 'Poste libéré'); } else this.toast('Cette personne n’est plus libre'); this.renderSheet(); },
+      govHire(d) { const h = g.hire(d.id); if (!h.ok) return this.toast(h.reason); this.acts.govSet.call(this, d); },
+      govBest() { const n = g.fillGovs(); for (const e of g.govProvinces()) if (e.gov && !g.regionCfg(g.player, e.r).pct) g.regionCfg(g.player, e.r).pct = 20; g.recompute(); this.toast(n ? `${n} gouverneur${n > 1 ? 's' : ''} nommé${n > 1 ? 's' : ''}` : 'Personne de libre et capable à la cour'); this.renderSheet(); },
       gFltOff() { this.gFlt = {}; this.renderSheet(); },
       intrigueAt(d) { this.diploTarget = d.p; this.open('diplo'); $('sheetBody').scrollTop = 0; },
       gF(d) { this.gF = d.k; this.gAll = false; this.renderSheet(); },
@@ -1335,6 +1361,7 @@ export class UI {
       allPrio(d, v) { if (!v) return; const n = g.allRegions({ prio: v }); this.toast(`${pl(n, 'province')} : priorité ${PRIO[v].toLowerCase()}`); this.renderSheet(); },
       allPct(d, v) { if (v === '') return; const n = g.allRegions({ pct: Number(v) }); this.toast(n ? `${pl(n, 'gouverneur')} : ${v} % des revenus` : 'Aucun gouverneur en poste'); this.renderSheet(); },
       sort(d, v) { this.sortBy = v; this.renderSheet(); },
+      gpctSel(d, v) { g.regionCfg(g.player, Number(d.r)).pct = Number(v); this.renderSheet(); },
       gov(d, v) { g.setGovernor(g.player, Number(d.r), v || null); },
       prio(d, v) { g.regionCfg(g.player, Number(d.r)).prio = v; this.renderSheet(); },
       agCover(d, v) { if (!v) return; const a = g.agentOf(d.id); if (a.cov?.x >= 10 && !confirm('Changer de couverture : tout sera à refaire. Confirmer ?')) return this.renderSheet(); g.setCover(d.id, v); this.renderSheet(); },

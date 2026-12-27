@@ -1,7 +1,7 @@
 """Vérifie dans un vrai navigateur qu'après chaque action l'élément touché ne bouge pas et que les volets restent ouverts. Lancer d'abord : python3 -m http.server 8790"""
 from playwright.sync_api import sync_playwright
 from collections import Counter
-SKIP = "openPerson goBat routeMap goSite openForce openProv tab cityTab view close back backGens provBack voieOpen voieBack voieNew voieFrom voieMap voiePick voieDiplo moveMode centerForce goCap palTab courTab multiMode massProv massOpen selAll siteStep moveCap disembark merge garrison agFire dismiss declare alert endTurn voieNom diploOne openDiplo fluxPick splitForce xfer xferTo xferAll xferClose xferOk embark scorch closeEmb".split()
+SKIP = "openPerson goBat routeMap goSite openForce openProv tab cityTab view close back backGens provBack voieOpen voieBack voieNew voieFrom voieMap voiePick voieDiplo moveMode centerForce goCap palTab courTab multiMode massProv massOpen selAll siteStep moveCap disembark merge garrison agFire dismiss declare alert endTurn voieNom diploOne openDiplo fluxPick splitForce xfer xferTo xferAll xferClose xferOk govSet govHire govBest embark scorch closeEmb".split()
 P = [("royaume", t) for t in "apercu regions lieux libres chantiers commerce monde voies confreries vivres mer tresor eco".split()] + [("cour", t) for t in "gens factions savoir peuples palais".split()] + [("site", t) for t in ("ville", "bat", "com", "arm")] + [("person", ""), ("force", ""), ("armees", ""), ("diplo", "x"), ("prov", "")]
 with sync_playwright() as p:
     b = p.chromium.launch(args=['--use-gl=swiftshader']); pg = b.new_context(viewport={'width': 390, 'height': 664}, device_scale_factor=1).new_page(); errs = []
