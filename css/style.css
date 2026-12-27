@@ -206,3 +206,7 @@ html.app { min-height: calc(100% + env(safe-area-inset-top, 0px)); }
 .xline b { min-width: 52px; text-align: center; font-size: 18px; }
 .xline input { flex: 1; min-width: 0; height: 40px; touch-action: none; accent-color: var(--gold); }
 .xfoot button { flex: 1; min-height: 44px; }
+.xrow { display: flex; align-items: center; gap: 8px; }
+.xbody { flex: 1; min-width: 0; }
+.xico { flex: none; width: 56px; display: flex; justify-content: center; }
+.xico img, .xico svg, .xico canvas { width: 56px; height: 56px; object-fit: contain; }
