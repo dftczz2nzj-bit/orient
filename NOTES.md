@@ -91,7 +91,7 @@ Rien de ce qui suit n'est codé. Les points « vérifié » ont été mesurés d
 - Armées : vitesse, embourbement des canons, colonnes trop longues, traînards. Convois en mer : pris par les corsaires, protégés par une patrouille.
 - À voir : les Européens restent entre 9 et 15 % des lieux après 12 ans dans les essais.
 
-## 10. Monde, factions, solidarité, interface, local, pas encore publié
+## 10. Monde, factions, solidarité, interface, v2.388
 Essai : `tools/test_monde.mjs`.
 - **Marchés hors carte** (`js/data/marches.js`, `js/engine/marches.js`) : Lisbonne et Amsterdam (large de la côte swahilie), Venise (Alep, Alexandrie), Russie (Astrakhan, Kiakhta), Acapulco (Manille). Routes avec `mk` ; prix selon la demande et le nombre de vendeurs.
 - **Ressources** (`FORCED3`) : au moins un produit de valeur dans chaque province.
