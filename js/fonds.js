@@ -31,8 +31,10 @@ const SHORE = { desert: 'cote_aride', plateaux: 'cote_aride', iran: 'cote_aride'
 const OF = {}; for (const k in LAND) for (const r of LAND[k].split(',')) OF[r] = k;
 export function landOf(s, region) { const k = OF[region] || 'gange'; return s.coastal ? SHORE[k] || k : k; }
 /** Bandeau dessiné en tête d'un écran ; la première image livrée parmi les clés, ou rien. */
+// hauteur (en %) de la partie intéressante de chaque tableau, qui n'est montré qu'en bande
+const FOCUS = { v_encens: 88, v_mer: 74, d_ar: 88, d_ja: 92, d_hi: 82, d_pe: 82, alertes: 80, mer_large: 74, v_nouvelle: 88, v_karakoram: 90, v_hajj: 76, era_5: 74, era_4: 72, d_guerre: 84, t_gens_eu: 80, v_moluques: 40, v_gtr: 76, t_eco: 74, d_no: 76, d_liste: 74, v_the: 68, v_mersud: 66, a_terre: 66 };
 export const bandUrl = (...keys) => { const k = keys.find((x) => x && FH.has(`f_${x}_1`)); return k ? `assets/v2/fonds/f_${k}_1.webp` : ''; };
-export const band = (keys, cap = '', alt = '') => { const u = bandUrl(...[].concat(keys)); return u || alt ? `<div class="hero band" style="${u ? `background-image:url(${u})` : alt}">${cap ? `<div class="hcap">${cap}</div>` : ''}</div>` : ''; };
+export const band = (keys, cap = '', alt = '') => { const u = bandUrl(...[].concat(keys)); return u || alt ? `<div class="hero band" style="${u ? `background-image:url(${u});background-position:center ${FOCUS[(/f_(.*)_1\.webp/.exec(u) || [])[1]] ?? 56}%` : alt}">${cap ? `<div class="hcap">${cap}</div>` : ''}</div>` : ''; };
 export const provSlug = (n) => String(n || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]+/g, '_').replace(/^_|_$/g, '');
 /** Style CSS du fond d'une ville : le tableau de sa province, sinon un paysage de son genre. */
 export function cityBg(s, month, region) {

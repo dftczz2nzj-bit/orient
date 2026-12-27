@@ -879,7 +879,7 @@ export class MapRenderer {
       // image de la région, une fois assez près et si elle est livrée ; sinon le dessin au trait
       const ck = s >= 20 ? crossKey(type, b.la, b.lo) : null;
       if (ck) {
-        let im = this.bimgs.get(ck); if (!im) { im = new Image(); im.onload = () => this.requestDraw(); im.src = `assets/v2/buildings/${ck}_1.webp?v=11`; this.bimgs.set(ck, im); }
+        let im = this.bimgs.get(ck); if (!im) { im = new Image(); im.onload = () => this.requestDraw(); im.src = `assets/v2/buildings/${ck}_1.webp?v=12`; this.bimgs.set(ck, im); }
         const w = clamp(s * (0.3 + b.imp * 0.4), 11, 36); if (im.complete && im.naturalWidth && !posed.some((q) => Math.abs(q.x - b.x) * s < w * 1.15 && Math.abs(q.y - b.y) * s < w * 0.8)) { posed.push(b); const h = w * im.naturalHeight / im.naturalWidth; ctx.save(); ctx.translate(b.x, b.y); ctx.scale(1 / s, 1 / s); ctx.globalAlpha = 0.95; ctx.drawImage(this.softImg(ck, im, w), -w / 2, -h * 0.62, w, h); ctx.restore(); continue; }
       }
       const rw = (1.1 + b.imp * (2.6 + s * 0.085)) / s, L = Math.max(0.16, rw * 2.1 + 0.08), W = 0.09;
@@ -1083,7 +1083,7 @@ export class MapRenderer {
       const bk = wantSprite ? siteBuildingKey(site) : null;
       if (bk) {
         let im = this.bimgs.get(bk);
-        if (!im) { im = new Image(); im.onload = () => this.requestDraw(); im.src = `assets/v2/buildings/${bk}_1.webp?v=11`; this.bimgs.set(bk, im); }
+        if (!im) { im = new Image(); im.onload = () => this.requestDraw(); im.src = `assets/v2/buildings/${bk}_1.webp?v=12`; this.bimgs.set(bk, im); }
         if (im.complete && im.naturalWidth) {
           const tf = { 1: 1.4, 2: 1.05, 3: 0.78, 4: 0.58 }[site.tier] || 0.8;
           const w = this.spriteW(site), h = w * im.naturalHeight / im.naturalWidth;

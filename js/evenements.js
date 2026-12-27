@@ -21,8 +21,9 @@ export function evOf(n, g) {
   if (n.won !== undefined) return [n.sea ? 'naval' : `${n.won ? 'victoire' : 'defaite'}_${famOf(g.player)}`, 8]; const i = RULES.findIndex(([re]) => re.test(n.text)); if (i < 0) return null;
   if (/^Marj|Empire ottoman déclare la guerre à Sultanat mamelouk/.test(n.text) && g.date.year < 1518) return ['h_marj', 1]; return [RULES[i][2] ? cul(RULES[i][1]) : RULES[i][1], i];
 }
-export const evUrl = (k) => (EH.has(`e_${k}_1`) ? `assets/v2/evenements/e_${k}_1.webp` : '');
+/** Image d'une nouvelle ; les puissances européennes ont parfois leur propre version. */
+export const evUrl = (k, pid = null) => { const e = pid && famOf(pid) === 'eu' && EH.has(`e_${k}_eu_1`) ? `${k}_eu` : k; return EH.has(`e_${e}_1`) ? `assets/v2/evenements/e_${e}_1.webp` : ''; };
 /** Les nouvelles illustrées du mois, une par image, cinq au plus. */
 export function evPick(notes, g) {
-  const seen = new Set(), L = []; for (const n of notes) { const e = evOf(n, g), u = e && evUrl(e[0]); if (u && !seen.has(u)) { seen.add(u); L.push([e[1], u, n]); } } return L.sort((a, b) => a[0] - b[0]).slice(0, 5);
+  const seen = new Set(), L = []; for (const n of notes) { const e = evOf(n, g), u = e && evUrl(e[0], g.player); if (u && !seen.has(u)) { seen.add(u); L.push([e[1], u, n]); } } return L.sort((a, b) => a[0] - b[0]).slice(0, 5);
 }

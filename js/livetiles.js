@@ -61,7 +61,7 @@ export class TileCache {
 }
 
 // ---- sprites de décor chargés à la demande, les plus anciens sont libérés ----
-export const DECOR_V = 22;
+export const DECOR_V = 23;
 const SPR = new Map(); let sprN = 0; const SPR_MAX = 140;
 export function sprite(file, redraw) {
   let o = SPR.get(file);
