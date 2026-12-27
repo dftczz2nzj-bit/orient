@@ -1,3 +1,5 @@
+import { grain } from './engine/grain.js';
+import { audiences } from './engine/audiences.js';
 import { voies } from './engine/voies.js';
 import { marine } from './engine/marine.js';
 import { orders } from './engine/orders.js';
@@ -61,7 +63,7 @@ export class Game {
     this.alerts = []; this.reports = []; this.history = [];
     this.over = null; this.chron = []; this.nextId = 1; this.evDone = new Set();
     this.units = new Map(); this.forces = new Map();
-    this.demands = []; this.tolls = []; this._amb = null;
+    this.demands = []; this.asks = []; this.askLast = {}; this.dry = {}; this.dryLast = {}; this.tolls = []; this._amb = null;
     this._ov = (this._ov || 0) + 1; this._bd = null; this._pts = null; this._tot = null; this._lc = null;   // caches (propriétaires, frontières, points)
     this.pairs = new Map(); this.lanes = new Map(); this.hot = new Map(); this._coast = null;
 
@@ -109,7 +111,7 @@ export class Game {
     this.initArmies();
     for (const id of Object.keys(this.polities)) this.capitalOf(id);
     this.initKnowledge(); this.refreshNat(); this.initEmbassies();
-    this.recompute();
+    this.recompute(); this.fairStart(); this.recompute();
     this.emit(true);
   }
 
@@ -195,4 +197,4 @@ export class Game {
   recompute() { if (this.busy) return; this.economyPreview(); this.refreshFog(); this.buildAlerts(); }
 }
 
-Object.assign(Game.prototype, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, palace, fog, events);
+Object.assign(Game.prototype, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, audiences, palace, fog, events);

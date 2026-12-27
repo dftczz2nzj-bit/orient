@@ -1,3 +1,4 @@
+import { stockMax } from './grain.js';
 import { COLONY_UP } from './colony.js';
 import { POLITIES } from '../data/polities.js';
 import { RESOURCES, FOOD_PROD, GOLD_MULT, NAT_CAP } from '../data/resources.js';
@@ -79,7 +80,7 @@ export const economy = {
     const nat = (k) => this.nv(owner, k);
     const adm = 1 + 0.02 * this.govBonus(owner, s.region, 'admin');
     P.need = s.pop / 130;
-    P.base = 0.85 * s.pop / 100;
+    P.base = 0.85 * s.pop / 100 * this.dryMul(s) + (s.canal ? 6 : 0);
     if (s.lv.urb > 0) P.taxCity = 1.1 * (s.pop / 100) * taxF * cf * (1 + nat('cityGold') / 100) * (cult === 'eu' ? 1.1 : 1) * adm; else P.taxRural = (s.pop / 100) * 0.1 * taxF;
     if (s.lv.port > 0) P.port = PORT_GOLD[s.lv.port] * (1 + (nat('portGold') + nat('trade')) / 100) * (cult === 'eu' ? 1.15 : 1) * adm;
     if (s.lv.res > 0 && s.res) {
@@ -118,12 +119,12 @@ export const economy = {
     let gens = 0, ng = 0; for (const g of this.gen.values()) if (g.owner === pid && g.status !== 'dead') { gens += this.salaryOf(g); ng++; }
     let tribIn = 0, tribOut = 0;
     for (const pr of this.pairs.values()) if (pr.lord && this.polities[pr.vassal]) { const tr = Math.max(0, this.polities[pr.vassal].income) * 0.1; if (pr.lord === pid) tribIn += tr; if (pr.vassal === pid) tribOut += tr; }
-    const grant = n <= 8 ? 8 * n : 0;
-    const listed = R.taxCity + R.taxRural + R.port + R.resGold + R.resBase + R.comptoir + R.ransom - R.relCost - R.up + grant;
-    const trade = (p.trade || 0) - tribIn;
+    const grant = n <= 8 ? 8 * n : 0, dom = p.dom || 0;
+    const listed = R.taxCity + R.taxRural + R.port + R.resGold + R.resBase + R.comptoir + R.ransom - R.relCost - R.up + grant + dom;
+    const trade = (p.trade || 0) - tribIn - (p.grainIn || 0) + (p.grainOut || 0);
     return {
       sites: n, natTech: this.natTech(pid), men,
-      gold: { ...R, trade, tribIn, tribOut, admin: p.admin || 0, units, gens, ng, grant, income: p.income, upkeep: p.upkeep, court: p.court || 0, metro: p.metroC || 0, dipIn: (p.dipIn || 0) - (p.tollIn || 0), toll: p.tollIn || 0, dipOut: p.dipOut || 0, emb: p.embC || 0, imp: p.impC || 0, other: p.income - listed, net: p.income - p.upkeep - (p.court || 0) - (p.metroC || 0) + (p.trade || 0) + (p.dipIn || 0) - (p.dipOut || 0) - (p.embC || 0) - (p.impC || 0) },
+      gold: { ...R, trade, tribIn, tribOut, admin: p.admin || 0, units, gens, ng, grant, dom, grainIn: p.grainIn || 0, grainOut: p.grainOut || 0, leak: p.leak || 0, income: p.income, upkeep: p.upkeep, court: p.court || 0, metro: p.metroC || 0, dipIn: (p.dipIn || 0) - (p.tollIn || 0), toll: p.tollIn || 0, dipOut: p.dipOut || 0, emb: p.embC || 0, imp: p.impC || 0, other: p.income - listed, net: p.income - p.upkeep - (p.court || 0) - (p.metroC || 0) + (p.trade || 0) + (p.dipIn || 0) - (p.dipOut || 0) - (p.embC || 0) - (p.impC || 0) - (p.leak || 0) },
       byCls, perRes: Object.values(perRes).sort((a, b) => b.gold + b.farm - a.gold - a.farm),
       top: sitesGold.slice(0, 5), worst: sitesGold.slice(-3).reverse(), regions: Object.values(regions).sort((a, b) => b.pop - a.pop),
       food: { farm: R.farm, base: R.base, need: R.need, relFood: R.relFood, net: p.foodNet, granary: p.granary || 0, cap: 150 + 40 * n },
@@ -132,7 +133,7 @@ export const economy = {
     };
   },
   /** récoltes et vendanges : vivres abondants au mois de récolte de la région, plus maigres entre deux (moyenne annuelle ≈ 1) */
-  harvestMul(s) { const h = weatherOfSite(s, this.month).harvest; return h >= 1 ? 1.7 : h > 0 ? 1.15 : 0.85; },
+  harvestMul(s) { const h = weatherOfSite(s, this.month).harvest; return (h >= 1 ? 1.7 : h > 0 ? 1.15 : 0.85) * this.dryMul(s); },
   // ---------- économie d'un lieu ----------
   siteEco(s) {
     const out = { gold: 0, food: 0, up: 0, tech: 0 };
@@ -146,7 +147,7 @@ export const economy = {
     const adm = owner ? 1 + 0.02 * this.govBonus(owner, s.region, 'admin') : 1;
     const need = s.pop / 130;
     out.food -= need;
-    out.food += 0.85 * s.pop / 100; // l'arrière-pays nourrit la ville : sans siège ni pillage, la population se maintient
+    out.food += 0.85 * s.pop / 100 * this.dryMul(s) + (s.canal ? 6 : 0); // l'arrière-pays nourrit la ville : sans siège ni pillage, la population se maintient
     if (s.lv.urb > 0) out.gold += 1.1 * (s.pop / 100) * taxF * cf * (1 + nat('cityGold') / 100) * (ownerCult === 'eu' ? 1.1 : 1) * adm;
     else out.gold += (s.pop / 100) * 0.1 * taxF;
     if (s.lv.port > 0) out.gold += PORT_GOLD[s.lv.port] * (1 + (nat('portGold') + nat('trade')) / 100) * (ownerCult === 'eu' ? 1.15 : 1) * adm;
@@ -212,7 +213,7 @@ export const economy = {
     for (const p of Object.values(this.polities)) { p.nsites = 0; p.admin = 0; }
     const cnt = {}; for (const s of this.sites) if (s.owner && s.kind !== 'pont') cnt[s.owner] = (cnt[s.owner] || 0) + 1;
     for (const [id, n] of Object.entries(cnt)) if (this.polities[id]) { this.polities[id].nsites = n; this.polities[id].admin = n > 12 ? (n <= 60 ? 0.0125 * n * n : 45 + 2.5 * (n - 60)) : 0; this.polities[id].upkeep += this.polities[id].admin; }
-    for (const [id, n] of Object.entries(cnt)) if (this.polities[id] && n <= 8) this.polities[id].income += 8 * n; // dons, tributs et petit commerce : un petit royaume ne s'effondre pas
+    for (const [id, n] of Object.entries(cnt)) if (this.polities[id] && n <= 8) this.polities[id].income += 8 * n; for (const p of Object.values(this.polities)) if (p.dom && cnt[p.id]) p.income += p.dom; // dons, tributs et petit commerce : un petit royaume ne s'effondre pas
     for (const u of this.units.values()) if (this.polities[u.owner]) this.polities[u.owner].upkeep += this.unitUpkeep(u);
     for (const g of this.gen.values()) if (g.owner && g.status !== 'dead' && this.polities[g.owner]) this.polities[g.owner].upkeep += this.salaryOf(g);
     for (const pr of this.pairs.values()) if (pr.lord && this.polities[pr.vassal]) {
@@ -220,7 +221,15 @@ export const economy = {
       this.polities[pr.vassal].upkeep += tribute; this.polities[pr.lord].trade += tribute;
     }
     this.pactFlows(); this.tradeFlows(); this.importFlows(); this.embFlows(); this.envCheck();
-    for (const p of Object.values(this.polities)) { p.court = p.alive ? this.courtCost(p.id) : 0; p.metroC = p.alive ? this.metroCost(p.id) : 0; p.net = p.income + p.trade + p.dipIn - p.dipOut - p.upkeep - p.court - p.metroC - p.embC - p.impC; }
+    for (const p of Object.values(this.polities)) { p.court = p.alive ? this.courtCost(p.id) : 0; p.metroC = p.alive ? this.metroCost(p.id) : 0; p.leak = p.alive ? this.leakOf(p.id) : 0; p.net = p.income + p.trade + p.dipIn - p.dipOut - p.upkeep - p.court - p.metroC - p.embC - p.impC - p.leak; }
+  },
+  /** Trésor dormant : au-delà de vingt mois de revenus, la cour, les largesses et les voleurs en grignotent une part. */
+  leakOf(pid) { const p = this.polities[pid]; return 0.015 * Math.max(0, p.gold - Math.max(4000, 20 * p.income)); },
+  /** Un royaume commence toujours avec un budget qui tient : le domaine du souverain comble l'écart, des unités partent si cela ne suffit pas. */
+  fairStart() {
+    const net = (p) => p.net + this.metroSub(p.id), L = Object.values(this.polities).filter((p) => this.countOwned(p.id)); let cut = false;
+    for (const p of L) { p.dom = Math.ceil(clamp(8 - net(p), 0, 60)); let miss = 8 - net(p) - p.dom; for (const u of [...this.units.values()].filter((u) => u.owner === p.id && u.force).sort((a, b) => this.unitUpkeep(b) - this.unitUpkeep(a))) { if (miss <= 0) break; const f = this.forces.get(u.force); if (f.units.length <= 2) continue; miss -= this.unitUpkeep(u); f.units = f.units.filter((x) => x !== u.id); this.removeUnit(u.id); cut = true; } }
+    return cut;
   },
   incomeOf(polity) { const p = this.polities[polity]; return p ? Math.round(p.net || 0) : 0; },
 
@@ -442,7 +451,7 @@ export const economy = {
       if (s.region !== undefined && this._dw?.has(owner + '|' + s.region)) s.content = Math.max(0, s.content - 0.4);   // des percepteurs étrangers
       // contentement
       const ownerCult = this.cultOf(owner);
-      let target = 50 + (s.food >= 0 ? 8 : -20) + (ownerCult !== s.culture ? -15 : 5);
+      let target = 50 + (s.food >= 0 ? 8 : -20) + 5 * this.fedOf(s) + (ownerCult !== s.culture ? -15 : 5);
       if (s.lv.rel > 0) target += 4 + 2 * s.lv.rel;
       target += this.nv(owner, 'content') + [10, 0, -12][pol.tax] + this.govBonus(owner, s.region, 'order') * 1.5;
       target -= Math.min(26, Math.max(0, ((pol.nsites || 0) - 40) / 9)); // surextension : un empire trop vaste se délite
@@ -460,17 +469,19 @@ export const economy = {
       // vétérans et réserve
       s.reserve = Math.min(Math.round(s.pop * 0.1), s.reserve + Math.round(s.pop * 0.02));
     }
-    this.flowFood(notes);
+    this.flowFood(notes); this.grainMonth(notes);
   },
+  /** Part des besoins d'une ville couverte par les vivres venus d'ailleurs : elle grandit plus vite et plus haut. */
+  fedOf(s) { return s.pop > 0 ? clamp((s.foodIn || 0) / (s.pop / 130), 0, 1) : 0; },
   growSite(s, e) {
     if (s.kind === 'pont') return;
     const pop0 = s.pop; s.popCap = false;
     const nat = s.owner ? this.nv(s.owner, 'popGrowth') : 0;
-    const popMax = s.kind === 'ville' ? Math.max(POP_MAX[s.lv.urb], [3200, 1500, 600, 250][clamp(s.tier, 1, 4) - 1]) : 150 + 150 * s.lv.res;
+    const fed = this.fedOf(s), popMax = (s.kind === 'ville' ? 1 + 0.15 * fed : 1) * (s.kind === 'ville' ? Math.max(POP_MAX[s.lv.urb], [3200, 1500, 600, 250][clamp(s.tier, 1, 4) - 1]) : 150 + 150 * s.lv.res);
     if (s.food < 0) { s.pop = Math.round(s.pop * 0.985); s.content = Math.max(0, s.content - 1.5); s.food = Math.max(s.food, -s.pop / 20); }
     else if (s.pop > popMax) s.popCap = true; // plafond atteint : elle ne grandit plus mais ne se vide pas
-    else if (s.content >= 40) { s.pop = Math.round(s.pop * (1 + 0.0009 * (1 + nat / 100) * (s.content > 70 ? 1.5 : 1))); if (s.pop < popMax * 0.5) s.pop += Math.max(2, Math.round(s.pop * 0.003)); } // un lieu vidé se repeuple
-    s.food = Math.min(s.food, s.pop / 100 * 12 + 20);
+    else if (s.content >= 40) { s.pop = Math.round(s.pop * (1 + 0.0009 * (1 + nat / 100) * (1 + fed) * (s.content > 70 ? 1.5 : 1))); if (s.pop < popMax * 0.5) s.pop += Math.max(2, Math.round(s.pop * 0.003)); } // un lieu vidé se repeuple
+    { const m = stockMax(s); s.over = Math.max(0, s.food - m); s.food = Math.min(s.food, m); }   // le surplus part sur les routes
     s.popD = s.pop - pop0;
   },
   techDiffusion(s) {

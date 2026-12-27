@@ -156,8 +156,10 @@ export const court = {
     if (x.at) { x.at = null; x.job = null; this._amb = null; } x.since = null; if (travel) x.rest = this.t + travel;
   },
   recall(id, pid = this.player) { const x = this.gen.get(id); if (!x || x.owner !== pid) return false; this.vacate(x, REST); this.recompute(); this.emit(false); return true; },
+  /** Un souverain historique ne sert que son royaume ; il ne s'engage ailleurs que si ce royaume est tombé. */
+  isCrown(x, pid) { return !x.fictional && FACT[x.fam].a === 'royale' && x.k !== pid && !(this.polities[x.k] && !this.polities[x.k].alive); },
   hire(id, pid = this.player) {
-    const x = this.gen.get(id), p = this.polities[pid], no = (reason) => ({ ok: false, reason }); if (!x || x.status !== 'free') return no('Plus disponible'); if (this.courtRoom(pid) <= 0) return no('Votre cour est complète : elle grandit avec vos revenus');
+    const x = this.gen.get(id), p = this.polities[pid], no = (reason) => ({ ok: false, reason }); if (!x || x.status !== 'free') return no('Plus disponible'); if (this.isCrown(x, pid)) return no('Un souverain ne sert pas un autre trône'); if (this.courtRoom(pid) <= 0) return no('Votre cour est complète : elle grandit avec vos revenus');
     const c = this.hireCost(x, pid); if (p.gold < c) return no(`Or insuffisant (${c})`); p.gold -= c; x.owner = pid; x.status = 'hired'; x.loy = Math.max(x.loy, 55 + FACT[x.fam].loy); this.recompute(); this.emit(false); return { ok: true };
   },
   dismiss(id, pid = this.player) { const x = this.gen.get(id); if (!x || x.owner !== pid) return false; this.vacate(x); x.owner = null; x.status = 'free'; this.recompute(); this.emit(false); return true; },
@@ -230,7 +232,7 @@ export const court = {
     if (this.rand() > 0.2 || p.gold < 500 || p.net < 12 || this.courtRoom(pid) <= 1) return;
     const idle = this.idleOf(pid), has = (d, m) => idle.some((x) => this.talent(x, d) >= m), regs = new Set(owned.filter((s) => s.kind !== 'pont').map((s) => s.region)), freeReg = [...regs].filter((r) => !p.gov[r]?.gov).length, emb = this.embList(pid).filter((e) => !this.ambassador(pid, e.q)).length, fleet = [...this.forces.values()].some((f) => f.owner === pid && !f.general && this.isFleet(f));
     const want = fleet && !has('sea', 4) ? 'sea' : !has('war', 4) ? 'war' : freeReg && !has('gov', 4) ? 'gov' : emb && !has('dip', 4) ? 'dip' : null; if (!want) return;
-    const c = [...this.gen.values()].filter((x) => x.status === 'free' && p.gold > 3 * this.hireCost(x, pid) && (x.k === pid || POLITIES[x.k]?.culture === POLITIES[pid].culture || FACT[x.fam].a === 'aventurier')).sort((a, b) => this.talent(b, want) + (b.k === pid ? 1 : 0) - this.talent(a, want) - (a.k === pid ? 1 : 0))[0]; if (c && this.talent(c, want) >= 4) this.hire(c.id, pid);
+    const c = [...this.gen.values()].filter((x) => x.status === 'free' && !this.isCrown(x, pid) && p.gold > 3 * this.hireCost(x, pid) && (x.k === pid || POLITIES[x.k]?.culture === POLITIES[pid].culture || FACT[x.fam].a === 'aventurier')).sort((a, b) => this.talent(b, want) + (b.k === pid ? 1 : 0) - this.talent(a, want) - (a.k === pid ? 1 : 0))[0]; if (c && this.talent(c, want) >= 4) this.hire(c.id, pid);
   },
   // ---------- sauvegarde ----------
   loadPeople(d) {

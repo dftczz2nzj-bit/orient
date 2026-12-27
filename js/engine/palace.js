@@ -48,7 +48,7 @@ export const palace = {
   /** Raser un bâtiment du palais pour libérer sa place. */
   razePalace(k, pid = this.player) { const p = this.polities[pid]; if (!p.palace?.[k] || p.palaceQ?.k === k) return false; delete p.palace[k]; this.recompute(); this.emit(false); return true; },
   /** La capitale tombe : chaque bâtiment du palais perd un niveau. */
-  sackPalace(pid) { const p = this.polities[pid]; p.palaceQ = null; p.move = null; for (const k in p.palace || {}) if (--p.palace[k] < 1) delete p.palace[k]; },
+  sackPalace(pid) { const p = this.polities[pid]; p.palaceQ = null; p.move = null; p.dom = 0; for (const k in p.palace || {}) if (--p.palace[k] < 1) delete p.palace[k]; },
 
   // ---------- capitale ----------
   canMove(i, pid = this.player) {
