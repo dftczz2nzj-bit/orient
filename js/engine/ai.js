@@ -463,7 +463,7 @@ export const ai = {
       for (let i = notes.length - 1; i >= 0; i--) { const n = notes[i]; if (n.p && !n.p.some((q) => rel.has(q))) notes.splice(i, 1); } }
     const d = this.date;
     this.summary = { turn: this.t, year: d.year, month: MONTHS[d.month], notes, gold: Math.round(this.polities[this.player].gold), delta: Math.round(this.polities[this.player].gold) - before, sites: this.countOwned(this.player) - sitesBefore };
-    this.history.push({ t: this.t, pts: Math.round(this.points(this.player) / Math.max(1, this.totalPoints()) * 100) });
+    this.history.push({ t: this.t, pts: Math.round(this.points(this.player) / Math.max(1, this.totalPoints()) * 100), ...this.snapshot() });
     this.busy = false;
     this.save();
     this.emit(true);

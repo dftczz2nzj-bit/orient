@@ -29,6 +29,7 @@ import { unitIcon, catIcon, ICON, resImg, bImg, quartImg, popImg, siteBuildingKe
 import { portraitUrl } from './portraits.js';
 import { STOCKS, GRAIN_PRICE } from './engine/grain.js';
 import { evPick, evUrl } from './evenements.js';
+import { MASS_BUILD, MASS_REC } from './engine/masse.js';
 import { LAWS, PROS, prosLv, SETTLE_MIN } from './engine/peuples.js';
 import { netBg, cityBg, galanteUrl, band } from './fonds.js';
 import { famOf } from './evenements.js';
@@ -123,7 +124,7 @@ export class UI {
     $('gold').textContent = n0(p.gold);
     const net = Math.round((p.net || 0) + g.metroSub(g.player));   // subside de la métropole compris
     $('net').textContent = sgn(net); $('net').className = net >= 0 ? 'pos' : 'neg';
-    $('foodnet').textContent = `${sgn(p.foodNet || 0)} · ${n0(p.granary || 0)}`; $('foodnet').className = (p.foodNet || 0) >= 0 ? 'pos' : 'neg';
+    $('foodnet').textContent = `${sgn(p.foodNet || 0)} · ${(p.granary || 0) >= 1000 ? `${(p.granary / 1000).toFixed(1).replace('.', ',')}k` : n0(p.granary || 0)}`; $('foodnet').className = (p.foodNet || 0) >= 0 ? 'pos' : 'neg';
     const pct = Math.round((100 * g.points(g.player)) / Math.max(1, g.totalPoints()));
     $('pct').textContent = `${pct} %`;
     const na = g.alerts.length;
@@ -143,12 +144,12 @@ export class UI {
     const v = this.view;
     if (!v) { sh.classList.remove('on'); return; }
     const scroll = $('sheetBody').scrollTop;
-    const R = { site: () => this.vSite(), royaume: () => this.vRoyaume(), armees: () => this.vArmees(), force: () => this.vForce(), route: () => this.vRoute(), flux: () => this.vFlux(), person: () => this.vPerson(), diplo: () => this.vDiplo(), alertes: () => this.vAlertes(), voie: () => this.vVoie() }[v];
+    const R = { site: () => this.vSite(), royaume: () => this.vRoyaume(), armees: () => this.vArmees(), force: () => this.vForce(), route: () => this.vRoute(), flux: () => this.vFlux(), person: () => this.vPerson(), diplo: () => this.vDiplo(), alertes: () => this.vAlertes(), voie: () => this.vVoie(), prov: () => this.vProv() }[v];
     if (!R) return;
     const fx0 = this.fluxShow; this.fluxShow = null; const { title, body, sub } = R(); if (fx0 !== this.fluxShow) this.renderer.requestDraw();
     $('sheetTitle').innerHTML = title; $('sheetSub').innerHTML = sub || '';
     $('sheetBody').innerHTML = body;
-    sh.classList.add('on'); sh.classList.toggle('tall', v === 'royaume' || v === 'diplo' || v === 'route'); sh.classList.toggle('city', v === 'site');
+    sh.classList.add('on'); sh.classList.toggle('tall', v === 'royaume' || v === 'diplo' || v === 'route' || v === 'prov'); sh.classList.toggle('city', v === 'site');
     $('sheetBody').scrollTop = scroll;
     this.updateNav();
   }
@@ -156,7 +157,7 @@ export class UI {
     const n = this.multi.size; const bar = $('bulk');
     bar.hidden = !n;
     if (!n) return;
-    bar.innerHTML = `<b>${n} lieux</b>` + CAT_ORDER.map((c) => `<button data-act="batchBuild" data-cat="${c}" title="${CATS[c].name}">${catIcon(c, POLITIES[this.g.player].culture)}↑</button>`).join('')
+    bar.innerHTML = `<b>${n} lieux</b><button class="on" data-act="massOpen">Actions…</button>` + CAT_ORDER.map((c) => `<button data-act="batchBuild" data-cat="${c}" title="${CATS[c].name}">${catIcon(c, POLITIES[this.g.player].culture)}↑</button>`).join('')
       + `<button data-act="batchRecruit" data-cls="inf">${unitIcon('inf')}+</button><button data-act="batchRecruit" data-cls="cav">${unitIcon('cav')}+</button><button data-act="multiOff">✕</button>`;
   }
 
@@ -181,6 +182,7 @@ export class UI {
       <div><i>Nourriture</i><b class="${s.foodNet < 0 ? 'neg' : 'pos'}">${sgn(s.foodNet)}</b></div>
       <div><i>Or</i><b>${sgn(s.gold)}</b></div>
       <div><i>Réserve</i><b>${n0(s.reserve)}</b></div></div>`;
+    if (own) { const P = g.siteParts(s), L = [['Impôts', P.taxCity + P.taxRural], ['Port', P.port], ['Ressource', P.resGold + P.resBase], ['Comptoir', P.comptoir], ['Rançon', P.ransom], ['Culte', -P.relCost], ['Entretien des ouvrages', -P.up]].filter((x) => Math.abs(x[1]) >= 0.05); b += `<details class="eco"><summary><small>D’où vient l’or de la ville ?</small></summary>${L.map(([n, v]) => `<div class="row"><small>${n}</small><small class="${v < 0 ? 'neg' : 'pos'}">${sgn(v)}</small></div>`).join('')}<div class="row"><small><b>Solde</b></small><small><b>${sgn(g.siteNet(s))} or</b></small></div><div class="row"><small>Habitants ce mois</small><small class="${(s.popD || 0) < 0 ? 'neg' : 'pos'}">${sgn(s.popD || 0)}</small></div></details><div class="row link" data-act="openProv" data-r="${s.region}"><small>Province : <b>${esc(g.regions[s.region].name)}</b></small><small>›</small></div>`; }
     if (s.qs && (seen || own)) b += this.quartiersHtml(s, own);
     if (own && g.cultOf(me) !== s.culture && s.kind === 'ville') b += `<div class="muted">Peuple conquis (${esc(g.cultName(facCult(s.culture)))}) : ${Math.round(g.accept(me, s.culture))} % d’acceptation, contentement ${sgn(g.cultMood(s))}.</div>`;
     if (s.res) {
@@ -327,7 +329,7 @@ export class UI {
   // ---------- vue : royaume ----------
   vRoyaume() {
     const g = this.g; const me = g.player; const p = this.me();
-    const tabs = [['lieux', 'Lieux'], ['gens', 'Cour'], ['libres', 'Libres'], ['chantiers', 'Chantiers'], ['forces', 'Forces'], ['palais', 'Palais'], ['regions', 'Régions'], ['commerce', 'Commerce'], ['tresor', 'Trésor'], ['eco', 'Économie']];
+    const tabs = [['lieux', 'Lieux'], ['gens', 'Cour'], ['libres', 'Libres'], ['chantiers', 'Chantiers'], ['forces', 'Forces'], ['palais', 'Palais'], ['regions', 'Provinces'], ['commerce', 'Commerce'], ['tresor', 'Trésor'], ['eco', 'Économie']];
     const sub = `<div class="tabs">${tabs.map(([k, n]) => `<button data-act="tab" data-t="${k}" class="${this.tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
     const body = { lieux: () => this.tLieux(), libres: () => this.tLibres(), chantiers: () => this.tChantiers(), forces: () => this.tForces(), gens: () => this.tGens(), palais: () => this.tPalais(), regions: () => this.tRegions(), commerce: () => this.tCommerce(), tresor: () => this.tTresor(), eco: () => this.tEco() }[this.tab]();
     return { title: `${esc(POLITIES[me].name)}`, sub, body: band([`t_${this.tab}_${famOf(me)}`, `t_${this.tab}`]) + body };
@@ -338,15 +340,17 @@ export class UI {
     if (f === 'villes') list = list.filter((s) => s.kind === 'ville'); else if (f === 'ruraux') list = list.filter((s) => s.kind !== 'ville');
     else if (f === 'alerte') list = list.filter((s) => s.content < 40 || s.foodNet < 0 || s.siege);
     else if (f === 'libre') list = list.filter((s) => g.freeSlots(s) > 0);
-    const sorts = { tier: (a, b) => a.tier - b.tier || a.name.localeCompare(b.name), pop: (a, b) => b.pop - a.pop, content: (a, b) => a.content - b.content, tech: (a, b) => b.tech - a.tech };
-    list.sort(sorts[this.sortBy]);
+    if (this.provF != null) list = list.filter((s) => s.region === this.provF);
+    const sorts = { pros: (a, b) => g.cityPros(b) * !!b.qs - g.cityPros(a) * !!a.qs, gold: (a, b) => g.siteNet(b) - g.siteNet(a), tier: (a, b) => a.tier - b.tier || a.name.localeCompare(b.name), pop: (a, b) => b.pop - a.pop, content: (a, b) => a.content - b.content, tech: (a, b) => b.tech - a.tech };
+    list.sort(sorts[this.sortBy]); this._list = list.map((s) => s.index); const provs = g.provStats(g.player).map((e) => [e.r, g.regions[e.r].name]).sort((a, b) => a[1].localeCompare(b[1]));
     const opt = (o, cur) => Object.entries(o).map(([k, v]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${v}</option>`).join('');
     let b = `<div class="bar"><select data-chg="filter">${opt({ all: 'Tous', villes: 'Villes', ruraux: 'Ruraux', alerte: 'À surveiller', libre: 'Emplacement libre' }, f)}</select>
-      <select data-chg="sort">${opt({ tier: 'Importance', pop: 'Population', content: 'Contentement', tech: 'Technologie' }, this.sortBy)}</select>
+      <select data-chg="sort">${opt({ tier: 'Importance', pop: 'Population', content: 'Contentement', tech: 'Technologie', pros: 'Prospérité', gold: 'Or rapporté' }, this.sortBy)}</select>
+      <select data-chg="provF"><option value="">Toutes les provinces</option>${provs.map(([r, n]) => `<option value="${r}" ${this.provF === r ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
       <button class="mini" data-act="selAll">Tout</button><button class="mini" data-act="multiOff">Aucun</button></div>
-      <div class="muted small">${list.length} lieux · cochez puis utilisez la barre d’actions groupées en bas.</div>`;
+      <div class="muted small">${list.length} lieux · « Tout » coche les lieux de cette liste ; touchez ensuite « Actions… » en bas.</div>`;
     b += list.slice(0, 250).map((s) => `<div class="row site"><label><input type="checkbox" data-act="pick" data-i="${s.index}" ${this.multi.has(s.index) ? 'checked' : ''}></label>
-      <span class="grow" data-act="goSite" data-i="${s.index}"><b>${esc(s.name)}</b><small>${n0(s.pop)} h · cont. ${Math.round(s.content)} · tech ${s.tech} · ${g.freeSlots(s)} libre${s.res ? ' · ' + RESOURCES[s.res].name : ''}</small></span>
+      <span class="grow" data-act="goSite" data-i="${s.index}"><b>${esc(s.name)}</b><small>${n0(s.pop)} h · ${sgn(g.siteNet(s))} or · cont. ${Math.round(s.content)}${s.qs ? ` · prosp. ${Math.round(g.cityPros(s))}` : ''} · tech ${s.tech} · ${g.freeSlots(s)} libre${s.res ? ' · ' + RESOURCES[s.res].name : ''}</small></span>
       <span class="${s.foodNet < 0 ? 'neg' : 'pos'}">${sgn(s.foodNet)}</span></div>`).join('');
     return b;
   }
@@ -384,7 +388,7 @@ export class UI {
   }
   tForces() {
     const g = this.g; const fs = [...g.forces.values()].filter((f) => f.owner === g.player);
-    return fs.map((f) => this.forceRow(f)).join('') || '<p class="muted">Aucune force en campagne.</p>';
+    return this.massArmyHtml() + fs.map((f) => this.forceRow(f)).join('') || '<p class="muted">Aucune force en campagne.</p>';
   }
   forceRow(f) {
     const g = this.g; const gen = g.generalOf(f);
@@ -462,13 +466,13 @@ export class UI {
     return b + '<p class="muted small">Un étranger coûte le double et reste moins loyal.</p>';
   }
   tRegions() {
-    const g = this.g; const me = g.player; let b = '<p class="muted small">Un gouverneur gère une région : il reçoit un % des revenus de la région et construit selon sa priorité. 0 % = gestion manuelle.</p>';
+    const g = this.g; const me = g.player; let b = this.provsHtml() + '<h4>Gouverneurs</h4><p class="muted small">Un gouverneur gère une région : il reçoit un % des revenus de la région et construit selon sa priorité. 0 % = gestion manuelle.</p>';
     const regions = [...new Set(g.sites.filter((s) => s.owner === me).map((s) => s.region))];
     const govs = g.courtOf(me).filter((v) => v.region != null || g.isIdle(v)).sort((a, b) => g.talent(b, 'gov') - g.talent(a, 'gov'));
     for (const rg of regions) {
       const cfg = g.regionCfg(me, rg); const R = g.regions[rg];
       const n = g.sites.filter((s) => s.owner === me && s.region === rg).length;
-      b += `<div class="card"><div class="row"><b>${esc(R.name)}</b><small>${n} lieux</small></div>
+      b += `<div class="card"><div class="row link" data-act="openProv" data-r="${rg}"><b>${esc(R.name)}</b><small>${n} lieux ›</small></div>
         <div class="row"><select data-chg="gov" data-r="${rg}"><option value="">— aucun gouverneur —</option>${govs.map((v) => `<option value="${v.id}" ${cfg.gov === v.id ? 'selected' : ''} ${v.region != null && v.region !== rg ? 'disabled' : ''}>${esc(v.name)} (gestion ${Math.round(g.talent(v, 'gov'))}, ${esc(famName(v))})</option>`).join('')}</select>
         <select data-chg="prio" data-r="${rg}">${Object.entries(PRIO).map(([k, v]) => `<option value="${k}" ${cfg.prio === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
         <div class="ch-s"><input type="range" min="0" max="100" step="10" value="${cfg.pct}" data-inp="gpct" data-r="${rg}" ${cfg.gov ? '' : 'disabled'}><span>${cfg.pct} % · réserve ${n0(cfg.carry)}</span></div>${(() => { const F = g.sites.filter((s) => s.owner === me && s.region === rg && s.kind !== 'pont' && s.culture !== POLITIES[me].culture); if (!F.length) return ''; const e = F.reduce((a, s) => a + s.pop / 100 * 0.9 + 3 * s.lv.res + 2 * s.lv.port, 0); return `<div class="row"><small class="fx">${cfg.ransom ? 'Rançonnée' : 'Rançonner'} : +${n0(e)} or / mois, contentement −18, la population fuit</small><button class="mini ${cfg.ransom ? 'bad' : ''}" data-act="ransom" data-r="${rg}">${cfg.ransom ? 'Arrêter' : 'Rançonner'}</button></div>`; })()}</div>`;
@@ -476,6 +480,37 @@ export class UI {
     return b;
   }
   /** Palais de la capitale, culture de la cour, drapeau. */
+  /** Tableau des provinces : l'essentiel de chacune, au tri choisi, et les réglages communs. */
+  provsHtml() {
+    const g = this.g, me = g.player, S = { pop: 'Population', gold: 'Or rapporté', p: 'Prospérité', c: 'Contentement', food: 'Vivres', men: 'Soldats', bad: 'Problèmes' }, k = S[this.provS] ? this.provS : 'pop', L = g.provStats(me).sort((a, b) => (b[k] ?? -1) - (a[k] ?? -1));
+    return `<div class="bar"><b>${pl(L.length, 'province')}</b> <select data-chg="provS">${Object.entries(S).map(([q, n]) => `<option value="${q}" ${q === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>` + L.map((e) => `<div class="row link" data-act="openProv" data-r="${e.r}"><span class="grow"><b>${esc(g.regions[e.r].name)}</b> <small class="muted">${e.n} / ${e.all} lieux</small><small>${n0(e.pop)} hab. · cont. ${Math.round(e.c)}${e.p != null ? ` · prosp. ${Math.round(e.p)}` : ''} · ${n0(e.men)} soldats${e.bad ? ` · <span class="neg">${pl(e.bad, 'problème')}</span>` : ''}</small></span><span><b class="${e.gold < 0 ? 'neg' : 'pos'}">${sgn(e.gold)}</b> or</span></div>`).join('')
+      + `<details class="eco"><summary><b>Régler toutes les provinces à la fois</b></summary><div class="btns"><button data-act="fillGovs">Nommer partout les meilleurs gouverneurs libres</button></div><div class="bar"><select data-chg="allPrio"><option value="">Priorité commune…</option>${Object.entries(PRIO).map(([q, v]) => `<option value="${q}">${v}</option>`).join('')}</select><select data-chg="allPct"><option value="">Budget commun…</option>${[0, 10, 20, 30, 50, 70, 100].map((v) => `<option value="${v}">${v} % des revenus</option>`).join('')}</select></div></details>`;
+  }
+  /** Fiche d'une province : bilan, peuples, ressources, villes, et ordres pour tous ses lieux. */
+  vProv() {
+    const g = this.g, me = g.player, r = this.provCur, e = g.provStats(me).find((x) => x.r === r), N = esc(g.regions[r]?.name || ''); const back = '<button class="mini" data-act="provBack">‹ Provinces</button>'; if (!e) return { title: N, sub: back, body: '<p class="muted">Vous n’y tenez plus aucun lieu.</p>' };
+    const S = e.sites.map((i) => g.sites[i]), gv = g.govOf(me, r), W = {}, T = {}; let P = 0; for (const s of S) { for (const q of s.qs || []) { const n = q.n * s.pop, w = (W[q.c] ||= { n: 0, p: 0 }); w.n += n; w.p += n * q.p; P += n; } if (s.res && s.lv.res) T[s.res] = (T[s.res] || 0) + 1; }
+    let b = band([], `<span class="tagc">${e.n} / ${e.all} lieux</span>${gv ? `<span class="tagc gold">${esc(gv.name)}</span>` : ''}`, cityBg(S[0], g.date.month, g.regions[r].name));
+    b += `<div class="stats"><div><i>Population</i><b>${n0(e.pop)}</b></div><div><i>Or / mois</i><b class="${e.gold < 0 ? 'neg' : 'pos'}">${sgn(e.gold)}</b></div><div><i>Vivres / mois</i><b class="${e.food < 0 ? 'neg' : 'pos'}">${sgn(e.food)}</b></div><div><i>Contentement</i><b class="${e.c < 35 ? 'neg' : ''}">${Math.round(e.c)}</b></div><div><i>Prospérité</i><b>${e.p != null ? Math.round(e.p) : '–'}</b></div><div><i>Technologie</i><b>${Math.round(e.tech)}</b></div><div><i>Soldats</i><b>${n0(e.men)}</b></div><div><i>Libres</i><b>${e.free}</b></div><div><i>Hab. / mois</i><b class="${e.d < 0 ? 'neg' : 'pos'}">${sgn(e.d)}</b></div></div>`;
+    b += `<div class="btns"><button class="primary" data-act="massProv" data-r="${r}">Actions pour toute la province…</button></div>`;
+    if (P) b += '<h4>Peuples</h4>' + Object.entries(W).sort((x, y) => y[1].n - x[1].n).slice(0, 6).map(([c, w]) => `<div class="row"><small>${esc(g.cultName(c))}</small><small><b>${Math.max(1, Math.round((100 * w.n) / P))} %</b> · prospérité ${Math.round(w.p / w.n)}</small></div>`).join('');
+    if (Object.keys(T).length) b += `<h4>Ressources exploitées</h4><p class="small">${Object.entries(T).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${resImg(k)}${esc(RESOURCES[k].name)}${n > 1 ? ` × ${n}` : ''}`).join(' · ')}</p>`;
+    b += '<h4>Lieux</h4>' + S.sort((x, y) => y.pop - x.pop).map((s) => `<div class="row link" data-act="goSite" data-i="${s.index}"><span class="grow"><b>${esc(s.name)}</b><small>${n0(s.pop)} hab. · cont. ${Math.round(s.content)}${s.qs ? ` · prosp. ${Math.round(g.cityPros(s))}` : ''}${s.siege ? ' · <span class="neg">assiégée</span>' : ''}</small></span><b class="${g.siteNet(s) < 0 ? 'neg' : 'pos'}">${sgn(g.siteNet(s))} or</b></div>`).join('');
+    return { title: N, sub: back, body: b };
+  }
+  /** Fenêtre d'actions groupées : pour chaque ordre, combien de lieux peuvent le suivre et le prix total. */
+  massHtml() {
+    const g = this.g, me = g.player, ids = this.massIds.filter((i) => g.sites[i].owner === me), or = g.polities[me].gold, row = (k, n, sub = '') => { const p = g.massPlan(k, ids); return p.n ? `<div class="row"><span class="grow">${n}<small class="${p.cost > or ? 'neg' : 'muted'}">${pl(p.n, 'lieu').replace('lieus', 'lieux')}${p.cost ? ` · ${n0(p.cost)} or` : ''}${sub}</small></span><button class="mini" data-act="massDo" data-k="${k}">${p.cost > or ? 'Autant que possible' : 'Ordonner'}</button></div>` : ''; };
+    const C = {}; for (const i of ids) for (const q of g.sites[i].qs || []) C[q.c] = (C[q.c] || 0) + q.n * g.sites[i].pop; const L = Object.keys(C).sort((a, b) => C[b] - C[a]).slice(0, 6), lc = C[this.massC] ? this.massC : L[0], none = '<p class="muted small">Rien de possible ici pour l’instant.</p>';
+    const A = MASS_BUILD.map((c) => row(`b|${c}|up`, `<b>Améliorer : ${esc(c === 'wall' ? 'Enceintes' : CATS[c].name)}</b>`)).join(''), B = MASS_BUILD.filter((c) => c !== 'wall').map((c) => { const all = g.massPlan(`b|${c}|`, ids).n, up = g.massPlan(`b|${c}|up`, ids).n; return all > up ? row(`b|${c}|`, `<b>Bâtir ou améliorer : ${esc(CATS[c].name)}</b>`, ` · dont ${all - up} à créer`) : ''; }).join(''), R = MASS_REC.map((c) => row(`r|${c}`, `<b>${esc(NAVS[c.split(':')[1]]?.name || CLASS_NAMES[c])}</b>`, ' · une unité par lieu')).join('') + row('e|', '<b>Rééquiper les garnisons</b>');
+    return `<div class="dlg mass"><h3>${esc(this.massT)}</h3><p class="muted small">${ids.length} ${ids.length > 1 ? 'lieux' : 'lieu'} · trésor ${n0(or)} or. Les plus importants passent d’abord, tant que l’or suffit.</p><h4>Améliorer</h4>${A || none}<h4>Bâtir</h4>${B || none}<h4>Troupes</h4>${R || none}${L.length ? `<h4>Statut d’un peuple dans ces villes</h4><div class="btns">${L.map((c) => `<button data-act="massC" data-c="${c}" class="${c === lc ? 'on' : ''}">${esc(g.cultName(c))}</button>`).join('')}</div>${Object.entries(LAWS).map(([l, X]) => row(`l|${lc}|${l}`, `<b>${X.name}</b>`, ` · ${esc(X.text)}`)).join('') || none}${row('x|', '<b>Revenir à la loi du royaume</b>')}` : ''}<div class="btns"><button class="primary" data-act="massClose">Fermer</button></div></div>`;
+  }
+  showMass(ids, title) { this.massIds = [...ids]; this.massT = title; const md = $('modal'); md.hidden = false; md.innerHTML = this.massHtml(); }
+  /** Ordres donnés à toutes les armées de terre. */
+  massArmyHtml() {
+    const g = this.g, n = g.massArmies().length; if (n < 2) return ''; const row = (k, t, sub) => { const p = g.armyPlan(k); return p.n ? `<div class="row"><span class="grow"><b>${t}</b><small class="muted">${pl(p.n, 'armée')}${p.cost ? ` · ${n0(p.cost)} or` : ''} · ${sub}</small></span><button class="mini" data-act="armyDo" data-k="${k}">Ordonner</button></div>` : ''; };
+    return `<details class="eco" ${this.armyOpen ? 'open' : ''}><summary data-act="armyTog"><b>Ordres à toutes les armées</b> <small class="muted">${n} armées</small></summary>${row('e|', 'Rééquiper', 'celles qui sont dans vos villes')}${['drill', 'camp', 'amb', 'evit'].map((k) => row(`task|${k}`, TASKS[k].name, TASKS[k].text)).join('')}${row('free|', 'Lever les postures', 'elles attendent vos ordres')}${row('stop|', 'Arrêter la marche', 'elles s’arrêtent au prochain lieu')}</details>`;
+  }
   tPalais() {
     const g = this.g, me = g.player, p = this.me(), c = g.capitalOf(me); if (c == null) return '<p class="muted">Vous n’avez pas de capitale.</p>';
     const cap = g.sites[c], L = p.palace || {}, cult = g.cultOf(me), lvl = (n) => '●'.repeat(n) + '○'.repeat(3 - n);
@@ -598,6 +633,7 @@ export class UI {
     const totIn = inc.reduce((a, x) => a + x[1], 0), totOut = out.reduce((a, x) => a + x[1], 0);
     const sec = (title, inner, open = false) => `<details class="eco" ${open ? 'open' : ''}><summary><b>${title}</b></summary>${inner}</details>`;
     let b = `<div class="stats"><div><i>Or / mois</i><b class="${G.net + g.metroSub(pid) >= 0 ? 'pos' : 'neg'}">${sgn(G.net + g.metroSub(pid))}</b></div><div><i>Vivres / mois</i><b class="${F.net >= 0 ? 'pos' : 'neg'}">${sgn(F.net)}</b></div><div><i>Population</i><b>${n0(P.total)}</b></div><div><i>Techno. royaume</i><b>${R.natTech}</b></div></div>`;
+    { const H = (g.history || []).filter((x) => x.h != null).slice(-120); if (H.length > 2) b += sec('Évolution du royaume', [['h', 'Population'], ['i', 'Solde mensuel'], ['g', 'Trésor'], ['m', 'Soldats'], ['q', 'Prospérité'], ['c', 'Contentement']].map(([k, n]) => { const V = H.map((x) => x[k]), a = Math.min(...V), z = Math.max(...V); return `<div class="row"><small style="width:96px">${n}</small><svg class="spark" viewBox="0 0 120 26" preserveAspectRatio="none"><polyline points="${V.map((v, i) => `${((120 * i) / (V.length - 1)).toFixed(1)},${(24 - (22 * (v - a)) / (z - a || 1)).toFixed(1)}`).join(' ')}"/></svg><small><b>${n0(V[V.length - 1])}</b><br><span class="${V[V.length - 1] < V[0] ? 'neg' : 'pos'}">${sgn(V[V.length - 1] - V[0])}</span></small></div>`; }).join('') + `<p class="muted small">Sur ${H.length} mois.</p>`, true); }
     b += sec('Or : revenus', inc.map(([l, v, s]) => row(l, plus(v), 'pos', s)).join('') + row('Total des revenus', plus(totIn), 'pos'), true);
     b += sec('Or : dépenses', out.map(([l, v, s]) => row(l, minus(v), 'neg', s)).join('') + row('Total des dépenses', minus(totOut), 'neg') + row('Solde mensuel', sgn(totIn - totOut), totIn - totOut >= 0 ? 'pos' : 'neg'), true);
     b += sec('Armées : coût par type', Object.entries(R.byCls).map(([c, x]) => row(CN[c] || c, minus(x.up), 'neg', `${x.n} unités · ${n0(x.men)} h${x.merc ? ` · ${x.merc} mercenaires` : ''}`)).join('') || '<p class="muted small">Aucune unité.</p>');
@@ -606,7 +642,7 @@ export class UI {
     b += sec('Vivres', row('Cultures et élevages', plus(F.farm), 'pos') + row('Arrière-pays des villes', plus(F.base), 'pos', '0,85 par centaine d’habitants') + row('Consommation de la population', minus(F.need), 'neg', '0,77 par centaine') + (F.relFood >= 0.5 ? row('Cultes', minus(F.relFood), 'neg') : '') + row('Solde mensuel', sgn(F.net), F.net >= 0 ? 'pos' : 'neg') + row('Réserve nationale', `${n0(F.granary)} / ${n0(F.cap)}`, '', 'nourrit les armées hors de vos terres') + row('Vivres partis sur les routes', n0(g.polities[pid].grainQ || 0), '', 'excédents livrés ce mois'), true);
     b += sec('Population', row('Évolution ce mois', sgn(P.delta), P.delta >= 0 ? 'pos' : 'neg') + row('Croissance', plus(P.grow), 'pos') + row('Pertes', minus(Math.abs(P.famine)), 'neg') + row('Lieux en famine', P.starving, P.starving ? 'neg' : '') + row('Lieux mécontents', P.unhappy, P.unhappy ? 'neg' : '', 'pas de croissance sous 40') + row('Lieux au plafond', P.capped) + '<p class="muted small">Une ville garde sa population d’elle-même. Elle recule seulement en cas de siège, de pillage, de levées de soldats ou de mécontentement.</p>', true);
     { const Q = g.peoplesOf(pid); if (Q.length) b += sec('Peuples et prospérité', row('Prospérité moyenne', Math.round(Q.reduce((a, e) => a + e.p * e.share, 0)), '', 'à 50, l’impôt des villes n’y gagne ni n’y perd rien') + Q.slice(0, 8).map((e) => row(esc(g.cultName(e.c)), `${Math.round(e.share * 100)} %`, '', `prospérité ${Math.round(e.p)} · humeur ${Math.round(e.m)}`)).join('')); }
-    b += sec('Population par région', R.regions.map((r) => row(esc(g.regions[r.id] ? g.regions[r.id].name : 'Région ' + r.id), n0(r.pop), r.d >= 0 ? '' : 'neg', `${r.n} lieux · ${sgn(r.d)} h/mois · ${sgn(r.gold)} or`)).join(''));
+    b += sec('Population par région', R.regions.map((r) => row(`<a data-act="openProv" data-r="${r.id}">${esc(g.regions[r.id] ? g.regions[r.id].name : 'Région ' + r.id)}</a>`, n0(r.pop), r.d >= 0 ? '' : 'neg', `${r.n} lieux · ${sgn(r.d)} h/mois · ${sgn(r.gold)} or`)).join(''));
     if (R.bad.length) b += sec('Lieux en recul', R.bad.map((x) => `<div class="row link" data-act="goSite" data-i="${x.i}"><span>${esc(x.name)} <small class="muted">${esc(x.why)}</small></span><b class="neg">${n0(x.pop)} (${sgn(x.d)})</b></div>`).join(''), true);
     b += sec('Technologie', `<p class="muted small">Le royaume est au niveau ${R.natTech}. Une terre conquise en profite à 2 niveaux près (places fortes, artillerie, enceintes) et rattrape son retard en quelques mois. Le niveau de chaque lieu sert à son revenu et à ses troupes.</p>`);
     return b;
@@ -924,6 +960,16 @@ export class UI {
       granArmy() { const p = this.me(); p.granArmy = !p.granArmy; this.renderSheet(); },
       grainBan() { const p = this.me(); p.grainBan = !p.grainBan; this.renderSheet(); },
       noGrain() { const p = this.me(); p.noGrain = !p.noGrain; this.renderSheet(); },
+      openProv(d) { this.provCur = Number(d.r); g.selected = null; this.open('prov'); $('sheetBody').scrollTop = 0; },
+      provBack() { this.tab = 'regions'; this.open('royaume'); },
+      massOpen() { this.showMass(this.multi, 'Actions groupées'); },
+      massProv(d) { const e = g.provStats().find((x) => x.r === Number(d.r)); if (e) this.showMass(e.sites, g.regions[e.r].name); },
+      massC(d) { this.massC = d.c; $('modal').innerHTML = this.massHtml(); },
+      massClose() { $('modal').hidden = true; $('modal').innerHTML = ''; this.renderSheet(); },
+      massDo(d) { const r = g.massDo(d.k, this.massIds); this.toast(r.n ? `${pl(r.n, 'ordre')} donné${r.n > 1 ? 's' : ''}${r.cost > 0 ? ` · ${n0(r.cost)} or` : ''}${r.poor ? ` · ${r.poor} sans or` : ''}` : 'Or insuffisant'); const D = document.querySelector('#modal .dlg'), y = D ? D.scrollTop : 0; $('modal').innerHTML = this.massHtml(); const E = document.querySelector('#modal .dlg'); if (E) E.scrollTop = y; },
+      armyTog() { this.armyOpen = !this.armyOpen; setTimeout(() => this.renderSheet(), 0); },
+      armyDo(d) { this.armyOpen = true; const r = g.armyDo(d.k); this.toast(r.n ? `${pl(r.n, 'armée')}${r.cost > 0 ? ` · ${n0(r.cost)} or` : ''}` : 'Or insuffisant'); },
+      fillGovs() { const n = g.fillGovs(); this.toast(n ? `${pl(n, 'gouverneur')} en poste` : 'Personne de libre, ou toutes les provinces sont pourvues'); },
       peupTog() { this.peupOpen = !this.peupOpen; setTimeout(() => this.renderSheet(), 0); },
       qTog(d) { this.openQ = this.openQ === d.id ? null : d.id; setTimeout(() => this.renderSheet(), 0); },
       qLaw(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const i = d.i != null ? +d.i : null, r = g.setLaw(d.c, d.k, g.player, i); this.toast(r.ok ? `${g.cultName(d.c)} : ${LAWS[d.k].name.toLowerCase()}${i != null ? ` à ${g.sites[i].name}` : ' dans tout le royaume'}` : r.reason); },
@@ -967,7 +1013,7 @@ export class UI {
       court(d) { g.setCourt(g.player, d.k || null); },
       tax(d) { this.me().tax = Number(d.v); g.recompute(); g.emit(false); },
       pick(d, el) { const i = Number(d.i); el.checked ? this.multi.add(i) : this.multi.delete(i); this.renderBulk(); this.renderer.requestDraw(); },
-      selAll() { this.g.sites.filter((s) => s.owner === g.player && s.kind !== 'pont').forEach((s) => this.multi.add(s.index)); this.renderSheet(); this.renderBulk(); this.renderer.requestDraw(); },
+      selAll() { (this._list || []).forEach((i) => this.multi.add(i)); this.renderSheet(); this.renderBulk(); this.renderer.requestDraw(); },
       multiOff() { this.multi.clear(); this.multiMode = false; this.renderSheet(); this.renderBulk(); this.renderer.requestDraw(); },
       multiMode() { this.multiMode = !this.multiMode; this.toast(this.multiMode ? 'Touchez des lieux pour les sélectionner' : 'Sélection terminée'); },
       batchBuild(d) { this.batchBuild(d.cat); },
@@ -1008,6 +1054,10 @@ export class UI {
     const g = this.g;
     return {
       filter(d, v) { this.filter = v; this.renderSheet(); },
+      provF(d, v) { this.provF = v === '' ? null : Number(v); this.renderSheet(); },
+      provS(d, v) { this.provS = v; this.renderSheet(); },
+      allPrio(d, v) { if (!v) return; const n = g.allRegions({ prio: v }); this.toast(`${pl(n, 'province')} : priorité ${PRIO[v].toLowerCase()}`); this.renderSheet(); },
+      allPct(d, v) { if (v === '') return; const n = g.allRegions({ pct: Number(v) }); this.toast(n ? `${pl(n, 'gouverneur')} : ${v} % des revenus` : 'Aucun gouverneur en poste'); this.renderSheet(); },
       sort(d, v) { this.sortBy = v; this.renderSheet(); },
       gov(d, v) { g.setGovernor(g.player, Number(d.r), v || null); },
       prio(d, v) { g.regionCfg(g.player, Number(d.r)).prio = v; this.renderSheet(); },

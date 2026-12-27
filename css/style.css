@@ -176,3 +176,5 @@ details.eco{border-top:1px solid #4a3f2a;margin-top:6px}details.eco>summary{list
 
 .qstrip{display:flex;align-items:flex-end;gap:10px;overflow-x:auto;margin:4px -12px 8px;padding:6px 12px;background:linear-gradient(#0000,#c9a96a22);-webkit-overflow-scrolling:touch}.qstrip span{display:flex;align-items:flex-end;flex:none}.qstrip .bimg{float:none;width:74px;height:66px;margin:0;object-position:center bottom}.qstrip .bimg+.bimg{margin-left:-22px}.qstrip .bimg:nth-child(even){transform:translateY(-7px) scale(.9)}
 .qd{border-left:3px solid var(--gold);padding-left:8px}.qd>summary{min-height:44px}.seg.law button{font-size:12px;padding:0 2px}.seg.law{clear:both;margin-top:8px}
+.spark{flex:1;height:30px;margin:0 8px}.spark polyline{fill:none;stroke:#f4c542;stroke-width:1.6;vector-effect:non-scaling-stroke}#bulk button.on{background:var(--gold);color:#1b150d;font-weight:700;min-height:40px;padding:4px 12px}.dlg.mass .grow small{display:block}
+.dlg.mass .btns button.on{background:var(--gold);color:#1b150d;font-weight:700}
