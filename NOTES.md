@@ -80,5 +80,5 @@ Rien de ce qui suit n'est codé. Les points « vérifié » ont été mesurés d
 - **Carrières** (`carrieres.js`) : écoles du palais, missions par culture, homme de métier ou parcours varié, chef de faction qui place les siens, cabinet du renseignement et agentes (DEV).
 - Reste : étapes suivantes de la section 5.
 
-## 8. Agentes (DEV), local, pas encore publié
+## 8. Agentes (DEV), v2.386
 `js/engine/agentes.js`, essai `tools/test_agentes.mjs` : spécialité au niveau 5 avec mission réservée, mentorat, couverture ancrée dans un seul pays, salon à l'étranger, renommée, retraite (cour ou Cabinet noir).
