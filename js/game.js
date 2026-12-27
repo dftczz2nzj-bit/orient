@@ -177,11 +177,11 @@ export class Game {
     if (!s.resource) s.lv.res = 0;
     const rural = s.kind !== 'ville' && s.kind !== 'pont';
     const popMax = POP_MAX[s.lv.urb];
-    const tierBase = [3200, 1500, 600, 250][clamp(s.tier, 1, 4) - 1];
-    s.pop = Math.round((rural ? 150 + 60 * s.lv.res : Math.max(popMax, tierBase)) * (0.6 + 0.2 * this.rand()));
+    const tierBase = [6400, 3000, 1200, 500][clamp(s.tier, 1, 4) - 1];
+    s.pop = Math.round((rural ? 300 + 120 * s.lv.res : Math.max(popMax, tierBase)) * (0.6 + 0.2 * this.rand()));
     if (s.kind === 'pont') s.pop = 0;
     s.food = Math.round((s.pop / 100) * 3);
-    s.reserve = Math.round(s.pop * 0.08);
+    s.reserve = Math.round(s.pop * 0.15);
     s.building = displayBuilding(s);
   }
 

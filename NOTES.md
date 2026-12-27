@@ -137,3 +137,6 @@ Icônes peintes `u_<nom>_1` : liste `HAVE` et doublures `SAME` dans `data/icones
 
 ## 17. Effectifs par type et transferts à curseurs
 `js/engine/effectifs.js` : le joueur voit des totaux par type (jamais de régiments) ; `transfer(lieu, A, B, d)` coupe et recolle les unités en coulisse. Casernes comptées en effectif. Test : `tools/test_effectifs.mjs`.
+
+## 18. Population, recrutement par province
+Population de départ et plafonds doublés, croissance x3 ; or par habitant divisé par deux (voir `pop / 200`). La réserve d’hommes est commune à la province (`levyPool`). Anciennes parties : population doublée une fois (`pop2`). Armées > Recruter ; bouton « Acheter maintenant » dans Vivres.

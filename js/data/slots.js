@@ -18,7 +18,7 @@ export const DEF_UP = [0, 1, 2, 5, 12, 25], WALL_UP = [0, 1, 3, 8];
 export const DEF_BONUS = [0, 0.08, 0.2, 0.5, 0.9, 1.3], WALL_BONUS = [0, 0.1, 0.35, 0.7];
 export const BUILD_MONTHS = [0, 1, 2, 3, 4, 6];
 export const TECH_REQ = [0, 1, 3, 8, 16, 26];
-export const POP_MAX = [200, 500, 1500, 4000, 10000, 25000];
+export const POP_MAX = [400, 1000, 3000, 8000, 20000, 50000];
 
 const URB = ['Hameau', 'Village', 'Bourg', 'Ville', 'Grande ville'];
 const URB_EU = ['Factorerie', 'Comptoir fortifié', 'Port marchand', 'Arsenal et chantier', 'Siège de compagnie'];

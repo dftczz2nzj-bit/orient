@@ -247,7 +247,7 @@ export const diplo = {
     if (p.rel + (this.polities[buyer].rep - 60) / 10 < -12) return null; // une relation froide se paie plus cher
     if (p.concT !== undefined && this.t - p.concT < 12) return null;
     const lvs = Object.values(s.lv).reduce((a, v) => a + v, 0);
-    return Math.round((120 + s.pop * 0.25 + 60 * lvs) * (1 + Math.max(0, 20 - p.rel) / 25));
+    return Math.round((120 + s.pop * 0.125 + 60 * lvs) * (1 + Math.max(0, 20 - p.rel) / 25));
   },
   concession(buyer, index) {
     const s = this.sites[index]; const cost = this.concessionCost(buyer, s);

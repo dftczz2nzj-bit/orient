@@ -86,16 +86,16 @@ export const economy = {
     const taxF = pol ? [0.8, 1, 1.25][pol.tax] : 1, cf = s.content < 40 ? 0.75 : s.content > 70 ? 1.1 : 1;
     const nat = (k) => (owner ? this.nv(owner, k) : 0);
     const adm = owner ? 1 + 0.02 * this.govBonus(owner, s.region, 'admin') : 1;
-    P.need = s.pop / 130;
+    P.need = s.pop / 130;   // vivres : en proportion ; l'or par habitant vaut la moitié depuis le doublement de la population
     P.base = 0.85 * s.pop / 100 * this.dryMul(s) + (s.canal ? 6 : 0);
-    if (s.lv.urb > 0) P.taxCity = 1.1 * (s.pop / 100) * taxF * cf * (1 + nat('cityGold') / 100) * (cult === 'eu' ? 1.1 : 1) * adm * this.prosMul(s); else P.taxRural = (s.pop / 100) * 0.1 * taxF;
+    if (s.lv.urb > 0) P.taxCity = 1.1 * (s.pop / 200) * taxF * cf * (1 + nat('cityGold') / 100) * (cult === 'eu' ? 1.1 : 1) * adm * this.prosMul(s); else P.taxRural = (s.pop / 200) * 0.1 * taxF;
     if (s.lv.port > 0) P.port = PORT_GOLD[s.lv.port] * (1 + (nat('portGold') + nat('trade')) / 100) * (cult === 'eu' ? 1.15 : 1) * adm;
     if (s.lv.res > 0 && s.res) {
       const r = RESOURCES[s.res];
       if (r.food) P.farm = FOOD_PROD[s.lv.res] * cf * this.harvestMul(s); else P.resGold = GOLD_MULT[r.cat] * s.lv.res * cf * adm;
       P.resBase = s.lv.res * (1 + 0.05 * Math.max(0, s.tech - 1)) * cf * adm;
     }
-    if (s.lv.rel > 0) { P.relCost = s.lv.rel * 2; P.relFood = s.lv.rel * Math.min(1, s.pop / 1500); }
+    if (s.lv.rel > 0) { P.relCost = s.lv.rel * 2; P.relFood = s.lv.rel * Math.min(1, s.pop / 3000); }
     if (s.comptoir) P.comptoir = 6 + 2 * s.lv.port;
     P.up = DEF_UP[s.lv.def] + WALL_UP[s.wall] + s.lv.port + (s.colony ? COLONY_UP : 0); P.ransom = owner ? this.ransomGold(s) : 0;
     return P;
@@ -147,7 +147,7 @@ export const economy = {
     if (s.kind === 'pont') { out.up = DEF_UP[s.lv.def] + WALL_UP[s.wall]; return out; }
     const owner = s.owner;
     const P = this.siteParts(s); out.gold = P.taxCity + P.taxRural + P.port + P.resGold + P.resBase + P.comptoir + P.ransom - P.relCost; out.food = P.base + P.farm - P.need - P.relFood; out.up = P.up;
-    if (s.lv.rel > 0) out.tech += s.lv.rel * (0.25 + s.pop / 25000) * (1 + (owner ? this.nv(owner, 'techPts') : 0) / 100);
+    if (s.lv.rel > 0) out.tech += s.lv.rel * (0.25 + s.pop / 50000) * (1 + (owner ? this.nv(owner, 'techPts') : 0) / 100);
     if (s.lv.urb > 0 || s.lv.rel > 0) out.tech += 0.25;
     if (s.qs && this._ct) for (const q of s.qs) if (q.c !== s.culture && (this._ct[q.c] || 0) > s.tech + 1) out.tech += 1.2 * Math.min(0.5, q.n);   // des savoirs venus d'ailleurs
     return out;
@@ -280,7 +280,7 @@ export const economy = {
     const s = this.sites[i]; const q = s.queue[k];
     if (!q || s.owner !== this.player) return;
     this.polities[this.player].gold += Math.round(q.cost * 0.5);
-    if (q.kind === 'recruit') { s.reserve += q.men; if (q.cult) this.addPeople(s, q.cult, q.men); else s.pop += q.men; }
+    if (q.kind === 'recruit') for (const [j, n] of q.from || [[i, q.men]]) { const x = this.sites[j]; x.reserve += n; if (q.cult) this.addPeople(x, q.cult, n); else x.pop += n; }
     s.queue.splice(k, 1); this.emit(false);
   },
 
@@ -306,6 +306,9 @@ export const economy = {
     if (merc) c *= 2 * (1 + this.nv(polity, 'mercCost') / 100 * 0.5);
     return Math.round(c);
   },
+  /** Les lieux d'une province qui fournissent des recrues, et le total de leurs hommes disponibles. */
+  levyTowns(pid, region) { return this.sites.filter((x) => x.owner === pid && x.region === region && x.kind !== 'pont' && !x.siege); },
+  levyPool(pid, region) { return this.levyTowns(pid, region).reduce((a, x) => a + Math.max(0, x.reserve), 0); },
   recruitReq(i, full, polity = this.player, forced = false, cult = null) {
     const cls = full.split(':')[0], nav = full.split(':')[1];
     const s = this.sites[i];
@@ -325,9 +328,10 @@ export const economy = {
     }[cls];
     const men = CLASSES[cls].men;
     const cap = forced ? 2 : 1;
-    if (s.reserve * cap < men) return 'Réserve d’hommes insuffisante';
+    if (s.siege && !forced) return 'Lieu assiégé';
+    if (this.levyPool(polity, s.region) * cap < men) return 'Réserve d’hommes insuffisante dans la province';
     if (s.content < 40 && !forced) return 'Contentement trop bas';
-    if (Q && Q.n * s.pop < 1.2 * men) return 'Quartier trop peu peuplé'; if (Q && Q.m < 30 && !forced) return 'Ce quartier refuse de servir';
+    if (Q && Q.n * s.pop < 0.25 * men) return 'Quartier trop peu peuplé'; if (Q && Q.m < 30 && !forced) return 'Ce quartier refuse de servir';
     const cnt = s.queue.filter((q) => q.kind === 'recruit').length;
     if (cnt >= Math.max(2, Math.ceil(Math.max(L.urb, L.def, L.port) / 2))) return 'Capacité de recrutement atteinte ce mois-ci';
     if (this.polities[polity].gold < this.recruitCost(polity, full, s)) return 'Or insuffisant';
@@ -339,9 +343,11 @@ export const economy = {
     const s = this.sites[i]; const c = CLASSES[cls.split(':')[0]];
     const cost = this.recruitCost(polity, cls, s);
     this.polities[polity].gold -= cost;
-    s.reserve = Math.max(0, s.reserve - c.men); const Q = cult && s.qs ? this.quarter(s, cult) : null, xp = Q && Q.p >= 65 && cls !== 'ship' ? 0.8 : 0; if (Q) this.takePeople(s, cult, c.men); else s.pop = Math.max(0, s.pop - c.men);
+    const Q = cult && s.qs ? this.quarter(s, cult) : null, xp = Q && Q.p >= 65 && cls !== 'ship' ? 0.8 : 0, from = [];
+    // la ville donne ce qu'elle a, le reste vient des autres lieux de la province, les mieux pourvus d'abord
+    let left = c.men; for (const x of [s, ...this.levyTowns(polity, s.region).filter((x) => x !== s).sort((a, b) => b.reserve - a.reserve)]) { const n = Math.min(left, Math.max(0, x.reserve)); if (n <= 0) continue; x.reserve -= n; left -= n; from.push([x.index, n]); if (cult && x.qs && this.quarter(x, cult)) this.takePeople(x, cult, n); else x.pop = Math.max(20, x.pop - n); if (left <= 0) break; }
     if (forced) { s.content -= 10; }
-    s.queue.push({ kind: 'recruit', cls, left: c.months, men: c.men, cost, ...(Q ? { cult, xp } : {}) });
+    s.queue.push({ kind: 'recruit', cls, left: c.months, men: c.men, cost, from, ...(Q ? { cult, xp } : {}) });
     this.recompute(); this.emit(false);
     return true;
   },
@@ -444,10 +450,10 @@ export const economy = {
       if (s.conquered > 0) s.conquered--;
       // ordre et révolte
       s.order = this.orderPts(s);
-      const need = (s.pop / 1000) * 3 + this.hostile(s) - this.govBonus(owner, s.region, 'order') * 0.5;
+      const need = (s.pop / 2000) * 3 + this.hostile(s) - this.govBonus(owner, s.region, 'order') * 0.5;
       if (s.content < 20 && s.order < need && (pol.nsites || 0) > 2 && this.rand() < 0.04) this.revolt(s, notes); // un dernier bastion ne se soulève pas
       // vétérans et réserve
-      s.reserve = Math.min(Math.round(s.pop * 0.1), s.reserve + Math.round(s.pop * 0.02));
+      s.reserve = Math.min(Math.round(s.pop * 0.15), s.reserve + Math.round(s.pop * 0.03));
     }
     this.flowFood(notes); this.grainMonth(notes);
   },
@@ -457,10 +463,10 @@ export const economy = {
     if (s.kind === 'pont') return;
     const pop0 = s.pop; s.popCap = false;
     const nat = s.owner ? this.nv(s.owner, 'popGrowth') : 0;
-    const fed = this.fedOf(s), popMax = (s.kind === 'ville' ? 1 + 0.15 * fed : 1) * (s.kind === 'ville' ? Math.max(POP_MAX[s.lv.urb], [3200, 1500, 600, 250][clamp(s.tier, 1, 4) - 1]) : 150 + 150 * s.lv.res);
+    const fed = this.fedOf(s), popMax = (s.kind === 'ville' ? 1 + 0.15 * fed : 1) * (s.kind === 'ville' ? Math.max(POP_MAX[s.lv.urb], [6400, 3000, 1200, 500][clamp(s.tier, 1, 4) - 1]) : 300 + 300 * s.lv.res);
     if (s.food < 0) { s.pop = Math.round(s.pop * 0.985); s.content = Math.max(0, s.content - 1.5); s.food = Math.max(s.food, -s.pop / 20); }
     else if (s.pop > popMax) s.popCap = true; // plafond atteint : elle ne grandit plus mais ne se vide pas
-    else if (s.content >= 40) { s.pop = Math.round(s.pop * (1 + 0.0009 * (1 + nat / 100) * (1 + fed) * (s.content > 70 ? 1.5 : 1))); if (s.pop < popMax * 0.5) s.pop += Math.max(2, Math.round(s.pop * 0.003)); } // un lieu vidé se repeuple
+    else if (s.content >= 40) { s.pop = Math.round(s.pop * (1 + 0.0027 * (1 + nat / 100) * (1 + fed) * (s.content > 70 ? 1.5 : 1))); if (s.pop < popMax * 0.5) s.pop += Math.max(4, Math.round(s.pop * 0.005)); } // un lieu vidé se repeuple
     { const m = stockMax(s); s.over = Math.max(0, s.food - m); s.food = Math.min(s.food, m); }   // le surplus part sur les routes
     s.popD = s.pop - pop0;
   },

@@ -54,7 +54,7 @@ export const trade = {
   /** Valeur mensuelle avant péages. mine : la route est déjà comptée parmi les arrivages. */
   tradeGross(pid, a, b, km, wet, K, mine = false) {
     const A = this.sites[a], B = this.sites[b], k = A.res + '|' + B.region, sup = K.make.get(k) || 0, riv = Math.max(0, (K.come.get(k) || 0) - (mine ? 1 : 0));
-    const vol = 0.6 + 0.2 * A.lv.res, far = clamp(0.35 + Math.sqrt(km / 1900), 0.35, 1.8), city = clamp(0.5 + Math.sqrt(B.pop / 5000), 0.5, 2), rare = 1 / (1 + 0.6 * sup) / (1 + 0.35 * riv);
+    const vol = 0.6 + 0.2 * A.lv.res, far = clamp(0.35 + Math.sqrt(km / 1900), 0.35, 1.8), city = clamp(0.5 + Math.sqrt(B.pop / 10000), 0.5, 2), rare = 1 / (1 + 0.6 * sup) / (1 + 0.35 * riv);
     const bon = 1 + this.nv(pid, 'trade') / 100 + (wet ? 0.1 * this.palaceLv(pid, 'cartes') : 0) + (FACT[this.govOf(pid, A.region)?.fam]?.a === 'marchand' ? 0.15 : 0) + (B.owner !== pid ? 0.04 * this.ambLv(pid, B.owner, 'negociant') + (((e) => e && e.by === pid && e.end > this.t)(this.pair(pid, B.owner).edict) ? 0.15 : 0) : 0);
     return price(A.res) * vol * far * city * rare * (wet ? 1.05 : 1.3) * (RESOURCES[A.res].food ? 1 + 1.4 * this.hungerOf(B) : 1) * bon * (B.owner === pid ? OWN : 1);
   },

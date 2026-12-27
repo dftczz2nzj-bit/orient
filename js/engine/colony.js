@@ -55,7 +55,7 @@ export const colony = {
 
   // ---------- rançon ----------
   ransomed(s) { const p = s.owner && this.polities[s.owner]; return !!p && !!p.gov[s.region]?.ransom && s.kind !== 'pont' && this.cultOf(s.owner) !== s.culture; },
-  ransomGold(s) { return this.ransomed(s) ? s.pop / 100 * 0.9 + 3 * s.lv.res + 2 * s.lv.port : 0; },
+  ransomGold(s) { return this.ransomed(s) ? s.pop / 200 * 0.9 + 3 * s.lv.res + 2 * s.lv.port : 0; },
   setRansom(pid, region, on) { const c = this.regionCfg(pid, region); c.ransom = !!on; c.ransomT = this.t; this.recompute(); this.emit(false); },
   /** Royaume pillard : capitale en terre hostile et tempérament conquérant (Tibet, Dzoungars, Afghans…). */
   raider(pid) { const c = this.capitalOf(pid); return c != null && this.harsh(this.sites[c]) && POLITIES[pid].culture !== 'eu' && !['defensif', 'marchand'].includes(POLITIES[pid].profile); },

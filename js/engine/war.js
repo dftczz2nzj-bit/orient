@@ -667,7 +667,7 @@ export const war = {
     if (assault && s.lv.def > 1 && this.rand() < 0.5) s.lv.def--;
     if (assault && s.lv.urb > 1 && this.rand() < 0.3) s.lv.urb--;
     if (f.pillage) {
-      this.polities[f.owner].gold += Math.round(s.pop / 50 + 20);
+      this.polities[f.owner].gold += Math.round(s.pop / 100 + 20);
       s.pop = Math.round(s.pop * 0.9); s.food = 0; s.content = Math.max(0, s.content - 20); s.pillaged = 12;
       this.polities[f.owner].rep = clamp(this.polities[f.owner].rep - 5, 0, 100);
       if (was) this.addScore(f.owner, was, 3);

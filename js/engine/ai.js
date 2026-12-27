@@ -26,7 +26,7 @@ export const ai = {
       if (polity !== this.player && !s.fort && ((cat === 'def' && lv > 2) || (cat === 'wall' && lv > 1))) continue;   // grandes fortifications : réservées aux points stratégiques (aiFortify)
       let sc = (cat === 'wall' ? 0.8 : w[cat]) / (1 + lv * 0.4) / Math.sqrt(c.cost);
       if (cat === 'urb' && s.food < 0) sc *= 0.3;
-      if (cat === 'rel' && (s.food < 0 || (s.foodNet ?? 1) < Math.min(1, s.pop / 1500))) continue;   // un clergé de plus affamerait la ville
+      if (cat === 'rel' && (s.food < 0 || (s.foodNet ?? 1) < Math.min(1, s.pop / 3000))) continue;   // un clergé de plus affamerait la ville
       if (cat === 'port' && s.coastal && POLITIES[polity].culture === 'eu') sc *= s.lv.port === 0 ? 5 : 2; // les Européens vivent de la mer
       if (cat === 'res' && s.res && this.nat[polity] && !this.nat[polity]._have.has(s.res)) sc *= 1.4;
       if (cat === 'def' && this.neighborsAtWar(polity, s)) sc *= 2.5;
@@ -520,7 +520,7 @@ export const ai = {
       sites: this.sites.map((s) => { const o = {}; for (const k of SF) o[k] = s[k]; return o; }),
       asks: this.asks, askLast: this.askLast, dry: this.dry, dryLast: this.dryLast, demands: this.demands || [], polities: this.polities, units: [...this.units.values()], forces: [...this.forces.values()],
       gen: [...this.gen.values()], pairs: [...this.pairs.values()],
-      vis: this.vis ? [...this.vis] : null, known: this.known, history: this.history, reports: this.reports.slice(0, 10), chron: this.chron || [], nets: this.nets, netHold: this.netHold, netInv: this.netInv, quarts: this.quarts, roadUp: this.roadUp, voies: this.voies, over: this.over, embV: this.embV || 0, straitHold: this.straitHold || {}, fn: 1, warsPast: this.warsPast || [],
+      vis: this.vis ? [...this.vis] : null, known: this.known, history: this.history, reports: this.reports.slice(0, 10), chron: this.chron || [], nets: this.nets, netHold: this.netHold, netInv: this.netInv, quarts: this.quarts, roadUp: this.roadUp, voies: this.voies, over: this.over, embV: this.embV || 0, straitHold: this.straitHold || {}, fn: 1, warsPast: this.warsPast || [], pop2: 1,
     };
   },
   save() { try { if (typeof localStorage !== 'undefined') localStorage.setItem('inde2_save', JSON.stringify(this.saveData())); } catch (e) { /* plein */ } },
@@ -528,6 +528,7 @@ export const ai = {
     if ((d.v || 1) < 2 && d.sites.length === 1505) d = migrate1(d);
     this.start(d.era, d.player, d.seed);
     d.sites.forEach((o, i) => { for (const k in o) if (o[k] !== undefined) this.sites[i][k] = o[k]; }); this._ov++; this._lc = null;
+    if (!d.pop2) for (const s of this.sites) { s.pop *= 2; s.food *= 2; s.reserve = Math.round(s.pop * 0.15); }
     this.asks = d.asks || []; this.askLast = d.askLast || {}; this.dry = d.dry || {}; this.dryLast = d.dryLast || {}; this.demands = d.demands || []; this.polities = d.polities; this.nextId = d.nextId; this.noCore = d.noCore; this.endless = !!d.endless; this.hadCore = d.hadCore; this.t = d.t; this.evDone = new Set(d.evDone || []); this.knownReg = new Set(d.knownReg || []); this.fogVer = (this.fogVer || 0) + 1;
     this.units = new Map(d.units.map((u) => [u.id, u])); this.forces = new Map(d.forces.map((f) => [f.id, f])); if (!d.fn) this.renameOld(); this.warsPast = d.warsPast || [];
     this.loadPeople(d);

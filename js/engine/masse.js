@@ -26,22 +26,30 @@ export const masse = {
     if (t === 'x') return s.law && Object.keys(s.law).length ? { cost: 0, go: () => { s.law = null; return true; } } : null; return null;
   },
   /** Combien de lieux peuvent suivre l'ordre, et pour quel prix. */
-  massPlan(k, ids, pid = this.player) { let n = 0, cost = 0; for (const i of ids) { const o = this.massOne(k, i, pid); if (o) { n++; cost += o.cost; } } return { n, cost: Math.round(cost) }; },
+  massPlan(k, ids, pid = this.player) {
+    let n = 0, cost = 0; const [t, a] = k.split('|'), pool = {}, men = t === 'r' ? CLASSES[a.split(':')[0]].men : 0;
+    for (const i of this.massOrder(ids)) { const o = this.massOne(k, i, pid); if (!o) continue; if (men) { const r = this.sites[i].region; pool[r] ??= this.levyPool(pid, r); if (pool[r] < men) continue; pool[r] -= men; } n++; cost += o.cost; }
+    return { n, cost: Math.round(cost) };
+  },
+  massOrder(ids) { return [...ids].sort((a, b) => this.sites[a].tier - this.sites[b].tier || this.sites[b].pop - this.sites[a].pop); },
   /** Exécute, les lieux importants d'abord, tant que l'or suffit. */
   massDo(k, ids, pid = this.player) {
-    const L = [...ids].sort((a, b) => this.sites[a].tier - this.sites[b].tier || this.sites[b].pop - this.sites[a].pop), p = this.polities[pid]; return this.bulk(() => { let n = 0, poor = 0; const g0 = p.gold; for (const i of L) { const o = this.massOne(k, i, pid); if (!o) continue; if (o.cost > p.gold) { poor++; continue; } if (o.go()) n++; } return { n, poor, cost: Math.round(g0 - p.gold) }; });
+    const L = this.massOrder(ids), p = this.polities[pid]; return this.bulk(() => { let n = 0, poor = 0; const g0 = p.gold; for (const i of L) { const o = this.massOne(k, i, pid); if (!o) continue; if (o.cost > p.gold) { poor++; continue; } if (o.go()) n++; } return { n, poor, cost: Math.round(g0 - p.gold) }; });
   },
 
   // ---------- levées dans tout le royaume ----------
   /** Levées possibles ce mois-ci pour un type : lieux (les plus importants d'abord), combien chacun en donne, et le prix. L'or n'entre pas en compte ici. */
   levyPlaces(cls, pid = this.player) {
-    const c = CLASSES[cls.split(':')[0]], p = this.polities[pid], g0 = p.gold, L = []; p.gold = 1e9;
+    const c = CLASSES[cls.split(':')[0]], p = this.polities[pid], g0 = p.gold, L = [], pool = {}; p.gold = 1e9;
     for (const s of this.sites) {
       if (s.owner !== pid || s.kind === 'pont' || this.recruitReq(s.index, cls, pid)) continue;
-      const room = Math.max(2, Math.ceil(Math.max(s.lv.urb, s.lv.def, s.lv.port) / 2)) - s.queue.filter((q) => q.kind === 'recruit').length, k = Math.min(room, Math.floor(s.reserve / c.men));
+      const k = Math.max(2, Math.ceil(Math.max(s.lv.urb, s.lv.def, s.lv.port) / 2)) - s.queue.filter((q) => q.kind === 'recruit').length;
       if (k > 0) L.push({ i: s.index, k, cost: this.recruitCost(pid, cls, s) });
     }
-    p.gold = g0; return L.sort((a, b) => this.sites[a.i].tier - this.sites[b.i].tier || this.sites[b.i].pop - this.sites[a.i].pop);
+    p.gold = g0; L.sort((a, b) => this.sites[a.i].tier - this.sites[b.i].tier || this.sites[b.i].pop - this.sites[a.i].pop);
+    // chaque province partage ses hommes entre ses lieux de levée
+    for (const e of L) { const r = this.sites[e.i].region; pool[r] ??= Math.floor(this.levyPool(pid, r) / c.men); e.k = Math.min(e.k, pool[r]); pool[r] -= e.k; }
+    return L.filter((e) => e.k > 0);
   },
   /** Les n premières levées, réparties : une par lieu, puis une deuxième, etc. */
   levyOrder(cls, n, pid = this.player) { const L = this.levyPlaces(cls, pid), out = []; for (let t = 0; out.length < n && L.some((e) => e.k > t); t++) for (const e of L) if (e.k > t && out.length < n) out.push(e); return out; },

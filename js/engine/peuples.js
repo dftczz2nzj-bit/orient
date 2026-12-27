@@ -78,7 +78,7 @@ export const peuples = {
   },
   /** Ce qui est commun à toute la ville, sur 100 : richesse, commerce, vivres, contentement, moins les malheurs. Le gain venu de la prospérité n'y compte pas, pour éviter l'emballement. */
   prosParts(s) {
-    const h = Math.max(0.5, s.pop / 100), bonus = s.lv.urb > 0 ? 1.1 * h * (this.prosMul(s) - 1) : 0, com = ((this.traffic?.get(s.index) || 0) + (this.seaTr?.get(s.index) || 0)) / h, L = [];
+    const h = Math.max(0.5, s.pop / 200), bonus = s.lv.urb > 0 ? 1.1 * h * (this.prosMul(s) - 1) : 0, com = ((this.traffic?.get(s.index) || 0) + (this.seaTr?.get(s.index) || 0)) / h, L = [];
     L.push(['Richesse de la ville', 30 * clamp((s.gold - bonus) / h / 4.5, 0, 1)], ['Commerce de passage', 25 * clamp(Math.sqrt(com) / 4.5, 0, 1)], ['Réserves de vivres', 15 * clamp(s.food / (s.pop / 130 || 1) / 8, 0, 1)], ['Contentement', 20 * clamp((s.content - 20) / 80, 0, 1)], ['Port et lieux de culte', 5 * clamp(s.lv.rel + s.lv.port, 0, 4) / 4]);
     const lv = this.quartLv(s.index); if (lv) L.push(['Quartier marchand', 1.5 * lv]); if (s.siege) L.push(['Siège', -25]); if (s.pillaged > 0) L.push(['Pillage', -15]); if (this.isDry(s)) L.push(['Disette', -10]); return L;
   },
