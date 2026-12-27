@@ -1,5 +1,6 @@
 // Audiences : sujets, courtisans et voisins viennent demander quelque chose au souverain. Chaque réponse a un effet clair ; sans réponse sous quatre mois, on repart déçu.
 import { clamp } from './util.js';
+import { FACT } from '../data/factions.js';
 
 const MAX = 2, WAIT = 4, REST_KIND = 20;
 const c100 = (v) => clamp(v, 0, 100), rd = (v) => Math.max(20, Math.round(v / 10) * 10);
@@ -39,6 +40,9 @@ const K = {
 const YIELD = { or: (g, a) => `payer ${Math.min(Math.round(g.polities[g.player].gold), g.ultGold(g.player))} or`, comptoir: () => 'accorder un comptoir', droits: () => 'laisser entrer ses marchands sans péage pendant 15 ans', port: (g, a) => `céder ${a.S.name}`, paix: () => 'faire la paix' };
 K.canonniere = { w: 0, m: 0, make: () => null, title: (a, g) => `${g.polityName(a.q)} pointe ses canons sur ${a.S.name}`, text: (a, g) => `Son amiral exige : ${YIELD[a.u](g, a)}. Il attend une réponse, mèches allumées.`, ch: [['Céder', 'il obtient ce qu’il demande et s’en va, relations −12', (g, a) => { g.ultYield(a.q, a.S, a.u); return 'La flotte lève l’ancre'; }], ['Refuser', 'il tirera peut-être sur la ville ; relations −8', (g, a) => { const p = g.pair(g.player, a.q); p.rel = clamp(p.rel - 8, -100, 100); (p.non ||= {})[a.q] = g.t; const f = g.forces.get(a.fl); if (f && f.at === a.s && g.rand() < 0.6) { const r = g.shell(a.fl); if (r.ok) return `${a.S.name} est bombardée`; } return 'La flotte s’en va sans tirer'; }]] };
 
+// Une faction d'un pays conquis offre ses services : tirée par elitesCall.
+K.elites = { w: 0, m: 0, make: () => null, title: (a) => `Offre de services : ${FACT[a.fam].name}`, text: (a, g) => `${FACT[a.fam].text[0].toUpperCase()}${FACT[a.fam].text.slice(1)}. ${g.cultName(FACT[a.fam].c)} : ${Math.round(g.accept(g.player, FACT[a.fam].c))} % d’acceptation de votre règne.`, ch: [['Les accueillir à la cour', 'un des leurs entre à votre service, acceptation +5', (g, a) => { const L = g.welcome(g.player, a.fam, 1); if (!L.length) return 'Votre cour est complète, ils repartent déçus'; g.polities[g.player].elite[FACT[a.fam].c] += 2; return `${L[0].name} entre à votre service`; }], ['Les remercier poliment', 'acceptation −4', (g, a) => { const e = (g.polities[g.player].elite ||= {}), c = FACT[a.fam].c; e[c] = Math.max(0, (e[c] || 0) - 4); }]] };
+
 export const audiences = {
   /** Demande complétée de ses personnages et lieux, prête à afficher. */
   askView(a) {
@@ -47,7 +51,7 @@ export const audiences = {
   },
   askValid(a) {
     const me = this.player; if (!K[a.k]) return false; if (a.s != null && this.sites[a.s].owner !== me) return false; if (a.f && this.forces.get(a.f)?.owner !== me) return false; if (a.q && (!this.polities[a.q]?.alive || this.atWar(me, a.q))) return false;
-    if (a.r != null && !this.sites.some((s) => s.owner === me && s.region === a.r)) return false; return ![a.x, a.y].some((i) => i && this.gen.get(i)?.owner !== me);
+    if (a.r != null && !this.sites.some((s) => s.owner === me && s.region === a.r)) return false; if (a.fam && !this.subjects(me)[FACT[a.fam].c]) return false; return ![a.x, a.y].some((i) => i && this.gen.get(i)?.owner !== me);
   },
   /** Prix d'une faveur : elle suit les revenus, et davantage encore l'or qui dort. */
   askCost(m) { const p = this.polities[this.player]; return rd(m * (40 + 0.6 * clamp(p.income, 0, 3000) + 0.02 * p.gold)); },

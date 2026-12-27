@@ -437,7 +437,7 @@ export const ai = {
     this.economyPreview();
     this.monthEconomy(notes);
     this.metropoleMonth(notes);
-    this.palaceMonth(notes);
+    this.palaceMonth(notes); this.elitesMonth(notes);
     this.tradeMonth(notes); this.netMonth(notes);
     this.payMonth(notes);
     this.diploMonth(notes);

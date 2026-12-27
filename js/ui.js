@@ -11,7 +11,7 @@ import { TALENTS, SKILLS, famName } from './engine/court.js';
 import { NETS } from './data/reseaux.js';
 import { NETPOL } from './engine/networks.js';
 import { AUDIENCE, WATCH, FAVOR } from './engine/society.js';
-import { FACT } from './data/factions.js';
+import { facCult, FACT } from './data/factions.js';
 import { TOLLS } from './engine/trade.js';
 import { EQUIP, EQUIP_COST, voieState } from './engine/voies.js';
 import { PALACE } from './engine/palace.js';
@@ -31,6 +31,7 @@ import { STOCKS, GRAIN_PRICE } from './engine/grain.js';
 import { evPick, evUrl } from './evenements.js';
 import { netBg, cityBg, galanteUrl, band } from './fonds.js';
 import { famOf } from './evenements.js';
+import { GRADES } from './engine/elites.js';
 import { ULT } from './engine/canonniere.js';
 const FLAG_PATS = [['solid', 'Uni'], ['bord', 'Bordure'], ['h2', '2 bandes'], ['h3', '3 bandes'], ['v2', '2 pals'], ['v3', '3 pals'], ['cross', 'Croix'], ['saltire', 'Sautoir']];
 const FLAG_EMB = [['', 'Aucun'], ['star', 'Étoile'], ['sun', 'Soleil'], ['disc', 'Disque'], ['crescent', 'Croissant'], ['lotus', 'Lotus'], ['wheel', 'Roue'], ['dragon', 'Dragon'], ['mountain', 'Montagne'], ['yinyang', 'Yin-yang'], ['stripes', 'Griffes']];
@@ -49,6 +50,7 @@ const PRIO = { food: 'Nourriture', gold: 'Or', def: 'Défense', tech: 'Technolog
 const CAT_ORDER = ['res', 'urb', 'def', 'rel', 'port'];
 const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 
+const avg = (L, f) => (L.length ? L.reduce((a, x) => a + f(x), 0) / L.length : 0);
 const NAVLV = { leg: 1, tra: 2, gue: 4 }, NAV_COURT = { leg: 'léger', gue: 'de guerre', tra: 'transport' };
 export class UI {
   constructor(game, renderer, camera, onRestart) {
@@ -178,6 +180,7 @@ export class UI {
       <div><i>Nourriture</i><b class="${s.foodNet < 0 ? 'neg' : 'pos'}">${sgn(s.foodNet)}</b></div>
       <div><i>Or</i><b>${sgn(s.gold)}</b></div>
       <div><i>Réserve</i><b>${n0(s.reserve)}</b></div></div>`;
+    if (own && g.cultOf(me) !== s.culture && s.kind === 'ville') b += `<div class="muted">Peuple conquis (${esc(g.cultName(facCult(s.culture)))}) : ${Math.round(g.accept(me, s.culture))} % d’acceptation, contentement ${sgn(g.cultMood(s))}.</div>`;
     if (s.res) {
       const r = RESOURCES[s.res];
       b += `<div class="res c${r.cat}">${resImg(s.res, 'big')}<b>${r.name}</b> <small>catégorie ${r.cat}</small><br><span class="muted">${s.lv.res ? 'Exploitée' : 'Non exploitée'} · avantage national : ${esc(r.text)}</span></div>`;
@@ -261,7 +264,7 @@ export class UI {
     b += `<h4>Garnison ${gar.length}/${g.garrisonCap(s)}</h4>`;
     if (gar.length) {
       b += gar.map((u) => `<label class="row"><span><input type="checkbox" data-act="pickUnit" data-u="${u.id}" ${this.pickedUnits?.has(u.id) ? 'checked' : ''}> ${spriteImg(u.cls, u.cult || POLITIES[u.owner].culture, POLITIES[u.owner].css, NAVLV[u.nav])} ${esc(g.unitName(u))} · ${n0(u.men)}${u.vet ? ' ★' : ''}</span></label>`).join('');
-      b += `<div class="btns"><button data-act="formForce">Former une armée</button><button data-act="disband">Dissoudre</button></div>`;
+      b += `<div class="btns"><button data-act="formForce">Former une armée</button><button data-act="disband">Dissoudre</button>${((c) => (c >= 1 ? `<button data-act="rearmGar">Rééquiper · ${n0(c)} or</button>` : ''))(g.equipCost(gar, s))}</div>`;
     }
     const fs = [...g.forces.values()].filter((f) => f.at === s.index && f.owner === me);
     for (const f of fs) b += `<div class="row link" data-act="openForce" data-f="${f.id}"><span>${ICON.flag} ${esc(f.name)} · ${n0(g.forceMen(f))} h</span><span>›</span></div>`;
@@ -406,6 +409,11 @@ export class UI {
     const g = this.g, me = g.player; if (!x.owner || x.owner === me || !g.knowsPerson(x)) return ''; const w = g.canPoach(x, me);
     return `<div class="card"><b>${x.loy < 40 ? 'On le dit très mécontent' : x.loy < 55 ? 'On le dit hésitant' : 'Il paraît fidèle à son maître'}</b><br><small class="fx">Le débaucher : ${Math.round(100 * g.poachOdds(x))} % de chances. S’il refuse, vous perdez un cinquième de la somme et il se méfie un an.</small><div class="btns"><button data-act="poach" data-g="${x.id}" class="${w ? 'dis' : ''}" ${w ? `data-why="${esc(w)}"` : ''}>Débaucher · ${n0(g.poachCost(x, me))} or</button></div></div>`;
   }
+  /** Cultures conquises : acceptation de votre règne, élites en place, factions à inviter. */
+  subjHtml() {
+    const g = this.g, me = g.player, L = g.invitable(me), S = g.subjects(me); if (!Object.keys(S).length) return '';
+    return `<details class="eco" ${this.subjOpen ? 'open' : ''}><summary data-act="subjTog"><b>Cultures conquises</b> <small class="muted">${pl(Object.keys(S).length, 'peuple')}</small></summary><p class="muted small">Un peuple accepte mieux votre règne quand les siens y tiennent des postes : gouverneurs surtout chez eux, puis généraux, amiraux et ambassadeurs. Mais un parti étranger trop puissant devient indocile, et vos propres nobles s’en offusquent.</p>${Object.entries(S).sort((a, b) => b[1].n - a[1].n).map(([c, e]) => { const a = g.accept(me, c), t = g.eliteAim(me, c), P = g.courtOf(me).filter((x) => g.cultOfPerson(x) === c), inv = L.find((x) => x.c === c); return `<div class="card"><div class="row"><b>${esc(g.cultName(c))}</b><small>${pl(e.n, 'ville')}</small></div><span class="vbar big"><i style="width:${Math.round(a)}%"></i></span><small>Acceptation <b>${Math.round(a)} %</b>, ${t > a + 2 ? '<span class="pos">en hausse</span>' : t < a - 2 ? '<span class="neg">en baisse</span>' : 'stable'} (vers ${Math.round(t)} %) · contentement ${sgn(-15 + 0.17 * a)}</small><br><small class="muted">${P.length ? `À votre service : ${P.map((x) => `${esc(x.name)} (${this.postTxt(x) || 'cour'})`).join(', ')}` : 'Aucun des leurs à votre service'}</small>${inv ? `<details class="eco"><summary><small>Inviter une faction</small></summary><div class="btns col ords">${inv.facs.map((f) => { const w = g.canInvite(me, f); return `<button data-act="inviteFac" data-f="${f}" class="${w ? 'dis' : ''}" ${w ? `data-why="${esc(w)}"` : ''}>${esc(FACT[f].name)} · ${n0(g.inviteCost(me, f))} or<br><small>${esc(FACT[f].text)}</small></button>`; }).join('')}</div></details>` : '<br><small class="muted">Dès trois villes, vous pourrez inviter leurs factions.</small>'}</div>`; }).join('')}</details>`;
+  }
   /** Rivalités entre factions, à trancher ou à laisser couver. */
   feudHtml() {
     const g = this.g, p = this.me(), F = g.feuds(g.player), c = p.favor && g.t - p.favor.t < FAVOR ? p.favor : null; if (!F.length && !c) return '';
@@ -443,7 +451,7 @@ export class UI {
   tGens() {
     const g = this.g, me = g.player, A = g.courtOf(me), by = this.hireBy || 'war', G = [['general', 'Généraux'], ['amiral', 'Amiraux'], ['gouverneur', 'Gouverneurs'], ['ambassadeur', 'Ambassadeurs'], ['cour', 'À la cour'], ['voyage', 'En voyage']];
     let b = `<div class="stats"><div><i>Cour</i><b>${A.length} / ${g.courtMax(me)}</b></div><div><i>Salaires</i><b class="neg">−${n0(A.reduce((a, x) => a + g.salaryOf(x), 0))}</b></div><div><i>Loyauté</i><b>${Math.round(A.reduce((a, x) => a + x.loy, 0) / Math.max(1, A.length))}</b></div></div><p class="muted small">Chacun tient un seul poste à la fois et s’y améliore ; en changer demande deux mois de route. La cour s’agrandit avec vos revenus.</p>`;
-    b += `<details class="eco"><summary><b>Factions et réclamations</b></summary>${this.factHtml()}</details>` + this.feudHtml() + `<details class="eco"><summary><b>Grandes figures et héritages</b></summary>${this.hallHtml()}</details>`;
+    b += `<details class="eco"><summary><b>Factions et réclamations</b></summary>${this.factHtml()}</details>` + this.subjHtml() + this.feudHtml() + `<details class="eco"><summary><b>Grandes figures et héritages</b></summary>${this.hallHtml()}</details>`;
     { const H = g.guestsOf(me).sort((x, y) => y.lvl - x.lvl); if (H.length) b += `<details class="eco"><summary><b>Ambassadeurs étrangers chez vous (${H.length})</b></summary>${H.map((x) => this.pCard(x, x.known === me ? '<small class="neg">complote</small>' : x.watch === me ? '<small>surveillé</small>' : '', esc(POLITIES[x.owner].short))).join('')}</details>`; }
     for (const [k, n] of G) { const L = A.filter((x) => g.postOf(x) === k).sort((x, y) => y.lvl - x.lvl); if (L.length) b += `<h4>${n}</h4>` + L.map((x) => this.pCard(x, `<small>${this.loyTag(x)}</small>`, k === 'cour' ? '' : this.postTxt(x))).join(''); }
     const free = [...g.gen.values()].filter((x) => x.status === 'free' && !g.isCrown(x, me)).sort((x, y) => g.talent(y, by) - g.talent(x, by) + (y.k === me ? 1.5 : 0) - (x.k === me ? 1.5 : 0)).slice(0, 14);
@@ -663,7 +671,9 @@ export class UI {
     const gen = g.generalOf(f); const site = g.forceSite(f); const fleet = g.isFleet(f);
     const free = g.courtOf(g.player).filter((x) => x.force === f.id || g.isIdle(x)).sort((a, b) => g.talent(b, fleet ? 'sea' : 'war') - g.talent(a, fleet ? 'sea' : 'war'));
     const others = [...g.forces.values()].filter((o) => o.id !== f.id && o.owner === f.owner && o.at === f.at && f.at != null && g.isFleet(o) === fleet);
-    let b = this.forceBand(f, fleet) + `<div class="stats"><div><i>Effectif</i><b>${n0(g.forceMen(f))}</b></div><div><i>Moral</i><b class="${f.morale < 40 ? 'neg' : ''}">${f.morale}</b></div><div><i>Vivres</i><b class="${f.provisions < 1 ? 'neg' : ''}">${f.provisions.toFixed(1)} m</b></div><div><i>Vitesse</i><b>${Math.round(g.forceSpeed(f))} km</b></div><div><i>Puissance</i><b>${Math.round(g.forcePower(f))}</b></div><div><i>Lieu</i><b>${esc(site.name)}</b></div></div>`;
+    let b = this.forceBand(f, fleet) + `<div class="stats"><div><i>Effectif</i><b>${n0(g.forceMen(f))}</b></div><div><i>Moral</i><b class="${f.morale < 40 ? 'neg' : ''}">${f.morale}</b></div><div><i>Vivres</i><b class="${f.provisions < 1 ? 'neg' : ''}">${f.provisions.toFixed(1)} m</b></div><div><i>Vitesse</i><b>${Math.round(g.forceSpeed(f))} km</b></div><div><i>Puissance</i><b>${Math.round(g.forcePower(f))}</b></div><div><i>Lieu</i><b>${esc(site.name)}</b></div><div><i>Expérience</i><b>${GRADES[Math.round(avg(g.forceUnits(f), (u) => u.vet || 0))]}</b></div><div><i>Armement</i><b class="${avg(g.forceUnits(f), (u) => u.tech) < g.eraTech() - 3 ? 'neg' : ''}">niv. ${Math.round(avg(g.forceUnits(f), (u) => u.tech))}</b></div><div><i>Qualité</i><b>×${avg(g.forceUnits(f), (u) => g.quality(u) / (1 + 0.03 * g.eraTech())).toFixed(1).replace('.', ',')}</b></div></div>`;
+    { const m = g.troopMood(f); if (Math.abs(m) >= 0.08) b += `<p class="small ${m < 0 ? 'neg' : 'pos'}">${m < 0 ? 'Des régiments d’une autre culture servent à contrecœur : un général des leurs ou une meilleure acceptation les apaiserait.' : 'Ces régiments suivent volontiers un chef de leur culture.'}</p>`; }
+    if (f.at != null && site.owner === f.owner) { const c = g.equipCost(g.forceUnits(f), site); if (c >= 1) b += `<div class="btns"><button data-act="rearm" class="${this.me().gold < c ? 'dis' : ''}">Rééquiper au niveau ${g.effTech(site)} · ${n0(c)} or</button></div>`; }
     if (f.route.length || f.edge) b += `<div class="muted">Destination : ${esc(g.sites[f.route[f.route.length - 1] ?? f.edge.to].name)}</div>`;
     b += `<div class="btns"><button class="primary" data-act="moveMode">Déplacer…</button><button data-act="stopForce">Arrêter</button>`;
     if (f.at != null && site.owner === f.owner) b += `<button data-act="garrison">Mettre en garnison</button>`;
@@ -885,6 +895,10 @@ export class UI {
       granArmy() { const p = this.me(); p.granArmy = !p.granArmy; this.renderSheet(); },
       grainBan() { const p = this.me(); p.grainBan = !p.grainBan; this.renderSheet(); },
       noGrain() { const p = this.me(); p.noGrain = !p.noGrain; this.renderSheet(); },
+      subjTog() { this.subjOpen = !this.subjOpen; setTimeout(() => this.renderSheet(), 0); },
+      inviteFac(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const r = g.invite(d.f); this.toast(r.ok ? `${r.names.join(' et ')} ${r.names.length > 1 ? 'rejoignent' : 'rejoint'} votre cour` : r.reason, 3000); this.subjOpen = true; this.renderSheet(); },
+      rearm() { const f = g.forces.get(this.selForce), r = g.rearm(g.forceUnits(f), g.sites[f.at], g.player); this.toast(r.ok ? `Troupes rééquipées : ${n0(r.cost)} or` : r.reason); this.renderSheet(); },
+      rearmGar() { const s = g.sites[g.selected], r = g.rearm(g.garrisonUnits(s), s, g.player); this.toast(r.ok ? `Garnison rééquipée : ${n0(r.cost)} or` : r.reason); this.renderSheet(); },
       fluxMore() { this.fluxAll = !this.fluxAll; this.renderSheet(); },
       closeRoute(d) { g.closeRoute(Number(d.k)); },
       voieSel(d) { this.voieCur = this.voieCur === d.id ? null : d.id; setTimeout(() => this.renderSheet(), 0); },

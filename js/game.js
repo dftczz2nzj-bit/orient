@@ -1,3 +1,4 @@
+import { elites } from './engine/elites.js';
 import { canonniere } from './engine/canonniere.js';
 import { grain } from './engine/grain.js';
 import { audiences } from './engine/audiences.js';
@@ -198,4 +199,4 @@ export class Game {
   recompute() { if (this.busy) return; this.economyPreview(); this.refreshFog(); this.buildAlerts(); }
 }
 
-Object.assign(Game.prototype, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, canonniere, audiences, palace, fog, events);
+Object.assign(Game.prototype, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, canonniere, audiences, palace, fog, events);

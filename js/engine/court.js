@@ -19,6 +19,7 @@ const COURT_FAM = { militaire: ['militaire', 'noblesse'], bourgeoisie: ['bourgeo
 const hsh = (s) => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 const TRAIT = [[/amiral|marin\b|mers?\b|naval|pirate|corsair|flotte|navigat|océan/i, 'marin'], [/eunuque/i, 'eunuque'], [/marchand|commer|négoc|compagnie/i, 'marchand'], [/empereur|imp[ée]ratrice|roi\b|reine|sultan|shah|émir|\bkhan\b|maharaja|\braja|régent|prince|nizam|nawab|shogun|unificateur|souverain|calife|négus/i, 'royale'], [/sangha|moine|prêtre|temple|dalaï|imam|saint|guru|jésuite|lama\b|évêque|soufi|foi\b/i, 'religieux'], [/administrat|lettré|mandarin|juriste|lois|réform|vizir|ministre|sage|savant|équitable|chancelier/i, 'lettres'], [/bâtisseur|trésorier|ingénieur|rail|canal/i, 'bourgeois'], [/aventurier|exilé|mercenaire|renégat|rebelle/i, 'aventurier']];
 
+const FACT_C = (g, pid) => facCult(g.cultOf(pid));
 export const court = {
   // ---------- création ----------
   /** Complète un personnage venu des listes de généraux ou de gouverneurs : famille et aptitudes manquantes, toujours les mêmes pour une même personne. */
@@ -195,7 +196,7 @@ export const court = {
   courtMonth(notes) {
     const P = this.polities, by = {}; for (const x of this.gen.values()) if (x.owner && x.status === 'hired' && P[x.owner]?.alive) (by[x.owner] ||= []).push(x);
     for (const [pid, L] of Object.entries(by)) {
-      const p = P[pid], posts = L.filter((x) => x.force || x.region != null || x.at), n = {}; for (const x of posts) n[x.fam] = (n[x.fam] || 0) + 1; const top = Object.keys(n).sort((a, b) => n[b] - n[a])[0], dom = posts.length >= 4 && n[top] > posts.length / 2 ? top : null, fav = COURT_FAM[p.courtP || 'noblesse'] || [], W = this.facPower(pid), FE = this.feuds(pid, W), hot = new Set(FE.flat()), aca = this.palaceLv(pid, 'academie'), sch = this.palaceLv(pid, 'gouverneurs');
+      const p = P[pid], posts = L.filter((x) => x.force || x.region != null || x.at), n = {}; for (const x of posts) n[x.fam] = (n[x.fam] || 0) + 1; const top = Object.keys(n).sort((a, b) => n[b] - n[a])[0], dom = posts.length >= 4 && n[top] > posts.length / 2 ? top : null, fav = COURT_FAM[p.courtP || 'noblesse'] || [], W = this.facPower(pid), FE = this.feuds(pid, W), party = this.partyShare(pid), hot = new Set(FE.flat()), aca = this.palaceLv(pid, 'academie'), sch = this.palaceLv(pid, 'gouverneurs');
       for (const x of L) {
         this.life(x); x.seen ??= this.t; if (this.t - x.born >= x.fin) { this.succeed(x, notes); continue; }
         const post = this.postOf(x); (x.yrs ||= {})[post] = (x.yrs[post] || 0) + 1;
@@ -207,7 +208,7 @@ export const court = {
         // loyauté : elle tend vers ce que la vie à la cour inspire à chacun
         const F = FACT[x.fam], own = x.k === pid, idle = post === 'cour' || post === 'voyage', years = x.since != null ? (this.t - x.since) / 12 : 0;
         if (x.vic && this.t % 12 === 0) x.vic = Math.max(0, x.vic - 1);
-        const aim = 60 + F.loy + (own ? 5 : -8) + (!x.fictional && F.a === 'royale' && own ? 25 : 0) + (p.rep - 60) * 0.15 + (idle ? -3 * x.amb : 6) - (post === 'gouverneur' ? Math.max(0, years - 6) * 0.5 * x.amb : 0) - Math.min(25, (x.vic || 0) * 0.5 * x.amb) + (fav.includes(F.a) ? 8 : 0) - (dom && dom !== x.fam ? 8 : 0) - (p.unpaid ? 25 : 0) + [-6, 3, 9][this.famJoy(pid, x.fam)] + this.feudAim(pid, x.fam, W, FE) + this.netLoyal(pid, x.fam);
+        const aim = 60 + F.loy + (own ? 5 : -8) + (!x.fictional && F.a === 'royale' && own ? 25 : 0) + (p.rep - 60) * 0.15 + (idle ? -3 * x.amb : 6) - (post === 'gouverneur' ? Math.max(0, years - 6) * 0.5 * x.amb : 0) - Math.min(25, (x.vic || 0) * 0.5 * x.amb) + (fav.includes(F.a) ? 8 : 0) - (dom && dom !== x.fam ? 8 : 0) - (p.unpaid ? 25 : 0) + [-6, 3, 9][this.famJoy(pid, x.fam)] + this.feudAim(pid, x.fam, W, FE) + this.netLoyal(pid, x.fam) + this.partyAim(pid, x, party);
         x.loy = clamp(x.loy + clamp((aim - x.loy) * 0.05, -1.5, 1), 0, 100);
         if (x.loy < 25 && this.rand() < (25 - x.loy) * (hot.has(x.fam) ? 0.001 : 0.002)) this.betray(x, post, notes);
       }
@@ -217,7 +218,7 @@ export const court = {
   betray(x, post, notes) {
     this.farewell(x, 'traître', notes); const pid = x.owner, p = this.polities[pid], who = x.name, N = (i) => this.polityName(i); let t = 'quitte votre cour';
     if (post === 'general' || post === 'amiral') { const f = this.forces.get(x.force), us = f.units.slice(0, Math.floor(f.units.length / 2)); for (const id of us) this.removeUnit(id); if (this.forces.has(f.id)) f.morale = clamp(f.morale - 25, 0, 100); t = `déserte avec ${us.length ? 'la moitié de' : ''} ${f.name}`.replace('  ', ' '); }
-    else if (post === 'gouverneur') { const g = Math.floor(Math.min(p.gold * 0.08, 200 + 100 * x.lvl)); p.gold -= g; for (const s of this.sites) if (s.owner === pid && s.region === x.region) s.content = Math.max(0, s.content - 15); t = `pille sa province (${this.regions[x.region].name}) et s’enfuit avec ${g} or`; }
+    else if (post === 'gouverneur') { const g = Math.floor(Math.min(p.gold * 0.08, 200 + 100 * x.lvl)); p.gold -= g; for (const s of this.sites) if (s.owner === pid && s.region === x.region) s.content = Math.max(0, s.content - 15); const r = x.region, n = this.cultOfPerson(x) !== FACT_C(this, pid) ? this.secede(x, pid, r, notes) : 0; t = `pille sa province (${this.regions[r].name}) et s’enfuit avec ${g} or${n ? ` ; ${n} ville${n > 1 ? 's' : ''} le suivent` : ''}`; }
     else if (post === 'ambassadeur') { const q = x.at; this.vacate(x); if (this.polities[q]?.alive) { x.owner = q; x.loy = 60; this._amb = null; this.traitN = (this.traitN || 0) + 1; const r = this.pair(pid, q); r.rel = clamp(r.rel - 5, -100, 100); if ([pid, q].includes(this.player)) notes.push({ type: 'diplo', person: x.id, p: [pid, q], text: `${who}, ambassadeur de ${N(pid)}, passe au service de ${N(q)}` }); return; } }
     this.vacate(x); x.owner = null; x.status = 'free'; x.loy = 50; this.traitN = (this.traitN || 0) + 1; this.dirty = true; if (pid === this.player) notes.push({ type: 'gov', person: x.id, text: `${who} ${t}` });
   },

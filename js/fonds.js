@@ -33,8 +33,9 @@ export function landOf(s, region) { const k = OF[region] || 'gange'; return s.co
 /** Bandeau dessiné en tête d'un écran ; la première image livrée parmi les clés, ou rien. */
 export const bandUrl = (...keys) => { const k = keys.find((x) => x && FH.has(`f_${x}_1`)); return k ? `assets/v2/fonds/f_${k}_1.webp` : ''; };
 export const band = (keys, cap = '', alt = '') => { const u = bandUrl(...[].concat(keys)); return u || alt ? `<div class="hero band" style="${u ? `background-image:url(${u})` : alt}">${cap ? `<div class="hcap">${cap}</div>` : ''}</div>` : ''; };
-/** Style CSS du fond d'une ville. */
+export const provSlug = (n) => String(n || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]+/g, '_').replace(/^_|_$/g, '');
+/** Style CSS du fond d'une ville : le tableau de sa province, sinon un paysage de son genre. */
 export function cityBg(s, month, region) {
-  const k = landOf(s, region), w = month <= 1 || month === 11 ? `f_${k}_h` : `f_${k}`, f = [`${w}_1`, `${w}_2`, `f_${k}_1`, `f_${k}_2`].find((x) => FH.has(x));
+  const k = landOf(s, region), w = month <= 1 || month === 11 ? `f_${k}_h` : `f_${k}`, p = `f_p_${provSlug(region)}_1`, f = [p, `${w}_1`, `${w}_2`, `f_${k}_1`, `f_${k}_2`].find((x) => FH.has(x));
   return f ? `background-image:url(assets/v2/fonds/${f}.webp)` : 'background:radial-gradient(ellipse at 50% 85%,#efe3c6,#d9c69b 60%,#b99f6d)';
 }

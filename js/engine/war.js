@@ -144,9 +144,8 @@ export const war = {
   },
   // ---------- puissance ----------
   unitPower(u) {
-    let p = (u.men / 100) * CLASSES[u.cls].k * (1 + 0.03 * u.tech) * (1 + 0.1 * u.vet);
+    let p = (u.men / 100) * CLASSES[u.cls].k * this.quality(u);
     if (u.cls === 'inf') p *= 1 + this.nv(u.owner, 'infPower') / 100; else if (u.cls === 'ship') p *= navOf(u).k;
-    if (u.cult === 'eu') p *= 1.1; // discipline, feu roulant et artillerie des Européens
     return p;
   },
   forcePower(f) { return this.forceUnits(f).reduce((a, u) => a + this.unitPower(u), 0); },
@@ -342,7 +341,7 @@ export const war = {
       for (const u of us) {
         if (u.men >= u.max || site.reserve < 20) continue;
         const add = Math.min(u.max - u.men, Math.round(u.max * 0.12), site.reserve);
-        u.men += add; site.reserve -= add; site.pop = Math.max(0, site.pop - add);
+        u.men += add; this.dilute(u, add); site.reserve -= add; site.pop = Math.max(0, site.pop - add);
       }
     }
     // maladie en mousson pour les Européens hors des grandes villes
@@ -355,7 +354,7 @@ export const war = {
     if (!starving && short <= 0.1) m += clamp((55 + (g ? g.cha : 2) * 3 - m) * 0.15, -3, 3);
     if (f.at != null && friendly && !f.route.length && f.mode !== 'siege') m += 10;
     if (pol.unpaid > 0) m -= 10;
-    if (starving) m -= 10;
+    if (starving) m -= 10; m += clamp(5 * this.troopMood(f), -4, 2);   // des régiments d'une autre culture : le chef compte
     if (!friendly) f.away++; else f.away = 0;
     if (f.away > 6) m -= Math.min(3, f.away - 6);
     f.morale = clamp(Math.round(m), 0, 100);
@@ -445,6 +444,7 @@ export const war = {
     let PA = this.sidePower(attUs, defUs, sa, sd, ctx, false) * (ctx.sortie ? 0.6 : 1) * (1 + 0.04 * this.command(attF, ga)) * mA * (0.9 + 0.2 * this.rand());
     let PD = this.sidePower(defUs, attUs, sd, sa, ctx, true) * (1 + 0.04 * this.command(defF, gd)) * mD * defBonus * (0.9 + 0.2 * this.rand());
     if (site && attF && defF && !this.isFleet(attF) && !this.isFleet(defF)) { PA *= this.gunHelp(attF.owner, site); PD *= this.gunHelp(defF.owner, site); }   // canons des navires proches
+    PA *= 1 + 0.12 * this.troopMood(attF); PD *= 1 + 0.12 * this.troopMood(defF);
     PA *= this.taskPower(attF, false, site); PD *= this.taskPower(defF, true, site);
     const ambush = defF && defF.task === 'amb' && defF.taskN >= 1; if (defF && defF.task === 'amb') { defF.task = null; defF.taskN = 0; }
     const attWins = PA > PD;
@@ -453,7 +453,7 @@ export const war = {
     if (attF && defF) { const pp = this.pair(attF.owner, defF.owner); pp.act = this.t; }
     const winUs = attWins ? attUs : defUs, loseUs = attWins ? defUs : attUs;
     const winStance = attWins ? sa : sd;
-    let Ll = clamp(0.12 + 0.18 * (1 - 1 / r), 0.12, 0.32) * (0.85 + 0.3 * this.rand());
+    let Ll = clamp(0.12 + 0.18 * (1 - 1 / r) + 0.05 * Math.max(0, r - 2), 0.12, 0.45) * (0.85 + 0.3 * this.rand());
     let Lw = clamp((0.05 / Math.pow(r, 0.8)) * (0.85 + 0.3 * this.rand()) * (winStance === 'att' ? 1.3 : 1), 0.015, 0.12);
     const cavShare = this.unitsPower(winUs.filter((u) => u.cls === 'cav')) / (this.unitsPower(winUs) || 1);
     if (cavShare > 0.2 && winStance !== 'def') Ll = Math.min(0.4, Ll * 1.3);
@@ -464,7 +464,8 @@ export const war = {
     const winF = attWins ? attF : defF, loseF = attWins ? defF : attF;
     const winG = winF ? this.generalOf(winF) : null, loseG = loseF ? this.generalOf(loseF) : null;
     if (winF) winF.morale = clamp(winF.morale + 15, 0, 100);
-    if (loseF) loseF.morale = clamp(loseF.morale - 25, 0, 100);
+    { const e = clamp(Pl / Pw, 0.25, 1); for (const u of winUs) if (u.men > 0) this.addXp(u, 1.1 * e); for (const u of loseUs) if (u.men > 0) this.addXp(u, 0.5); }   // on apprend au feu
+    if (loseF) { const us = this.forceUnits(loseF), v = us.reduce((a, u) => a + (u.vet || 0), 0) / (us.length || 1); loseF.morale = clamp(loseF.morale - 25 * (1 - 0.2 * v), 0, 100); }
     if (winG) { this.gainXp(winG, 5 + 15 * Math.min(1.5, Pl / Pw)); winG.conf = clamp((winG.conf || 0) + 0.08, -0.3, 0.3); }
     if (loseG) loseG.conf = clamp((loseG.conf || 0) - 0.12, -0.3, 0.3);
     if (loseG) {

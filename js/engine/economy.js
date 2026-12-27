@@ -455,7 +455,7 @@ export const economy = {
       if (s.region !== undefined && this._dw?.has(owner + '|' + s.region)) s.content = Math.max(0, s.content - 0.4);   // des percepteurs étrangers
       // contentement
       const ownerCult = this.cultOf(owner);
-      let target = 50 + (s.food >= 0 ? 8 : -20) + 5 * this.fedOf(s) + (ownerCult !== s.culture ? -15 : 5);
+      let target = 50 + (s.food >= 0 ? 8 : -20) + 5 * this.fedOf(s) + this.cultMood(s);
       if (s.lv.rel > 0) target += 4 + 2 * s.lv.rel;
       target += this.nv(owner, 'content') + [10, 0, -12][pol.tax] + this.govBonus(owner, s.region, 'order') * 1.5;
       target -= Math.min(26, Math.max(0, ((pol.nsites || 0) - 40) / 9)); // surextension : un empire trop vaste se délite
@@ -468,7 +468,7 @@ export const economy = {
       if (s.conquered > 0) s.conquered--;
       // ordre et révolte
       s.order = this.orderPts(s);
-      const need = (s.pop / 1000) * 3 + (ownerCult !== s.culture ? 6 : 0) - this.govBonus(owner, s.region, 'order') * 0.5;
+      const need = (s.pop / 1000) * 3 + (ownerCult !== s.culture ? 6 * (1 - this.accept(owner, s.culture) / 100) : 0) - this.govBonus(owner, s.region, 'order') * 0.5;
       if (s.content < 20 && s.order < need && (pol.nsites || 0) > 2 && this.rand() < 0.04) this.revolt(s, notes); // un dernier bastion ne se soulève pas
       // vétérans et réserve
       s.reserve = Math.min(Math.round(s.pop * 0.1), s.reserve + Math.round(s.pop * 0.02));
