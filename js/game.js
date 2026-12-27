@@ -1,3 +1,6 @@
+import { charges } from './engine/charges.js';
+import { carrieres } from './engine/carrieres.js';
+import { convois } from './engine/convois.js';
 import { socle } from './engine/socle.js';
 import { masse } from './engine/masse.js';
 import { peuples } from './engine/peuples.js';
@@ -180,7 +183,7 @@ export class Game {
     this.initNets();
     this.gen = this.gov = new Map();   // un seul vivier : généraux, gouverneurs, ambassadeurs (voir engine/court.js)
     for (const k of Object.keys(this.polities)) this.addHistoric(k);
-    for (const k of Object.keys(this.polities)) this.firstCourt(k);
+    for (const k of Object.keys(this.polities)) { this.firstCourt(k); this.firstCharges(k); }
   }
 
   // ---------- accès ----------
@@ -202,4 +205,4 @@ export class Game {
   recompute() { if (this.busy) return; this.economyPreview(); this.refreshFog(); this.buildAlerts(); }
 }
 
-Object.assign(Game.prototype, socle, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, fog, events);
+Object.assign(Game.prototype, socle, charges, carrieres, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, fog, events);

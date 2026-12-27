@@ -5,9 +5,11 @@ import { clamp } from './util.js';
 
 /** Bâtiments du palais. nat : avantages par niveau (mêmes clés que les ressources) ; cult : cultures qui peuvent le bâtir ; euro : demande une puissance européenne amicale. */
 export const PALACE = {
-  academie: { name: 'Académie militaire', text: (n) => `officiers à la cour : tactique enseignée · combats : +${25 * n} % d’expérience` },
-  cartes: { name: 'Atelier de cartes marines', port: true, text: (n) => `flottes +${10 * n} % de vitesse · commerce par mer +${10 * n} %${n > 2 ? ' · haute mer ouverte' : ' · niveau 3 : haute mer'}` },
-  gouverneurs: { name: 'École des gouverneurs', text: (n) => `gouverneurs en poste : apprennent ${40 * n} % plus vite` },
+  academie: { name: 'Académie militaire', text: (n) => `école de guerre : ${2 * n} élèves · combats : +${25 * n} % d’expérience` },
+  cartes: { name: 'Atelier de cartes marines', port: true, text: (n) => `école de marine : ${2 * n} élèves · flottes +${10 * n} % de vitesse · commerce par mer +${10 * n} %${n > 2 ? ' · haute mer ouverte' : ' · niveau 3 : haute mer'}` },
+  gouverneurs: { name: 'École des gouverneurs', text: (n) => `école de gestion : ${2 * n} élèves · gouverneurs en poste : apprennent ${40 * n} % plus vite` },
+  interpretes: { name: 'École des interprètes', nat: { trade: 2 }, text: (n) => `école de diplomatie : ${2 * n} élèves · commerce +${2 * n} %` },
+  cabinet: { name: 'Cabinet noir', dev: 1, nat: { guard: 5, secret: 5 }, text: (n) => `école d’intrigue : ${2 * n} élèves · secrets et contre-espionnage +${5 * n} %${n > 1 ? ' · une agente de plus' : ''}` },
   monnaie: { name: 'Hôtel des monnaies', nat: { cityGold: 4 }, text: (n) => `impôts des villes +${4 * n} %` },
   arsenal: { name: 'Arsenal royal', nat: { artCost: -8, upkeep: -2 }, text: (n) => `artillerie −${8 * n} % · entretien −${2 * n} %` },
   bourse: { name: 'Bourse de commerce', cult: ['eu'], nat: { trade: 8, portGold: 4 }, text: (n) => `commerce +${8 * n} % · ports mieux taxés` },
@@ -34,8 +36,8 @@ export const palace = {
   cultOf(pid) { return this.polities?.[pid]?.cult || POLITIES[pid].culture; },
   palaceLv(pid, k) { const p = this.polities?.[pid]; return !p || p.move ? 0 : p.palace?.[k] || 0; },
   palaceNat(pid) { const p = this.polities[pid], o = {}; if (!p.palace || p.move) return o; for (const k in p.palace) for (const n in PALACE[k]?.nat || {}) o[n] = (o[n] || 0) + PALACE[k].nat[n] * p.palace[k]; return o; },
-  palaceSlots(pid) { const c = this.capitalOf(pid); return 4 + (c != null && this.sites[c].monument ? 1 : 0); },
-  palaceChoices(pid) { const c = this.cultOf(pid), own = this.polities[pid].palace || {}; return Object.keys(PALACE).filter((k) => own[k] || !PALACE[k].cult || PALACE[k].cult.includes(c)); },
+  palaceSlots(pid) { const c = this.capitalOf(pid); return 5 + (c != null && this.sites[c].monument ? 1 : 0); },
+  palaceChoices(pid) { const c = this.cultOf(pid), own = this.polities[pid].palace || {}; return Object.keys(PALACE).filter((k) => own[k] || (PALACE[k].dev && !(pid === this.player && typeof window !== 'undefined' && window.__dev)) ? !!own[k] : !PALACE[k].cult || PALACE[k].cult.includes(c)); },
   canPalace(k, pid = this.player) {
     const no = (reason) => ({ ok: false, reason }), D = PALACE[k], p = this.polities[pid], L = p.palace || {}, lv = (L[k] || 0) + 1, c = this.capitalOf(pid);
     if (!D || c == null) return no('Pas de capitale'); if (p.move) return no('La cour déménage'); if (p.palaceQ) return no('Un chantier est en cours'); if (lv > 3) return no('Niveau maximal');

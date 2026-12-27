@@ -71,3 +71,11 @@ Rien de ce qui suit n'est codé. Les points « vérifié » ont été mesurés d
 - **Contre-espionnage** : un maître du contre-espionnage nommé à ce poste, et des intrigantes recrutées pour l'aider, chacune avec ses statistiques. Aujourd'hui, seul le plus fin des gens sans poste à la cour gêne les espions : 3 % par point d'intrigue, 30 % au plus.
 - **Carrières** : revoir les statistiques et la façon de progresser ; écoles construites au palais ; parcours classique de mandarin ou postes très variés ; missions de formation propres à chaque culture (métropole, Al-Azhar, Qom, grande chasse, études en Chine) ; images d'événements à refaire au besoin.
 - **Chefs de faction** : on leur délègue la carrière des leurs, avec un budget mensuel par faction. L'argent reçu améliore la formation et joue sur le contentement de la faction.
+
+
+## 7. Fait en v2.385 (corrections, fusions, carrières)
+- **Convois** (`js/engine/convois.js`) : vraie route depuis une ville amie, vivres pris dans sa province puis au grenier, coupée par l'ennemi, rouverte par une armée amie de force égale. Capacité, attrition et vitesse par type de route : à faire avec les routes.
+- **Cour** (`charges.js`) : grandes charges par culture à la place des priorités ; un budget par faction à la place du coût de cour et de l'évaporation du trésor.
+- **Commerce** : achats par de vraies routes ; `pathStop` commun. **Course** : une seule règle (`raiders`, `tradeRaids`), piraterie en paix. **Statuts** : Protégés, Égaux, Surtaxés partout. **Raisons** affichées pour contentement, loyauté et moral (listes lues aussi par le calcul).
+- **Carrières** (`carrieres.js`) : écoles du palais, missions par culture, homme de métier ou parcours varié, chef de faction qui place les siens, cabinet du renseignement et agentes (DEV).
+- Reste : progression avancée des agentes (propositions faites), étapes suivantes de la section 5.

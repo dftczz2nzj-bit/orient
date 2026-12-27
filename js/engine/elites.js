@@ -7,7 +7,7 @@ import { LAWS } from './peuples.js';
 
 export const GRADES = ['recrues', 'aguerris', 'vétérans', 'élite'], XP = [0, 1.5, 4, 8], VET = [1, 1.2, 1.45, 1.75];
 export const gradeOf = (xp) => (xp >= XP[3] ? 3 : xp >= XP[2] ? 2 : xp >= XP[1] ? 1 : 0);
-const POST = { gouverneur: 9, general: 9, amiral: 8, ambassadeur: 6, cour: 3, voyage: 3 }, INVITE_WAIT = 12;
+const POST = { gouverneur: 9, general: 9, amiral: 8, ambassadeur: 6, charge: 11, cour: 3, voyage: 3 }, INVITE_WAIT = 12;
 
 export const elites = {
   // ---------- qualité des troupes ----------

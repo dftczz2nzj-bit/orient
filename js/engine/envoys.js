@@ -43,7 +43,7 @@ export const envoys = {
   /** Force de l'ambassadeur de ce style en poste, 0 sinon. */
   ambLv(from, to, style) { const a = this.ambassador(from, to); return a && this.styleOf(a) === style ? this.envLv(a, style === 'intrigant') : 0; },
   /** Les esprits retors restés à la cour déjouent les intrigues : 3 % par point du plus fin, 30 % au plus. */
-  courtGuard(pid) { return 0.03 * this.idleOf(pid).reduce((a, x) => Math.max(a, x.intr), 0); },
+  courtGuard(pid) { return 0.03 * this.idleOf(pid).reduce((a, x) => Math.max(a, x.intr), 0) + this.agentGuard(pid); },
   canPost(x, q) {
     const no = (reason) => ({ ok: false, reason }); if (!x || !this.polities[q]?.alive) return no('Impossible'); if (x.at === q) return no('Déjà sur place'); if (q === x.owner) return no('Impossible'); if ((x.rest || 0) > this.t) return no(`En voyage : encore ${x.rest - this.t} mois`); if (!this.isIdle(x)) return no('Il occupe déjà un poste');
     if ((x.ban?.[q] ?? -99) > this.t - BAN) return no(`Expulsé : encore ${x.ban[q] + BAN - this.t} mois avant de pouvoir y retourner`);
@@ -93,6 +93,7 @@ export const envoys = {
     if (MISSIONS[m].open) { say(`${x.name} n’arrive à rien chez ${N(q)}`, [me]); return; }
     if (this.rand() < (this.styleOf(x) === 'aventurier' ? 0.75 : 0.5)) { say(`${x.name} échoue chez ${N(q)}, sans être soupçonné`, [me]); return; }
     // pris : l'affaire devient publique
+    if (q === this.player) for (const a of this.agents(q)) if (!this.agentBusy(a)) { this.agentLearn(a, 'net', 1.2, notes); this.agentLearn(a, 'disc', 0.6, notes); }
     if (!pr.war) { pr.rel = clamp(pr.rel - 15, -100, 100); pr.spy = { by: me, t: this.t }; P[me].rep = clamp(P[me].rep - 3, 0, 100); }
     // il est expulsé ; une fois sur quatre, il ne rentre jamais
     this.vacate(x, REST); (x.ban ||= {})[q] = this.t; const dead = this.rand() < 0.25; if (dead) { this.farewell(x, 'exécuté en mission', notes); x.owner = null; x.status = 'dead'; } this.spyKo = (this.spyKo || 0) + 1;

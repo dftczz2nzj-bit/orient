@@ -6,6 +6,7 @@ import { FACT, BY, facCult } from '../data/factions.js';
 import { RESOURCES } from '../data/resources.js';
 import { mulberry, clamp } from './util.js';
 
+import { CHARGES } from './charges.js';
 export const SKILLS = { tact: 'Tactique', siege: 'Siège', march: 'Marche', cha: 'Charisme', sea: 'Mer', admin: 'Administration', build: 'Construction', order: 'Ordre public', dip: 'Diplomatie', intr: 'Intrigue' };
 /** Les cinq grands talents, moyennes des aptitudes. */
 export const TALENTS = { war: ['Guerre', ['tact', 'tact', 'siege', 'march']], sea: ['Mer', ['sea']], gov: ['Gestion', ['admin', 'admin', 'build', 'order']], dip: ['Diplomatie', ['dip']], intr: ['Intrigue', ['intr']] };
@@ -15,7 +16,6 @@ const WOMEN = new Set(['Rani Lakshmibai', 'Tarabai', 'Ahilyabai Holkar', 'Rani D
 const ELSE = { eunuque: 'lettres', bourgeois: 'lettres', courtisane: 'royale', marin: 'aventurier', aventurier: 'militaire', lettres: 'religieux', noblesse: 'militaire', marchand: 'lettres', religieux: 'lettres', royale: 'noblesse', militaire: 'noblesse' };
 const WARLIKE = new Set(['militaire', 'noblesse', 'marin', 'aventurier']);
 export const REST = 2, REWARD_WAIT = 6;
-const COURT_FAM = { militaire: ['militaire', 'noblesse'], bourgeoisie: ['bourgeois', 'marchand', 'marin'], savante: ['lettres', 'religieux'], noblesse: ['royale', 'noblesse'] };
 const hsh = (s) => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 const TRAIT = [[/amiral|marin\b|mers?\b|naval|pirate|corsair|flotte|navigat|océan/i, 'marin'], [/eunuque/i, 'eunuque'], [/marchand|commer|négoc|compagnie/i, 'marchand'], [/empereur|imp[ée]ratrice|roi\b|reine|sultan|shah|émir|\bkhan\b|maharaja|\braja|régent|prince|nizam|nawab|shogun|unificateur|souverain|calife|négus/i, 'royale'], [/sangha|moine|prêtre|temple|dalaï|imam|saint|guru|jésuite|lama\b|évêque|soufi|foi\b/i, 'religieux'], [/administrat|lettré|mandarin|juriste|lois|réform|vizir|ministre|sage|savant|équitable|chancelier/i, 'lettres'], [/bâtisseur|trésorier|ingénieur|rail|canal/i, 'bourgeois'], [/aventurier|exilé|mercenaire|renégat|rebelle/i, 'aventurier']];
 
@@ -58,6 +58,8 @@ export const court = {
     if (!take(best('war'))) this.newGeneral(pid); if (!take(best('gov'))) this.newGovernor(pid);
     if (this.sites.some((s) => s.owner === pid && s.lv.port > 0)) this.mkPerson(pid, 'g', false, pid, 'marin'); this.mkPerson(pid, 'v', this.rand() < 0.5, pid); this.mkPerson(pid, 'v', this.rand() < 0.4, pid);
   },
+  /** Au départ, une à trois grandes charges sont déjà tenues, selon la taille du royaume. */
+  firstCharges(pid) { const n = this.countOwned(pid), k = n > 25 ? 3 : n > 8 ? 2 : 1, C = this.chargesOf(pid); for (const c of [...C.filter((x) => x.k === 'armee'), ...C.filter((x) => x.k !== 'armee')].slice(0, k)) { const x = this.mkPerson(pid, c.t === 'war' || c.t === 'sea' ? 'g' : 'v', this.rand() < 0.25, pid); (this.polities[pid].ch ||= {})[c.k] = x.id; x.ch = c.k; x.since = 0; } },
   /** Candidats libres : par civilisation, il en reste toujours quelques-uns à engager. */
   spawnPool() {
     const CAP = { g: 60, v: 70 }, WANT = { g: 4, v: 6 }, reps = {}, cnt = {}; for (const pid of Object.keys(this.polities)) if (this.polities[pid].alive) { const c = POLITIES[pid].culture; if (c !== 'tr') (reps[c] ||= []).push(pid); }
@@ -84,12 +86,12 @@ export const court = {
   promise(x) { if (x.pot == null) return ''; if (x.lvl >= x.pot) return 'A donné toute sa mesure'; if (x.seen == null || this.t - x.seen < 24) return 'Avenir encore incertain'; return x.pot >= 9 ? 'Promis à un destin exceptionnel' : x.pot >= 7 ? 'Promis à de grandes choses' : x.pot >= 5 ? 'Solide, sans génie' : 'Capacités modestes'; },
   /** Mort de vieillesse : un héritier de la même faction prend aussitôt la place, le poste et une part du savoir. */
   succeed(x, notes) {
-    const pid = x.owner, post = this.postOf(x), F = FACT[x.fam], keep = { force: x.force, region: x.region, at: x.at, job: x.job }, age = this.ageOf(x), female = F.s === 'f' || (F.s === 'x' && this.rand() < 0.5);
+    const pid = x.owner, post = this.postOf(x), F = FACT[x.fam], keep = { force: x.force, region: x.region, at: x.at, job: x.job, ch: x.ch }, age = this.ageOf(x), female = F.s === 'f' || (F.s === 'x' && this.rand() < 0.5);
     this.farewell(x, 'de vieillesse', notes); this.vacate(x); x.owner = null; x.status = 'dead'; this.natD = (this.natD || 0) + 1;
     const h = this.mkPerson(pid, x.pk || 'v', female, pid, x.fam); for (const k in SKILLS) h[k] = clamp(Math.round(h[k] + Math.max(0, x[k] - h[k]) * 0.4), 1, 9); h.lvl = clamp(Math.round(1 + x.lvl * 0.35), 1, 5); h.k = x.k; delete h.pot; h.born = null; this.life(h, x);
     const line = F.a === 'royale' || F.a === 'noblesse' || F.a === 'marchand'; h.trait = `${line ? (female ? 'Fille' : 'Fils') : 'Élève'} de ${x.name}`; h.loy = clamp(40 + x.loy * 0.35, 30, 80); h.seen = this.t;
-    if (keep.force) { const f = this.forces.get(keep.force); if (f && !f.general) { f.general = h.id; h.force = f.id; } } else if (keep.region != null) { this.regionCfg(pid, keep.region).gov = h.id; h.region = keep.region; } else if (keep.at && this.hasEmb(pid, keep.at)) { h.at = keep.at; h.job = keep.job; this._amb = null; }
-    if (h.force || h.region != null || h.at) h.since = this.t; this.dirty = true;
+    if (keep.force) { const f = this.forces.get(keep.force); if (f && !f.general) { f.general = h.id; h.force = f.id; } } else if (keep.region != null) { this.regionCfg(pid, keep.region).gov = h.id; h.region = keep.region; } else if (keep.at && this.hasEmb(pid, keep.at)) { h.at = keep.at; h.job = keep.job; this._amb = null; } else if (keep.ch) { (this.polities[pid].ch ||= {})[keep.ch] = h.id; h.ch = keep.ch; }
+    if (h.force || h.region != null || h.at || h.ch) h.since = this.t; this.dirty = true;
     if (pid === this.player && notes) notes.push({ type: 'gov', person: h.id, text: `${x.name} meurt à ${age} ans. ${h.name}, ${line ? (female ? 'sa fille' : 'son fils') : 'son élève'}, ${{ general: 'prend son armée', amiral: 'prend sa flotte', gouverneur: 'reprend sa province', ambassadeur: 'reprend son ambassade' }[post] && (h.force || h.region != null || h.at) ? { general: 'prend son armée', amiral: 'prend sa flotte', gouverneur: 'reprend sa province', ambassadeur: 'reprend son ambassade' }[post] : 'prend sa place à la cour'}` });
     return h;
   },
@@ -97,10 +99,10 @@ export const court = {
   // ---------- lectures ----------
   talent(x, d) { const L = TALENTS[d][1]; let n = 0; for (const k of L) n += x[k]; return n / L.length; },
   courtOf(pid) { const L = []; for (const x of this.gen.values()) if (x.owner === pid && x.status === 'hired') L.push(x); return L; },
-  isIdle(x) { return !!x && x.status === 'hired' && !!x.owner && !x.force && x.region == null && !x.at && !((x.rest || 0) > this.t); },
+  isIdle(x) { return !!x && x.status === 'hired' && !!x.owner && !x.force && x.region == null && !x.at && !x.ch && !((x.rest || 0) > this.t); },
   idleOf(pid, d = null) { const L = this.courtOf(pid).filter((x) => this.isIdle(x)); return d ? L.sort((a, b) => this.talent(b, d) - this.talent(a, d)) : L; },
   /** Poste occupé : general, amiral, gouverneur, ambassadeur, voyage ou cour. */
-  postOf(x) { if (x.force) { const f = this.forces.get(x.force); return f && this.isFleet(f) ? 'amiral' : 'general'; } if (x.region != null) return 'gouverneur'; if (x.at) return 'ambassadeur'; return (x.rest || 0) > this.t ? 'voyage' : 'cour'; },
+  postOf(x) { if (x.force) { const f = this.forces.get(x.force); return f && this.isFleet(f) ? 'amiral' : 'general'; } if (x.region != null) return 'gouverneur'; if (x.at) return 'ambassadeur'; if (x.ch) return 'charge'; return (x.rest || 0) > this.t ? 'voyage' : 'cour'; },
   generalsOf(pid) { return this.courtOf(pid).filter((x) => x.force || (this.isIdle(x) && this.talent(x, 'war') >= 3)).sort((a, b) => this.talent(b, 'war') - this.talent(a, 'war')); },
   governorsOf(pid) { return this.courtOf(pid).filter((x) => x.region != null || (this.isIdle(x) && this.talent(x, 'gov') >= 3)).sort((a, b) => this.talent(b, 'gov') - this.talent(a, 'gov')); },
   /** La cour s'agrandit peu à peu avec les revenus : 5 personnes au moins, 27 au plus. */
@@ -120,7 +122,7 @@ export const court = {
   /** 0 : rien de ce qu'elle veut ; 1 : un produit ; 2 : deux ou plus, elle prospère. */
   famJoy(pid, fam) { return Math.min(2, this.famHas(pid, fam).length); },
   /** Influence d'une personne : niveau, charisme et meilleur talent (donc son expérience), bien plus grande si elle tient un poste, et renforcée par ses années de service. */
-  influence(x) { const best = Math.max(...Object.keys(TALENTS).map((d) => this.talent(x, d))), years = x.since != null ? Math.min(10, (this.t - x.since) / 12) : 0; return (x.lvl + 0.5 * x.cha + 0.4 * best) * (x.force || x.region != null || x.at ? 1.3 + 0.03 * years : 0.7) * (0.5 + x.loy / 150); },
+  influence(x) { const best = Math.max(...Object.keys(TALENTS).map((d) => this.talent(x, d))), years = x.since != null ? Math.min(10, (this.t - x.since) / 12) : 0; return (x.lvl + 0.5 * x.cha + 0.4 * best) * (x.force || x.region != null || x.at ? 1.3 + 0.03 * years : x.ch ? 1.8 + 0.03 * years : 0.7) * (0.5 + x.loy / 150); },
   /** Pouvoir de chaque faction de la cour, de 0 à 1 : il monte vite au début puis de plus en plus lentement. */
   facPower(pid) { const n = {}; for (const x of this.courtOf(pid)) n[x.fam] = (n[x.fam] || 0) + this.influence(x); for (const f in n) n[f] = n[f] / (n[f] + 35); return n; },
   /** Avantages apportés : pouvoir de la faction × satisfaction (60 % sans rien de ce qu'elle réclame, 80 % avec un produit, 100 % avec deux). */
@@ -129,19 +131,21 @@ export const court = {
   },
   /** Royaume voisin ou relié où acheter un produit, au meilleur prix. */
   importFrom(pid, res) {
-    const c = this.sites[this.capitalOf(pid)]; let b = null; if (!c) return null; const acc = {};
-    for (const s of this.sites) { const o = s.owner; if (s.res !== res || s.lv.res < 1 || !o || o === pid) continue; acc[o] ??= this.canTrade(pid, o) && this.linked(pid, o) && !!this.embAccess(pid, o); if (!acc[o]) continue; const cost = this.importCost(pid, s, c); if (!b || cost < b.cost) b = { site: s.index, from: o, res, cost }; }
-    return b;
+    const c = this.sites[this.capitalOf(pid)]; let b = null; if (!c) return null; const acc = {}, M = this.buyMap(pid);
+    for (const s of this.sites) { const o = s.owner; if (s.res !== res || s.lv.res < 1 || !o || o === pid) continue; acc[o] ??= this.canTrade(pid, o) && this.linked(pid, o) && !!this.embAccess(pid, o); if (!acc[o] || !(M.D[s.index] < Infinity)) continue; const cost = this.importCost(pid, s, M.km[s.index]); if (!b || cost < b.cost) b = { site: s.index, from: o, res, cost, km: M.km[s.index] }; }
+    if (b) b.path = this.tradePath(M, b.site); return b;
   },
-  importCost(pid, s, c = this.sites[this.capitalOf(pid)]) { const R = RESOURCES[s.res], d = c ? Math.hypot(s.x - c.x, s.y - c.y) : 20; return Math.round((R.food ? 5 : [0, 7, 13, 24][R.cat]) * (0.6 + Math.min(1.6, d / 30)) * (1 + this.tollRate(s.owner, pid)) * this.netDeal(pid, s.owner, s.res)); },
-  openImport(pid, res) { const p = this.polities[pid], b = this.importFrom(pid, res); if (!b || (p.imports || []).some((x) => x.res === res) || this.nat[pid]?._have.has(res)) return false; (p.imports ||= []).push({ res, site: b.site }); this.recompute(); this.emit(false); return true; },
+  /** Tous les trajets marchands depuis la capitale, une fois par mois. */
+  buyMap(pid) { const k = `${this.t}|${this._ov}|${this._pv || 0}|${this.capitalOf(pid)}`, C = (this._bm ||= {}); if (C[pid]?.k !== k) C[pid] = { k, M: this.tradeMap(this.capitalOf(pid), pid) }; return C[pid].M; },
+  importCost(pid, s, km = 2200) { const R = RESOURCES[s.res], d = km / 111; return Math.round((R.food ? 5 : [0, 7, 13, 24][R.cat]) * (0.6 + Math.min(1.6, d / 30)) * (1 + this.tollRate(s.owner, pid)) * this.netDeal(pid, s.owner, s.res)); },
+  openImport(pid, res) { const p = this.polities[pid], b = this.importFrom(pid, res); if (!b || (p.imports || []).some((x) => x.res === res) || this.nat[pid]?._have.has(res)) return false; (p.imports ||= []).push({ res, site: b.site, km: Math.round(b.km), path: b.path }); this.recompute(); this.emit(false); return true; },
   closeImport(pid, res) { const p = this.polities[pid]; p.imports = (p.imports || []).filter((x) => x.res !== res); this.recompute(); this.emit(false); },
   /** Un achat tient tant que le vendeur produit, reste joignable et n'est pas ennemi. */
-  importOk(pid, x) { const s = this.sites[x.site]; return !!s.owner && s.owner !== pid && s.res === x.res && s.lv.res > 0 && this.canTrade(pid, s.owner) && this.linked(pid, s.owner); },
+  importOk(pid, x) { const s = this.sites[x.site]; return !!s.owner && s.owner !== pid && s.res === x.res && s.lv.res > 0 && this.canTrade(pid, s.owner) && this.linked(pid, s.owner) && !(x.path && this.pathStop(pid, x.path)); },
   /** Coût des achats ; les trois quarts vont au vendeur, le reste aux transporteurs. */
-  importFlows() { for (const p of Object.values(this.polities)) p.impC = 0; for (const [pid, p] of Object.entries(this.polities)) for (const x of p.imports || []) if (p.alive && this.importOk(pid, x)) { const s = this.sites[x.site], g = this.importCost(pid, s); p.impC += g; this.polities[s.owner].dipIn += g * 0.75; this.polities[s.owner].tollIn += g * 0.75; } },
+  importFlows() { for (const p of Object.values(this.polities)) p.impC = 0; for (const [pid, p] of Object.entries(this.polities)) for (const x of p.imports || []) if (p.alive && this.importOk(pid, x)) { const s = this.sites[x.site], g = this.importCost(pid, s, x.km); p.impC += g; for (const u of x.path || []) { const m = u < this.sites.length ? this.traffic : this.seaTr; m.set(u % this.sites.length, (m.get(u % this.sites.length) || 0) + g); } this.polities[s.owner].dipIn += g * 0.75; this.polities[s.owner].tollIn += g * 0.75; } },
   importMonth(notes) {
-    for (const [pid, p] of Object.entries(this.polities)) if (p.imports?.length) p.imports = !p.alive ? [] : p.imports.filter((x) => { const own = this.sites.some((s) => s.owner === pid && s.res === x.res && s.lv.res > 0); if (this.importOk(pid, x) && !own) return true; const b = own ? null : this.importFrom(pid, x.res); if (b) { x.site = b.site; return true; } if (pid === this.player) notes.push({ type: 'gold', text: own ? `Vous produisez désormais ${RESOURCES[x.res].name.toLowerCase()} : l’achat à l’étranger s’arrête` : `Plus personne ne peut vous vendre : ${RESOURCES[x.res].name.toLowerCase()}` }); return false; });
+    for (const [pid, p] of Object.entries(this.polities)) if (p.imports?.length) p.imports = !p.alive ? [] : p.imports.filter((x) => { const own = this.sites.some((s) => s.owner === pid && s.res === x.res && s.lv.res > 0); if (this.importOk(pid, x) && !own) return true; const b = own ? null : this.importFrom(pid, x.res); if (b) { x.site = b.site; x.km = Math.round(b.km); x.path = b.path; return true; } if (pid === this.player) notes.push({ type: 'gold', text: own ? `Vous produisez désormais ${RESOURCES[x.res].name.toLowerCase()} : l’achat à l’étranger s’arrête` : `Plus personne ne peut vous vendre : ${RESOURCES[x.res].name.toLowerCase()}` }); return false; });
   },
   /** La réclamation du moment d'une famille : le produit manquant le plus facile à obtenir, sinon le premier de sa liste qui existe quelque part. */
   famClaim(pid, fam) {
@@ -154,7 +158,7 @@ export const court = {
   vacate(x, travel = 0) {
     if (x.force) { const f = this.forces.get(x.force); if (f && f.general === x.id) f.general = null; x.force = null; }
     if (x.region != null) { const c = this.polities[x.owner]?.gov[x.region]; if (c && c.gov === x.id) c.gov = null; x.region = null; }
-    if (x.at) { x.at = null; x.job = null; this._amb = null; } x.since = null; if (travel) x.rest = this.t + travel;
+    if (x.at) { x.at = null; x.job = null; this._amb = null; } if (x.ch) { const C = this.polities[x.owner]?.ch; if (C && C[x.ch] === x.id) delete C[x.ch]; x.ch = null; } x.since = null; if (travel) x.rest = this.t + travel;
   },
   recall(id, pid = this.player) { const x = this.gen.get(id); if (!x || x.owner !== pid) return false; this.vacate(x, REST); this.recompute(); this.emit(false); return true; },
   /** Un souverain historique ne sert que son royaume ; il ne s'engage ailleurs que si ce royaume est tombé. */
@@ -181,7 +185,7 @@ export const court = {
   // ---------- apprentissage ----------
   /** Un apprentissage de 1 fait monter de 1 une aptitude nulle ; plus on est bon, plus c'est long. Les points forts de la famille progressent une fois et demie plus vite. */
   learn(x, k, a, notes = this.pendingNotes) {
-    if (x[k] >= 10) return; this.life(x); if (x.lvl >= x.pot) return; a *= x.vif; if (x.owner) a *= (0.85 + 0.15 * this.famJoy(x.owner, x.fam)) * (1 + this.nv(x.owner, 'learn') / 100); x.pr[k] = (x.pr[k] || 0) + (a * (FACT[x.fam].good.includes(k) ? 1.5 : 1)) / (1 + 0.5 * x[k] + Math.max(0, x[k] - 6));
+    if (x[k] >= 10) return; this.life(x); if (x.lvl >= x.pot) return; a *= x.vif * this.careerMul(x, k); if (x.owner) a *= this.budgetLearn(x.owner, x.fam) * (0.85 + 0.15 * this.famJoy(x.owner, x.fam)) * (1 + this.nv(x.owner, 'learn') / 100); x.pr[k] = (x.pr[k] || 0) + (a * (FACT[x.fam].good.includes(k) ? 1.5 : 1)) / (1 + 0.5 * x[k] + Math.max(0, x[k] - 6));
     while (x.pr[k] >= 1 && x[k] < 10 && x.lvl < x.pot) { x.pr[k] -= 1; x[k]++; x.up = (x.up || 0) + 1; if (x.up >= 2 && x.lvl < 10) { x.up = 0; x.lvl++; } if (x.owner === this.player && notes) notes.push({ type: 'gov', person: x.id, text: `${x.name} progresse : ${SKILLS[k]} ${x[k]}` }); }
     if (x[k] >= 10) delete x.pr[k];
   },
@@ -196,7 +200,7 @@ export const court = {
   courtMonth(notes) {
     const P = this.polities, by = {}; for (const x of this.gen.values()) if (x.owner && x.status === 'hired' && P[x.owner]?.alive) (by[x.owner] ||= []).push(x);
     for (const [pid, L] of Object.entries(by)) {
-      const p = P[pid], posts = L.filter((x) => x.force || x.region != null || x.at), n = {}; for (const x of posts) n[x.fam] = (n[x.fam] || 0) + 1; const top = Object.keys(n).sort((a, b) => n[b] - n[a])[0], dom = posts.length >= 4 && n[top] > posts.length / 2 ? top : null, fav = COURT_FAM[p.courtP || 'noblesse'] || [], W = this.facPower(pid), FE = this.feuds(pid, W), party = this.partyShare(pid), hot = new Set(FE.flat()), aca = this.palaceLv(pid, 'academie'), sch = this.palaceLv(pid, 'gouverneurs');
+      const p = P[pid], posts = L.filter((x) => x.force || x.region != null || x.at || x.ch), n = {}; for (const x of posts) n[x.fam] = (n[x.fam] || 0) + 1; const top = Object.keys(n).sort((a, b) => n[b] - n[a])[0], dom = posts.length >= 4 && n[top] > posts.length / 2 ? top : null, W = this.facPower(pid), FE = this.feuds(pid, W), party = this.partyShare(pid), hot = new Set(FE.flat()), sch = this.palaceLv(pid, 'gouverneurs');
       for (const x of L) {
         this.life(x); x.seen ??= this.t; if (this.t - x.born >= x.fin) { this.succeed(x, notes); continue; }
         const post = this.postOf(x); (x.yrs ||= {})[post] = (x.yrs[post] || 0) + 1;
@@ -204,21 +208,31 @@ export const court = {
         else if (post === 'amiral') { this.learn(x, 'sea', 0.12, notes); }
         else if (post === 'gouverneur') { const m = 1 + 0.4 * sch; this.learn(x, 'admin', 0.12 * m, notes); this.learn(x, 'build', 0.07 * m, notes); this.learn(x, 'order', 0.07 * m, notes); }
         else if (post === 'ambassadeur') { this.learn(x, 'dip', 0.12, notes); this.learn(x, 'intr', 0.05, notes); }
-        else if (post === 'cour') { this.learn(x, 'intr', 0.05, notes); if (aca && this.talent(x, 'war') > this.talent(x, 'gov')) this.learn(x, 'tact', 0.06 * aca, notes); }
+        else if (post === 'charge') { for (const k of { dip: ['dip'], gov: ['admin', 'build'], war: ['tact', 'march'], sea: ['sea'], intr: ['intr'] }[CHARGES[x.ch].t]) this.learn(x, k, 0.08, notes); }
+        else if (post === 'cour') { this.learn(x, 'intr', 0.05, notes); }
         // loyauté : elle tend vers ce que la vie à la cour inspire à chacun
-        const F = FACT[x.fam], own = x.k === pid, idle = post === 'cour' || post === 'voyage', years = x.since != null ? (this.t - x.since) / 12 : 0;
         if (x.vic && this.t % 12 === 0) x.vic = Math.max(0, x.vic - 1);
-        const aim = 60 + F.loy + (own ? 5 : -8) + (!x.fictional && F.a === 'royale' && own ? 25 : 0) + (p.rep - 60) * 0.15 + (idle ? -3 * x.amb : 6) - (post === 'gouverneur' ? Math.max(0, years - 6) * 0.5 * x.amb : 0) - Math.min(25, (x.vic || 0) * 0.5 * x.amb) + (fav.includes(F.a) ? 8 : 0) - (dom && dom !== x.fam ? 8 : 0) - (p.unpaid ? 25 : 0) + [-6, 3, 9][this.famJoy(pid, x.fam)] + this.feudAim(pid, x.fam, W, FE) + this.netLoyal(pid, x.fam) + this.partyAim(pid, x, party);
+        const aim = this.loyParts(x, { p, dom, W, FE, party }).reduce((s, y) => s + y[1], 0);
         x.loy = clamp(x.loy + clamp((aim - x.loy) * 0.05, -1.5, 1), 0, 100);
         if (x.loy < 25 && this.rand() < (25 - x.loy) * (hot.has(x.fam) ? 0.001 : 0.002)) this.betray(x, post, notes);
       }
     }
+  },
+  /** Contexte de la cour, une fois par mois ou pour l'affichage. */
+  courtCtx(pid) { const L = this.courtOf(pid).filter((x) => x.force || x.region != null || x.at || x.ch), n = {}; for (const x of L) n[x.fam] = (n[x.fam] || 0) + 1; const top = Object.keys(n).sort((a, b) => n[b] - n[a])[0], W = this.facPower(pid); return { p: this.polities[pid], dom: L.length >= 4 && n[top] > L.length / 2 ? top : null, W, FE: this.feuds(pid, W), party: this.partyShare(pid) }; },
+  /** Ce qui fait la loyauté d'une personne : [raison, points]. Le calcul et l'affichage lisent la même liste. */
+  loyParts(x, C = this.courtCtx(x.owner)) {
+    const pid = x.owner, { p, dom, W, FE, party } = C, F = FACT[x.fam], own = x.k === pid, post = this.postOf(x), idle = post === 'cour' || post === 'voyage', years = x.since != null ? (this.t - x.since) / 12 : 0, L = [], add = (n, v) => { if (Math.abs(v) >= 0.05) L.push([n, v]); };
+    add('Caractère de sa faction', 60 + F.loy); add(own ? 'Né chez vous' : 'Étranger', own ? 5 : -8); if (!x.fictional && F.a === 'royale' && own) add('Sang royal', 25); add('Votre réputation', (p.rep - 60) * 0.15); const edu = idle && (x.stu || x.stg); add(edu ? 'En formation' : idle ? 'Sans poste, il s’aigrit' : 'Un poste à lui', edu ? 2 : idle ? -3 * x.amb : 6); if (x.std?.length) add('Formé à vos frais', 3 * x.std.length); if (this.facHead(pid, x.fam) === x) add('Chef de sa faction', 3); if (this.polities[pid].dlg?.[x.fam]) add('Sa faction gère ses carrières', 3);
+    if (post === 'gouverneur' || post === 'charge') add('Trop longtemps en place', -Math.max(0, years - (post === 'charge' ? 10 : 6)) * 0.5 * x.amb * (this.path(x)?.k === 'mandarin' ? 0.5 : 1)); add('Ses victoires lui montent à la tête', -Math.min(25, (x.vic || 0) * 0.5 * x.amb)); if (p.ch && Object.keys(p.ch).some((k) => this.gen.get(p.ch[k])?.fam === x.fam)) add('Sa faction tient une grande charge', 6); if (dom && dom !== x.fam) add('Une autre faction tient presque tout', -8); if (p.unpaid) add('Soldes impayées', -25);
+    add('Produits réclamés par sa faction', [-6, 3, 9][this.famJoy(pid, x.fam)]); add('Budget de sa faction', this.budgetLoy(pid, x.fam)); add('Rivalités de cour', this.feudAim(pid, x.fam, W, FE)); add('Confréries liées à sa faction', this.netLoyal(pid, x.fam)); add('Partis et peuples', this.partyAim(pid, x, party)); return L;
   },
   /** Un personnage à bout trahit, à la mesure du poste qu'il occupe. */
   betray(x, post, notes) {
     this.farewell(x, 'traître', notes); const pid = x.owner, p = this.polities[pid], who = x.name, N = (i) => this.polityName(i); let t = 'quitte votre cour';
     if (post === 'general' || post === 'amiral') { const f = this.forces.get(x.force), us = f.units.slice(0, Math.floor(f.units.length / 2)); for (const id of us) this.removeUnit(id); if (this.forces.has(f.id)) f.morale = clamp(f.morale - 25, 0, 100); t = `déserte avec ${us.length ? 'la moitié de' : ''} ${f.name}`.replace('  ', ' '); }
     else if (post === 'gouverneur') { const g = Math.floor(Math.min(p.gold * 0.08, 200 + 100 * x.lvl)); p.gold -= g; for (const s of this.sites) if (s.owner === pid && s.region === x.region) s.content = Math.max(0, s.content - 15); const r = x.region, n = this.cultOfPerson(x) !== FACT_C(this, pid) ? this.secede(x, pid, r, notes) : 0; t = `pille sa province (${this.regions[r].name}) et s’enfuit avec ${g} or${n ? ` ; ${n} ville${n > 1 ? 's' : ''} le suivent` : ''}`; }
+    else if (post === 'charge') { const g = Math.floor(Math.min(p.gold * 0.1, 300 + 150 * x.lvl)); p.gold -= g; for (const y of this.courtOf(pid)) if (y !== x && y.fam === x.fam) y.loy = clamp(y.loy - 10, 0, 100); t = `, ${this.chargeTitle(pid, x.ch)}, s’enfuit avec ${g} or et sa faction gronde`.slice(2); }
     else if (post === 'ambassadeur') { const q = x.at; this.vacate(x); if (this.polities[q]?.alive) { x.owner = q; x.loy = 60; this._amb = null; this.traitN = (this.traitN || 0) + 1; const r = this.pair(pid, q); r.rel = clamp(r.rel - 5, -100, 100); if ([pid, q].includes(this.player)) notes.push({ type: 'diplo', person: x.id, p: [pid, q], text: `${who}, ambassadeur de ${N(pid)}, passe au service de ${N(q)}` }); return; } }
     this.vacate(x); x.owner = null; x.status = 'free'; x.loy = 50; this.traitN = (this.traitN || 0) + 1; this.dirty = true; if (pid === this.player) notes.push({ type: 'gov', person: x.id, text: `${who} ${t}` });
   },

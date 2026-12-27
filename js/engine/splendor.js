@@ -1,39 +1,10 @@
-// Où part l'or : train de vie de la cour, grands monuments, pillage du trésor quand une capitale tombe.
+// Où part l'or : grands monuments, pillage du trésor quand une capitale tombe.
 import { POLITIES } from '../data/polities.js';
 import { clamp } from './util.js';
 const NAMES = { eu: 'Grande cathédrale', ar: 'Grande mosquée', pe: 'Place royale', mu: 'Grand mausolée', hi: 'Grand temple', sk: 'Temple d’or', bu: 'Grande pagode', zh: 'Palais impérial', ja: 'Grand château', ko: 'Grand palais', ma: 'Grande mosquée', no: 'Tente d’or', af: 'Grand palais', tr: 'Grande maison commune' };
 export const MONUMENT_MONTHS = 24, LOOT = 0.5;
 
-/** Priorités de la cour : avantages (mêmes clés que les ressources) */
-export const COURTS = {
-  savante: { name: 'Cour savante', nat: { techPts: 40, content: 2 }, text: 'technologie +40 %, contentement +2' },
-  noblesse: { name: 'Noblesse rurale', nat: { popGrowth: 40, provisions: -20, content: 4 }, text: 'croissance +40 %, armées 20 % plus sobres, contentement +4' },
-  bourgeoisie: { name: 'Bourgeoisie urbaine', nat: { cityGold: 12, portGold: 15, trade: 15, buildCost: -10 }, text: 'impôts des villes +12 %, ports +30 %, chantiers −10 %' },
-  militaire: { name: 'Élite militaire', nat: { upkeep: -15, cavCost: -20, artCost: -20, mercCost: -30 }, text: 'entretien des troupes −15 %, cavalerie et artillerie −20 %, mercenaires −15 %' },
-};
-export const COURT_LOCK = 36;
-
-/** La cour naît avec les revenus : rien jusqu'à COURT_FROM or par mois, puis une part qui grandit doucement (4 % à 500 or, 11 % à 1 000, 20 % à 2 000, 40 % à 10 000). */
-export const COURT_FROM = 150;
-
 export const splendor = {
-  courtBase(pid) { return Math.max(0, (this.polities[pid].courtI ?? this.polities[pid].income ?? 0) - COURT_FROM); },
-  courtCost(pid) { const x = this.courtBase(pid); return 0.5 * x * x / (x + 2500); },
-  /** Éclat de la cour, de 0 à 1 : ses avantages grandissent avec elle. */
-  courtForce(pid) { const x = this.courtBase(pid); return x / (x + 400); },
-  courtNat(pid) { const c = COURTS[this.polities[pid].courtP || 'noblesse'].nat, f = this.courtForce(pid); if (!f) return null; const o = {}; for (const k in c) o[k] = c[k] * f; return o; },
-  /** Change la priorité de la cour ; elle s'installe pour 3 ans. */
-  setCourt(pid, key) {
-    const p = this.polities[pid]; if (!COURTS[key] || (p.courtP || 'noblesse') === key) return false;
-    if (p.courtT != null && this.t - p.courtT < COURT_LOCK) return false;
-    p.courtP = key; p.courtT = this.t;
-    this.recompute(); this.emit(false); return true;
-  },
-  aiCourt(pid, prof) {
-    if (this.polities[pid].courtP || !this.courtBase(pid)) return;
-    this.setCourt(pid, POLITIES[pid].culture === 'eu' ? 'bourgeoisie' : { expansionniste: 'militaire', opportuniste: 'militaire', marchand: 'bourgeoisie', defensif: 'noblesse', religieux: 'savante' }[prof] || 'noblesse');
-  },
-
   monumentsOf(pid) { let n = 0; for (const s of this.sites) if (s.owner === pid && s.monument) n++; return n; },
   monumentName(s) { return NAMES[s.owner ? this.cultOf(s.owner) : s.culture] || 'Grand monument'; },
   canMonument(i, pid = this.player) {

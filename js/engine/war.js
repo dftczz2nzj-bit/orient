@@ -313,16 +313,8 @@ export const war = {
       got = Math.min(avail, need); site.food -= got / mult;
       if (got > 0 && site.owner !== f.owner) site.content = Math.max(0, site.content - 2);
     }
-    // convois depuis le grenier national : efficacité décroissante avec la distance au dernier lieu ami
-    if (got < need && !friendly && (!fleet || f.at != null)) {   // les flottes aussi, quand elles assiègent un port
-      const pol0 = this.polities[f.owner];
-      if (pol0 && pol0.granary > 0) {
-        let km = 1e9; for (const s of this.sites) if (s.owner === f.owner && s.kind !== 'pont') km = Math.min(km, Math.hypot(s.x - site.x, s.y - site.y) * 111);
-        const eff = clamp(1 - km / 1500, 0.25, 0.9);
-        const take = Math.min(need - got, pol0.granary * eff);
-        pol0.granary -= take / eff; got += take;
-      }
-    }
+    // convois : une vraie route depuis la ville amie la plus proche
+    if (friendly) f.conv = null; else if (got < need && (!fleet || f.at != null)) got += this.supplyBy(f, need - got, notes); else f.conv = null;
     const short = need > 0 ? 1 - got / need : 0;
     let starving = false;
     if (short > 0.1) {
@@ -349,13 +341,10 @@ export const war = {
     }
     // moral
     const pol = this.polities[f.owner];
-    let m = f.morale;
-    if (!starving && short <= 0.1) m += clamp((55 + (g ? g.cha : 2) * 3 - m) * 0.15, -3, 3);
-    if (f.at != null && friendly && !f.route.length && f.mode !== 'siege') m += 10;
-    if (pol.unpaid > 0) m -= 10;
-    if (starving) m -= 10; m += clamp(5 * this.troopMood(f), -4, 2);   // des régiments d'une autre culture : le chef compte
-    if (!friendly) f.away++; else f.away = 0;
-    if (f.away > 6) m -= Math.min(3, f.away - 6);
+    const why = [], add = (n, v) => { if (Math.abs(v) >= 0.05) why.push([n, v]); }; let m = f.morale;
+    if (!starving && short <= 0.1) add('Retour à l’équilibre, selon le chef', clamp((55 + (g ? g.cha : 2) * 3 - m) * 0.15, -3, 3));
+    if (f.at != null && friendly && !f.route.length && f.mode !== 'siege') add('Repos en pays ami', 10); if (pol.unpaid > 0) add('Soldes impayées', -10); if (starving) add('Famine', -10); add('Soldats d’autres cultures', clamp(5 * this.troopMood(f), -4, 2));   // le chef compte
+    if (!friendly) f.away++; else f.away = 0; if (f.away > 6) add('Trop longtemps loin du pays', -Math.min(3, f.away - 6)); for (const x of why) m += x[1]; f.why = why;
     f.morale = clamp(Math.round(m), 0, 100);
     if (f.morale <= 0) {
       if (f.owner === this.player) notes.push({ type: 'supply', text: `${f.name} s’est dispersée faute de moral` });

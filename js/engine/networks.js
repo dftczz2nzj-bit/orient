@@ -4,7 +4,7 @@ import { POLITIES } from '../data/polities.js';
 import { ERAS } from '../data/eras.js';
 import { clamp } from './util.js';
 
-export const NETPOL = { charte: ['Charte', 60], tol: ['Tolérance', 10], taxe: ['Taxe spéciale', -50] };
+export const NETPOL = { charte: ['Protégés', 60], tol: ['Égaux', 10], taxe: ['Surtaxés', -50] };
 export const NET_BAN = 120, LOAN_MONTHS = 24;
 const GOLD = { charte: 0.9, tol: 1.2, taxe: 3 }, SEIZE = 40;
 

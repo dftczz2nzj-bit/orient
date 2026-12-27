@@ -4,7 +4,7 @@ import { navOf } from '../data/troops.js';
 
 export const SEATASKS = {
   pat: { name: 'Patrouiller', text: 'les corsaires et les flottes ennemies prennent bien moins de navires marchands aux alentours' },
-  crs: { name: 'Guerre de course', text: 'prend les cargaisons ennemies qui passent à proximité' },
+  crs: { name: 'Guerre de course', text: 'prend les cargaisons ennemies qui passent à proximité ; en paix, c’est de la piraterie : prises plus rares, relations et réputation en souffrent' },
   bloc: { name: 'Blocus', text: 'les ports ennemis proches ne reçoivent plus ni grain ni marchands ; une flotte aussi forte peut le lever' },
   bomb: { name: 'Bombarder le port', text: 'murailles, garnison et quais ennemis s’abîment ; les forts ripostent ; 15 or par mois. Navires de guerre seulement' },
   cano: { name: 'Canonner les armées', text: 'les armées ennemies proches de la côte perdent des hommes et du moral, les vôtres se battent mieux. Navires de guerre seulement' },
@@ -33,7 +33,7 @@ export const marine = {
     if (k === 'cano') return this.gunTargets(f).length ? null : 'Aucune armée ennemie à portée';
     if (k === 'bloc' && s.kind === 'mer') return this.warsOf(f.owner).length ? null : 'Seulement en guerre';
     if (k === 'bloc') return this.sites.some((x) => x.owner && x.lv.port > 0 && near(x, s, 3) && this.atWar(f.owner, x.owner)) ? null : 'Aucun port ennemi à portée';
-    if (k === 'bomb' || k === 'raz') return !foe ? 'Seulement devant un port ennemi' : k === 'raz' && this.isScorched(s) ? 'Il n’y a plus rien à prendre' : null; return (k === 'crs' || k === 'rvt') && !this.warsOf(f.owner).length ? 'Seulement en guerre' : null;
+    if (k === 'bomb' || k === 'raz') return !foe ? 'Seulement devant un port ennemi' : k === 'raz' && this.isScorched(s) ? 'Il n’y a plus rien à prendre' : null; return k === 'rvt' && !this.warsOf(f.owner).length ? 'Seulement en guerre' : null;
   },
   /** Force d'une flotte dans la guerre du commerce : un navire léger y vaut deux navires de guerre. */
   lightOf(f) { return this.forceUnits(f).filter((u) => u.nav === 'leg').length; },
@@ -66,11 +66,6 @@ export const marine = {
       P.rep = clamp(P.rep - 1, 0, 100); f.provisions = Math.min(3, f.provisions + 0.6); if (this.garrisonUnits(s).length) lose(0.97); this.addScore(f.owner, s.owner, 1); if (mine(s.owner)) notes.push({ type: 'supply', site: s.index, text: `Descente de ${N(f.owner)} à ${s.name} : ${g} or` });
     } else if (f.task === 'rvt') {
       if (P.gold < 8) return; let k = 0; for (const o of this.forces.values()) if (o !== f && !this.isFleet(o) && this.friendly(f.owner, o.owner) && o.provisions < 3 && near(this.forceSite(o), s, 4)) { o.provisions = Math.min(3, o.provisions + Math.min(1.2, 0.4 * n)); k++; } if (k) P.gold -= 8;
-    } else if (f.task === 'crs') for (const p of Object.values(this.polities)) {
-      if (!p.alive || !this.atWar(f.owner, p.id)) continue; for (const r of p.routes || []) {
-        if (!r.sea || r.stop || !this.passes(r, s) || this.rand() > Math.min(0.45, 0.06 * this.raidOf(f)) / (1 + 0.6 * this.seaGuard(p.id, s))) continue; const g = Math.floor(Math.min(p.gold, (r.v || 0) * 4)); p.gold -= g; P.gold += g; this.addScore(f.owner, p.id, 1); this.prizeN = (this.prizeN || 0) + 1;
-        if (mine(p.id)) notes.push({ type: 'gold', site: s.index, p: [f.owner, p.id], text: `Prise en mer : la cargaison de ${this.sites[r.a].name} pour ${this.sites[r.b].name} tombe aux mains de ${N(f.owner)} (${g} or)` }); break;
-      }
     }
   },
   /** Carrefours maritimes où poster une flotte : les plus fréquentés, les plus proches d'abord. */

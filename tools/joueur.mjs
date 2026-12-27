@@ -62,7 +62,7 @@ function state() {
     const L = Object.keys(R).filter((r) => !p.gov[r]?.gov).sort((a, b) => R[b] - R[a]);
     for (const r of L) { if (g.courtOf(me).filter((x) => x.region != null).length >= 2 + 0.4 * g.courtMax(me)) break; const v = g.idleOf(me, 'gov')[0]; if (!v || g.talent(v, 'gov') < 3) break; g.setGovernor(me, +r, v.id); Object.assign(g.regionCfg(me, +r), { pct: 0 }); } }
   g.aiEmbassies(me); g.aiCourtiers(me, o); g.aiEnvoys(me); if (P().alive) { P().autoTrade = true; }
-  g.setCourt(me, g.warsOf(me).length ? 'militaire' : 'noblesse');
+  g.fillCharges(me);
   if (!p.palaceQ && p.gold > 3500) { const wish = ['temple', 'examens', 'monastere', 'daimyos', 'monnaie', 'gouverneurs', 'academie', 'arsenal']; for (let lv = 1; lv <= 3 && !p.palaceQ; lv++) for (const k of wish) { const c = g.canPalace(k, me); if (c.ok && c.lv === lv && c.cost < p.gold * 0.6) { g.buildPalace(k); break; } } }
   if (p.gold > 9000) { const b = o.filter((s) => g.canMonument(s.index, me).ok).sort((a, b) => b.pop - a.pop)[0]; if (b && g.canMonument(b.index, me).cost < p.gold * 0.7) g.buildMonument(b.index, me); }
 }

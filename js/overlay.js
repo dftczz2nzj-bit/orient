@@ -410,6 +410,10 @@ export class Overlay {
       for (const i of f.route.slice(f.edge ? 1 : 0)) pts.push(cam.toScreen(g.sites[i].x, g.sites[i].y));
     }
     if (this.ui.preview) { pts.length = 0; pts.push(this.forcePosScreen(f)); for (const i of this.ui.preview.path) pts.push(cam.toScreen(g.sites[i].x, g.sites[i].y)); }
+    if (f?.conv?.path && !this.ui.preview) {   // route des convois
+      const S = g.sites, n = S.length; ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); f.conv.path.forEach((u, i) => { const s = S[u % n], q = cam.toScreen(s.x, s.y); i ? ctx.lineTo(...q) : ctx.moveTo(...q); });
+      ctx.strokeStyle = 'rgba(255,248,225,.75)'; ctx.lineWidth = 5; ctx.stroke(); ctx.setLineDash([3, 6]); ctx.strokeStyle = '#4c8a35'; ctx.lineWidth = 3; ctx.stroke(); ctx.restore();
+    }
     if (pts.length < 2) return;
     ctx.save(); ctx.setLineDash([7, 6]); ctx.lineWidth = 3; ctx.strokeStyle = this.ui.preview ? '#ffd34d' : '#1b1a17'; ctx.lineCap = 'round';
     ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
