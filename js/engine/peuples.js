@@ -73,7 +73,7 @@ export const peuples = {
   // ---------- prospérité ----------
   /** Ce qui sert à tout le mois : routes entre villes, guerres, savoir de chaque culture. */
   peuplesCtx() {
-    const S = this.sites, L = (this._lk = {}), W = (this._wc = {}), T = {}; for (const p of Object.values(this.polities)) if (p.alive) { for (const r of p.routes || []) if (!r.stop && S[r.a] && S[r.b]) for (const [a, b] of [[r.a, r.b], [r.b, r.a]]) { const o = (L[a] ||= {}), c = S[b].culture; o[c] = (o[c] || 0) + (r.g || r.v || 1); } const c = this.cultOf(p.id); (T[c] ||= []).push(this.natTech(p.id)); }
+    const S = this.sites, L = (this._lk = {}), W = (this._wc = {}), T = {}; for (const p of Object.values(this.polities)) if (p.alive) { for (const r of p.routes || []) if (!r.stop && !r.mk && S[r.a] && S[r.b]) for (const [a, b] of [[r.a, r.b], [r.b, r.a]]) { const o = (L[a] ||= {}), c = S[b].culture; o[c] = (o[c] || 0) + (r.g || r.v || 1); } const c = this.cultOf(p.id); (T[c] ||= []).push(this.natTech(p.id)); }
     for (const pr of this.pairs.values()) if (pr.war) for (const [a, b] of [[pr.a, pr.b], [pr.b, pr.a]]) (W[a] ||= new Set()).add(this.cultOf(b)); this._ct = {}; for (const c in T) this._ct[c] = Math.max(...T[c]);
   },
   /** Ce qui est commun à toute la ville, sur 100 : richesse, commerce, vivres, contentement, moins les malheurs. Le gain venu de la prospérité n'y compte pas, pour éviter l'emballement. */
@@ -95,7 +95,7 @@ export const peuples = {
   /** Ce que pense un quartier de son maître ; même échelle que le contentement. */
   quarterMood(s, q, top) {
     const o = s.owner, court = this.cultOf(o), c = facCult(q.c), a = this.accept(o, q.c) / 100, g = this.govOf(o, s.region), dep = this.polities[o].dep?.[q.c]; let v = q.c === court ? 5 : c === facCult(court) ? -4 : -15 + 17 * a + (g ? (this.cultOfPerson(g) === c ? 8 : a < 0.3 ? -2 : 0) : 0);
-    v += LAWS[this.lawOf(o, q.c, s)].m + (q.p - NEUTRAL) * 0.12; if (top - q.p > GAP) v -= Math.min(10, 3 + (top - q.p - GAP) * 0.35); if (s.relC && s.relC !== q.c) v -= 3; if (dep != null && this.t - dep < 60) v -= 12 * (1 - (this.t - dep) / 60); if (s.col != null && this.t - s.col < 24 && q.c !== s.colC) v -= 5; return v;
+    v += LAWS[this.lawOf(o, q.c, s)].m + (q.p - NEUTRAL) * 0.12; if (top - q.p > GAP) v -= Math.min(10, 3 + (top - q.p - GAP) * 0.35); if (s.relC && s.relC !== q.c) v -= 3; if (dep != null && this.t - dep < 60) v -= 12 * (1 - (this.t - dep) / 60); if (s.col != null && this.t - s.col < 24 && q.c !== s.colC) v -= 5; return v + this.streetMood(s, q);
   },
   moods(s) { if (!s.owner) { for (const q of s.qs) q.m = Math.round(s.content); return; } const top = Math.max(...s.qs.filter((q) => q.n >= 0.05).map((q) => q.p)), M = s.qs.map((q) => this.quarterMood(s, q, top)), avg = M.reduce((a, v, i) => a + v * s.qs[i].n, 0); s.qm = Math.round(avg * 10) / 10; s.qs.forEach((q, i) => { q.m = Math.round(clamp(s.content + (M[i] - avg) * 1.4, 0, 100)); }); },
   /** Garnison qu'il faut contre les quartiers qui n'acceptent pas leur maître. */

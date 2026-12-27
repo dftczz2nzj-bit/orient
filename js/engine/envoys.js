@@ -1,4 +1,5 @@
 // Ambassadeurs : des membres de la cour en poste à l'étranger. Chacun agit selon le style de sa famille et mène, au choix, des missions de trois mois : ouvertes (rapprocher) ou secrètes (voler, brouiller, provoquer une guerre…).
+import { TIE_REL } from './sympathies.js';
 import { POLITIES } from '../data/polities.js';
 import { REST } from './court.js';
 import { FACT } from '../data/factions.js';
@@ -57,7 +58,7 @@ export const envoys = {
   // ---------- missions ----------
   missionOdds(x, m) {
     const q = x.at, M = MISSIONS[m];
-    return clamp(0.4 + 0.045 * (M.open ? x.dip : x.intr) + M.p + (AMB[this.styleOf(x)].good.includes(m) ? 0.13 : 0) + (M.open ? 0 : 0.03 * (this.styleOf(x) === 'intrigant' ? this.envLv(x, true) : 0) + this.salonHelp(x.owner, q) + this.nv(x.owner, 'secret') / 100 - this.courtGuard(q) - this.nv(q, 'guard') / 100 - (x.watch === q ? 0.2 : 0)), 0.08, 0.95);
+    return clamp(0.4 + 0.045 * (M.open ? x.dip : x.intr) + M.p + (AMB[this.styleOf(x)].good.includes(m) ? 0.13 : 0) + (((T) => T && T.k === (M.open ? 'dom' : 'relais') ? 0.12 : 0)(this.envTie(x, q))) + (M.open ? 0 : 0.03 * (this.styleOf(x) === 'intrigant' ? this.envLv(x, true) : 0) + this.salonHelp(x.owner, q) + this.nv(x.owner, 'secret') / 100 - this.courtGuard(q) - this.nv(q, 'guard') / 100 - (x.watch === q ? 0.2 : 0)), 0.08, 0.95);
   },
   canMission(x, m, paid = false) {
     const no = (reason) => ({ ok: false, reason }), M = MISSIONS[m]; if (!x || !M || !x.at || !this.polities[x.at]?.alive) return no('Envoyez-le d’abord en poste'); if (x.job) return no('Déjà en mission');
@@ -106,6 +107,7 @@ export const envoys = {
     this.envCheck(); this.watchMonth(notes); this.lureMonth(notes); this.merchantMonth(); const P = this.polities;
     for (const x of [...this.gen.values()]) {
       if (!x.at || !x.owner) continue; const p = this.pair(x.owner, x.at), st = this.styleOf(x), n = this.envLv(x);
+      { const T = this.envTie(x); if (T?.k === 'dom' && p.rel < 75) p.rel = clamp(p.rel + TIE_REL + 0.04 * n, -100, 100); }
       if (st === 'charmeur') p.rel = clamp(p.rel + 0.12 * n, -100, 100); else if (st === 'intrigant') p.rel = clamp(p.rel - 0.1, -100, 100); else if (st === 'fastueux') P[x.owner].rep = clamp(P[x.owner].rep + 0.03 * n, 0, 100);
       if (x.job && --x.job.left <= 0) this.runMission(x, notes);
     }
@@ -127,6 +129,6 @@ export const envoys = {
       const M = (foe ? ['or', 'savoir', 'sabotage', 'emeute', 'brouille', 'poison', 'guerre'] : r < 60 ? ['amitie', 'amitie', 'siens'] : []).filter((m) => this.canMission(x, m).ok && this.missionOdds(x, m) > (m === 'poison' || m === 'guerre' ? 0.33 : 0.4)); if (M.length) this.startMission(x.id, M[Math.floor(this.rand() * M.length)]);   // toutes les intrigues jouables ont leur chance
     }
     if (this.rand() > 0.5 || A.length >= 4 + this.courtMax(pid) / 4) return; const E = this.embList(pid).filter((e) => !this.ambassador(pid, e.q)).sort((a, b) => this.power(b.q) - this.power(a.q)); if (!E.length) return;
-    const c = this.idleOf(pid).filter((x) => !(FACT[x.fam].a === 'royale' && !x.fictional) && Math.max(x.dip, x.intr) >= 3 && x.loy > 30).sort((a, b) => b.dip + b.intr - a.dip - a.intr)[0], e = c && E.find((y) => this.canPost(c, y.q).ok); if (e) this.postEnvoy(c.id, e.q);
+    const c = this.idleOf(pid).filter((x) => !(FACT[x.fam].a === 'royale' && !x.fictional) && Math.max(x.dip, x.intr) >= 3 && x.loy > 30).sort((a, b) => b.dip + b.intr - a.dip - a.intr)[0], e = c && (E.find((y) => this.envTie(c, y.q) && this.canPost(c, y.q).ok) || E.find((y) => this.canPost(c, y.q).ok)); if (e) this.postEnvoy(c.id, e.q);
   },
 };

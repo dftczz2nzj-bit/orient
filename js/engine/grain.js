@@ -76,7 +76,7 @@ export const grain = {
         }
         const regs = new Set(r.path.filter((u) => S[u % n].owner === pid).map((u) => S[u % n].region)), L = [...regs].flatMap((k) => R[pid]?.[k] || []); if (!L.length) continue;
         const q = take(L, (8 + 3 * A.lv.res + (r.sea ? 8 : 0)) * (r.jam?.k ?? 1)); if (q < 0.1) continue;
-        const g = this.unload(pid, q, [...new Set(r.path.map((u) => S[u % n]))].filter((s) => s !== A), B); give(L, q - g); r.food += g;
+        const g = this.unload(pid, q, [...new Set(r.path.map((u) => S[u % n]))].filter((s) => s !== A), r.mk ? null : B); give(L, q - g); r.food += g;
       }
     }
     // grandes routes : les étapes bien pourvues ravitaillent celles qui manquent

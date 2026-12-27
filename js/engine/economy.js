@@ -50,7 +50,7 @@ export const economy = {
     for (const id of Object.keys(this.polities)) {
       const have = new Set();
       for (const s of this.sites) if (s.owner === id && s.res && s.lv.res > 0) have.add(s.res);
-      for (const p of Object.values(this.polities)) for (const r of p.routes || []) if (this.sites[r.b].owner === id && !this.atWar(p.id, id)) have.add(r.res);   // ce que les marchands lui apportent
+      for (const p of Object.values(this.polities)) for (const r of p.routes || []) if (!r.mk && this.sites[r.b].owner === id && !this.atWar(p.id, id)) have.add(r.res);   // ce que les marchands lui apportent
       for (const x of this.polities[id].imports || []) if (this.importOk(id, x)) have.add(x.res);
       const out = {};
       for (const r of have) for (const [k, v] of Object.entries(RESOURCES[r].nat)) out[k] = Math.min(NAT_CAP[k] ?? 999, (out[k] || 0) + v);

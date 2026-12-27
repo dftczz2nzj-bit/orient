@@ -129,6 +129,13 @@ const FORCED2 = { bakou: 'petrole', abadan: 'petrole', basra: 'petrole', bassora
   xuanzhou: 'papier', jiangnan: 'papier', fuzhou: 'laque', ternate: 'girofle', tidore: 'girofle', ambon: 'girofle', brunei: 'benjoin', palembang: 'benjoin', salalah: 'encens', mascate: 'encens',
   mukalla: 'encens', al_mukalla: 'encens', basra_: 'dattes', medine: 'dattes', hofuf: 'dattes', bahrein: 'dattes', mogadiscio: 'encens', berbera: 'encens', lhassa: 'musc', batang: 'musc', yunnan_fu: 'cuivre', dongchuan: 'cuivre' };
 
+/** Provinces qui n'avaient que des produits bon marché : quelques spécialités connues par l'histoire. */
+const FORCED3 = {
+  multan: 'soie', lahore: 'chevaux', bahawalpur: 'indigo', kerman: 'cuivre', ormuz: 'perles', mine_de_birjand: 'cuivre', kalat: 'chevaux', mine_de_zahedan: 'cuivre', sambalpur: 'diamants', cuttack: 'elephants', puri: 'laque', taef: 'encens', djeddah: 'cafe',
+  perlieres_de_bahrein: 'perles', buraydah: 'chevaux', yazd: 'soie', racht: 'soie', ispahan: 'soie', kashan: 'porcelaine', le_caire: 'salpetre', rosette: 'indigo', assouan: 'ivoire', ferme_de_dongola: 'or', angkor: 'laque', ferme_de_kratie: 'cardamome', a_lat: 'bois_aigle',
+  ayutthaya: 'elephants', mergui: 'etain', lampang: 'benjoin', dingri: 'musc', ferme_de_karaganda: 'chevaux', ferme_dalga: 'fourrures', ferme_de_sarychagan: 'chevaux', thatta: 'indigo', hyderabad_sind: 'salpetre', debal: 'coton', panjshir: 'lapis',
+};
+
 /** Ressource de chaque lieu : { siteId: resourceId }. v1 pour l'Inde, règles régionales et spécialités de la v2 ailleurs. */
 export function assignResources(sites) {
   const out = assignResourcesV1(sites);
@@ -159,5 +166,6 @@ export function assignResources(sites) {
       out[s.id] = 'fourrures';
     }
   }
+  for (const s of sites) if (FORCED3[s.id]) out[s.id] = FORCED3[s.id];
   return out;
 }

@@ -124,7 +124,7 @@ export const court = {
   /** Influence d'une personne : niveau, charisme et meilleur talent (donc son expérience), bien plus grande si elle tient un poste, et renforcée par ses années de service. */
   influence(x) { const best = Math.max(...Object.keys(TALENTS).map((d) => this.talent(x, d))), years = x.since != null ? Math.min(10, (this.t - x.since) / 12) : 0; return (x.lvl + 0.5 * x.cha + 0.4 * best) * (x.force || x.region != null || x.at ? 1.3 + 0.03 * years : x.ch ? 1.8 + 0.03 * years : 0.7) * (0.5 + x.loy / 150); },
   /** Pouvoir de chaque faction de la cour, de 0 à 1 : il monte vite au début puis de plus en plus lentement. */
-  facPower(pid) { const n = {}; for (const x of this.courtOf(pid)) n[x.fam] = (n[x.fam] || 0) + this.influence(x); for (const f in n) n[f] = n[f] / (n[f] + 35); return n; },
+  facPower(pid) { const n = {}; for (const x of this.courtOf(pid)) n[x.fam] = (n[x.fam] || 0) + this.influence(x); const S = this.streetOf(pid); for (const f in n) { const v = n[f] * (1 + 0.8 * (S[f] || 0)); n[f] = v / (v + 35); } return n; },
   /** Avantages apportés : pouvoir de la faction × satisfaction (60 % sans rien de ce qu'elle réclame, 80 % avec un produit, 100 % avec deux). */
   facGifts(pid, have) {
     const n = this.facPower(pid), out = {}; for (const f in n) { let j = 0; for (const r of FACT[f].needs) if (have.has(r)) j++; const k = n[f] * (0.6 + 0.2 * Math.min(2, j)), G = FACT[f].gift; for (const g in G) out[g] = (out[g] || 0) + G[g] * k; } return out;

@@ -90,3 +90,13 @@ Rien de ce qui suit n'est codé. Les points « vérifié » ont été mesurés d
 - Travaux par tronçon, par trajet (accord des voisins, confrérie qui paie la moitié ou tout) ou en masse sur les tronçons encombrés ; entretien des niveaux ajoutés.
 - Armées : vitesse, embourbement des canons, colonnes trop longues, traînards. Convois en mer : pris par les corsaires, protégés par une patrouille.
 - À voir : les Européens restent entre 9 et 15 % des lieux après 12 ans dans les essais.
+
+## 10. Monde, factions, solidarité, interface, local, pas encore publié
+Essai : `tools/test_monde.mjs`.
+- **Marchés hors carte** (`js/data/marches.js`, `js/engine/marches.js`) : Lisbonne et Amsterdam (large de la côte swahilie), Venise (Alep, Alexandrie), Russie (Astrakhan, Kiakhta), Acapulco (Manille). Routes avec `mk` ; prix selon la demande et le nombre de vendeurs.
+- **Ressources** (`FORCED3`) : au moins un produit de valeur dans chaque province.
+- **Factions et rue** (`js/engine/sympathies.js`) : chaque quartier penche pour une faction ; humeur, influence, révolte des factions mal payées, coût de cour selon l'étendue, ambassadeur proche du pouvoir ou relais des mécontents.
+- **Solidarité** (`js/engine/solidarite.js`) : voisins amis de même culture contre un attaquant d'une autre culture ; même règle pour tous.
+- **Interface** (`js/engine/bilan.js`) : Aperçu, Provinces, Cour, Commerce, Finances ; chaque grand chiffre donne ses raisons ; « À régler ».
+- À surveiller : Européens entre 6 et 17 % des lieux après 12 ans selon les essais.
+- Reste : images (École des interprètes, Cabinet noir, `b_quart_huis_4`), plus de personnes par faction avec l'atelier.

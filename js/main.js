@@ -54,7 +54,7 @@ function centerOnPlayer() {
   renderer.requestDraw();
 }
 ui = new UI(game, renderer, camera, restart);
-ui.overlay = new Overlay(game, renderer, camera, ui); ui.overlay.tradeOn = () => ui.view === 'royaume' && ui.tab === 'commerce';
+ui.overlay = new Overlay(game, renderer, camera, ui); ui.overlay.tradeOn = () => ui.view === 'royaume' && ['commerce', 'monde', 'voies'].includes(ui.tab);
 
 game.onChange((structural) => {
   if (structural) refreshTerritory();

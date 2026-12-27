@@ -169,7 +169,7 @@ export const voies = {
   voieBirth(notes) {
     if (this.t - (this.voieList(true).reduce((a, v) => Math.max(a, v.h || v.by ? -99 : v.t), -99)) < BORN_WAIT || this.voieList(true).filter((v) => !v.h && !v.by).length >= BORN_MAX) return false; const S = this.sites, n = S.length, U = new Map(), R = []; for (const p of this.alive()) for (const r of p.routes || []) if (!r.stop && !r.off) { R.push([p.id, r]); for (let i = 1; i < r.path.length; i++) { const a = r.path[i - 1], b = r.path[i], k = Math.min(a, b) * K + Math.max(a, b); U.set(k, (U.get(k) || 0) + 1); } }
     let best = null; for (const [pid, r] of R) {
-      if (this.t - r.t < 120 || r.km < 900 || r.path.length < 4 || this.atWar(pid, S[r.b].owner)) continue; let u = 0; for (let i = 1; i < r.path.length; i++) { const a = r.path[i - 1], b = r.path[i]; u += U.get(Math.min(a, b) * K + Math.max(a, b)); } u /= r.path.length - 1; if (u < 2.5) continue;
+      if (this.t - r.t < 120 || r.km < 900 || r.path.length < 4 || (S[r.b].owner && this.atWar(pid, S[r.b].owner))) continue; let u = 0; for (let i = 1; i < r.path.length; i++) { const a = r.path[i - 1], b = r.path[i]; u += U.get(Math.min(a, b) * K + Math.max(a, b)); } u /= r.path.length - 1; if (u < 2.5) continue;
       const m = this.voieShare(r.path); if (Object.keys(m).some((k) => m[k] > 0.4)) continue; const w = u * Math.sqrt(r.km) * (0.5 + (r.g || 0) / 20); if (!best || w > best.w) best = { w, r };
     }
     if (!best) return false; const r = best.r, et = this.voieStops(r.path), big = (i) => S[i].tier <= 2 || S[i].lv.urb >= 4; while (et.length > 2 && !big(et[0])) et.shift(); while (et.length > 2 && !big(et[et.length - 1])) et.pop(); if (et.length < 3) return false; const i0 = r.path.findIndex((u) => u % n === et[0]); let i1 = r.path.length - 1; while (r.path[i1] % n !== et[et.length - 1]) i1--; const path = r.path.slice(i0, i1 + 1), { km, sea } = this.voieKm(path); if (km < 700) return false;
@@ -180,7 +180,7 @@ export const voies = {
     const p = this.polities[pid], S = this.sites, prof = POLITIES[pid].profile; if (p.gold < 900) return;
     const L = []; for (const v of this.voieList()) if (v.pros > 25) for (const i of v.et) if (S[i].owner === pid && !this.canEquip(v.id, i, pid)) L.push([v, i]); if (L.length && this.rand() < 0.5) { const [v, i] = L.sort((a, b) => b[0].pros - a[0].pros)[Math.floor(this.rand() * Math.min(3, L.length))]; this.equip(v.id, i, pid); }
     if (p.gold < 2500 || this.foundCount(pid) || this.warsOf(pid).length || this.voieList(true).filter((v) => v.by && v.by !== this.player).length >= AI_MAX || this.rand() > (prof === 'marchand' ? 0.25 : 0.06)) return;
-    const r = this.routesOf(pid).filter((x) => !x.stop && x.km > 1200 && S[x.b].owner !== pid).sort((a, b) => (b.v || 0) - (a.v || 0))[0]; if (!r) return; const from = S.filter((s) => s.owner === pid && s.kind === 'ville' && s.lv.urb >= 2 && hyp(s, S[r.a]) < 8).sort((a, b) => b.pop - a.pop)[0]; if (from) this.found([from.index, r.b], pid);
+    const r = this.routesOf(pid).filter((x) => !x.stop && !x.mk && x.km > 1200 && S[x.b].owner !== pid).sort((a, b) => (b.v || 0) - (a.v || 0))[0]; if (!r) return; const from = S.filter((s) => s.owner === pid && s.kind === 'ville' && s.lv.urb >= 2 && hyp(s, S[r.a]) < 8).sort((a, b) => b.pop - a.pop)[0]; if (from) this.found([from.index, r.b], pid);
   },
 
   // ---------- missions de garde ----------

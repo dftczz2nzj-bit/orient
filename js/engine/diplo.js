@@ -1,3 +1,4 @@
+import { KIN_TIME } from './solidarite.js';
 import { PACTS } from './statecraft.js';
 import { PACT_REP } from './pact.js';
 import { POLITIES } from '../data/polities.js';
@@ -91,6 +92,7 @@ export const diplo = {
     if (p.pirate && p.pirate.by === b && p.pirate.t > this.t - 12) return 'Piraterie';
     if (p.spy && p.spy.by === b && p.spy.t > this.t - 12) return 'Ambassadeur démasqué';
     if (p.incident && p.incident.by === a && p.incident.t > this.t - 12) return 'Incident diplomatique';
+    if (p.kin?.by === a && this.t - p.kin.t <= KIN_TIME) return 'Défense d’un peuple frère';
     if (p.plead?.by === a && p.plead.t > this.t - 12) return 'Appel de marchands persécutés';
     if (p.toll > this.t - 6 && this.polities[b].cartaz) return 'Péages maritimes';
     if (p.rel < -30) return 'Hostilité ancienne';
@@ -133,6 +135,7 @@ export const diplo = {
       if (this.pair(q, a).alliance && !this.pair(q, b).alliance && !this.pair(q, b).war && this.rand() < 0.6) { if (this.startWar(q, b, -30)) this.callToArms(q, a, b), notes.push({ type: 'diplo', p: [q, a, b], text: `${this.polityName(q)} se joint à ${this.polityName(a)}` }); }
     }
     for (const v of this.vassalsOf(a)) this.startWar(v, b, -30);
+    this.kinThanks(a, b, notes); this.kinRally(a, b, notes);
     // le protecteur vient au secours de son protégé ; celui qui reçoit un tribut secret, parfois
     for (const [L, k] of [[this.lordOf(b), 0.8], [this.secretOf(b), 0.35]]) {
       if (!L || L === a) continue;
