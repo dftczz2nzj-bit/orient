@@ -37,6 +37,7 @@ import { portraitUrl } from './portraits.js';
 import { STOCKS, GRAIN_PRICE } from './engine/grain.js';
 import { evPick, evUrl } from './evenements.js';
 import { MASS_BUILD, MASS_REC } from './engine/masse.js';
+import { ZONES } from './engine/ralliement.js';
 import { LAWS, PROS, prosLv, SETTLE_MIN } from './engine/peuples.js';
 import { netBg, cityBg, galanteUrl, band } from './fonds.js';
 import { famOf } from './evenements.js';
@@ -116,7 +117,7 @@ export class UI {
   touched(el) { (this.rS ||= new Reste($('sheetBody'))).touch(el); (this.rM ||= new Reste($('modal'))).touch(el); }
   /** Page affichée : la même après une action, une autre quand on navigue. */
   pageId() { const v = this.view, g = this.g; return [v, { site: `${g.selected}|${this.cityTab}`, royaume: this.tab, cour: this.tab, person: this.pId, force: this.selForce, armees: this.armTab || '', diplo: this.diploTarget || '', prov: this.provCur, route: this.voieCur }[v] ?? ''].join('|'); }
-  open(view, extra = {}) { this.view = view; Object.assign(this, extra); this.moveMode = false; this.renderSheet(); }
+  open(view, extra = {}) { this.view = view; Object.assign(this, extra); this.moveMode = false; this.moveList = null; this.renderSheet(); }
   /** Feuille au doigt : tirer vers le haut l'agrandit, vers le bas la réduit puis la ferme ; toucher la poignée alterne. */
   bindSheetDrag() {
     const sh = $('sheet'); let y0 = null, tap = false; const hit = (e) => e.target.closest('.grab') || (e.target.closest('.sh-head') && !e.target.closest('button'));
@@ -124,7 +125,7 @@ export class UI {
     sh.addEventListener('pointerup', (e) => { if (y0 === null) return; const d = e.clientY - y0; y0 = null; if (d < -24) sh.classList.add('full'); else if (d > 24) { if (sh.classList.contains('full')) sh.classList.remove('full'); else this.closeSheet(); } else if (tap) sh.classList.toggle('full'); });
     sh.addEventListener('pointercancel', () => { y0 = null; });
   }
-  closeSheet() { $('sheet').classList.remove('full'); this.view = null; this.moveMode = false; this.voieMode = false; this.voieShow = null; this.fluxShow = null; this.fluxSel = null; this.preview = null; $('sheet').classList.remove('on'); $('sheet').classList.remove('tall'); this.g.select(null); this.renderer.requestDraw(); this.updateNav(); }
+  closeSheet() { $('sheet').classList.remove('full'); this.view = null; this.moveMode = false; this.moveList = null; this.voieMode = false; this.voieShow = null; this.fluxShow = null; this.fluxSel = null; this.preview = null; $('sheet').classList.remove('on'); $('sheet').classList.remove('tall'); this.g.select(null); this.renderer.requestDraw(); this.updateNav(); }
 
   update() {
     const g = this.g; if (!g.polities || !g.player) return;
@@ -159,12 +160,12 @@ export class UI {
     const v = this.view;
     if (!v) { sh.classList.remove('on'); return; }
     if (v === 'site' && this.g.selected == null) { this.view = null; sh.classList.remove('on', 'tall', 'full'); return; }
-    const R = { site: () => this.vSite(), royaume: () => this.vRoyaume(), armees: () => this.vArmees(), force: () => this.vForce(), route: () => this.vRoute(), flux: () => this.vFlux(), person: () => this.vPerson(), diplo: () => this.vDiplo(), alertes: () => this.vAlertes(), govs: () => this.vGovs(), voie: () => this.vVoie(), cour: () => this.vCour(), prov: () => this.vProv() }[v];
+    const R = { site: () => this.vSite(), royaume: () => this.vRoyaume(), armees: () => this.vArmees(), force: () => this.vForce(), route: () => this.vRoute(), flux: () => this.vFlux(), person: () => this.vPerson(), diplo: () => this.vDiplo(), alertes: () => this.vAlertes(), govs: () => this.vGovs(), rally: () => this.vRally(), voie: () => this.vVoie(), cour: () => this.vCour(), prov: () => this.vProv() }[v];
     if (!R) return;
     const fx0 = this.fluxShow; this.fluxShow = null; const { title, body, sub } = R(); if (fx0 !== this.fluxShow) this.renderer.requestDraw();
     { const S = $('sheetSub'), T = [...S.querySelectorAll('.tabs')].map((x) => x.scrollLeft); $('sheetTitle').innerHTML = title; S.innerHTML = sub || ''; S.querySelectorAll('.tabs').forEach((x, i) => { if (T[i]) x.scrollLeft = T[i]; }); }
-    { const id = this.pageId(), vid = v === 'site' ? `site|${this.cityTab}` : v === 'person' || v === 'force' ? v : id; (this.rS ||= new Reste($('sheetBody'))).write(id, vid, body, { back: ['royaume', 'cour', 'diplo', 'armees', 'prov', 'alertes', 'govs'].includes(v), stay: this._stay }); this._stay = false; }
-    sh.classList.add('on'); sh.classList.toggle('tall', v === 'govs' || v === 'royaume' || v === 'cour' || v === 'person' || v === 'diplo' || v === 'route' || v === 'prov' || (v === 'armees' && this.armTab === 'levees') || (v === 'armees' && this.armTab === 'guerres')); sh.classList.toggle('city', v === 'site');
+    { const id = this.pageId(), vid = v === 'site' ? `site|${this.cityTab}` : v === 'person' || v === 'force' ? v : id; (this.rS ||= new Reste($('sheetBody'))).write(id, vid, body, { back: ['royaume', 'cour', 'diplo', 'armees', 'prov', 'alertes', 'govs', 'rally'].includes(v), stay: this._stay }); this._stay = false; }
+    sh.classList.add('on'); sh.classList.toggle('tall', v === 'govs' || v === 'rally' || v === 'royaume' || v === 'cour' || v === 'person' || v === 'diplo' || v === 'route' || v === 'prov' || (v === 'armees' && this.armTab === 'levees') || (v === 'armees' && this.armTab === 'guerres')); sh.classList.toggle('city', v === 'site');
     this.updateNav();
   }
   renderBulk() {
@@ -283,14 +284,16 @@ export class UI {
     // garnison et forces
     b += '<!--arm-->';
     const gar = g.garrisonUnits(s);
-    b += `<h4>Garnison${gar.length ? ` · ${n0(gar.reduce((a, u) => a + (u.cls === 'ship' ? 0 : u.men), 0))} hommes` : ''}</h4><small class="muted">Casernes occupées à ${Math.round(100 * g.garrisonLoad(s) / g.garrisonCap(s))} %</small>`;
+    const terre = gar.filter((u) => u.cls !== 'ship'), mer = gar.filter((u) => u.cls === 'ship'), fsAll = [...g.forces.values()].filter((f) => f.at === s.index && f.owner === me);
+    const forceLine = (f) => `<div class="row link" data-act="openForce" data-f="${f.id}"><span>${ICON.flag} ${esc(f.name)} · ${g.isFleet(f) ? pl(g.shipsOf(f), 'navire') : `${n0(g.forceMen(f))} hommes`}</span><span>›</span></div>`;
+    b += `<h4>Troupes à terre${terre.length ? ` · ${n0(terre.reduce((a, u) => a + u.men, 0))} hommes` : ''}</h4><small class="muted">Casernes occupées à ${Math.round(100 * g.garrisonLoad(s) / g.garrisonCap(s))} %</small>`;
+    b += (terre.length ? this.troopRows(terre) : '<p class="muted small">Aucune troupe en garnison.</p>') + fsAll.filter((f) => !g.isFleet(f)).map(forceLine).join('');
+    if (mer.length || fsAll.some((f) => g.isFleet(f)) || s.coastal) b += `<h4>Marine${mer.length ? ` · ${pl(mer.length, 'navire')} au port` : ''}</h4>` + (mer.length ? this.troopRows(mer) : '') + (fsAll.filter((f) => g.isFleet(f)).map(forceLine).join('') || (mer.length ? '' : '<p class="muted small">Aucun navire ici.</p>'));
+    if (own) b += `<div class="btns"><button data-act="rallyHere" data-i="${s.index}">Rassembler l’armée ici</button>${s.coastal ? `<button data-act="rallyHere" data-i="${s.index}" data-fleet="1">Rassembler la flotte ici</button>` : ''}</div>`;
     if (gar.length) {
-      b += this.troopRows(gar);
       b += `<div class="btns"><button class="primary" data-act="xfer" data-i="${s.index}">Transférer des troupes</button>${((c) => (c >= 1 ? `<button data-act="rearmGar">Rééquiper · ${n0(c)} or</button>` : ''))(g.equipCost(gar, s))}</div>`;
     }
-    const fs = [...g.forces.values()].filter((f) => f.at === s.index && f.owner === me);
     { const U = g.mergeGroups(me).filter((L) => L[0].at === s.index); if (U.length) b += `<div class="btns col ords">${U.map((L) => this.uniteBtn(L)).join('')}</div>`; }
-    for (const f of fs) b += `<div class="row link" data-act="openForce" data-f="${f.id}"><span>${ICON.flag} ${esc(f.name)} · ${g.isFleet(f) ? pl(g.shipsOf(f), 'navire') : `${n0(g.forceMen(f))} hommes`}</span><span>›</span></div>`;
     return { title, sub, body: this.cityTabs(b, s) };
   }
   /** Bandeau d'une ville : la ville dessinée dans son paysage et sa saison, le drapeau, l'essentiel. */
@@ -422,7 +425,8 @@ export class UI {
     const g = this.g; const fs = [...g.forces.values()].filter((f) => f.owner === g.player);
     const sea = fs.filter((f) => g.isFleet(f)), land = fs.filter((f) => !g.isFleet(f)), part = (n, L) => (L.length ? `<h4>${n} <small class="muted">${L.length}</small></h4>${L.map((f) => this.forceRow(f)).join('')}` : '');
     const U = g.mergeGroups().map((L) => this.uniteBtn(L)).join('');
-    return this.massArmyHtml() + (U ? `<div class="btns col ords">${U}</div>` : '') + part('Armées', land) + part('Flottes', sea) || '<p class="muted">Aucune force en campagne.</p>';
+    const gather = fs.length || g.sites.some((s) => s.owner === g.player && s.garrison.length) ? '<div class="btns"><button data-act="rallyOpen">Rassembler les troupes…</button></div>' : '';
+    return gather + this.massArmyHtml() + (U ? `<div class="btns col ords">${U}</div>` : '') + part('Armées', land) + part('Flottes', sea) || '<p class="muted">Aucune force en campagne.</p>';
   }
   forceRow(f) {
     const g = this.g; const gen = g.generalOf(f);
@@ -973,6 +977,7 @@ export class UI {
     if (f.conv) { const c = f.conv; b += `<p class="small ${c.none ? 'neg' : ''}">${c.none ? (c.cut ? `Convois coupés par ${esc(g.polityName(c.cut))}. Une armée à vous aussi forte, postée au même endroit, rouvre la route.` : 'Trop loin : aucun convoi ne peut la rejoindre.') : `Convoi depuis <a data-act="goSite" data-i="${c.b}">${esc(g.sites[c.b].name)}</a>, ${n0(c.km)} km${c.sea ? ' dont une partie en mer' : ''} : ${c.eff} % des vivres arrivent${c.got < 99 ? `, et couvrent ${c.got} % du besoin` : ''}.${c.full ? ' La route est trop étroite pour davantage.' : ''}${c.prey ? ` <span class="neg">Les navires de ${esc(g.polityName(c.prey.o))} en prennent ${c.prey.v} %.</span>` : ''}`}</p>`; }
     if (!fleet && f.trail && g.t - f.trail.t <= 1) b += `<p class="muted small">Dernière étape par ${['un sentier', 'une piste', 'un chemin', 'une bonne route', 'une grande route'][f.trail.l]} : ${n0(f.trail.n)} hommes perdus en chemin.</p>`;
     if (f.route.length || f.edge) b += `<div class="muted">Destination : ${esc(g.sites[f.route[f.route.length - 1] ?? f.edge.to].name)}</div>`;
+    if (this.moveList === f.id) return { title: `Déplacer : ${esc(f.name)}`, sub: '', body: this.moveHtml(f) };
     b += `<div class="btns"><button class="primary" data-act="moveMode">Déplacer…</button><button data-act="stopForce">Arrêter</button>`;
     if (f.at != null && site.owner === f.owner) b += `<button data-act="garrison">Mettre en garnison</button>`;
     if (fleet && f.at != null && g.forceUnits(f).some((u) => u.cls !== 'ship')) b += `<button data-act="disembark">Débarquer les troupes</button>`;
@@ -1075,6 +1080,39 @@ export class UI {
     return { title: 'Gouverneurs', sub: '', body: b + (L.slice(0, 15).map((e) => this.govCard(e, idle, free)).join('') || '<p class="muted">Toutes vos provinces ont un gouverneur.</p>') + (L.length > 15 ? `<p class="muted small">Encore ${L.length - 15} provinces : elles apparaissent à mesure que vous nommez.</p>` : '') };
   }
 
+  /** Destinations d'une force : les lieux du royaume qu'elle peut atteindre, la capitale puis les plus proches. */
+  moveHtml(f) {
+    const g = this.g, fleet = g.isFleet(f), from = g.forceSite(f), cap = g.polities[g.player].capital, L = g.rallyPlaces(fleet).filter((s) => s.index !== f.at).sort((a, b) => (b.index === cap) - (a.index === cap) || Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y));
+    const rows = []; let k = 0;
+    for (; k < L.length && (this.moveAll || rows.length < 12); k++) {
+      const s = L[k], r = f.at == null ? null : g.route(f.at, s.index, f.owner, fleet); if (!r) continue;
+      const m = g.marchEta(f, r.path).m;
+      rows.push(`<div class="row link" data-act="moveTo" data-i="${s.index}"><span class="grow"><b>${esc(s.name)}</b>${s.index === cap ? ` ${ICON.crown}` : ''}<small class="muted">${esc(g.regions[s.region]?.name || '')}</small></span><span>${m} mois ›</span></div>`);
+    }
+    return `<div class="btns"><button class="primary" data-act="moveMap">Choisir sur la carte</button><button data-act="moveBack">Retour</button></div>` + (f.at == null ? '<p class="muted">Cette force est en route : arrêtez-la d’abord.</p>' : rows.join('') || '<p class="muted">Aucune de vos villes n’est accessible d’ici.</p>') + (k < L.length ? '<div class="btns"><button data-act="moveAll">Voir toutes les villes</button></div>' : '');
+  }
+
+  // ---------- vue : rassembler ----------
+  vRally() {
+    const g = this.g, o = this.rallyO || (this.rallyO = { fleet: false, scope: 'all', to: null, keep: true });
+    const places = g.rallyPlaces(o.fleet).sort((a, b) => a.tier - b.tier || a.name.localeCompare(b.name));
+    const regs = [...new Set(g.sites.filter((s) => s.owner === g.player && s.kind !== 'pont').map((s) => s.region))].sort((a, b) => g.regions[a].name.localeCompare(g.regions[b].name));
+    const opt = (v, n, cur) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${esc(n)}</option>`;
+    let b = `<div class="btns"><button class="${o.fleet ? '' : 'primary'}" data-act="rallyKind">Troupes à terre</button><button class="${o.fleet ? 'primary' : ''}" data-act="rallyKind" data-fleet="1">Navires</button></div>`;
+    b += `<div class="row"><span>D’où</span><select data-chg="rallyScope">${opt('all', 'Tout le royaume', o.scope)}<optgroup label="Grande région">${ZONES.map((z, i) => [z, i]).filter(([z]) => regs.some((r) => z[1].includes(g.regions[r].name))).map(([z, i]) => opt(`z:${i}`, z[0], o.scope)).join('')}</optgroup><optgroup label="Province">${regs.map((r) => opt(`r:${r}`, g.regions[r].name, o.scope)).join('')}</optgroup></select></div>`;
+    b += `<div class="row"><span>Vers</span><select data-chg="rallyTo">${opt('', 'Choisir un lieu…', o.to ?? '')}${places.map((s) => opt(s.index, `${s.name} (${g.regions[s.region]?.name || ''})`, o.to ?? '')).join('')}</select></div>`;
+    if (!o.fleet) b += `<label class="chk"><input type="checkbox" data-act="rallyKeep" ${o.keep ? 'checked' : ''}> Laisser une unité dans chaque ville</label>`;
+    if (o.to == null) b += '<p class="muted">Choisissez le lieu du rendez-vous.</p>';
+    else {
+      const P = g.rallyPlan(o);
+      b += P.go.length ? `<div class="stats"><div><i>${o.fleet ? 'Navires' : 'Hommes'}</i><b>${n0(o.fleet ? P.ships : P.men)}</b></div><div><i>Départs</i><b>${P.go.length}</b></div><div><i>Tous arrivés</i><b>${P.months} mois</b></div></div>` : '<p class="muted">Personne à faire partir.</p>';
+      if (P.blocked) b += `<p class="small neg">${P.blocked} ne ${P.blocked > 1 ? 'peuvent' : 'peut'} pas y aller ${o.fleet ? 'par la mer' : 'par la terre'} : ${P.blocked > 1 ? 'ils restent' : 'il reste'} sur place.</p>`;
+      if (P.busy) b += `<p class="muted small">${P.busy} déjà en route ou pris dans un siège : non concerné${P.busy > 1 ? 's' : ''}.</p>`;
+      if (P.go.length) b += `<div class="btns"><button class="primary" data-act="rallyGo">Rassembler</button></div><p class="muted small">Ils se réunissent en ${o.fleet ? 'une seule flotte' : 'une seule armée'} en arrivant.</p>`;
+    }
+    return { title: 'Rassembler', sub: '', body: b };
+  }
+
   // ---------- vue : alertes ----------
   vAlertes() {
     const g = this.g;
@@ -1160,7 +1198,15 @@ export class UI {
       },
       openForce(d) { this.selForce = d.f; const f = g.forces.get(d.f); g.selected = null; this.open('force'); if (f) { const [x, y] = g.forcePos(f); this.revealPt(x, y); } this.renderer.requestDraw(); },
       back() { if (this.view === 'diplo') { this.diploTarget = null; this.renderSheet(); } else { this.selForce = null; this.preview = null; this.open('armees'); this.renderer.requestDraw(); } },
-      moveMode() { this.moveMode = true; this.view = 'force'; $('sheet').classList.remove('on'); this.toast('Touchez la destination sur la carte', 3500); },
+      moveMode() { this.moveList = this.selForce; this.moveAll = false; this.moveMode = true; this.view = 'force'; this.renderSheet(); $('sheetBody').scrollTop = 0; },
+      moveMap() { this.moveList = null; this.moveMode = true; this.view = 'force'; $('sheet').classList.remove('on'); this.toast('Touchez la destination sur la carte', 3500); },
+      moveBack() { this.moveList = null; this.moveMode = false; this.preview = null; this.renderSheet(); this.renderer.requestDraw(); },
+      moveAll() { this.moveAll = true; this.renderSheet(); },
+      rallyOpen(d) { this.rallyO = { fleet: !!d.fleet, scope: 'all', to: null, keep: true }; this.g.selected = null; this.open('rally'); $('sheetBody').scrollTop = 0; },
+      rallyHere(d) { this.rallyO = { fleet: !!d.fleet, scope: 'all', to: Number(d.i), keep: true }; this.g.selected = null; this.open('rally'); $('sheetBody').scrollTop = 0; },
+      rallyKind(d) { Object.assign(this.rallyO, { fleet: !!d.fleet, to: null }); this.renderSheet(); },
+      rallyKeep() { this.rallyO.keep = !this.rallyO.keep; this.renderSheet(); },
+      rallyGo() { const o = this.rallyO, P = g.rally(o); if (!P.go.length) return this.toast('Personne à faire partir'); this.toast(`En route vers ${g.sites[o.to].name} : ${P.months ? `tous arrivés dans ${P.months} mois` : 'arrivée imminente'}`, 3500); this.armTab = 'forces'; this.open('armees'); this.renderer.requestDraw(); },
       moveTo(d) { this.orderTo(Number(d.i)); },
       stopForce() { g.stopForce(this.selForce); },
       garrison() { g.garrisonForce(this.selForce); this.selForce = null; this.open('armees'); },
@@ -1363,6 +1409,8 @@ export class UI {
       allPct(d, v) { if (v === '') return; const n = g.allRegions({ pct: Number(v) }); this.toast(n ? `${pl(n, 'gouverneur')} : ${v} % des revenus` : 'Aucun gouverneur en poste'); this.renderSheet(); },
       sort(d, v) { this.sortBy = v; this.renderSheet(); },
       govFoodPrio(d) { g.regionCfg(g.player, Number(d.r)).prio = 'food'; g.recompute(); this.renderSheet(); },
+      rallyScope(d, v) { this.rallyO.scope = v; this.renderSheet(); },
+      rallyTo(d, v) { this.rallyO.to = v === '' ? null : Number(v); this.renderSheet(); },
       gpctSel(d, v) { g.regionCfg(g.player, Number(d.r)).pct = Number(v); this.renderSheet(); },
       gov(d, v) { g.setGovernor(g.player, Number(d.r), v || null); },
       prio(d, v) { g.regionCfg(g.player, Number(d.r)).prio = v; this.renderSheet(); },
@@ -1428,7 +1476,7 @@ export class UI {
     const g = this.g; const f = g.forces.get(this.selForce);
     if (!f || f.at == null) { this.toast('Cette force est en route : arrêtez-la d’abord'); return; }
     const r = g.orderMove(f.id, i);
-    this.moveMode = false; this.preview = null; g.selected = null;
+    this.moveMode = false; this.moveList = null; this.preview = null; g.selected = null;
     if (!r) { this.toast('Aucun chemin possible (frontières closes ou fleuve sans pont)'); } else this.toast(`${Math.round(r.km)} km · environ ${f.eta} mois`);
     this.view = 'force'; this.renderSheet(); this.renderer.requestDraw();
   }

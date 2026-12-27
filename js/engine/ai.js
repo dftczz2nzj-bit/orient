@@ -3,6 +3,8 @@ import { CLASSES, TECH_ART_MIN } from '../data/troops.js';
 import { clamp, MONTHS } from './util.js';
 import { displayBuilding } from '../data/slots.js';
 
+import { packSave } from './sauvegarde.js';
+
 const PRIOS = {
   food: { res: 3, urb: 1, def: 0.5, rel: 1.5, port: 0.5 },
   gold: { res: 2, urb: 3, def: 0.5, rel: 2, port: 2 },
@@ -522,7 +524,11 @@ export const ai = {
       vis: this.vis ? [...this.vis] : null, known: this.known, history: this.history, reports: this.reports.slice(0, 10), chron: this.chron || [], nets: this.nets, netHold: this.netHold, netInv: this.netInv, quarts: this.quarts, roadUp: this.roadUp, voies: this.voies, over: this.over, embV: this.embV || 0, straitHold: this.straitHold || {}, fn: 1, warsPast: this.warsPast || [], pop2: 1,
     };
   },
-  save() { try { if (typeof localStorage !== 'undefined') localStorage.setItem('inde2_save', JSON.stringify(this.saveData())); } catch (e) { /* plein */ } },
+  save() {
+    if (typeof localStorage === 'undefined') return;
+    const json = JSON.stringify(this.saveData()), n = this._saveN = (this._saveN || 0) + 1;
+    try { localStorage.setItem('inde2_save', json); } catch (e) { packSave(json).then((z) => { if (n === this._saveN) localStorage.setItem('inde2_save', z); }).catch(() => this.onSaveFail?.()); }   // trop lourde (longues parties) : on la compresse
+  },
   /** En fin de tour : on enregistre juste après l'affichage (et tout de suite si l'on quitte la page), pour ne pas allonger le tour. */
   saveSoon() {
     if (typeof window === 'undefined') return this.save();

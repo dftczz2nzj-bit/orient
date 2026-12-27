@@ -240,7 +240,7 @@ export const war = {
     if (!f || f.at == null) return null;
     const r = this.route(f.at, to, f.owner, this.isFleet(f));
     if (!r) return null;
-    f.route = r.path; f.mode = 'move'; f.task = null; f.taskN = 0; f.auto = null;
+    delete f.rally; f.route = r.path; f.mode = 'move'; f.task = null; f.taskN = 0; f.auto = null;
     f.eta = this.marchEta(f, r.path).m;
     this.emit(false);
     return r;
@@ -283,6 +283,7 @@ export const war = {
       }
       if (!f.route.length && !f.edge && f.mode === 'move') f.mode = 'hold';
     }
+    this.rallyArrive(notes);
   },
   /** Retourne vrai si la marche s'arrête (siège ou combat). */
   arrive(f, site, notes) {

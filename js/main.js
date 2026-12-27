@@ -1,3 +1,4 @@
+import { readSave } from './engine/sauvegarde.js';
 import { plein } from './plein.js';
 import { ui as uiIcon, ICONES_CREDIT } from './data/icones.js';
 import { mineLoad, mineImport, mineClear, mineCount, mineStats, mineReady } from './portraits_perso.js';
@@ -31,10 +32,11 @@ function refreshTerritory() {
 refreshTerritory();
 
 let ui;
+game.onSaveFail = () => ui.toast('Impossible d’enregistrer : la mémoire du navigateur est pleine', 6000);
 function restart(arg, player, begin) {
   if (arg === 'load') {
-    try { game.loadData(JSON.parse(localStorage.getItem('inde2_save'))); } catch (e) { ui.toast('Sauvegarde illisible'); return ui.showStart(false); }
-    document.getElementById('modal').hidden = true; game.live = true; centerOnPlayer(); return;
+    readSave(localStorage.getItem('inde2_save')).then((d) => { game.loadData(d); document.getElementById('modal').hidden = true; game.live = true; centerOnPlayer(); }).catch(() => { ui.toast('Sauvegarde illisible'); ui.showStart(false); });
+    return;
   }
   if (arg === undefined) { ui.multi.clear(); return ui.showStart(hasSave()); }
   if (!begin) { game.live = false; game.start(arg, firstPolity(arg), 1); ui.showPolities(arg); return; }
