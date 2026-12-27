@@ -129,3 +129,8 @@ Icônes peintes `u_<nom>_1` : liste `HAVE` et doublures `SAME` dans `data/icones
 
 ## 15. Noms des armées et des flottes
 `forceName` (`war.js`) : armée, détachement, flotte ou escadre + lieu de départ, numéroté si le nom existe déjà dans le royaume. `renameOld` reprend les sauvegardes sans `fn`. Essai `tools/test_noms.mjs`. Le joueur peut renommer (`forceNom`) et former une flotte depuis la garnison.
+
+## 16. Guerres, réunions, à bâtir, corsaires
+- `guerres.js` : `pair.wl` = journal de la guerre (batailles, morts 60 % et blessés 40 % des pertes, lieux pris) ; `warsPast` = guerres finies du joueur ; `p.wear` = morts hors combat. Écran : Armées > Guerres (`warsHtml`). `unite` réunit des forces au même endroit. La lassitude du joueur n'a encore aucun effet ; celle des autres les pousse à la paix à partir de 10.
+- `batir.js` : `buildables` est la seule source de « À bâtir », de l'aperçu et de `openSlots`. Essai exhaustif `tools/test_batir.mjs`.
+- Corsaires : `routeName`, `note.rt`, `r.hit` ; `showRoute` montre la route sur la carte.

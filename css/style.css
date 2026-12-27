@@ -194,3 +194,6 @@ details.eco{border-top:1px solid #4a3f2a;margin-top:6px}details.eco>summary{list
 
 /* application ouverte depuis l'écran d'accueil : la page descend jusqu'en bas de l'écran */
 html.app { min-height: calc(100% + env(safe-area-inset-top, 0px)); }
+
+/* écran des guerres */
+.warbar { height: 8px; border-radius: 4px; background: #8e2a22; overflow: hidden; margin: 6px 0 2px; } .warbar i { display: block; height: 100%; background: #6f9a3c; border-right: 2px solid #f1e2b8; } .wart { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 14px; } .wart th { text-align: left; font-weight: 400; color: var(--muted); padding: 5px 2px; } .wart td { text-align: right; padding: 5px 2px; font-variant-numeric: tabular-nums; } .wart tr + tr { border-top: 1px solid rgba(214, 182, 106, 0.12); }

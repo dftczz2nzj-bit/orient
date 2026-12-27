@@ -112,7 +112,7 @@ export const diplo = {
   startWar(a, b, rel) {
     const p = this.pair(a, b);
     if (a === b || p.war || p.lord || !this.polities[a]?.alive || !this.polities[b]?.alive) return false;
-    p.war = true; p.since = this.t; p.sc = {}; p.truce = 0; p.coop = false; p.passage = false; p.alliance = false; p.emb = null; this._pv = (this._pv || 0) + 1; this.clearPacts(p); p.rel = Math.min(p.rel, rel);
+    p.war = true; p.since = this.t; p.sc = {}; p.wl = null; for (const k of [a, b]) if (!this.warsOf(k).some((q) => q !== a && q !== b)) this.polities[k].wear = 0; p.truce = 0; p.coop = false; p.passage = false; p.alliance = false; p.emb = null; this._pv = (this._pv || 0) + 1; this.clearPacts(p); p.rel = Math.min(p.rel, rel);
     return true;
   },
   declareWar(a, b, notes = this.pendingNotes || []) {
@@ -151,7 +151,7 @@ export const diplo = {
     // paix séparée : abandonner son allié en pleine guerre coûte cher
     if (p.calls) { const C = p.calls; p.calls = null; for (const q of Object.keys(C)) { const en = q === a ? b : a, al = C[q].ally; if (!this.polities[al]?.alive || !this.atWar(al, en) || !this.pair(q, al).alliance) continue; if (this.pactLast(q, en, p, C[q]) > 0) { const r = this.pair(q, al); r.rel = clamp(r.rel - 10, -100, 100); this.polities[q].rep = clamp(this.polities[q].rep - 3, 0, 100); } else { this.leaveAlliance(q, al); notes.push({ type: 'diplo', p: [q, al], text: `${this.polityName(q)} abandonne ${this.polityName(al)} : leur alliance est rompue` }); } } }
     if (cede > 0) this.cedeSites(a, b, cede, notes);
-    p.war = false; p.truce = 24; p.rel = Math.max(p.rel, -15);
+    this.warOver(a, b, 'paix'); p.war = false; p.truce = 24; p.rel = Math.max(p.rel, -15);
     if (tribute > 0) { const g = Math.min(tribute, this.polities[b].gold); this.polities[b].gold -= g; this.polities[a].gold += g; }
     this.polities[a].weary = 0; this.polities[b].weary = 0;
     for (const f of this.forces.values()) if ((f.owner === a || f.owner === b) && f.mode === 'siege') { f.mode = 'hold'; const s = this.sites[f.at]; if (s) s.siege = null; }

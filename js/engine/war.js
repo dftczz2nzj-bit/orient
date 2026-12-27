@@ -334,7 +334,7 @@ export const war = {
     } else if (friendly) f.provisions = Math.min(3, f.provisions + 3);
     else f.provisions = Math.min(3, f.provisions + 0.3);
     if (starving) {
-      for (const u of us) u.men = Math.max(10, Math.round(u.men * 0.92));
+      this.warWear(f.owner, us.reduce((a, u) => a + u.men * 0.08, 0)); for (const u of us) u.men = Math.max(10, Math.round(u.men * 0.92));
       if (f.owner === this.player) notes.push({ type: 'supply', force: f.id, text: `${f.name} manque de vivres` });
       if (!friendly && f.mode !== 'siege' && !f.route.length && !f.edge) this.retreat(f);
     }
@@ -348,7 +348,7 @@ export const war = {
     }
     // maladie en mousson pour les Européens hors des grandes villes
     if (this.isSoaked(site) && !(friendly && site.lv.urb >= 3)) {
-      for (const u of us) if (u.cult === 'eu') u.men = Math.max(10, Math.round(u.men * (1 - 0.015 * (1 - u.tech / 80))));
+      for (const u of us) if (u.cult === 'eu') { const w0 = u.men; u.men = Math.max(10, Math.round(u.men * (1 - 0.015 * (1 - u.tech / 80)))); this.warWear(f.owner, w0 - u.men); }
     }
     // moral
     const pol = this.polities[f.owner];
@@ -577,7 +577,7 @@ export const war = {
   },
   finishBattle(res, b, notes) {
     const { rep, attWins, loseF, winF } = res;
-    this.reports.unshift(rep); this.reports.length = Math.min(this.reports.length, 40);
+    this.reports.unshift(rep); this.reports.length = Math.min(this.reports.length, 40); this.warBattle(rep, { site: b.site, near: b.near, sea: !!b.near || !!(winF && this.isFleet(winF)) || !!(loseF && this.isFleet(loseF)) });
     if (b.site) this.hot.set(b.site.index, this.t);
     const name = b.site ? b.site.name : b.near ? `en mer (${b.near.name})` : 'en route'; if (b.near) this.hot.set(b.near.index, this.t);
     const text = `Bataille ${b.site ? 'à ' + name : name} : ${this.polityName(rep.att)} ${attWins ? 'l’emporte sur' : 'est battu par'} ${this.polityName(rep.def)} (pertes ${rep.casA} / ${rep.casD})${rep.broken ? ' — armée brisée !' : ''}${rep.ambush ? ' — embuscade' : ''}`;
@@ -627,9 +627,9 @@ export const war = {
       }
       // blocus : la place consomme deux fois plus
       s.food -= s.pop / 100 + this.garrisonUnits(s).reduce((a, u) => a + u.men, 0) / 200;
-      if (sg.breach > 0) for (const u of this.garrisonUnits(s)) u.men = Math.max(10, Math.round(u.men * 0.98));
+      const gu0 = this.garrisonUnits(s), w0 = gu0.reduce((a, u) => a + u.men, 0); if (sg.breach > 0) for (const u of this.garrisonUnits(s)) u.men = Math.max(10, Math.round(u.men * 0.98));
       if (s.food <= 0) { sg.starve++; for (const u of this.garrisonUnits(s)) u.men = Math.max(10, Math.round(u.men * 0.95)); }
-      const garrison = this.garrisonUnits(s);
+      this.warSiege(f.owner, s.owner, w0, gu0); const garrison = this.garrisonUnits(s);
       const gp = this.unitsPower(garrison); const ap = this.forcePower(f);
       const wantAssault = mode === 'assault' || (f.siegeMode === 'auto' && ap > gp * 2.2 && sg.months > 1);
       const holdOut = 1 + s.lv.def + s.wall + (s.tier <= 2 ? 1 : 0);
@@ -637,10 +637,10 @@ export const war = {
       if (!garrison.length) continue;
       if (wantAssault) {
         const res = this.fight(f, null, { site: s, garrison, assault: true });
-        const r = res.rep; this.reports.unshift(r); this.reports.length = Math.min(this.reports.length, 40);
+        const r = res.rep; this.reports.unshift(r); this.reports.length = Math.min(this.reports.length, 40); this.warBattle(r, { site: s });
         const left = this.garrisonUnits(s);
         if (res.attWins && !left.length) this.capture(f, s, notes, true);
-        else if (res.attWins) { for (const u of left) u.men = Math.max(10, Math.round(u.men * 0.5)); }
+        else if (res.attWins) { const w0 = left.reduce((a, u) => a + u.men, 0); for (const u of left) u.men = Math.max(10, Math.round(u.men * 0.5)); this.warSiege(f.owner, s.owner, w0, left); }
         else this.retreatSiege(f, s);
         if (f.owner === this.player || s.owner === this.player) notes.push({ type: 'battle', site: s.index, text: `Assaut de ${s.name} : ${res.attWins ? 'les assiégeants percent' : 'repoussé'}`, won: (f.owner === this.player) === !!res.attWins });
       }
@@ -662,7 +662,7 @@ export const war = {
   capture(f, s, notes, assault) {
     this.lastCapT = this.t;
     const was = s.owner;
-    if (was) { this.kinFear(f.owner, was); this.pair(f.owner, was).act = this.t; this.addScore(f.owner, was, 3 * this.weight(s) + (assault ? 2 : 0)); }
+    if (was) { this.kinFear(f.owner, was); this.pair(f.owner, was).act = this.t; if (s.kind !== 'pont') this.warTake(f.owner, was, s); this.addScore(f.owner, was, 3 * this.weight(s) + (assault ? 2 : 0)); }
     { const to = this.giveSite(s, f.owner, { calm: 24, flee: f.pillage ? 0.1 : 0.03 }); if (to && to.owner === this.player && s.pop > 400) notes.push({ type: 'gov', site: to.index, p: [to.owner], text: `Des réfugiés de ${s.name} trouvent asile à ${to.name}` }); }
     if (assault && s.lv.def > 1 && this.rand() < 0.5) s.lv.def--;
     if (assault && s.lv.urb > 1 && this.rand() < 0.3) s.lv.urb--;
@@ -690,6 +690,7 @@ export const war = {
       for (const u of [...this.units.values()]) if (u.owner === pid) this.removeUnit(u.id);
       for (const f of [...this.forces.values()]) if (f.owner === pid) this.removeForce(f.id);
       for (const g of this.gen.values()) if (g.owner === pid && g.status !== 'dead') { this.vacate(g); g.owner = null; g.status = 'free'; }
+      for (const pr of this.pairs.values()) if (pr.war && (pr.a === pid || pr.b === pid)) this.warOver(pr.a, pr.b, 'chute');
       for (const pr of this.pairs.values()) if (pr.a === pid || pr.b === pid) Object.assign(pr, { war: false, truce: 0, coop: false, passage: false, alliance: false, marriage: false, lord: null, vassal: null, chauth: null, secret: null, diwani: null, hire: null });
       for (const u of this.units.values()) if (u.lentBy === pid) u.lentBy = null;
       for (const s of this.sites) if (s.comptoir === pid) s.comptoir = null;

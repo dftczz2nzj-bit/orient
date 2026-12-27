@@ -6,7 +6,7 @@ import { POLITIES } from '../data/polities.js';
 import { edgeClosed } from '../climat.js';
 import { FOOD_W } from './routes.js';
 import { Heap } from './campaign.js';
-import { clamp } from './util.js';
+import { clamp, deLieu } from './util.js';
 
 export const TOLLS = [['Légers', 0.04], ['Moyens', 0.09], ['Lourds', 0.18]], OWN = 0.55, ROUTES_MAX = 14;
 const PRICE = [5, 9, 15, 25], FAR = 9000;   // vivres, catégories 1 à 3
@@ -145,19 +145,22 @@ export const trade = {
     this.voiesMonth(notes); this.tradeRaids(notes);
     for (const [pid, p] of Object.entries(P)) if (p.alive && (p.ai || p.autoTrade)) this.aiTrade(pid);
   },
+  /** Une route marchande en clair : « Goa – Malacca (poivre) ». */
+  routeName(r) { return `${this.sites[r.a].name} – ${this.destName(r)} (${RESOURCES[r.res].name.toLowerCase()})`; },
   /** Tous ceux qui font la course : navires d'un port corsaire et flottes en guerre de course. */
   raiders() { const L = this.corsairPorts().map((s) => ({ o: s.owner, s, n: this.shipsAt(s.owner, s) })); for (const f of this.forces.values()) if (f.task === 'crs' && f.at != null) L.push({ o: f.owner, s: this.sites[f.at], n: this.raidOf(f), f }); return L; },
   /** La course en mer, une seule règle : en guerre elle rapporte gros ; en paix c'est de la piraterie, plus rare, qui brouille et salit la réputation. L'escorte part du port d'embarquement. */
-  tradeRaids(notes) {
+  tradeRaids(notes) {   // chaque attaque dit quelle route a souffert, et la route s'en souvient (hit)
     const L = this.raiders(), S = this.sites, n = S.length, P = this.polities, N = (x) => this.polityName(x), me = this.player; if (!L.length) return;
     for (const p of Object.values(P)) for (const r of p.routes || []) {
       if (!r.sea || r.stop) continue; const i0 = r.path.findIndex((u) => u >= n), port = S[r.path[i0] % n], esc = port.owner === p.id && !port.course ? this.shipsAt(p.id, port) : 0;
       for (const R of L) {
         const o = R.o, war = this.atWar(o, p.id); if (o === p.id || !P[o] || (!war && R.f && P[o].ai) || this.friendly(o, p.id) || (!war && this.pactBlocksWar(o, p.id)) || !this.passes(r, R.s)) continue;
         if (this.rand() > (war ? Math.min(0.45, 0.06 * R.n) : Math.min(0.06, 0.013 * R.n)) / (1 + 0.7 * esc + 0.7 * this.seaGuard(p.id, R.s)) * (1 - Math.min(0.6, this.nv(p.id, 'escort') / 100))) continue;
-        if (esc > 0 && this.rand() < 0.12 * esc) { const u = (R.f ? this.forceUnits(R.f) : this.garrisonUnits(R.s)).find((x) => x.cls === 'ship'); if (u && (!R.f || R.f.units.length > 1)) { this.removeUnit(u.id); notes.push({ type: 'battle', p: [o, p.id], text: `L’escorte de ${N(p.id)} coule un corsaire de ${N(o)}` }); } continue; }
+        if (esc > 0 && this.rand() < 0.12 * esc) { const u = (R.f ? this.forceUnits(R.f) : this.garrisonUnits(R.s)).find((x) => x.cls === 'ship'); if (u && (!R.f || R.f.units.length > 1)) { this.removeUnit(u.id); notes.push({ type: 'battle', p: [o, p.id], rt: { o: p.id, a: r.a, b: r.b }, site: R.s.index, text: `L’escorte de ${p.id === me ? 'votre route' : `${N(p.id)}, route`} ${this.routeName(r)}, coule un corsaire de ${N(o)}` }); } continue; }
         const loot = Math.max(0, Math.floor(Math.min(p.gold, (r.v || 0) * (war ? 4 : 3)))); p.gold -= loot; P[o].gold += loot; this.raidN = (this.raidN || 0) + 1; if (war) { this.addScore(o, p.id, 1); this.prizeN = (this.prizeN || 0) + 1; } else { const q = this.pair(o, p.id); q.rel = clamp(q.rel - 6, -100, 100); q.pirate = { by: o, t: this.t }; P[o].rep = clamp(P[o].rep - 0.5, 0, 100); }
-        if (o === me || p.id === me || !war) notes.push({ type: 'gold', site: R.s.index, p: [o, p.id], text: war ? `Prise en mer : la cargaison de ${S[r.a].name} pour ${this.destName(r)} tombe aux mains de ${N(o)} (${loot} or)` : `Des corsaires de ${N(o)} prennent les marchandises de ${S[r.a].name} pour ${this.destName(r)} (${loot} or)` }); break;
+        r.hit = { t: this.t, o, n: loot, s: R.s.index, c: (r.hit?.c || 0) + 1, sum: (r.hit?.sum || 0) + loot };
+        if (o === me || p.id === me || !war) { const near = `près ${deLieu(R.s.name)}`, name = this.routeName(r); notes.push({ type: 'gold', site: R.s.index, p: [o, p.id], rt: { o: p.id, a: r.a, b: r.b }, text: p.id === me ? `Corsaires sur votre route ${name} : ${N(o)} prend ${loot} or de marchandises ${near}` : o === me ? `Prise en mer ${near} : vos corsaires saisissent ${loot} or sur la route ${name}, marchands : ${N(p.id)}` : `Corsaires sur la route ${name} · ${N(p.id)} : ${N(o)} prend ${loot} or ${near}` }); } break;
       }
     }
   },
