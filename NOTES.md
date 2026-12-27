@@ -78,4 +78,7 @@ Rien de ce qui suit n'est codé. Les points « vérifié » ont été mesurés d
 - **Cour** (`charges.js`) : grandes charges par culture à la place des priorités ; un budget par faction à la place du coût de cour et de l'évaporation du trésor.
 - **Commerce** : achats par de vraies routes ; `pathStop` commun. **Course** : une seule règle (`raiders`, `tradeRaids`), piraterie en paix. **Statuts** : Protégés, Égaux, Surtaxés partout. **Raisons** affichées pour contentement, loyauté et moral (listes lues aussi par le calcul).
 - **Carrières** (`carrieres.js`) : écoles du palais, missions par culture, homme de métier ou parcours varié, chef de faction qui place les siens, cabinet du renseignement et agentes (DEV).
-- Reste : progression avancée des agentes (propositions faites), étapes suivantes de la section 5.
+- Reste : étapes suivantes de la section 5.
+
+## 8. Agentes (DEV), local, pas encore publié
+`js/engine/agentes.js`, essai `tools/test_agentes.mjs` : spécialité au niveau 5 avec mission réservée, mentorat, couverture ancrée dans un seul pays, salon à l'étranger, renommée, retraite (cour ou Cabinet noir).

@@ -2,7 +2,8 @@ import { EXPED_COST, EXPED_MONTHS } from './engine/naval.js';
 import { DIWANI_COST } from './engine/statecraft.js';
 import { METRO } from './engine/colony.js';
 import { COURT_FROM, BUDGETS } from './engine/charges.js';
-import { SCHOOLS, STAGES, AGK } from './engine/carrieres.js';
+import { SCHOOLS, STAGES } from './engine/carrieres.js';
+import { AGK, AGSPEC, COVERS, AG_SPEC, SALON_COST, SALON_PAY, FAME_KNOWN } from './engine/agentes.js';
 import { flagURL, specURL, syncFlags } from './flags.js';
 import { AMB, MISSIONS } from './engine/envoys.js';
 import { TASKS, AUTO, autoDef } from './engine/orders.js';
@@ -677,9 +678,28 @@ export class UI {
     return `<details class="eco"><summary><b>Écoles et formation</b></summary>` + K.map((k) => { const n = g.palaceLv(me, k), S = g.studentsOf(me, k); return `<div class="row"><span><b>${esc(PALACE[k].name)}</b> <small class="muted">${TALENTS[SCHOOLS[k].t][0]}</small><small>${n ? S.map((x) => esc(x.name)).join(', ') || 'aucun élève' : 'à bâtir au palais'}</small></span><b>${S.length} / ${g.schoolSeats(me, k)}</b></div>`; }).join('') + away.map((x) => `<div class="row"><small>${esc(x.name)} · ${esc(STAGES[x.stg].name)}</small><small>${x.rest - g.t} mois</small></div>`).join('') + '<p class="muted small">Ouvrez une personne sans poste pour l’inscrire, ou confiez les carrières au chef de sa faction. Un élève coûte 5 or par mois.</p></details>';
   }
   /** Renseignement (DEV) : le chef et son équipe. */
+  agFace(w) { const u = galanteUrl(w.art, w.face) || portraitUrl('p', w); return u ? `<img class="gal" src="${u}" alt="">` : ''; }
+  agLine(a) { return Object.entries(AGK).map(([k, n]) => `${n} <b>${a[k]}</b>`).join(' · '); }
+  agentCard(a) {
+    const g = this.g, me = g.player, j = g.agentBusy(a), lv = g.agentLvl(a), P = g.pupilsFor(a), pup = a.men && g.agentOf(a.men), wr = g.canRetire(a), f = a.fame || 0, cov = a.cov;
+    const where = j ? `en mission chez ${esc(g.polityName(j.q))}, ${j.left} mois` : a.sal ? `tient salon chez ${esc(g.polityName(a.sal.q))}` : pup ? `forme ${esc(pup.name)}` : 'veille sur la cour';
+    return `<div class="card"><div class="row"><span>${this.agFace(a)}</span><span class="grow"><b>${esc(a.name)}</b> <small>niveau ${lv} · ${g.agentAge(a)} ans</small><small>${a.spec ? `<b>${AGSPEC[a.spec].name}</b>` : esc(a.job)}</small><small>${this.agLine(a)}</small><small class="muted">${where} · ${g.agentPay(a)} or par mois${a.ms ? ` · ${a.ms} réussite${a.ms > 1 ? 's' : ''}` : ''}</small><small class="${f >= FAME_KNOWN ? 'neg' : 'muted'}">Renommée ${Math.round(f)} / 10${f >= FAME_KNOWN ? ' : trop connue' : ''}</small></span></div>`
+      + (a.spec ? `<small class="fx">${AGSPEC[a.spec].text}</small>` : lv >= AG_SPEC ? `<small>Choisir sa spécialité</small><div class="btns col ords">${Object.entries(AGSPEC).map(([k, S]) => `<button data-act="agSpec" data-id="${a.id}" data-k="${k}">${S.name}<br><small>${S.text}. Mission réservée, ${S.m.name.toLowerCase()} : ${S.m.text}</small></button>`).join('')}</div>` : `<small class="muted">Spécialité au niveau ${AG_SPEC}</small>`)
+      + (j ? '' : `<div class="row"><span>Couverture<br><small class="muted">${cov ? `${COVERS[cov.k].text}${cov.q ? ` · ${Math.round(cov.x)} % chez ${esc(g.polityName(cov.q))}` : ''}` : 'aucune'}</small></span><select data-chg="agCover" data-id="${a.id}">${cov ? '' : '<option value="">Choisir…</option>'}${Object.entries(COVERS).map(([k, C]) => `<option value="${k}" ${cov?.k === k ? 'selected' : ''}>${C.name}</option>`).join('')}</select></div>`)
+      + (!j && !a.sal && (P.length || pup) ? `<div class="row"><span>Élève<br><small class="muted">elle ne part plus en mission</small></span><select data-chg="agPupil" data-id="${a.id}"><option value="">Aucune</option>${P.map((b) => `<option value="${b.id}" ${a.men === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></div>` : '')
+      + `<div class="btns">${j ? '' : a.sal ? `<button class="mini" data-act="agClose" data-id="${a.id}">Fermer le salon</button>` : `${[['chef', 'Retraite : entrer à la cour'], ['prof', 'Retraite : enseigner']].map(([k, n]) => (wr ? '' : `<button class="mini" data-act="agRetire" data-id="${a.id}" data-k="${k}">${n}</button>`)).join('')}<button class="mini bad" data-act="agFire" data-id="${a.id}">Remercier</button>`}</div></div>`;
+  }
   agentsHtml() {
-    if (!window.__dev) return ''; const g = this.g, me = g.player, A = g.agents(me), line = (a) => Object.entries(AGK).map(([k, n]) => `${n} <b>${a[k]}</b>`).join(' · '), face = (w) => { const u = galanteUrl(w.art, w.face) || portraitUrl('p', w); return u ? `<img class="gal" src="${u}" alt="">` : ''; };
-    return `<details class="eco"><summary><b>Renseignement</b> <small class="muted">${A.length} / ${g.agentMax()} agentes · protection ${Math.round(100 * Math.min(1, g.courtGuard(me) + g.nv(me, 'guard') / 100))} %</small></summary>` + A.map((a) => { const j = g.agentBusy(a); return `<div class="card"><div class="row"><span>${face(a)}</span><span class="grow"><b>${esc(a.name)}</b> <small>${a.age} ans · ${esc(a.job)}</small><small>${line(a)}</small><small class="muted">${j ? `en mission chez ${esc(g.polityName(j.q))}, ${j.left} mois` : 'veille sur la cour'} · ${g.agentPay(a)} or par mois${a.ms ? ` · ${a.ms} réussite${a.ms > 1 ? 's' : ''}` : ''}</small></span></div>${j ? '' : `<button class="mini bad" data-act="agFire" data-id="${a.id}">Remercier</button>`}</div>`; }).join('') + (A.length < g.agentMax() ? '<small class="muted">Candidates</small>' + g.agentPool().map((a) => `<div class="card"><div class="row"><span>${face(a)}</span><span class="grow"><b>${esc(a.name)}</b> <small>${a.age} ans · ${esc(a.job)}</small><small>${line(a)}</small></span></div><button data-act="agHire" data-id="${a.id}" style="width:100%;min-height:44px">Recruter · ${g.agentCost(a)} or</button></div>`).join('') : '') + '<p class="muted small">Au pays, elles gênent les espions, deux fois mieux avec un chef du renseignement. Pour une affaire à l’étranger, choisissez-les dans la fiche du pays. Réussir donne du charme et du réseau, échouer rend discrète, un scandale brûle le réseau.</p></details>';
+    if (!window.__dev) return ''; const g = this.g, me = g.player, A = g.agents(me), pf = this.me().prof;
+    return `<details class="eco"><summary><b>Renseignement</b> <small class="muted">${A.length} / ${g.agentMax()} agentes · protection ${Math.round(100 * Math.min(1, g.courtGuard(me) + g.nv(me, 'guard') / 100))} %</small></summary>` + (pf ? `<p class="small">${esc(pf.name)} enseigne au Cabinet noir : vos agentes apprennent plus vite${g.palaceLv(me, 'cabinet') ? '' : ' (cabinet fermé)'}.</p>` : '') + A.map((a) => this.agentCard(a)).join('')
+      + (A.length < g.agentMax() ? '<small class="muted">Candidates</small>' + g.agentPool().map((a) => `<div class="card"><div class="row"><span>${this.agFace(a)}</span><span class="grow"><b>${esc(a.name)}</b> <small>${a.age} ans · ${esc(a.job)}</small><small>${this.agLine(a)}</small></span></div><button data-act="agHire" data-id="${a.id}" style="width:100%;min-height:44px">Recruter · ${g.agentCost(a)} or</button></div>`).join('') : '')
+      + '<p class="muted small">Au pays, elles gênent les espions et leur renommée retombe. Missions et salons s’ouvrent dans la fiche du pays visé. Une agente connue réussit mieux, mais elle est plus vite démasquée. Retraite dès 40 ans, cinq réussites ou le niveau 7.</p></details>';
+  }
+  /** Ce que vos agentes peuvent faire dans ce pays : salon et mission de spécialité. */
+  agentsIn(t) {
+    if (!window.__dev) return ''; const g = this.g, A = g.agents(g.player); if (!A.length) return '';
+    return '<h4>Vos agentes</h4>' + A.map((a) => { const j = g.agentBusy(a), here = a.sal?.q === t, ws = g.canSalon(a.id, t), wm = a.spec ? g.canSpec(a.id, t) : '', S = a.spec && AGSPEC[a.spec].m, b = (act, n, s, w) => `<button data-act="${act}" data-id="${a.id}" class="${w ? 'dis' : ''}" ${w ? `data-why="${esc(w)}"` : ''}>${n}<br><small>${s}${w ? ` · ${esc(w)}` : ''}</small></button>`;
+      return `<div class="card"><b>${esc(a.name)}</b> <small class="muted">niveau ${g.agentLvl(a)}${a.spec ? ` · ${AGSPEC[a.spec].name.toLowerCase()}` : ''}</small>${here ? `<br><small class="fx">Salon ouvert depuis ${g.t - a.sal.t} mois · risque d’être découverte : ${(100 * g.salonRisk(a)).toFixed(1).replace('.', ',')} % par mois</small>` : ''}${j ? `<br><small class="muted">En mission chez ${esc(g.polityName(j.q))}, encore ${j.left} mois</small></div>` : `<div class="btns col ords">${here ? `<button data-act="agClose" data-id="${a.id}">Fermer le salon</button>` : b('agSalon', `Ouvrir un salon · ${SALON_COST} or`, `${a.cov?.k === 'marchande' ? 'sans frais' : `${SALON_PAY} or par mois`} : réseau, nouvelles de leur cour, aide à votre ambassadeur`, ws)}${S ? b('agJob', `${S.name} · ${S.cost} or · ${Math.round(100 * g.specOdds(a, t))} %`, S.text, wm) : ''}</div></div>`}`; }).join('');
   }
   tTresor() {
     const g = this.g; const p = this.me();
@@ -798,7 +818,7 @@ export class UI {
     const g = this.g; const me = g.player; const t = this.diploTarget; const pr = g.pair(me, t);
     const act = (type, label, opts = '') => { const ev = g.evaluate(type, me, t, opts ? JSON.parse(opts.replace(/&quot;/g, '"')) : {}); return `<button data-act="propose" data-type="${type}" data-opts="${opts}" class="${ev.ok ? '' : 'dis'}" ${ev.ok ? '' : `data-why="${esc(ev.reason)}"`}>${label}</button>`; };
     let b = band([pr.war ? 'd_guerre' : `d_${famOf(t)}`, `d_${famOf(t)}`, 'd_liste']) + `<div class="stats"><div><i>Relation</i><b class="${pr.rel < 0 ? 'neg' : 'pos'}">${Math.round(pr.rel)}</b></div><div><i>Lieux</i><b>${g.countOwned(t)}</b></div><div><i>Puissance</i><b>${n0(g.power(t))}</b></div></div>`;
-    b += this.embHtml(t) + this.agentsAt(t) + this.lureHtml(t);
+    b += this.embHtml(t) + this.agentsAt(t) + this.lureHtml(t) + this.agentsIn(t);
     { const L = g.knownOf(t).slice(0, 14); if (L.length) b += `<details class="eco"><summary><b>Personnages connus (${g.knownOf(t).length})</b></summary>${L.map((x) => this.pCard(x, '', this.postTxt(x))).join('')}<p class="muted small">Vous voyez ses gouverneurs grâce à votre ambassade, ses généraux quand leurs armées sont en vue.</p></details>`; }
     for (const { enemy, c, p: wp } of g.pactCalls(me)) if (enemy === t || c.ally === t) { const l = g.pactLeft(me, enemy, wp, c), far = !g.pactReach(me, enemy, c); b += `<div class="card"><b>Devoir d’alliance</b><p class="small ${l <= 3 ? 'neg' : ''}">Aidez ${esc(g.polityName(c.ally))} contre ${esc(g.polityName(enemy))} ${l > 0 ? `d’ici ${l} mois` : 'tout de suite'}, sinon vous risquez l’exclusion : réputation −15.</p>${far ? `<button data-act="aid" data-p="${enemy}">Envoyer de l’or · ${n0(g.aidCost(me))}</button><p class="muted small">Ennemi hors de portée : l’or compte pour un an.</p>` : '<p class="muted small">Livrez bataille, assiégez ou prenez un lieu ennemi.</p>'}</div>`; }
     const st = [];
@@ -1037,6 +1057,11 @@ export class UI {
       study(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const r = g.study(d.g, d.k); this.toast(!r.ok ? r.reason : r.out ? 'Il quitte l’école' : 'Inscrit'); this.renderSheet(); },
       stage(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const r = g.stage(d.g, d.k); this.toast(r.ok ? 'Il part en formation' : r.reason); this.renderSheet(); },
       agHire(d) { const r = g.hireAgent(d.id); this.toast(r.ok ? 'Elle rejoint votre équipe' : r.reason); this.renderSheet(); },
+      agSpec(d) { const S = AGSPEC[d.k]; if (!confirm(`${S.name} : ce choix est définitif. Confirmer ?`)) return; const r = g.setSpec(d.id, d.k); this.toast(r.ok ? S.name : r.reason); this.renderSheet(); },
+      agRetire(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); if (!confirm('Elle quittera le terrain pour de bon. Confirmer ?')) return; const r = g.retireAgent(d.id, d.k); this.toast(r.ok ? (d.k === 'prof' ? 'Elle enseigne au Cabinet noir' : 'Elle entre à votre cour') : r.reason); this.renderSheet(); },
+      agSalon(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const r = g.openSalon(d.id, this.diploTarget); this.toast(r.ok ? 'Salon ouvert : premières nouvelles dans 3 mois' : r.reason); this.renderSheet(); },
+      agClose(d) { if (confirm('Fermer son salon et la rappeler ?')) { this.toast(g.closeSalon(d.id) ? 'Elle rentre au pays' : 'Elle est en mission'); this.renderSheet(); } },
+      agJob(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const r = g.startSpec(d.id, this.diploTarget); this.toast(r.ok ? 'Réponse dans 3 mois' : r.reason); this.renderSheet(); },
       agFire(d) { if (confirm('La remercier ?')) { g.fireAgent(d.id); this.renderSheet(); } },
       tax(d) { this.me().tax = Number(d.v); g.recompute(); g.emit(false); },
       pick(d, el) { const i = Number(d.i); el.checked ? this.multi.add(i) : this.multi.delete(i); this.renderBulk(); this.renderer.requestDraw(); },
@@ -1088,6 +1113,8 @@ export class UI {
       sort(d, v) { this.sortBy = v; this.renderSheet(); },
       gov(d, v) { g.setGovernor(g.player, Number(d.r), v || null); },
       prio(d, v) { g.regionCfg(g.player, Number(d.r)).prio = v; this.renderSheet(); },
+      agCover(d, v) { if (!v) return; const a = g.agentOf(d.id); if (a.cov?.x >= 10 && !confirm('Changer de couverture : tout sera à refaire. Confirmer ?')) return this.renderSheet(); g.setCover(d.id, v); this.renderSheet(); },
+      agPupil(d, v) { const r = g.setPupil(d.id, v || null); this.toast(!r.ok ? r.reason : v ? 'Elle prend une élève' : 'Leçons terminées'); this.renderSheet(); },
       charge(d, v) { if (!v) return; const r = g.setCharge(v, d.k); this.toast(r.ok ? 'Nommé' : r.reason); this.renderSheet(); },
       fgen(d, v) { const f = g.forces.get(this.selForce); if (!v) { if (f.general) g.recall(f.general); } else g.assignGeneral(f.id, v); },
       fstance(d, v) { g.forces.get(this.selForce).stance = v; },

@@ -1,4 +1,5 @@
 import { charges } from './engine/charges.js';
+import { agentes } from './engine/agentes.js';
 import { carrieres } from './engine/carrieres.js';
 import { convois } from './engine/convois.js';
 import { socle } from './engine/socle.js';
@@ -205,4 +206,4 @@ export class Game {
   recompute() { if (this.busy) return; this.economyPreview(); this.refreshFog(); this.buildAlerts(); }
 }
 
-Object.assign(Game.prototype, socle, charges, carrieres, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, fog, events);
+Object.assign(Game.prototype, socle, charges, carrieres, agentes, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, fog, events);

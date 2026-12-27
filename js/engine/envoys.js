@@ -57,7 +57,7 @@ export const envoys = {
   // ---------- missions ----------
   missionOdds(x, m) {
     const q = x.at, M = MISSIONS[m];
-    return clamp(0.4 + 0.045 * (M.open ? x.dip : x.intr) + M.p + (AMB[this.styleOf(x)].good.includes(m) ? 0.13 : 0) + (M.open ? 0 : 0.03 * (this.styleOf(x) === 'intrigant' ? this.envLv(x, true) : 0) + this.nv(x.owner, 'secret') / 100 - this.courtGuard(q) - this.nv(q, 'guard') / 100 - (x.watch === q ? 0.2 : 0)), 0.08, 0.95);
+    return clamp(0.4 + 0.045 * (M.open ? x.dip : x.intr) + M.p + (AMB[this.styleOf(x)].good.includes(m) ? 0.13 : 0) + (M.open ? 0 : 0.03 * (this.styleOf(x) === 'intrigant' ? this.envLv(x, true) : 0) + this.salonHelp(x.owner, q) + this.nv(x.owner, 'secret') / 100 - this.courtGuard(q) - this.nv(q, 'guard') / 100 - (x.watch === q ? 0.2 : 0)), 0.08, 0.95);
   },
   canMission(x, m, paid = false) {
     const no = (reason) => ({ ok: false, reason }), M = MISSIONS[m]; if (!x || !M || !x.at || !this.polities[x.at]?.alive) return no('Envoyez-le d’abord en poste'); if (x.job) return no('Déjà en mission');
@@ -93,7 +93,7 @@ export const envoys = {
     if (MISSIONS[m].open) { say(`${x.name} n’arrive à rien chez ${N(q)}`, [me]); return; }
     if (this.rand() < (this.styleOf(x) === 'aventurier' ? 0.75 : 0.5)) { say(`${x.name} échoue chez ${N(q)}, sans être soupçonné`, [me]); return; }
     // pris : l'affaire devient publique
-    if (q === this.player) for (const a of this.agents(q)) if (!this.agentBusy(a)) { this.agentLearn(a, 'net', 1.2, notes); this.agentLearn(a, 'disc', 0.6, notes); }
+    if (q === this.player) for (const a of this.agents(q)) if (this.agentHome(a)) { this.agentLearn(a, 'net', 1.2, notes); this.agentLearn(a, 'disc', 0.6, notes); }
     if (!pr.war) { pr.rel = clamp(pr.rel - 15, -100, 100); pr.spy = { by: me, t: this.t }; P[me].rep = clamp(P[me].rep - 3, 0, 100); }
     // il est expulsé ; une fois sur quatre, il ne rentre jamais
     this.vacate(x, REST); (x.ban ||= {})[q] = this.t; const dead = this.rand() < 0.25; if (dead) { this.farewell(x, 'exécuté en mission', notes); x.owner = null; x.status = 'dead'; } this.spyKo = (this.spyKo || 0) + 1;

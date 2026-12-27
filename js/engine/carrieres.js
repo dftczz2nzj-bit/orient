@@ -1,7 +1,5 @@
-// Carrières : écoles du palais, missions de formation propres à chaque culture, parcours, chefs de faction et cabinet du renseignement (mode DEV).
-import { FACT } from '../data/factions.js';
-import { LURE_NAMES, JOBS, isInde } from '../data/intrigues.js';
-import { POLITIES } from '../data/polities.js';
+// Carrières : écoles du palais, missions de formation propres à chaque culture, parcours et chefs de faction.
+import { isInde } from '../data/intrigues.js';
 import { CHARGES } from './charges.js';
 import { clamp } from './util.js';
 
@@ -22,8 +20,6 @@ export const STAGES = {
   courItin: { c: ['af'], name: 'Avec la cour itinérante', m: 12, cost: 180, up: { march: 3, order: 3, cha: 2 }, text: 'gouverner en marchant' }, boutre: { c: ['af'], name: 'Une saison de mousson en mer', m: 12, cost: 180, up: { sea: 4, dip: 3 }, text: 'de Zanzibar à Mascate' },
 };
 const DOM = { general: 'war', amiral: 'sea', gouverneur: 'gov', ambassadeur: 'dip' }, KS = { war: ['tact', 'siege', 'march'], sea: ['sea'], gov: ['admin', 'build', 'order'], dip: ['dip'], intr: ['intr'] };
-const isDev = () => typeof window !== 'undefined' && !!window.__dev;
-export const AGK = { charm: 'Charme', disc: 'Discrétion', net: 'Réseau' };
 
 export const carrieres = {
   // ---------- écoles ----------
@@ -82,24 +78,4 @@ export const carrieres = {
     }
     this.agentsMonth(notes);
   },
-
-  // ---------- cabinet du renseignement (DEV, joueur) ----------
-  agents(pid) { return this.polities[pid].ag || []; },
-  agentPay(a) { return Math.round(6 + 0.8 * (a.charm + a.disc + a.net)); },
-  agentMax(pid = this.player) { return 1 + (this.holderOf(pid, 'intrigue') ? 1 : 0) + (this.palaceLv(pid, 'cabinet') > 1 ? 1 : 0); },
-  /** Trois candidates, renouvelées tous les six mois. */
-  agentPool() {
-    const me = this.player, c = POLITIES[me].culture, w = Math.floor(this.t / 6), N = LURE_NAMES[isInde(me) ? 'in' : c] || LURE_NAMES.eu, h = (i) => { let v = (this.seed ^ (w * 7919) ^ (i * 104729)) >>> 0; v = Math.imul(v ^ (v >>> 15), 2246822507) >>> 0; return (v ^ (v >>> 13)) >>> 0; }, had = new Set(this.agents(me).map((a) => a.id));
-    return [0, 1, 2].map((i) => { const r = (n) => 2 + (h(i * 10 + n) % 4); return { id: `ag_${w}_${i}`, name: N[(h(77) + i * 4) % N.length], k: me, art: `i_${isInde(me) ? 'in' : c}_${i + 1}`, face: h(50 + i), female: true, pk: 'v', fictional: true, job: JOBS[c] || 'dame de compagnie', age: 25 + (h(60 + i) % 9), charm: r(1), disc: r(2), net: r(3), ms: 0, pr: {} }; }).filter((a) => !had.has(a.id));
-  },
-  agentCost(a) { return 30 * (a.charm + a.disc + a.net); },
-  hireAgent(id) { const p = this.polities[this.player], a = this.agentPool().find((x) => x.id === id), no = (reason) => ({ ok: false, reason }); if (!a) return no('Elle est partie'); if (this.agents(this.player).length >= this.agentMax()) return no('Équipe complète : il faut un chef du renseignement, puis un cabinet de niveau 2'); const c = this.agentCost(a); if (p.gold < c) return no(`Or insuffisant (${c})`); p.gold -= c; (p.ag ||= []).push(a); this.recompute(); this.emit(false); return { ok: true }; },
-  fireAgent(id) { const p = this.polities[this.player]; p.ag = this.agents(this.player).filter((a) => a.id !== id); this.recompute(); this.emit(false); },
-  agentBusy(a, pid = this.player) { return (this.polities[pid].lures || []).find((x) => x.w.ag === a.id && x.left > 0); },
-  /** Protection apportée par l'équipe restée au pays, deux fois plus forte avec un chef. */
-  agentGuard(pid) { const L = this.agents(pid); if (!L.length) return 0; return Math.min(0.2, L.reduce((s, a) => s + (this.agentBusy(a, pid) ? 0 : 0.006 * a.net + 0.003 * a.disc), 0) * (this.holderOf(pid, 'intrigue') ? 1 : 0.5)); },
-  agentLearn(a, k, v, notes) { if (a[k] >= 10) return; const m = this.holderOf(this.player, 'intrigue'); a.pr[k] = (a.pr[k] || 0) + v * (1 + (m ? 0.06 * m.intr : 0) + 0.15 * this.palaceLv(this.player, 'cabinet')) / (1 + 0.4 * a[k]); while (a.pr[k] >= 1 && a[k] < 10) { a.pr[k] -= 1; a[k]++; notes?.push({ type: 'gov', text: `${a.name} progresse : ${AGK[k]} ${a[k]}` }); } },
-  agentsMonth(notes) { const me = this.player; for (const a of this.agents(me)) if (!this.agentBusy(a)) { this.agentLearn(a, 'net', 0.1, notes); this.agentLearn(a, 'disc', 0.04, notes); } },
-  /** Retour d'une affaire : la réussite donne du charme, l'échec apprend la prudence, un scandale brûle son réseau. */
-  agentBack(id, win, scandal, notes) { const a = this.agents(this.player).find((x) => x.id === id); if (!a) return; if (win) { a.ms++; this.agentLearn(a, 'charm', 1.6, notes); this.agentLearn(a, 'net', 1, notes); } else { this.agentLearn(a, 'disc', scandal ? 1 : 1.6, notes); if (scandal) a.net = Math.max(1, a.net - 2); } },
 };
