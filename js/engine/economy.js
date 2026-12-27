@@ -81,7 +81,7 @@ export const economy = {
     const adm = 1 + 0.02 * this.govBonus(owner, s.region, 'admin');
     P.need = s.pop / 130;
     P.base = 0.85 * s.pop / 100 * this.dryMul(s) + (s.canal ? 6 : 0);
-    if (s.lv.urb > 0) P.taxCity = 1.1 * (s.pop / 100) * taxF * cf * (1 + nat('cityGold') / 100) * (cult === 'eu' ? 1.1 : 1) * adm; else P.taxRural = (s.pop / 100) * 0.1 * taxF;
+    if (s.lv.urb > 0) P.taxCity = 1.1 * (s.pop / 100) * taxF * cf * (1 + nat('cityGold') / 100) * (cult === 'eu' ? 1.1 : 1) * adm * this.prosMul(s); else P.taxRural = (s.pop / 100) * 0.1 * taxF;
     if (s.lv.port > 0) P.port = PORT_GOLD[s.lv.port] * (1 + (nat('portGold') + nat('trade')) / 100) * (cult === 'eu' ? 1.15 : 1) * adm;
     if (s.lv.res > 0 && s.res) {
       const r = RESOURCES[s.res];
@@ -148,7 +148,7 @@ export const economy = {
     const need = s.pop / 130;
     out.food -= need;
     out.food += 0.85 * s.pop / 100 * this.dryMul(s) + (s.canal ? 6 : 0); // l'arrière-pays nourrit la ville : sans siège ni pillage, la population se maintient
-    if (s.lv.urb > 0) out.gold += 1.1 * (s.pop / 100) * taxF * cf * (1 + nat('cityGold') / 100) * (ownerCult === 'eu' ? 1.1 : 1) * adm;
+    if (s.lv.urb > 0) out.gold += 1.1 * (s.pop / 100) * taxF * cf * (1 + nat('cityGold') / 100) * (ownerCult === 'eu' ? 1.1 : 1) * adm * this.prosMul(s);
     else out.gold += (s.pop / 100) * 0.1 * taxF;
     if (s.lv.port > 0) out.gold += PORT_GOLD[s.lv.port] * (1 + (nat('portGold') + nat('trade')) / 100) * (ownerCult === 'eu' ? 1.15 : 1) * adm;
     if (s.lv.res > 0 && s.res) {
@@ -163,6 +163,7 @@ export const economy = {
     if (s.comptoir) out.gold += 6 + 2 * s.lv.port;
     out.up += DEF_UP[s.lv.def] + WALL_UP[s.wall] + s.lv.port + (s.colony ? COLONY_UP : 0); if (owner) out.gold += this.ransomGold(s);
     if (s.lv.urb > 0 || s.lv.rel > 0) out.tech += 0.25;
+    if (s.qs && this._ct) for (const q of s.qs) if (q.c !== s.culture && (this._ct[q.c] || 0) > s.tech + 1) out.tech += 1.2 * Math.min(0.5, q.n);   // des savoirs venus d'ailleurs
     return out;
   },
 
@@ -254,7 +255,7 @@ export const economy = {
       if (s.kind === 'pont' && cat !== 'def') return no('Un pont ne reçoit que des défenses');
       if (cat === 'res' && !s.res) return no('Pas de ressource ici');
       if (cat === 'port' && !s.coastal) return no('Lieu non côtier');
-      if (cat === 'rel' && cur === 0 && this.cultOf(polity) !== s.culture) return no('Un maître étranger ne peut pas bâtir un édifice religieux local');
+      if (cat === 'rel' && cur === 0 && this.shareOf(s, this.cultOf(polity)) < 0.15) return no('Il faut un quartier de votre peuple (15 % des habitants)');
       const enCours = s.queue.filter((q) => q.kind === 'build' && q.cat !== 'port' && q.cat !== 'wall' && s.lv[q.cat] === 0).length;   // les chantiers en cours réservent leur emplacement
       if (cur === 0 && cat !== 'port' && this.freeSlots(s) - enCours <= 0) return no('Aucun emplacement libre');
       if (this.effTech(s) < TECH_REQ[lv]) return no(`Technologie ${TECH_REQ[lv]} requise`);
@@ -295,7 +296,7 @@ export const economy = {
     const s = this.sites[i]; const q = s.queue[k];
     if (!q || s.owner !== this.player) return;
     this.polities[this.player].gold += Math.round(q.cost * 0.5);
-    if (q.kind === 'recruit') { s.reserve += q.men; s.pop += q.men; }
+    if (q.kind === 'recruit') { s.reserve += q.men; if (q.cult) this.addPeople(s, q.cult, q.men); else s.pop += q.men; }
     s.queue.splice(k, 1); this.emit(false);
   },
 
@@ -303,7 +304,7 @@ export const economy = {
     const lv = cat === 'wall' ? s.wall : s.lv[cat];
     if (cat === 'wall') return wallName(lv);
     const owner = s.owner ? this.cultOf(s.owner) : 'hi';
-    return slotName(cat, lv, { culture: s.culture, owner, res: s.res });
+    return slotName(cat, lv, { culture: cat === 'rel' ? s.relC || s.culture : s.culture, owner, res: s.res });
   },
 
   // ---------- troupes ----------
@@ -321,18 +322,18 @@ export const economy = {
     if (merc) c *= 2 * (1 + this.nv(polity, 'mercCost') / 100 * 0.5);
     return Math.round(c);
   },
-  recruitReq(i, full, polity = this.player, forced = false) {
+  recruitReq(i, full, polity = this.player, forced = false, cult = null) {
     const cls = full.split(':')[0], nav = full.split(':')[1];
     const s = this.sites[i];
     if (!s || s.owner !== polity) return 'Ce lieu n’est pas à vous';
     if (s.kind === 'pont') return 'Impossible sur un pont';
-    const L = s.lv;
+    const L = s.lv, Q = cult && s.qs ? this.quarter(s, cult) : null; if (cult && s.qs && !Q) return 'Aucun habitant de cette culture ici';
     const ok = {
       inf: L.urb >= 1 || L.def >= 1,
       cav: L.urb >= 3 || (s.res === 'chevaux' && L.res >= 1),
       art: L.def >= 2 && this.effTech(s) >= TECH_ART_MIN,
       ship: L.port >= (nav === 'leg' || nav === 'tra' ? 1 : 2),
-      spe: ({ hi: this.nv(polity, 'elephants') > 0 && (L.urb >= 1 || L.def >= 1), mu: L.urb >= 3, bu: L.rel >= 2, sk: L.rel >= 2, tr: L.urb >= 1 || L.def >= 1, eu: L.port >= 1 })[s.culture],
+      spe: ({ hi: this.nv(polity, 'elephants') > 0 && (L.urb >= 1 || L.def >= 1), mu: L.urb >= 3, bu: L.rel >= 2, sk: L.rel >= 2, tr: L.urb >= 1 || L.def >= 1, eu: L.port >= 1 })[cult || s.culture],
     }[cls];
     if (!ok) return {
       inf: 'Il faut un bâtiment urbain ou de défense', cav: 'Urbain de niveau 3 ou haras requis', art: `Défense 2 et technologie ${TECH_ART_MIN} requises`,
@@ -342,20 +343,21 @@ export const economy = {
     const cap = forced ? 2 : 1;
     if (s.reserve * cap < men) return 'Réserve d’hommes insuffisante';
     if (s.content < 40 && !forced) return 'Contentement trop bas';
+    if (Q && Q.n * s.pop < 1.2 * men) return 'Quartier trop peu peuplé'; if (Q && Q.m < 30 && !forced) return 'Ce quartier refuse de servir';
     const cnt = s.queue.filter((q) => q.kind === 'recruit').length;
     if (cnt >= Math.max(2, Math.ceil(Math.max(L.urb, L.def, L.port) / 2))) return 'Capacité de recrutement atteinte ce mois-ci';
     if (this.polities[polity].gold < this.recruitCost(polity, full, s)) return 'Or insuffisant';
     return null;
   },
-  recruit(i, cls, polity = this.player, forced = false) {
+  recruit(i, cls, polity = this.player, forced = false, cult = null) {
     if (!this.sites[i]) return false;
-    if (this.recruitReq(i, cls, polity, forced)) return false;
+    if (this.recruitReq(i, cls, polity, forced, cult)) return false;
     const s = this.sites[i]; const c = CLASSES[cls.split(':')[0]];
     const cost = this.recruitCost(polity, cls, s);
     this.polities[polity].gold -= cost;
-    s.reserve = Math.max(0, s.reserve - c.men); s.pop = Math.max(0, s.pop - c.men);
+    s.reserve = Math.max(0, s.reserve - c.men); const Q = cult && s.qs ? this.quarter(s, cult) : null, xp = Q && Q.p >= 65 && cls !== 'ship' ? 0.8 : 0; if (Q) this.takePeople(s, cult, c.men); else s.pop = Math.max(0, s.pop - c.men);
     if (forced) { s.content -= 10; }
-    s.queue.push({ kind: 'recruit', cls, left: c.months, men: c.men, cost });
+    s.queue.push({ kind: 'recruit', cls, left: c.months, men: c.men, cost, ...(Q ? { cult, xp } : {}) });
     this.recompute(); this.emit(false);
     return true;
   },
@@ -388,7 +390,7 @@ export const economy = {
     const u = this.units.get(uid);
     if (!u) return;
     const home = u.origin != null ? this.sites[u.origin] : null;
-    if (home && home.owner === u.owner) { home.pop += Math.round(u.men * 0.5); home.reserve = Math.min(home.reserve + Math.round(u.men * 0.5), Math.max(home.reserve, Math.round(home.pop * 0.1 + 400))); }
+    if (home && home.owner === u.owner) { this.addPeople(home, u.cult, Math.round(u.men * 0.5)); home.reserve = Math.min(home.reserve + Math.round(u.men * 0.5), Math.max(home.reserve, Math.round(home.pop * 0.1 + 400))); }
     this.removeUnit(uid);
     this.recompute(); this.emit(true);
   },
@@ -428,12 +430,13 @@ export const economy = {
         s.queue.splice(k, 1);
         if (q.kind === 'build') {
           if (q.cat === 'wall') s.wall = q.lv; else s.lv[q.cat] = q.lv;
+          if (q.cat === 'rel' && q.lv === 1) s.relC = owner && this.shareOf(s, s.culture) < 0.999 ? this.cultOf(owner) : s.culture;
           s.building = displayBuilding(s);
           if (owner === this.player) notes.push({ type: 'build', site: s.index, text: `${s.name} : ${this.slotLabel(s, q.cat)} terminé` });
         } else if (q.kind === 'monument') { this.finishMonument(s, notes);
         } else if (q.kind === 'recruit') {
           const vet = s.vets >= q.men ? 1 : 0; if (vet) s.vets -= q.men;
-          const u = this.makeUnit(owner, q.cls, s, { vet });
+          const u = this.makeUnit(owner, q.cls, s, { vet, cult: q.cult }); if (!vet && q.xp) this.addXp(u, q.xp);
           if (owner === this.player) notes.push({ type: 'recruit', site: s.index, text: `${s.name} : ${this.unitName(u)} prête` });
         }
         this.dirty = true;
@@ -454,7 +457,6 @@ export const economy = {
       this.growSite(s, e);
       if (s.region !== undefined && this._dw?.has(owner + '|' + s.region)) s.content = Math.max(0, s.content - 0.4);   // des percepteurs étrangers
       // contentement
-      const ownerCult = this.cultOf(owner);
       let target = 50 + (s.food >= 0 ? 8 : -20) + 5 * this.fedOf(s) + this.cultMood(s);
       if (s.lv.rel > 0) target += 4 + 2 * s.lv.rel;
       target += this.nv(owner, 'content') + [10, 0, -12][pol.tax] + this.govBonus(owner, s.region, 'order') * 1.5;
@@ -468,7 +470,7 @@ export const economy = {
       if (s.conquered > 0) s.conquered--;
       // ordre et révolte
       s.order = this.orderPts(s);
-      const need = (s.pop / 1000) * 3 + (ownerCult !== s.culture ? 6 * (1 - this.accept(owner, s.culture) / 100) : 0) - this.govBonus(owner, s.region, 'order') * 0.5;
+      const need = (s.pop / 1000) * 3 + this.hostile(s) - this.govBonus(owner, s.region, 'order') * 0.5;
       if (s.content < 20 && s.order < need && (pol.nsites || 0) > 2 && this.rand() < 0.04) this.revolt(s, notes); // un dernier bastion ne se soulève pas
       // vétérans et réserve
       s.reserve = Math.min(Math.round(s.pop * 0.1), s.reserve + Math.round(s.pop * 0.02));

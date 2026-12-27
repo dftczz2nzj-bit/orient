@@ -32,7 +32,7 @@ export const colony = {
   foundColony(i, pid = this.player) {
     const c = this.canColony(i, pid), p = this.polities[pid], s = this.sites[i]; if (!c.ok || p.gold < c.cost) return false;
     p.gold -= c.cost;
-    for (const u of this.garrisonUnits(s).filter((u) => u.cls !== 'ship').sort((a, b) => a.men - b.men).slice(0, 2)) { s.pop += u.men; this.removeUnit(u.id); }
+    for (const u of this.garrisonUnits(s).filter((u) => u.cls !== 'ship').sort((a, b) => a.men - b.men).slice(0, 2)) { this.addPeople(s, u.cult, u.men); this.removeUnit(u.id); }
     s.slots++; s.colony = { t: this.t, late: 0 }; s.content = Math.max(s.content, 50);
     this.recompute(); this.emit(true); return true;
   },

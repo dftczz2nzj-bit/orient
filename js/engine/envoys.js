@@ -23,7 +23,8 @@ export const MISSIONS = {
   savoir: { name: 'Voler un savoir', cost: 80, p: 0, text: 'technologie pour votre capitale' },
   sabotage: { name: 'Saboter une place forte', cost: 90, p: -0.05, text: 'un niveau de muraille ou de défense en moins' },
   grenier: { name: 'Brûler les greniers', cost: 90, p: 0, text: 'sa réserve de grain perd 40 %, et une région la moitié de ses stocks' },
-  emeute: { name: 'Soulever une province', cost: 90, p: 0, text: 'contentement −15 dans une région' },
+  emeute: { name: 'Soulever une province', cost: 90, p: 0, text: 'contentement −15 dans une région, bien plus chez les vôtres' },
+  siens: { name: 'Protéger les nôtres', cost: 60, p: 0.25, open: true, text: 'les quartiers de votre culture y vivent mieux deux ans, et vos liens avec eux grandissent' },
   poison: { name: 'Empoisonner un général', cost: 150, p: -0.15, text: 'il perd un niveau, et parfois la vie' },
 };
 export const MISSION_MONTHS = 3, BAN = 12;
@@ -60,7 +61,7 @@ export const envoys = {
   },
   canMission(x, m, paid = false) {
     const no = (reason) => ({ ok: false, reason }), M = MISSIONS[m]; if (!x || !M || !x.at || !this.polities[x.at]?.alive) return no('Envoyez-le d’abord en poste'); if (x.job) return no('Déjà en mission');
-    if (m === 'savoir' && this.natTech(x.at) <= this.natTech(x.owner)) return no('Ils n’ont rien à vous apprendre'); if (m === 'guerre' && !this.worstFoe(x.at, x.owner)) return no('Aucun ennemi à sa portée'); if (m === 'incident' && this.warMotive(x.owner, x.at)) return no('Vous avez déjà un motif de guerre'); if (m === 'amitie' && this.pair(x.owner, x.at).rel >= 90) return no('Relations déjà excellentes'); if (m === 'poison' && !this.generalsOf(x.at).length) return no('Aucun général'); if (m === 'brouille' && !this.bestFriend(x.at, x.owner)) return no('Il n’a pas d’ami'); if (m === 'sabotage' && !this.sabotSite(x.at)) return no('Aucune place forte');
+    if (m === 'savoir' && this.natTech(x.at) <= this.natTech(x.owner)) return no('Ils n’ont rien à vous apprendre'); if (m === 'siens' && !this.sites.some((s) => s.owner === x.at && s.qs && s.culture !== this.cultOf(x.owner) && this.shareOf(s, this.cultOf(x.owner)) >= 0.04)) return no('Aucun quartier des vôtres chez eux'); if (m === 'guerre' && !this.worstFoe(x.at, x.owner)) return no('Aucun ennemi à sa portée'); if (m === 'incident' && this.warMotive(x.owner, x.at)) return no('Vous avez déjà un motif de guerre'); if (m === 'amitie' && this.pair(x.owner, x.at).rel >= 90) return no('Relations déjà excellentes'); if (m === 'poison' && !this.generalsOf(x.at).length) return no('Aucun général'); if (m === 'brouille' && !this.bestFriend(x.at, x.owner)) return no('Il n’a pas d’ami'); if (m === 'sabotage' && !this.sabotSite(x.at)) return no('Aucune place forte');
     return !paid && this.polities[x.owner].gold < M.cost ? no(`Or insuffisant (${M.cost})`) : { ok: true };
   },
   startMission(id, m) { const x = this.envoy(id), c = this.canMission(x, m); if (!c.ok) return c; this.polities[x.owner].gold -= MISSIONS[m].cost; x.job = { m, left: MISSION_MONTHS }; this.recompute(); this.emit(false); return c; },
@@ -80,11 +81,12 @@ export const envoys = {
       else if (m === 'savoir') { const c = this.sites[this.capitalOf(me)]; if (c) c.techPts += 25 + 25 * lv; t = 'rapporte des plans et des livres'; }
       else if (m === 'sabotage') { const s = this.sabotSite(q); if (s.wall > 0) s.wall--; else s.lv.def--; t = `sabote les défenses de ${s.name}`; }
       else if (m === 'grenier') { const R = [...new Set(this.sites.filter((s) => s.owner === q && s.kind === 'ville').map((s) => s.region))], k = R[Math.floor(this.rand() * R.length)]; P[q].granary = (P[q].granary || 0) * 0.6; for (const s of this.sites) if (s.owner === q && s.region === k && s.food > 0) s.food *= 0.5; t = `brûle des greniers${k != null ? ` : ${this.regions[k].name}` : ''}`; }
-      else if (m === 'emeute') { const L = {}; for (const s of this.sites) if (s.owner === q && s.kind !== 'pont') (L[s.region] ||= []).push(s); const R = Object.values(L).sort((a, b) => b.length - a.length).slice(0, 4), S = R[Math.floor(this.rand() * R.length)] || []; for (const s of S) s.content = Math.max(0, s.content - 15); t = S[0] ? `agite la région ${this.regions[S[0].region].name}` : 'ne trouve personne à soulever'; }
+      else if (m === 'emeute') { const L = {}; for (const s of this.sites) if (s.owner === q && s.kind !== 'pont') (L[s.region] ||= []).push(s); const R = Object.values(L).sort((a, b) => b.length - a.length).slice(0, 4), S = R[Math.floor(this.rand() * R.length)] || []; const mine = this.cultOf(me); for (const s of S) { const k = this.shareOf(s, mine); s.content = Math.max(0, s.content - 15 - (s.culture === mine ? 0 : 20 * k)); const Q = s.qs && this.quarter(s, mine); if (Q) Q.m = Math.max(0, Q.m - 25); } t = S[0] ? `agite la région ${this.regions[S[0].region].name}` : 'ne trouve personne à soulever'; }
+      else if (m === 'siens') { const c = this.cultOf(me); let n = 0; for (const s of this.sites) if (s.owner === q && s.qs) { const Q = this.quarter(s, c); if (Q && s.culture !== c) { Q.pro = this.t + 24; n++; } } pr.rel = clamp(pr.rel + 3, -100, 100); this.polities[me].rep = clamp(this.polities[me].rep + 1, 0, 100); t = `obtient des garanties pour ${n} quartier${n > 1 ? 's' : ''} des nôtres`; }
       else if (m === 'brouille') { const o = this.bestFriend(q, me), r = this.pair(q, o); r.rel = clamp(r.rel - 20, -100, 100); t = `brouille ${N(q)} et ${N(o)}`; }
       else if (m === 'poison') { const g = this.generalsOf(q).sort((a, b) => b.lvl - a.lvl)[0]; if (g.lvl <= 1 || this.rand() < 0.25) { this.farewell(g, 'empoisonné', notes); this.vacate(g); g.owner = null; g.status = 'dead'; t = `empoisonne ${g.name}, qui en meurt`; } else { g.lvl--; g.tact = Math.max(0, g.tact - 1); t = `empoisonne ${g.name}, affaibli`; } }
       this.learn(x, MISSIONS[m].open ? 'dip' : 'intr', 1.5, notes);
-      say(`${x.name}, chez ${N(q)}, ${t}`, [me]); if (q === this.player && !['savoir', 'amitie', 'incident'].includes(m)) say(`Un agent inconnu ${t}`, [q]);
+      say(`${x.name}, chez ${N(q)}, ${t}`, [me]); if (q === this.player && !['savoir', 'amitie', 'incident', 'siens'].includes(m)) say(`Un agent inconnu ${t}`, [q]);
       return;
     }
     this.learn(x, MISSIONS[m].open ? 'dip' : 'intr', 0.5, notes);
@@ -121,7 +123,7 @@ export const envoys = {
     const p = this.polities[pid], A = this.envoysOf(pid);
     for (const x of A) if (!x.job && p.gold > 250 && this.rand() < 0.16) {
       const q = x.at, r = this.pair(pid, q).rel, foe = !this.friendly(pid, q) && (r < -5 || this.rand() < 0.08) && !(q === this.player && this.t < 18);
-      const M = (foe ? ['or', 'savoir', 'sabotage', 'emeute', 'brouille', 'poison', 'guerre'] : r < 60 ? ['amitie'] : []).filter((m) => this.canMission(x, m).ok && this.missionOdds(x, m) > (m === 'poison' || m === 'guerre' ? 0.33 : 0.4)); if (M.length) this.startMission(x.id, M[Math.floor(this.rand() * M.length)]);   // toutes les intrigues jouables ont leur chance
+      const M = (foe ? ['or', 'savoir', 'sabotage', 'emeute', 'brouille', 'poison', 'guerre'] : r < 60 ? ['amitie', 'amitie', 'siens'] : []).filter((m) => this.canMission(x, m).ok && this.missionOdds(x, m) > (m === 'poison' || m === 'guerre' ? 0.33 : 0.4)); if (M.length) this.startMission(x.id, M[Math.floor(this.rand() * M.length)]);   // toutes les intrigues jouables ont leur chance
     }
     if (this.rand() > 0.5 || A.length >= 4 + this.courtMax(pid) / 4) return; const E = this.embList(pid).filter((e) => !this.ambassador(pid, e.q)).sort((a, b) => this.power(b.q) - this.power(a.q)); if (!E.length) return;
     const c = this.idleOf(pid).filter((x) => !(FACT[x.fam].a === 'royale' && !x.fictional) && Math.max(x.dip, x.intr) >= 3 && x.loy > 30).sort((a, b) => b.dip + b.intr - a.dip - a.intr)[0], e = c && E.find((y) => this.canPost(c, y.q).ok); if (e) this.postEnvoy(c.id, e.q);

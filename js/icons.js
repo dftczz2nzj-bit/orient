@@ -94,7 +94,7 @@ export function crossKey(type, la, lo) {
 /** Image d'un bâtiment nommé (palais, monument, quartier), ou '' tant qu'elle n'est pas dessinée. */
 export const bImg = (...keys) => { const k = keys.find((x) => BIMG.has(x)); return k ? `<img class="bimg" loading="lazy" src="assets/v2/buildings/${k}_1.webp?v=12" alt="">` : ''; };
 /** Quartier marchand, selon la confrérie qui le tient et son niveau (1 à 3). */
-export const quartImg = (net, n) => { return bImg(...[3, 2, 1].filter((x) => x <= n).map((x) => `b_quart_${net}_${x}`)); };
+export const quartImg = (net, n) => { return bImg(...[4, 3, 2, 1].filter((x) => x <= n).map((x) => `b_quart_${net}_${x}`)); };
 export const catIcon = (cat, culture = 'hi', lv = 0) => {
   const key = buildingKey(cat, culture, lv);
   if (!key) return cat === 'rel' ? REL[culture] || REL.hi : BASE[cat] || BASE.res;
@@ -139,3 +139,6 @@ export function drawBanner(ctx, x, y, color, men, opts = {}) {
   ctx.fillStyle = '#fff'; ctx.fillText(txt, 0, 14.5);
   ctx.restore();
 }
+
+/** Quartier d'habitation d'un peuple, à défaut le niveau le plus proche. */
+export const popImg = (c, n) => bImg(...[n, n - 1, n + 1, n - 2, n + 2, n - 3, n + 3].filter((x) => x >= 1 && x <= 4).map((x) => `b_pop_${c}_${x}`));

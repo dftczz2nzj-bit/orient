@@ -3,6 +3,7 @@ import { CLASSES } from '../data/troops.js';
 import { POLITIES } from '../data/polities.js';
 import { FACT, BY, facCult } from '../data/factions.js';
 import { clamp } from './util.js';
+import { LAWS } from './peuples.js';
 
 export const GRADES = ['recrues', 'aguerris', 'vétérans', 'élite'], XP = [0, 1.5, 4, 8], VET = [1, 1.2, 1.45, 1.75];
 export const gradeOf = (xp) => (xp >= XP[3] ? 3 : xp >= XP[2] ? 2 : xp >= XP[1] ? 1 : 0);
@@ -31,17 +32,18 @@ export const elites = {
   subjects(pid) {
     if (this._sbT !== this.t || this._sbO !== this._ov) { this._sb = {}; this._sbT = this.t; this._sbO = this._ov; } if (this._sb[pid]) return this._sb[pid];
     const own = facCult(this.cultOf(pid)), out = {}; let tot = 0; for (const s of this.sites) if (s.owner === pid && s.kind === 'ville') { tot++; const c = facCult(s.culture); if (c === own) continue; const e = (out[c] ||= { n: 0, cults: {} }); e.n++; e.cults[s.culture] = (e.cults[s.culture] || 0) + 1; }
-    for (const c in out) out[c].share = out[c].n / tot; return (this._sb[pid] = out);
+    for (const c in out) out[c].share = out[c].n / tot; for (const e of this.peoplesOf(pid)) { const c = facCult(e.c); if (c !== own && !out[c] && e.share >= 0.004) out[c] = { n: 0, cults: { [e.c]: 1 }, share: e.share }; }   // minorités sans ville à elles
+    return (this._sb[pid] = out);
   },
   cultOfPerson(x) { return FACT[x.fam]?.c; },
   /** Acceptation de notre domination par une culture, de 0 à 100. */
   accept(pid, cult) { return this.polities[pid]?.elite?.[facCult(cult)] || 0; },
   /** Poids des élites d'une culture au service du royaume : postes, plus lourds sur leurs propres terres, à la mesure de leur loyauté. */
   eliteWeight(pid, c) { let v = 0; for (const x of this.courtOf(pid)) if (this.cultOfPerson(x) === c) { const p = this.postOf(x), home = p === 'gouverneur' && this.sites.some((s) => s.owner === pid && s.region === x.region && facCult(s.culture) === c); v += (POST[p] + (home ? 6 : 0)) * (0.4 + x.loy / 100) * (0.8 + 0.06 * x.lvl); } return v; },
-  eliteAim(pid, c) { const S = this.subjects(pid)[c]; return S ? 100 * (1 - Math.exp(-this.eliteWeight(pid, c) / (14 + 34 * S.share))) : 0; },
+  eliteAim(pid, c) { const S = this.subjects(pid)[c]; return S ? clamp(100 * (1 - Math.exp(-this.eliteWeight(pid, c) / (14 + 34 * S.share))) + (S.n ? 0 : 35) + LAWS[this.lawOf(pid, Object.keys(S.cults).sort((a, b) => S.cults[b] - S.cults[a])[0])].a - 5, 0, 100) : 0; },
   /** Contentement que coûte ou rapporte la culture du maître dans un lieu étranger. */
   cultMood(s) {
-    const o = s.owner; if (this.cultOf(o) === s.culture) return 5; const c = facCult(s.culture), a = this.accept(o, s.culture) / 100, g = this.govOf(o, s.region); if (c === facCult(this.cultOf(o))) return -8;
+    if (s.qs && s.qm != null) return s.qm; const o = s.owner; if (this.cultOf(o) === s.culture) return 5; const c = facCult(s.culture), a = this.accept(o, s.culture) / 100, g = this.govOf(o, s.region); if (c === facCult(this.cultOf(o))) return -8;
     return -15 + 17 * a + (g ? (this.cultOfPerson(g) === c ? 8 : a < 0.3 ? -2 : 0) : 0);
   },
   /** Moral des soldats d'une autre culture : ils acceptent mal un chef étranger, bien mieux l'un des leurs. −1 à +1. */

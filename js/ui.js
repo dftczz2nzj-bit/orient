@@ -25,10 +25,11 @@ import { ERAS } from './data/eras.js';
 import { MONTHS } from './engine/util.js';
 import { GAME_MONTHS } from './game.js';
 import { Game } from './game.js';
-import { unitIcon, catIcon, ICON, resImg, bImg, quartImg, siteBuildingKey } from './icons.js';
+import { unitIcon, catIcon, ICON, resImg, bImg, quartImg, popImg, siteBuildingKey } from './icons.js';
 import { portraitUrl } from './portraits.js';
 import { STOCKS, GRAIN_PRICE } from './engine/grain.js';
 import { evPick, evUrl } from './evenements.js';
+import { LAWS, PROS, prosLv, SETTLE_MIN } from './engine/peuples.js';
 import { netBg, cityBg, galanteUrl, band } from './fonds.js';
 import { famOf } from './evenements.js';
 import { GRADES } from './engine/elites.js';
@@ -180,6 +181,7 @@ export class UI {
       <div><i>Nourriture</i><b class="${s.foodNet < 0 ? 'neg' : 'pos'}">${sgn(s.foodNet)}</b></div>
       <div><i>Or</i><b>${sgn(s.gold)}</b></div>
       <div><i>Réserve</i><b>${n0(s.reserve)}</b></div></div>`;
+    if (s.qs && (seen || own)) b += this.quartiersHtml(s, own);
     if (own && g.cultOf(me) !== s.culture && s.kind === 'ville') b += `<div class="muted">Peuple conquis (${esc(g.cultName(facCult(s.culture)))}) : ${Math.round(g.accept(me, s.culture))} % d’acceptation, contentement ${sgn(g.cultMood(s))}.</div>`;
     if (s.res) {
       const r = RESOURCES[s.res];
@@ -223,7 +225,7 @@ export class UI {
       const lv = s.lv[cat];
       if (!lv) continue;
       const nxt = lv < 5 ? g.canBuild(s.index, cat, lv + 1) : null;
-      const nm = slotName(cat, lv, { culture: cat === 'rel' ? s.culture : ownerCult, owner: ownerCult, res: s.res });
+      const nm = slotName(cat, lv, { culture: cat === 'rel' ? s.relC || s.culture : ownerCult, owner: ownerCult, res: s.res });
       const q = s.queue.find((x) => x.kind === 'build' && x.cat === cat);
       b += `<div class="tile"><div class="ti">${catIcon(cat, s.culture, lv)}</div><div class="tn">${esc(nm)}</div><div class="tl">niv. ${lv}${q ? ` → ${q.lv} (${q.left} m)` : ''}</div><small class="fx">${esc(g.effectText(s, cat, 0, lv))}</small>`
         + (lv < 5 && !q ? `<small class="fx nx">↑ ${esc(g.effectText(s, cat, lv, lv + 1))}</small>` : '')
@@ -248,11 +250,12 @@ export class UI {
     if (g.ransomed(s)) b += `<div class="warn">Région rançonnée : +${n0(g.ransomGold(s))} or par mois, la population fuit.</div>`;
     // recrutement
     b += '<!--arm-->';
-    b += `<h4>Recruter</h4><div class="btns rec">`;
+    const RC = s.qs?.length ? (this.recC && g.quarter(s, this.recC) ? this.recC : g.quarter(s, s.culture) ? s.culture : s.qs[0].c) : null, rc = RC || s.culture;
+    b += `<h4>Recruter</h4>${s.qs?.length > 1 ? `<small class="muted">Dans quel quartier ? Une troupe garde la culture de son quartier ; un quartier aisé donne des hommes déjà entraînés.</small><div class="btns">${s.qs.map((q) => `<button data-act="recC" data-c="${q.c}" class="${q.c === rc ? 'on' : ''}">${esc(g.cultName(q.c))} · ${Math.max(1, Math.round(q.n * 100))} %</button>`).join('')}</div>` : ''}<div class="btns rec">`;
     for (const cls of ['inf', 'cav', 'art', 'spe', ...(s.coastal ? ['ship:leg', 'ship:gue', 'ship:tra'] : [])]) {
-      const why = g.recruitReq(s.index, cls);
-      const [c0, nav] = cls.split(':'), sample = g.unitName({ cls: c0, nav, cult: s.culture, tech: s.tech, owner: me });
-      b += `<button data-act="recruit" data-cls="${cls}" class="${why ? 'dis' : ''}" ${why ? `data-why="${esc(why)}"` : ''}>${spriteImg(c0, s.culture, POLITIES[g.player].css, NAVLV[nav])}<span>${esc(sample)}</span><small>${nav ? `${NAV_COURT[nav]} · ` : ''}${g.recruitCost(me, cls, s)} or</small></button>`;
+      const why = g.recruitReq(s.index, cls, me, false, RC);
+      const [c0, nav] = cls.split(':'), sample = g.unitName({ cls: c0, nav, cult: rc, tech: s.tech, owner: me });
+      b += `<button data-act="recruit" data-cls="${cls}" class="${why ? 'dis' : ''}" ${why ? `data-why="${esc(why)}"` : ''}>${spriteImg(c0, rc, POLITIES[g.player].css, NAVLV[nav])}<span>${esc(sample)}</span><small>${nav ? `${NAV_COURT[nav]} · ` : ''}${g.recruitCost(me, cls, s)} or</small></button>`;
     }
     if (s.coastal) b += `</div><p class="muted small">${Object.values(NAVS).map((n) => `<b>${n.name}</b> : ${n.text}`).join('. ')}. Tous vont plus vite quand la technologie progresse.</p><div class="btns">`;
     b += `</div><small class="muted">Mercenaires : prêts tout de suite, deux fois plus chers</small><div class="btns">${['inf', 'cav', 'art', ...(s.coastal ? ['ship:leg', 'ship:gue', 'ship:tra'] : [])].map((cls) => { const why = g.mercReq(s.index, cls); return `<button data-act="merc" data-cls="${cls}" class="${why ? 'dis' : ''}" ${why ? `data-why="${esc(why)}"` : ''}>${esc(NAVS[cls.split(':')[1]]?.name || CLASS_NAMES[cls])} · ${g.recruitCost(me, cls, s, true)} or</button>`; }).join('')}</div>`;
@@ -451,7 +454,7 @@ export class UI {
   tGens() {
     const g = this.g, me = g.player, A = g.courtOf(me), by = this.hireBy || 'war', G = [['general', 'Généraux'], ['amiral', 'Amiraux'], ['gouverneur', 'Gouverneurs'], ['ambassadeur', 'Ambassadeurs'], ['cour', 'À la cour'], ['voyage', 'En voyage']];
     let b = `<div class="stats"><div><i>Cour</i><b>${A.length} / ${g.courtMax(me)}</b></div><div><i>Salaires</i><b class="neg">−${n0(A.reduce((a, x) => a + g.salaryOf(x), 0))}</b></div><div><i>Loyauté</i><b>${Math.round(A.reduce((a, x) => a + x.loy, 0) / Math.max(1, A.length))}</b></div></div><p class="muted small">Chacun tient un seul poste à la fois et s’y améliore ; en changer demande deux mois de route. La cour s’agrandit avec vos revenus.</p>`;
-    b += `<details class="eco"><summary><b>Factions et réclamations</b></summary>${this.factHtml()}</details>` + this.subjHtml() + this.feudHtml() + `<details class="eco"><summary><b>Grandes figures et héritages</b></summary>${this.hallHtml()}</details>`;
+    b += `<details class="eco"><summary><b>Factions et réclamations</b></summary>${this.factHtml()}</details>` + this.peuplesHtml() + this.subjHtml() + this.feudHtml() + `<details class="eco"><summary><b>Grandes figures et héritages</b></summary>${this.hallHtml()}</details>`;
     { const H = g.guestsOf(me).sort((x, y) => y.lvl - x.lvl); if (H.length) b += `<details class="eco"><summary><b>Ambassadeurs étrangers chez vous (${H.length})</b></summary>${H.map((x) => this.pCard(x, x.known === me ? '<small class="neg">complote</small>' : x.watch === me ? '<small>surveillé</small>' : '', esc(POLITIES[x.owner].short))).join('')}</details>`; }
     for (const [k, n] of G) { const L = A.filter((x) => g.postOf(x) === k).sort((x, y) => y.lvl - x.lvl); if (L.length) b += `<h4>${n}</h4>` + L.map((x) => this.pCard(x, `<small>${this.loyTag(x)}</small>`, k === 'cour' ? '' : this.postTxt(x))).join(''); }
     const free = [...g.gen.values()].filter((x) => x.status === 'free' && !g.isCrown(x, me)).sort((x, y) => g.talent(y, by) - g.talent(x, by) + (y.k === me ? 1.5 : 0) - (x.k === me ? 1.5 : 0)).slice(0, 14);
@@ -534,12 +537,38 @@ export class UI {
         <details class="eco"><summary><small>L’histoire</small></summary><p class="small">${esc(N.notice)}</p><p class="muted small">À lire : ${esc(N.lire)}</p></details></details>`;
     }).join('');
   }
+  /** Les quartiers d'une ville, un par peuple : image selon la richesse, répétée selon la taille, raisons et décisions. */
+  quartiersHtml(s, own) {
+    const g = this.g, me = g.player, P = Math.round(g.cityPros(s)), nm = (c) => esc(g.cultName(c)), h = g.portHolder(s.index), col = (v) => (v < 28 ? 'neg' : v >= 50 ? 'pos' : ''), dots = (n) => `${'●'.repeat(n)}${'○'.repeat(4 - n)}`, size = (q) => { const k = q.n * s.pop; return k < 300 ? 1 : k < 1000 ? 2 : k < 2500 ? 3 : 4; }, why = (L) => L.map(([n, v]) => `<small class="${v < 0 ? 'neg' : 'pos'}">${esc(n)} ${v > 0 ? '+' : '−'}${Math.abs(Math.round(v)) || 1}</small>`).join(' · ');
+    let b = `<h4>Quartiers <small class="muted">prospérité de la ville : ${P}, ${PROS[prosLv(P) - 1][1]}</small></h4><div class="qstrip">${s.qs.map((q) => `<span class="qs${size(q)}">${popImg(q.c, prosLv(q.p)).repeat(size(q))}</span>`).join('')}${h ? `<span class="qs1">${quartImg(h, g.quartLv(s.index))}</span>` : ''}</div>`;
+    b += s.qs.map((q) => {
+      const id = `${s.index}|${q.c}`, on = this.openQ === id, lv = prosLv(q.p), aim = g.prosAim(s, q), tr = aim > q.p + 2 ? '<span class="pos">▲</span>' : aim < q.p - 2 ? '<span class="neg">▼</span>' : '', k = s.owner ? g.lawOf(s.owner, q.c, s) : 'egal'; let x = `<details class="eco qd" ${on ? 'open' : ''}><summary data-act="qTog" data-id="${id}"><b>${nm(q.c)}</b> <small class="muted">${Math.max(1, Math.round(q.n * 100))} % · ${n0(q.n * s.pop)} hab.</small><br><small>${dots(lv)} ${PROS[lv - 1][1]} <b>${Math.round(q.p)}</b> ${tr} · humeur <span class="${col(q.m)}">${Math.round(q.m)}</span>${k !== 'egal' ? ` · ${LAWS[k].name.toLowerCase()}` : ''}</small></summary>`;
+      if (on) {
+        x += `<p class="small">Propre à ce quartier : ${why(g.quarterParts(s, q)) || 'rien de particulier'}</p>`;
+        if (own) {
+          x += `<small class="muted">Leur statut ici${s.law?.[q.c] ? ' (exception)' : ', comme dans tout le royaume'}</small><div class="seg law">${Object.entries(LAWS).map(([l, L]) => { const w = g.canLaw(q.c, l, me, s.index); return `<button data-act="qLaw" data-c="${q.c}" data-k="${l}" data-i="${s.index}" class="${k === l ? 'on' : w ? 'dis' : ''}" ${w && k !== l ? `data-why="${esc(w)}"` : ''}>${L.name}</button>`; }).join('')}</div><p class="muted small">${esc(LAWS[k].name)} : ${esc(LAWS[k].text)}.</p>`;
+          if (s.law?.[q.c]) x += `<div class="btns"><button data-act="qLawOff" data-c="${q.c}" data-i="${s.index}">Reprendre la loi du royaume</button></div>`;
+          const D = q.c !== g.cultOf(me) || s.qs.length > 1 ? g.deportPlan(s.index, q.c) : null, w = D && g.canDeport(s.index, q.c); if (D && D.to && D.men >= 30) x += `<details class="eco"><summary><small class="neg">Déplacer de force…</small></summary><p class="small">La moitié du quartier, ${n0(D.men)} personnes, serait conduite vers ${esc(D.to.name)}. Une sur quatre n’y arriverait pas. Vous y perdriez : ${n0(D.cost)} or, 12 de réputation, 25 d’acceptation chez ce peuple, la confiance des confréries, et la ville s’appauvrirait. Aucun gain d’or.</p><div class="btns"><button data-act="deport" data-c="${q.c}" data-i="${s.index}" class="danger ${w ? 'dis' : ''}" ${w ? `data-why="${esc(w)}"` : ''}>Ordonner la déportation</button></div></details>`;
+        }
+      }
+      return x + '</details>';
+    }).join('');
+    b += `<details class="eco"><summary><small>Ce qui fait vivre toute la ville</small></summary><p class="small">${why(g.prosParts(s))}</p><p class="muted small">Chaque quartier part de ce total, puis s’en écarte selon sa situation. Un quartier riche paie plus d’impôts, attire du monde et donne de meilleures recrues. Un écart de plus de 30 points crée des jalousies.</p></details>`;
+    if (own) { const n = g.settleSize(me), w = g.canSettle(s.index, me); b += `<div class="row"><small class="fx">Colons de votre peuple (${nm(g.cultOf(me))}) : ${n0(Math.floor(g.polities[me].col || 0))} volontaires. Les autres quartiers s’en inquiètent deux ans.</small><button class="mini ${w ? 'dis' : ''}" ${w ? `data-why="${esc(w)}"` : ''} data-act="settle" data-i="${s.index}">Installer ${n0(Math.max(n, SETTLE_MIN))} · ${n0(g.settleCost(Math.max(n, SETTLE_MIN)))} or</button></div>`; }
+    if (own && s.cm > 0) b += `<p class="small">Une nouvelle majorité s’installe : dans ${60 - s.cm} mois, la ville prendra la culture ${esc(CULTURES[s.qs[0].c].name.toLowerCase())}.</p>`;
+    return b;
+  }
+  /** Tous les peuples du royaume : part, prospérité, humeur, statut. */
+  peuplesHtml() {
+    const g = this.g, me = g.player, L = g.peoplesOf(me); if (!L.length) return '';
+    return `<details class="eco" ${this.peupOpen ? 'open' : ''}><summary data-act="peupTog"><b>Peuples du royaume</b> <small class="muted">${pl(L.length, 'peuple')}</small></summary><p class="muted small">Le statut vaut pour tout le royaume ; une ville peut faire exception depuis sa fiche. On ne le change qu’une fois par an. Les pays de même culture vous regardent faire.</p>${L.map((e) => { const k = g.lawOf(me, e.c), lv = prosLv(e.p); return `<div class="card">${popImg(e.c, lv)}<b>${esc(g.cultName(e.c))}</b> <small class="muted">${e.share < 0.01 ? 'moins de 1' : Math.round(e.share * 100)} % · ${n0(e.pop)} hab.</small><br><small>Prospérité <b>${Math.round(e.p)}</b> (${PROS[lv - 1][1]}) · humeur <span class="${e.m < 28 ? 'neg' : ''}">${Math.round(e.m)}</span></small><br><small class="muted">${pl(e.n, 'ville')}${e.best ? ` · surtout <a data-act="goSite" data-i="${e.best[1]}">${esc(g.sites[e.best[1]].name)}</a>` : ''}</small><div class="seg law">${Object.entries(LAWS).map(([l, X]) => { const w = g.canLaw(e.c, l, me); return `<button data-act="qLaw" data-c="${e.c}" data-k="${l}" class="${k === l ? 'on' : w ? 'dis' : ''}" ${w && k !== l ? `data-why="${esc(w)}"` : ''}>${X.name}</button>`; }).join('')}</div><small class="fx">${esc(LAWS[k].text)}</small></div>`; }).join('')}<p class="small">Colons volontaires : <b>${n0(Math.floor(g.polities[me].col || 0))}</b> sur ${n0(g.poolMax(me))}, environ +${g.poolGain(me).toFixed(1).replace('.', ',')} par mois. ${g.cultOf(me) === 'eu' ? 'Plus vos comptoirs sont riches, plus la métropole vous envoie du monde.' : 'Ils viennent des quartiers prospères de votre peuple.'} Installez-les depuis la fiche d’une ville.</p></details>`;
+  }
   /** Le quartier marchand d'une ville : son niveau, la confrérie qui le tient, celles qui y passent, et celles que l'on peut inviter. */
   quartHtml(s) {
     const g = this.g, own = s.owner === g.player, h = g.portHolder(s.index), inv = (g.netInv || []).find((x) => x.i === s.index), dot = (k) => `<span class="dotp" style="background:${NETS[k].col}"></span>`; let b = '';
     if (h) {
       const lv = g.quartLv(s.index), O = g.netsAt(s.index).filter(([k]) => k !== h);
-      b += `<div class="card netc" style="${netBg(h)}">${quartImg(h, lv)}<b>${['', 'Échoppes', 'Quartier marchand', 'Grand quartier marchand'][lv]}</b> <small>${'●'.repeat(lv)}${'○'.repeat(3 - lv)}</small><br><small>${dot(h)}Tenu par ${esc(NETS[h].full)}</small><br><small class="muted">Activité : ${n0(g.quarts?.[s.index] ?? g.cityBusy(s))} or par mois</small></div>`;
+      b += `<div class="card netc" style="${netBg(h)}">${quartImg(h, lv)}<b>${['', 'Échoppes', 'Quartier marchand', 'Grand quartier marchand', 'Place de commerce'][lv]}</b> <small>${'●'.repeat(lv)}${'○'.repeat(4 - lv)}</small><br><small>${dot(h)}Tenu par ${esc(NETS[h].full)}</small><br><small class="muted">Activité : ${n0(g.quarts?.[s.index] ?? g.cityBusy(s))} or par mois</small></div>`;
       if (O.length) b += O.map(([k]) => { const w = own ? g.canHold(k, s.index) : 'x'; return `<div class="row"><small>${dot(k)}Aussi présents : ${esc(NETS[k].name)}</small>${own ? `<button class="mini ${w ? 'dis' : ''}" ${w ? `data-why="${esc(w)}"` : ''} data-act="netHold" data-k="${k}">Leur confier le quartier · ${g.holdCost(k, s.index)} or</button>` : ''}</div>`; }).join('');
     }
     if (inv) b += `<p class="small">${dot(inv.k)}${esc(NETS[inv.k].name)} en route, encore ${inv.left} mois.</p>`;
@@ -576,6 +605,7 @@ export class UI {
     b += sec('Ressources', R.perRes.map((r) => row(r.name, r.food ? plus(r.farm) + ' vivres' : plus(r.gold) + ' or', 'pos', `${r.n} exploitation${r.n > 1 ? 's' : ''}`)).join('') || '<p class="muted small">Aucune exploitation.</p>');
     b += sec('Vivres', row('Cultures et élevages', plus(F.farm), 'pos') + row('Arrière-pays des villes', plus(F.base), 'pos', '0,85 par centaine d’habitants') + row('Consommation de la population', minus(F.need), 'neg', '0,77 par centaine') + (F.relFood >= 0.5 ? row('Cultes', minus(F.relFood), 'neg') : '') + row('Solde mensuel', sgn(F.net), F.net >= 0 ? 'pos' : 'neg') + row('Réserve nationale', `${n0(F.granary)} / ${n0(F.cap)}`, '', 'nourrit les armées hors de vos terres') + row('Vivres partis sur les routes', n0(g.polities[pid].grainQ || 0), '', 'excédents livrés ce mois'), true);
     b += sec('Population', row('Évolution ce mois', sgn(P.delta), P.delta >= 0 ? 'pos' : 'neg') + row('Croissance', plus(P.grow), 'pos') + row('Pertes', minus(Math.abs(P.famine)), 'neg') + row('Lieux en famine', P.starving, P.starving ? 'neg' : '') + row('Lieux mécontents', P.unhappy, P.unhappy ? 'neg' : '', 'pas de croissance sous 40') + row('Lieux au plafond', P.capped) + '<p class="muted small">Une ville garde sa population d’elle-même. Elle recule seulement en cas de siège, de pillage, de levées de soldats ou de mécontentement.</p>', true);
+    { const Q = g.peoplesOf(pid); if (Q.length) b += sec('Peuples et prospérité', row('Prospérité moyenne', Math.round(Q.reduce((a, e) => a + e.p * e.share, 0)), '', 'à 50, l’impôt des villes n’y gagne ni n’y perd rien') + Q.slice(0, 8).map((e) => row(esc(g.cultName(e.c)), `${Math.round(e.share * 100)} %`, '', `prospérité ${Math.round(e.p)} · humeur ${Math.round(e.m)}`)).join('')); }
     b += sec('Population par région', R.regions.map((r) => row(esc(g.regions[r.id] ? g.regions[r.id].name : 'Région ' + r.id), n0(r.pop), r.d >= 0 ? '' : 'neg', `${r.n} lieux · ${sgn(r.d)} h/mois · ${sgn(r.gold)} or`)).join(''));
     if (R.bad.length) b += sec('Lieux en recul', R.bad.map((x) => `<div class="row link" data-act="goSite" data-i="${x.i}"><span>${esc(x.name)} <small class="muted">${esc(x.why)}</small></span><b class="neg">${n0(x.pop)} (${sgn(x.d)})</b></div>`).join(''), true);
     b += sec('Technologie', `<p class="muted small">Le royaume est au niveau ${R.natTech}. Une terre conquise en profite à 2 niveaux près (places fortes, artillerie, enceintes) et rattrape son retard en quelques mois. Le niveau de chaque lieu sert à son revenu et à ses troupes.</p>`);
@@ -631,7 +661,7 @@ export class UI {
     b += `<div class="btns col ords">${Object.entries(TASKS).filter(([k]) => k !== f.task).map(([k, T]) => [k, T, g.canTask(f, k)]).filter(([k, , w]) => !w || !['drill', 'rav', 'conv'].includes(k)).map(([k, T, w]) => btn(`ftask" data-k="${k}`, T.name, T.text, w)).join('')}</div>`;
     if (f.at == null) return b; const S = [];
     if (f.mode === 'siege') { const w = g.canBribe(f); S.push(btn('fbribe', `Acheter un officier de la garnison · ${g.bribeCost(f)} or`, `${Math.round(100 * g.bribeOdds(f))} % de chances que les portes s’ouvrent ; la moitié est perdue en cas d’échec`, w)); }
-    if (foe && g.sites[f.at].culture === g.cultOf(f.owner)) { const w = g.canRise(f); S.push(btn('frise" data-f="', 'Soulever le pays · 120 or', w ? esc(w) : `environ ${pl(g.riseSize(f, false), 'unité')} de partisans ; des villes sans garnison peuvent changer de camp`, w), btn('frise" data-f="1', 'Soulever le pays et affranchir les esclaves · 120 or', w ? esc(w) : `environ ${pl(g.riseSize(f, true), 'unité')} et plus de villes ; loyauté −8 chez vos nobles et vos marchands`, w)); }
+    if (foe && g.shareOf(g.sites[f.at], g.cultOf(f.owner)) >= 0.3) { const w = g.canRise(f); S.push(btn('frise" data-f="', 'Soulever le pays · 120 or', w ? esc(w) : `environ ${pl(g.riseSize(f, false), 'unité')} de partisans ; des villes sans garnison peuvent changer de camp`, w), btn('frise" data-f="1', 'Soulever le pays et affranchir les esclaves · 120 or', w ? esc(w) : `environ ${pl(g.riseSize(f, true), 'unité')} et plus de villes ; loyauté −8 chez vos nobles et vos marchands`, w)); }
     else if (foe) { const w = g.canFree(f); S.push(btn('ffree', 'Promettre la liberté aux esclaves', w ? esc(w) : '1 à 3 unités d’affranchis vous rejoignent ; loyauté −8 chez vos nobles et vos marchands', w)); }
     return b + (S.length ? `<h4>Sur place</h4><div class="btns col ords">${S.join('')}</div>` : '');
   }
@@ -811,8 +841,8 @@ export class UI {
       siteStep(d) { const list = this.siteOrder(); const i = list.findIndex((s) => s.index === g.selected); const n = list[(i + Number(d.d) + list.length) % list.length]; this.goSite(n.index); },
       goSite(d) { this.goSite(Number(d.i)); },
       build(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const i = d.i != null ? Number(d.i) : g.selected; if (!g.build(i, d.cat)) this.toast('Impossible (or insuffisant ?)'); },
-      raze(d) { const s = g.sites[g.selected]; const what = d.cat === 'wall' ? 'l’enceinte' : g.slotLabel(s, d.cat); if (!window.confirm(`Raser ${what} à ${s.name} ? Aucun remboursement.`)) return; if (g.demolish(s.index, d.cat)) this.toast('Rasé : emplacement libéré'); },
-      recruit(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); g.recruit(g.selected, d.cls); },
+      raze(d) { if (d.k) { if (confirm(`Raser : ${PALACE[d.k].name} ?`)) g.razePalace(d.k); return; } const s = g.sites[g.selected]; const what = d.cat === 'wall' ? 'l’enceinte' : g.slotLabel(s, d.cat); if (!window.confirm(`Raser ${what} à ${s.name} ? Aucun remboursement.`)) return; if (g.demolish(s.index, d.cat)) this.toast('Rasé : emplacement libéré'); },
+      recruit(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const s = g.sites[g.selected], c = s.qs?.length ? (this.recC && g.quarter(s, this.recC) ? this.recC : g.quarter(s, s.culture) ? s.culture : s.qs[0].c) : null; g.recruit(g.selected, d.cls, g.player, false, c); },
       cancelQ(d) { g.cancelQueue(g.selected, Number(d.k)); },
       monument() { if (!g.buildMonument(g.selected)) this.toast('Or insuffisant'); },
       claim(d) { if (!g.claim(Number(d.i))) this.toast('Revendication impossible'); },
@@ -847,7 +877,6 @@ export class UI {
       palTab() { this.tab = 'palais'; this.open('royaume'); },
       goCap(d) { this.goSite(Number(d.i)); },
       palace(d) { if (!g.buildPalace(d.k)) this.toast('Or insuffisant'); },
-      raze(d) { if (confirm(`Raser : ${PALACE[d.k].name} ?`)) g.razePalace(d.k); },
       moveCap() { const s = g.sites[g.selected]; if (confirm(`Faire de ${s.name} votre capitale ?`) && !g.moveCapital(s.index)) this.toast('Or insuffisant'); },
       adopt() { if (confirm('Changer la culture de votre cour ?') && !g.adoptCulture()) this.toast('Or insuffisant'); },
       flagPick(d) { this.flagDraft = d.s || g.polities[g.player].flag || POLITIES[g.player].flag; this.renderSheet(); },
@@ -895,6 +924,13 @@ export class UI {
       granArmy() { const p = this.me(); p.granArmy = !p.granArmy; this.renderSheet(); },
       grainBan() { const p = this.me(); p.grainBan = !p.grainBan; this.renderSheet(); },
       noGrain() { const p = this.me(); p.noGrain = !p.noGrain; this.renderSheet(); },
+      peupTog() { this.peupOpen = !this.peupOpen; setTimeout(() => this.renderSheet(), 0); },
+      qTog(d) { this.openQ = this.openQ === d.id ? null : d.id; setTimeout(() => this.renderSheet(), 0); },
+      qLaw(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const i = d.i != null ? +d.i : null, r = g.setLaw(d.c, d.k, g.player, i); this.toast(r.ok ? `${g.cultName(d.c)} : ${LAWS[d.k].name.toLowerCase()}${i != null ? ` à ${g.sites[i].name}` : ' dans tout le royaume'}` : r.reason); },
+      qLawOff(d) { g.dropLaw(d.c, +d.i); },
+      settle(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const r = g.settle(+d.i); this.toast(r.ok ? `${n0(r.n)} colons s’installent` : r.reason); },
+      deport(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); if (!confirm('Déplacer de force la moitié de ce quartier ? Ce choix ne s’efface pas.')) return; const r = g.deport(+d.i, d.c); this.toast(r.ok ? `${n0(r.men)} personnes chassées vers ${r.to}. Le royaume s’en souviendra.` : r.reason); },
+      recC(d) { this.recC = d.c; this.renderSheet(); },
       subjTog() { this.subjOpen = !this.subjOpen; setTimeout(() => this.renderSheet(), 0); },
       inviteFac(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const r = g.inviteFact(d.f); this.toast(r.ok ? `${r.names.join(' et ')} ${r.names.length > 1 ? 'rejoignent' : 'rejoint'} votre cour` : r.reason, 3000); this.subjOpen = true; this.renderSheet(); },
       rearm() { const f = g.forces.get(this.selForce), r = g.rearm(g.forceUnits(f), g.sites[f.at], g.player); this.toast(r.ok ? `Troupes rééquipées : ${n0(r.cost)} or` : r.reason); this.renderSheet(); },

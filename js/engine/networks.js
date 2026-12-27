@@ -27,8 +27,8 @@ export const networks = {
   portHolder(i) {
     const s = this.sites[i]; if (!s.owner || !this.isHub(s)) return null; const L = this.netsAt(i).sort((a, b) => b[1] - a[1]), h = this.netHold?.[i]; if (h && h.by === s.owner && this.nets[h.k].com[i]) return h.k; return L.length ? L[0][0] : null;
   },
-  /** Niveau du quartier, de 1 à 3 selon son activité moyenne ; 0 sans confrérie. */
-  quartLv(i) { if (!this.portHolder(i)) return 0; const s = this.sites[i], b = this.quarts?.[i] ?? this.cityBusy(s); return b >= 110 && s.lv.urb >= 3 ? 3 : b >= 45 && s.lv.urb >= 2 ? 2 : 1; },
+  /** Niveau du quartier, de 1 à 4 selon son activité moyenne ; 0 sans confrérie. */
+  quartLv(i) { if (!this.portHolder(i)) return 0; const s = this.sites[i], b = this.quarts?.[i] ?? this.cityBusy(s); return b >= 220 && s.lv.urb >= 3 ? 4 : b >= 110 && s.lv.urb >= 3 ? 3 : b >= 45 && s.lv.urb >= 2 ? 2 : 1; },
   /** Activité marchande d'une ville, en or par mois : marchandises de passage, taille de la ville et du port, produits du réseau qui la tient. */
   cityBusy(s) { const k = this.portHolder(s.index); return ((this.traffic?.get(s.index) || 0) + 6 * s.lv.urb + 8 * s.lv.port) * (k && NETS[k].res.includes(s.res) ? 1.25 : 1); },
   holdCost(k, i) { return 80 + 40 * (this.nets[k].com[i] || 0); },

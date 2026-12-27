@@ -7,6 +7,7 @@ const FAM = { ar: 'ar', pe: 'pe', hi: 'hi', sk: 'hi', no: 'no', zh: 'zh', ko: 'z
 export const famOf = (pid, culture) => (pid && isInde(pid) ? 'pe' : FAM[culture || POLITIES[pid]?.culture] || 'pe');
 // du plus au moins important ; vrai en 3e : l'image change selon la culture
 const RULES = [
+  [/^Émeute à/, 'emeute'], [/^Exode :/, 'exode'], [/change de visage/, 'visage'], [/^Un quartier naît/, 'quartier'], [/familles accablées|trouvent asile à/, 'exode'],
   [/Panipat/, 'h_panipat'], [/Nurhaci/, 'h_nurhaci'], [/^Pékin tombe/, 'h_pekin'], [/Syrie mamelouke/, 'h_syrie'], [/^Le Caire tombe/, 'h_caire'],
   [/a disparu$/, 'fin'], [/, capitale de .* tombe/, 'capitale'], [/déclare la guerre/, 'guerre', 1], [/^Paix entre/, 'paix', 1], [/révolté|soulevé à l’appel/, 'revolte', 1],
   [/meurt à|empoisonné|laisse un héritage/, 'deuil', 1], [/empoisonne /, 'poison'], [/versent .* pour sa guerre|vous offrent .* pour lui faire|réunissent des fonds/, 'bourse'],

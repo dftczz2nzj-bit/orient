@@ -59,7 +59,7 @@ export const palace = {
   moveCapital(i, pid = this.player) { const c = this.canMove(i, pid), p = this.polities[pid]; if (!c.ok || p.gold < c.cost) return false; p.gold -= c.cost; p.move = { to: i, left: MOVE_MONTHS }; p.moveT = this.t; this.recompute(); this.emit(false); return true; },
 
   // ---------- culture ----------
-  cultureShare(pid) { const n = {}; let t = 0; for (const s of this.sites) if (s.owner === pid && s.kind !== 'pont') { n[s.culture] = (n[s.culture] || 0) + s.pop; t += s.pop; } for (const k in n) n[k] /= t || 1; return n; },
+  cultureShare(pid) { const n = {}; let t = 0; for (const s of this.sites) if (s.owner === pid && s.kind !== 'pont') { for (const q of s.qs || [{ c: s.culture, n: 1 }]) n[q.c] = (n[q.c] || 0) + q.n * s.pop; t += s.pop; } for (const k in n) n[k] /= t || 1; return n; },
   canAdopt(pid = this.player) {
     const no = (reason) => ({ ok: false, reason }), p = this.polities[pid], c = this.capitalOf(pid); if (c == null) return no('Pas de capitale'); const cult = this.sites[c].culture;
     if (p.acc) return no('Conversion en cours'); if (cult === this.cultOf(pid)) return no('Votre cour partage déjà la culture de sa capitale'); if (p.move) return no('La cour déménage');

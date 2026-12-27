@@ -670,6 +670,7 @@ export const war = {
     s.comptoir = s.comptoir === f.owner ? null : s.comptoir;
     if (assault && s.lv.def > 1 && this.rand() < 0.5) s.lv.def--;
     if (assault && s.lv.urb > 1 && this.rand() < 0.3) s.lv.urb--;
+    { const n = Math.round(s.pop * (f.pillage ? 0.1 : 0.03)), to = this.flee(s, n, was); if (to && to.owner === this.player && n > 40) notes.push({ type: 'gov', site: to.index, p: [to.owner], text: `Des réfugiés de ${s.name} trouvent asile à ${to.name}` }); }
     if (f.pillage) {
       this.polities[f.owner].gold += Math.round(s.pop / 50 + 20);
       s.pop = Math.round(s.pop * 0.9); s.food = 0; s.content = Math.max(0, s.content - 20); s.pillaged = 12;

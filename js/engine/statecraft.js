@@ -125,7 +125,7 @@ export const statecraft = {
   /** Habitants, garnison et cour se replient ; l'envahisseur ne trouve ni vivres ni butin, et la fièvre l'use. */
   scorch(i, pid = this.player) {
     if (!this.canScorch(i, pid).ok) return false; const s = this.sites[i], r = this.refuge(s), p = this.polities[pid], n = Math.round(s.pop * 0.6);
-    s.pop -= n; r.pop += Math.round(n * 0.85); s.food = 0; for (const k of ['urb', 'res']) if (s.lv[k] > 1) s.lv[k]--;
+    if (s.qs && r.qs) this.movePeople(s, r, n * 0.85); else r.pop += Math.round(n * 0.85); s.pop -= n; s.food = 0; for (const k of ['urb', 'res']) if (s.lv[k] > 1) s.lv[k]--;
     for (const u of this.garrisonUnits(s)) if (u.cls !== 'ship') { s.garrison = s.garrison.filter((x) => x !== u.id); u.site = r.index; r.garrison.push(u.id); }
     s.content = Math.max(0, s.content - 15); s.scorch = { by: pid, until: this.t + 18 }; if (p.capital === s.index) p.capital = r.index;
     this.scorchN = (this.scorchN || 0) + 1; (this.pendingNotes || []).push({ type: 'siege', site: s.index, p: [pid], text: `${this.polityName(pid)} abandonne et brûle ${s.name}, puis se replie sur ${r.name}` });
