@@ -3,11 +3,10 @@ import { displayBuilding, DEF_BONUS, WALL_BONUS } from '../data/slots.js';
 import { POLITIES } from '../data/polities.js';
 import { navOf, navSpeed, CLASSES, BEATS, TECH_ART_MIN } from '../data/troops.js';
 import { weatherOfSite, edgeClosed } from '../climat.js';
-import { clamp, KM, isMonsoon, isHarvest, MONTHS } from './util.js';
+import { clamp, KM } from './util.js';
 
 const BEATEN_BY = { cav: 'inf', art: 'cav', inf: 'art' };
 const COUNTER = { att: 'def', def: 'man', man: 'att' };
-const ROUGH = (s) => (s.lat > 31.2 && s.lon > 72) || s.lat > 34 || s.culture === 'tr';
 
 export const war = {
   // ---------- armées de départ ----------
@@ -152,7 +151,7 @@ export const war = {
   unitsPower(us) { return us.reduce((a, u) => a + this.unitPower(u), 0); },
 
   // ---------- itinéraires ----------
-  edgeKm(from, to, e) { const a = this.sites[from]; const b = this.sites[to]; return e.kind === 'sea' ? e.km : e.km * (ROUGH(a) || ROUGH(b) ? 1.5 : 1); },
+  edgeKm(from, to, e) { const a = this.sites[from]; const b = this.sites[to]; return e.kind === 'sea' ? e.km : e.km * (this.isRough(a) || this.isRough(b) ? 1.5 : 1); },
   /** Plus court chemin (en km) : { path, km } ou null. */
   // ---------- réseau maritime : cabotage ouvert à tous, grandes traversées réservées aux grandes puissances ----------
   coastIdx() { return this._coast || (this._coast = this.sites.filter((s) => s.coastal && s.kind !== 'pont' && s.kind !== 'mer').map((s) => s.index)); },
@@ -309,7 +308,7 @@ export const war = {
     else if (friendly && !fleet) got = need; // dépôts et réquisitions en territoire ami (coût inclus dans l'entretien)
     else if (friendly) got = need * 0.6;
     else if (!fleet) {
-      const mult = isMonsoon(this.month) ? 0.5 : isHarvest(this.month) ? 1.5 : 1;
+      const mult = this.forageMul(site);
       const avail = this.isScorched(site) ? 0 : Math.max(0, site.food) * mult * (1 + 0.04 * (g ? g.march : 0));
       got = Math.min(avail, need); site.food -= got / mult;
       if (got > 0 && site.owner !== f.owner) site.content = Math.max(0, site.content - 2);
@@ -345,7 +344,7 @@ export const war = {
       }
     }
     // maladie en mousson pour les Européens hors des grandes villes
-    if (isMonsoon(this.month) && !(friendly && site.lv.urb >= 3)) {
+    if (this.isSoaked(site) && !(friendly && site.lv.urb >= 3)) {
       for (const u of us) if (u.cult === 'eu') u.men = Math.max(10, Math.round(u.men * (1 - 0.015 * (1 - u.tech / 80))));
     }
     // moral
@@ -415,7 +414,7 @@ export const war = {
       const c = u.cls;
       if (BEATS[c]) p *= 1 + 0.3 * eshare(BEATS[c]);
       if (BEATEN_BY[c]) p *= 1 - 0.3 * eshare(BEATEN_BY[c]);
-      if (c === 'art' && isMonsoon(this.month)) p *= 0.8;
+      if (c === 'art' && ctx.site && this.isSoaked(ctx.site)) p *= 0.8;
       if (c === 'art' && defending) p *= 1.25;
       P += p;
     }
@@ -437,7 +436,7 @@ export const war = {
       // les murs ne protègent que la garnison : une armée campée dehors n'en profite pas ; les brèches les affaiblissent
       const gp = this.unitsPower(ctx.garrison || []), dp = defF ? this.forcePower(defF) : 0;
       defBonus += this.fortBonus(site) * (gp + dp > 0 ? gp / (gp + dp) : 1);
-      if (ROUGH(site)) defBonus += 0.2;
+      if (this.isRough(site)) defBonus += 0.2;
       if (site.kind === 'pont') defBonus += 0.3;
     } else if (ctx.rough) defBonus += 0.15;
     const mA = attF ? 0.7 + 0.5 * attF.morale / 100 : 1; const mD = defF ? 0.7 + 0.5 * defF.morale / 100 : 1;
@@ -504,8 +503,7 @@ export const war = {
         if (sc > bs) { bs = sc; best = s; }
       }
       if (!best) break;
-      for (const id of [...best.garrison]) this.removeUnit(id);
-      best.owner = winner; this._ov++; best.conquered = 18; best.content = Math.min(best.content, 45); best.queue = []; best.siege = null; done++;
+      this.giveSite(best, winner, { calm: 18 }); done++;
     }
     if (done) { notes.push({ type: 'capture', p: [winner, loser], text: `${this.polityName(loser)} cède ${done} lieux à ${this.polityName(winner)}` }); this.dirty = true; this.checkAlive(loser, notes); }
     return done;
@@ -665,12 +663,9 @@ export const war = {
     this.lastCapT = this.t;
     const was = s.owner;
     if (was) { this.pair(f.owner, was).act = this.t; this.addScore(f.owner, was, 3 * this.weight(s) + (assault ? 2 : 0)); }
-    for (const id of [...s.garrison]) this.removeUnit(id);
-    s.owner = f.owner; this._ov++; s.siege = null; s.conquered = 24; s.queue = []; s.content = Math.min(s.content, 45);
-    s.comptoir = s.comptoir === f.owner ? null : s.comptoir;
+    { const to = this.giveSite(s, f.owner, { calm: 24, flee: f.pillage ? 0.1 : 0.03 }); if (to && to.owner === this.player && s.pop > 400) notes.push({ type: 'gov', site: to.index, p: [to.owner], text: `Des réfugiés de ${s.name} trouvent asile à ${to.name}` }); }
     if (assault && s.lv.def > 1 && this.rand() < 0.5) s.lv.def--;
     if (assault && s.lv.urb > 1 && this.rand() < 0.3) s.lv.urb--;
-    { const n = Math.round(s.pop * (f.pillage ? 0.1 : 0.03)), to = this.flee(s, n, was); if (to && to.owner === this.player && n > 40) notes.push({ type: 'gov', site: to.index, p: [to.owner], text: `Des réfugiés de ${s.name} trouvent asile à ${to.name}` }); }
     if (f.pillage) {
       this.polities[f.owner].gold += Math.round(s.pop / 50 + 20);
       s.pop = Math.round(s.pop * 0.9); s.food = 0; s.content = Math.max(0, s.content - 20); s.pillaged = 12;
@@ -690,7 +685,7 @@ export const war = {
     const p = this.polities[pid];
     if (!p || !p.alive) return;
     if (!this.sites.some((s) => s.owner === pid && s.kind !== 'pont')) {   // des ponts seuls ne font pas un royaume
-      p.alive = false; for (const s of this.sites) if (s.owner === pid) { s.owner = null; s.siege = null; s.queue = []; this._ov++; }
+      p.alive = false; for (const s of this.sites) if (s.owner === pid) this.giveSite(s, null);
       // un royaume disparu ne laisse ni armées, ni guerres, ni traités ; ses généraux et gouverneurs redeviennent libres
       for (const u of [...this.units.values()]) if (u.owner === pid) this.removeUnit(u.id);
       for (const f of [...this.forces.values()]) if (f.owner === pid) this.removeForce(f.id);
@@ -709,8 +704,7 @@ export const war = {
     if (!s || s.owner || s.kind === 'mer') return false;
     const near = this.adj[index].some((e) => this.sites[e.to].owner === this.player) || [...this.forces.values()].some((f) => f.owner === this.player && f.at === index);
     if (!near || this.polities[this.player].gold < 60) return false;
-    this.polities[this.player].gold -= 60; s.owner = this.player; this._ov++; s.conquered = 12; s.content = 45;
-    this.dirty = true; this.recompute(); this.emit(true);
+    this.polities[this.player].gold -= 60; this.giveSite(s, this.player, { how: 'set' }); this.recompute(); this.emit(true);
     return true;
   },
 };

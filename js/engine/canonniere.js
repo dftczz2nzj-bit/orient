@@ -35,7 +35,7 @@ export const canonniere = {
   ultYield(me, s, k, notes = this.pendingNotes || []) {
     const q = s.owner, p = this.pair(me, q), P = this.polities, N = (x) => this.polityName(x); let t = ''; if (p.war) this.makePeace(me, q, 0, notes); p.rel = clamp(p.rel - 12, -100, 100); (p.fear ||= {})[me] = this.t;
     if (k === 'paix') t = 'accepte la paix'; else if (k === 'or') { const g = this.ultGold(q); P[q].gold -= Math.min(g, P[q].gold); P[me].gold += g; t = `paie ${g} or`; } else if (k === 'comptoir') { s.comptoir = me; t = 'accorde un comptoir'; } else if (k === 'droits') { p.open = { by: me, end: this.t + 180 }; t = 'ouvre ses ports pour quinze ans'; }
-    else if (k === 'port') { for (const id of [...s.garrison]) this.removeUnit(id); s.owner = me; this._ov++; s.queue = []; s.comptoir = null; s.conquered = 10; s.content = Math.max(40, s.content); t = `cède ${s.name}`; }
+    else if (k === 'port') { this.giveSite(s, me, { calm: 10, mood: 40, how: 'min' }); t = `cède ${s.name}`; }
     notes.push({ type: 'diplo', site: s.index, p: [me, q], text: `Sous les canons de ${N(me)}, ${N(q)} ${t}` });
   },
   /** Coup de semonce : après un refus, ou en guerre. */

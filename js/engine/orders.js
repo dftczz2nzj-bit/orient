@@ -22,7 +22,7 @@ export const AUTO = {
   voie: { name: 'Protéger une route', on: 'voie', text: 'va d’étape en étape, chasse l’ennemi et décourage les brigands' },
 };
 export const autoDef = (k) => AUTO[k] || SEAAUTO[k];
-const ROUGH = (s) => (s.lat > 31.2 && s.lon > 72) || s.lat > 34 || s.culture === 'tr', RISE_WAIT = 36, near = (a, b, d) => Math.hypot(a.x - b.x, a.y - b.y) <= d;
+const RISE_WAIT = 36, near = (a, b, d) => Math.hypot(a.x - b.x, a.y - b.y) <= d;
 
 export const orders = {
   cavShare(f) { const U = this.forceUnits(f), T = this.unitsPower(U) || 1; return this.unitsPower(U.filter((u) => u.cls === 'cav')) / T; },
@@ -38,7 +38,7 @@ export const orders = {
   },
   /** Effet de la posture sur la puissance au combat. */
   taskPower(f, defending, site) {
-    if (!f) return 1; let m = f.haste && f.arrived ? 0.9 : 1; if (f.task === 'amb' && f.taskN >= 1 && defending) m *= site && (ROUGH(site) || site.kind === 'pont') ? 1.5 : 1.25; if (f.task === 'camp' && defending) m *= 1 + 0.15 * Math.min(3, f.taskN); if (f.task === 'rav' || f.task === 'conv') m *= 0.85; return m;   // des troupes dispersées se battent moins bien
+    if (!f) return 1; let m = f.haste && f.arrived ? 0.9 : 1; if (f.task === 'amb' && f.taskN >= 1 && defending) m *= site && (this.isRough(site) || site.kind === 'pont') ? 1.5 : 1.25; if (f.task === 'camp' && defending) m *= 1 + 0.15 * Math.min(3, f.taskN); if (f.task === 'rav' || f.task === 'conv') m *= 0.85; return m;   // des troupes dispersées se battent moins bien
   },
   hidden(f) { return f.task === 'amb' && f.taskN >= 1; },
   /** Une armée qui esquive se dérobe si elle est plus rapide et si un passage est libre. */
@@ -85,7 +85,7 @@ export const orders = {
   /** Appel au soulèvement. free : la liberté est promise aux esclaves qui prennent les armes ; plus de monde, mais nobles et marchands de votre cour s'en inquiètent. */
   rise(fid, free = false, notes = this.pendingNotes || []) {
     const f = this.forces.get(fid), w = this.canRise(f); if (w) return { ok: false, reason: w }; const pid = f.owner, s0 = this.sites[f.at], T = this.homeTowns(pid, s0.region).sort((a, b) => b.pop - a.pop), P = this.polities[pid], foes = new Set(T.map((s) => s.owner)), n = this.riseSize(f, free); P.gold -= 120; (P.rose ||= {})[s0.region] = this.t;
-    const units = this.levy(f, T, n), won = []; for (const s of T) { if (won.length < 4 && !this.garrisonUnits(s).length && this.polities[s.owner]?.capital !== s.index && this.countOwned(s.owner) > 3 && this.rand() < ((70 - s.content) / 100 + (free ? 0.15 : 0)) * Math.min(1, 0.3 + this.shareOf(s, this.cultOf(pid)))) { this.addScore(pid, s.owner, 2 * this.weight(s)); s.owner = pid; this._ov++; s.siege = null; s.queue = []; s.conquered = 6; s.content = 60; won.push(s); for (const o of this.forces.values()) if (o.at === s.index && o.mode === 'siege' && o.owner === pid) o.mode = 'hold'; } else s.content = Math.max(0, s.content - 15); }
+    const units = this.levy(f, T, n), won = []; for (const s of T) { if (won.length < 4 && !this.garrisonUnits(s).length && this.polities[s.owner]?.capital !== s.index && this.countOwned(s.owner) > 3 && this.rand() < ((70 - s.content) / 100 + (free ? 0.15 : 0)) * Math.min(1, 0.3 + this.shareOf(s, this.cultOf(pid)))) { this.addScore(pid, s.owner, 2 * this.weight(s)); this.giveSite(s, pid, { calm: 6, mood: 60, how: 'set' }); won.push(s); for (const o of this.forces.values()) if (o.at === s.index && o.mode === 'siege' && o.owner === pid) o.mode = 'hold'; } else s.content = Math.max(0, s.content - 15); }
     if (free) this.notables(pid); for (const q of foes) if (this.polities[q]) this.polities[q].weary = clamp((this.polities[q].weary || 0) + 4, 0, 150); this.riseN = (this.riseN || 0) + 1; this.dirty = true;
     const R = this.regions[s0.region].name; notes.push({ type: 'revolt', site: s0.index, p: [pid, ...foes], text: `${R} s’est soulevé à l’appel de ${this.polityName(pid)} : ${units} unité${units > 1 ? 's' : ''} de partisans${won.length ? `, ${won.map((s) => s.name).join(', ')} libérée${won.length > 1 ? 's' : ''}` : ''}` }); this.recompute(); this.emit(true); return { ok: true, units, won: won.length };
   },

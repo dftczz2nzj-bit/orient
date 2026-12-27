@@ -123,7 +123,7 @@ export const ai = {
     for (const s of owned) for (const e of this.adj[s.index]) {
       const n = this.sites[e.to];
       if (n.owner || n.kind === 'pont' || n.kind === 'mer' || this.rand() > (owned.length <= 8 ? 0.4 : 0.15)) continue;
-      p.gold -= 60; n.owner = pid; this._ov++; n.conquered = 12; n.content = 45; this.dirty = true; return;
+      p.gold -= 60; this.giveSite(n, pid, { how: 'set' }); return;
     }
   },
   aiTarget(pid, prof) {
@@ -233,7 +233,7 @@ export const ai = {
     const euro = POLITIES[pid].culture === 'eu';
     const aggr = euro ? 0.75 : { expansionniste: 1, opportuniste: 1, religieux: 0.8, marchand: 0.35, defensif: 0.3 }[prof] || 0.1;
     const stag = clamp((this.t - (this.lastCapT || 0)) / 24 - 1, 0, 3); // le monde s'endort : l'appétit des conquérants grandit
-    // coalition : un voisin dépasse 16 % de la carte ; les autres, seuls ou alliés, osent le défier
+    // coalition : un voisin dépasse 22 % de la carte ; les autres, seuls ou alliés, osent le défier
     if (wars.length < 2 && this.t >= 12 && this.rand() < 0.06) {
       const total = this.totalPoints();
       const giant = neigh.find((q) => q !== pid && this.points(q) / Math.max(1, total) > (this.TUNE_COAL || 0.22));

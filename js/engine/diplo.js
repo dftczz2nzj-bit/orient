@@ -253,8 +253,7 @@ export const diplo = {
     if (this.polities[buyer].gold < cost) return `Or insuffisant (${cost})`;
     const seller = s.owner, p = this.pair(buyer, seller);
     this.polities[buyer].gold -= cost; this.polities[seller].gold += cost;
-    for (const id of [...s.garrison]) this.removeUnit(id);
-    s.owner = buyer; this._ov++; s.queue = []; s.comptoir = null; s.conquered = 8; s.content = Math.max(s.content, 45);
+    this.giveSite(s, buyer, { calm: 8, how: 'min' });
     p.concT = this.t; p.rel = Math.max(-100, p.rel - 3);
     this.polities[buyer].rep = clamp(this.polities[buyer].rep + 0.5, 0, 100);
     (this.pendingNotes || []).push({ type: 'diplo', p: [buyer, seller], text: `${this.polityName(buyer)} obtient ${s.name} de ${this.polityName(seller)} (${cost} or)` });

@@ -64,3 +64,10 @@ Rien de ce qui suit n'est codé. Les points « vérifié » ont été mesurés d
 5. Grandes charges, coût des factions, sympathies des quartiers, ambassadeurs.
 6. Solidarité culturelle.
 7. Interface et explications.
+
+## 5. Notes du 27 décembre, seconde conversation (rien de codé)
+
+- **Portraits** : 15 par groupe de faction, importés sur l'iPhone, rangés en hommes et femmes puis par catégorie. Fait en local, avec l'atelier.
+- **Contre-espionnage** : un maître du contre-espionnage nommé à ce poste, et des intrigantes recrutées pour l'aider, chacune avec ses statistiques. Aujourd'hui, seul le plus fin des gens sans poste à la cour gêne les espions : 3 % par point d'intrigue, 30 % au plus.
+- **Carrières** : revoir les statistiques et la façon de progresser ; écoles construites au palais ; parcours classique de mandarin ou postes très variés ; missions de formation propres à chaque culture (métropole, Al-Azhar, Qom, grande chasse, études en Chine) ; images d'événements à refaire au besoin.
+- **Chefs de faction** : on leur délègue la carrière des leurs, avec un budget mensuel par faction. L'argent reçu améliore la formation et joue sur le contentement de la faction.

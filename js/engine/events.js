@@ -54,8 +54,7 @@ export const events = {
   transferSites(id, siteIdx, text) {
     for (const i of siteIdx) {
       const s = this.sites[i];
-      for (const u of [...s.garrison]) this.removeUnit(u);
-      s.owner = id; this._ov++; s.siege = null; s.conquered = 12; s.queue = []; s.content = Math.min(s.content, 50);
+      this.giveSite(s, id, { mood: 50 });
     }
     this.dirty = true;
     this.pendingNotes && this.pendingNotes.push({ type: 'diplo', text });
@@ -67,8 +66,7 @@ export const events = {
     const p = this.polities[id]; p.alive = true;
     for (const i of siteIdx) {
       const s = this.sites[i];
-      for (const u of [...s.garrison]) this.removeUnit(u);
-      s.owner = id; this._ov++; s.siege = null; s.conquered = 12; s.queue = []; s.content = Math.min(s.content, 55);
+      this.giveSite(s, id, { mood: 55 });
     }
     p.gold = Math.round(300 + 9 * this.points(id, true));
     this.addHistoric(id); if (this.courtOf(id).length < 3) this.firstCourt(id);

@@ -6,12 +6,13 @@ import { clamp } from './util.js';
 
 export const COLONY_UP = 15;
 /** Contribution à la métropole (% du revenu) et soutien correspondant. */
+const COLONISTS = 200;
 export const METRO = [
   { name: 'Autonomie', pct: 0, text: 'aucun soutien' },
   { name: 'Allégeance', pct: 5, text: 'renforts et subsides aux petits comptoirs' },
-  { name: 'Compagnie protégée', pct: 12, text: '10 colons par mois, technologie +10 %, officiers corrects' },
-  { name: 'Colonie royale', pct: 20, text: '25 colons par mois, technologie +20 %, généraux et gouverneurs habiles' },
-  { name: 'Joyau de la couronne', pct: 30, text: '50 colons par mois, technologie +35 %, généraux et gouverneurs d’exception' },
+  { name: 'Compagnie protégée', pct: 12, text: '10 volontaires par mois, technologie +10 %, officiers corrects' },
+  { name: 'Colonie royale', pct: 20, text: '25 volontaires par mois, technologie +20 %, généraux et gouverneurs habiles' },
+  { name: 'Joyau de la couronne', pct: 30, text: '50 volontaires par mois, technologie +35 %, généraux et gouverneurs d’exception' },
 ];
 const TECH = [0, 0, 10, 20, 35], SETTLERS = [0, 0, 10, 25, 50], GIFT = [0, 1, 1.25, 1.5, 1.75], EVERY = [0, 0, 48, 36, 24], LVL = [0, 0, 3, 5, 7];
 
@@ -25,14 +26,14 @@ export const colony = {
     if (!s || s.owner !== pid) return no('Ce lieu n’est pas à vous');
     if (!this.harsh(s)) return no('Réservé aux terres hostiles');
     if (s.colony) return no('Déjà colonisé'); if (s.slots >= 4) return no('Lieu déjà bien développé');
-    if (this.garrisonUnits(s).filter((u) => u.cls !== 'ship').length < 2) return no('Il faut 2 unités en garnison');
+    if (this.garrisonUnits(s).filter((u) => u.cls !== 'ship').length < 2 && (this.polities[pid].col || 0) < COLONISTS) return no(`Il faut 2 unités en garnison ou ${COLONISTS} colons volontaires`);
     return { ok: true, cost: Math.round(1200 * (1 + 0.2 * this.coloniesOf(pid))) };
   },
-  /** Deux unités de la garnison deviennent des soldats-colons ; le lieu gagne un emplacement. */
+  /** Des volontaires, à défaut deux unités de la garnison, s'installent en soldats-colons ; le lieu gagne un emplacement. */
   foundColony(i, pid = this.player) {
     const c = this.canColony(i, pid), p = this.polities[pid], s = this.sites[i]; if (!c.ok || p.gold < c.cost) return false;
     p.gold -= c.cost;
-    for (const u of this.garrisonUnits(s).filter((u) => u.cls !== 'ship').sort((a, b) => a.men - b.men).slice(0, 2)) { this.addPeople(s, u.cult, u.men); this.removeUnit(u.id); }
+    if ((p.col || 0) >= COLONISTS) { p.col -= COLONISTS; this.addPeople(s, this.cultOf(pid), COLONISTS); } else for (const u of this.garrisonUnits(s).filter((u) => u.cls !== 'ship').sort((a, b) => a.men - b.men).slice(0, 2)) { this.addPeople(s, u.cult, u.men); this.removeUnit(u.id); }
     s.slots++; s.colony = { t: this.t, late: 0 }; s.content = Math.max(s.content, 50);
     this.recompute(); this.emit(true); return true;
   },
@@ -106,8 +107,8 @@ export const colony = {
         }
       }
       if (S < 2) continue;
-      // colons répartis dans les trois premiers ports
-      rank.slice(0, 3).forEach((s, i, a) => { const n = Math.round(SETTLERS[S] / a.length); s.pop += n; s.reserve += Math.round(n * 0.3); });
+      // ses colons rejoignent les volontaires du royaume, que l'on installe où l'on veut
+      p.col = Math.min(this.poolMax(pid), (p.col || 0) + SETTLERS[S]);
       if (this.t % EVERY[S] === 0 && this.generalsOf(pid).length < 2 + 2 * S && this.courtRoom(pid) > 0) { const g = this.newGeneral(pid); g.lvl = Math.max(g.lvl, LVL[S]); for (const k of ['tact', 'siege', 'march', 'cha']) g[k] = Math.max(g[k], LVL[S] - 1 + Math.floor(this.rand() * 3)); g.trait = 'Envoyé de la métropole'; if (me) notes.push({ type: 'gov', text: `${g.name}, général de niveau ${g.lvl}, arrive de la métropole` }); }
       if ((this.t + EVERY[S] / 2) % EVERY[S] === 0 && this.governorsOf(pid).length < 1 + 2 * S && this.courtRoom(pid) > 0) { const v = this.newGovernor(pid); v.lvl = Math.max(v.lvl, LVL[S]); for (const k of ['admin', 'build', 'order']) v[k] = Math.max(v[k], LVL[S] - 1 + Math.floor(this.rand() * 3)); v.trait = 'Envoyé de la métropole'; if (me) notes.push({ type: 'gov', text: `${v.name}, gouverneur de niveau ${v.lvl}, arrive de la métropole` }); }
     }

@@ -145,7 +145,7 @@ export const peuples = {
   // ---------- colons ----------
   /** Volontaires au départ : ils viennent des quartiers prospères de la cour ; pour l'Europe, la richesse des comptoirs les attire de la métropole. */
   poolGain(pid) { const c = this.cultOf(pid), eu = c === 'eu'; let v = 0; for (const s of this.sites) if (s.owner === pid && s.qs) { const q = this.quarter(s, c); if (q) v += eu ? 0.7 * clamp((q.p - 35) / 30, 0, 1.6) * (s.lv.port > 0 ? 1.5 : 1) : q.n * s.pop * 0.0002 * clamp((q.p - 35) / 30, 0, 1.5); } return v; },
-  poolMax(pid) { return 500 + 25 * Math.min(60, this.polities[pid].nsites || 0); },
+  poolMax(pid) { return 500 + 15 * Math.min(60, this.polities[pid].nsites || 0) + (this.cultOf(pid) === 'eu' ? 500 : 0); },
   poolMonth(pid, p) { p.col = Math.min(this.poolMax(pid), (p.col || 0) + this.poolGain(pid)); },
   settleSize(pid = this.player) { return Math.floor(Math.min(SETTLE_MAX, this.polities[pid].col || 0) / 50) * 50; },
   settleCost(n) { return Math.round((n * 0.9) / 10) * 10; },
