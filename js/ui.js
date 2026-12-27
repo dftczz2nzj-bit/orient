@@ -164,7 +164,7 @@ export class UI {
     const fx0 = this.fluxShow; this.fluxShow = null; const { title, body, sub } = R(); if (fx0 !== this.fluxShow) this.renderer.requestDraw();
     { const S = $('sheetSub'), T = [...S.querySelectorAll('.tabs')].map((x) => x.scrollLeft); $('sheetTitle').innerHTML = title; S.innerHTML = sub || ''; S.querySelectorAll('.tabs').forEach((x, i) => { if (T[i]) x.scrollLeft = T[i]; }); }
     { const id = this.pageId(), vid = v === 'site' ? `site|${this.cityTab}` : v === 'person' || v === 'force' ? v : id; (this.rS ||= new Reste($('sheetBody'))).write(id, vid, body, { back: ['royaume', 'cour', 'diplo', 'armees', 'prov', 'alertes'].includes(v), stay: this._stay }); this._stay = false; }
-    sh.classList.add('on'); sh.classList.toggle('tall', v === 'royaume' || v === 'cour' || v === 'person' || v === 'diplo' || v === 'route' || v === 'prov' || (v === 'armees' && this.armTab === 'guerres')); sh.classList.toggle('city', v === 'site');
+    sh.classList.add('on'); sh.classList.toggle('tall', v === 'royaume' || v === 'cour' || v === 'person' || v === 'diplo' || v === 'route' || v === 'prov' || (v === 'armees' && this.armTab === 'levees') || (v === 'armees' && this.armTab === 'guerres')); sh.classList.toggle('city', v === 'site');
     this.updateNav();
   }
   renderBulk() {
@@ -715,7 +715,7 @@ export class UI {
   tConfreries() { return this.netsHtml(); }
   tVivres() {
     const g = this.g, me = g.player, P = this.me(); let b = '';
-    { const cap = g.granCap(me), k = P.stock || 0, q = g.granBuy(me); b += `<h4>Réserve de grain</h4><div class="stats"><div><i>En réserve</i><b>${n0(P.granary || 0)} / ${n0(cap)}</b></div><div><i>Achats du mois</i><b>${n0(q)}</b></div><div><i>Coût</i><b class="${q >= 1 ? 'neg' : ''}">−${n0(q * GRAIN_PRICE)}</b></div></div><div class="seg">${STOCKS.map(([n], i) => `<button data-act="stock" data-v="${i}" class="${k === i ? 'on' : ''}">${n} · ${n0(g.granCap(me, i))}</button>`).join('')}</div><p class="muted small">Elle nourrit vos villes en disette et vos armées au loin. Courante, elle se remplit de vos excédents ; au-delà, vos intendants achètent du grain chaque mois.</p><div class="row"><small class="fx">Garder la moitié pour les armées</small><button class="mini" data-act="granArmy">${P.granArmy ? 'Tout ouvrir' : 'Garder'}</button></div>`; }
+    { const cap = g.granCap(me), k = P.stock || 0, q = g.granBuy(me); b += `<h4>Réserve de grain</h4><div class="stats"><div><i>En réserve</i><b>${n0(P.granary || 0)} / ${n0(cap)}</b></div><div><i>Achats du mois</i><b>${n0(q)}</b></div><div><i>Coût</i><b class="${q >= 1 ? 'neg' : ''}">−${n0(q * GRAIN_PRICE)}</b></div></div><div class="seg">${STOCKS.map(([n], i) => `<button data-act="stock" data-v="${i}" class="${k === i ? 'on' : ''}">${n} · ${n0(g.granCap(me, i))}</button>`).join('')}</div>${((r) => (r.q >= 1 ? `<div class="btns"><button class="primary" data-act="buyGrain">Acheter ${n0(r.q)} vivres maintenant · ${n0(r.cost)} or</button></div>` : ''))(g.granRush(me))}<p class="muted small">Elle nourrit vos villes en disette et vos armées au loin. Courante, elle se remplit de vos excédents ; au-delà, vos intendants achètent du grain chaque mois.</p><div class="row"><small class="fx">Garder la moitié pour les armées</small><button class="mini" data-act="granArmy">${P.granArmy ? 'Tout ouvrir' : 'Garder'}</button></div>`; }
     b += `<h4>Excédents de vivres</h4><p class="muted small">Ce que vos greniers ne peuvent plus garder part avec vos marchands : vos villes d’abord, les autres ensuite. ${n0(P.grainQ || 0)} vivres livrés ce mois${P.grainIn >= 0.5 ? `, ${n0(P.grainIn)} or reçus` : ''}${P.grainOut >= 0.5 ? `, ${n0(P.grainOut)} or d’achats` : ''}.</p><div class="row"><small class="fx">Vente à l’étranger</small><button class="mini ${P.grainBan ? '' : 'bad'}" data-act="grainBan">${P.grainBan ? 'Autoriser' : 'Interdire'}</button></div><div class="row"><small class="fx">Achat de grain en cas de famine</small><button class="mini ${P.noGrain ? '' : 'bad'}" data-act="noGrain">${P.noGrain ? 'Autoriser' : 'Interdire'}</button></div>`;
     { const D = Object.keys(g.dry || {}).filter((k) => g.dry[k] > g.t); if (D.length) b += `<p class="small neg">Disette, vivres plus chers : ${D.map((k) => esc(g.regions[k].name)).join(', ')}.</p>`; }
     return b;
@@ -827,9 +827,23 @@ export class UI {
   }
 
   // ---------- vue : armées ----------
+  /** Recruter dans tout le royaume : un curseur par type de troupe, sans ouvrir les villes. */
+  levyText(cls, n) {
+    const g = this.g, c = CLASSES[cls.split(':')[0]], O = g.levyOrder(cls, n), cost = O.reduce((a, e) => a + e.cost, 0), places = new Set(O.map((e) => e.i)).size;
+    return n ? `<b>${cls.startsWith('ship') ? pl(n, 'navire') : `${n0(n * c.men)} hommes`}</b> dans ${places} lieu${places > 1 ? 'x' : ''} · <span class="${cost > this.me().gold ? 'neg' : ''}">${n0(cost)} or</span> · prêts dans ${c.months} mois` : '<span class="muted">Glissez pour choisir</span>';
+  }
+  levyHtml() {
+    const g = this.g, me = g.player; this.levyN ||= {};
+    const rows = ['inf', 'cav', 'art', 'spe', 'ship:leg', 'ship:gue', 'ship:tra'].map((cls) => {
+      const L = g.levyPlaces(cls), max = L.reduce((a, e) => a + e.k, 0); if (!max) { this.levyN[cls] = 0; return ''; }
+      const n = Math.min(this.levyN[cls] || 0, max), [c, nav] = cls.split(':'), s = g.sites[L[0].i]; this.levyN[cls] = n;
+      return `<div class="xrow"><span class="xico">${spriteImg(c, s.culture, POLITIES[me].css, NAVLV[nav])}</span><div class="xbody"><div><b>${this.typeName(cls)}</b> <small class="muted">${nav ? pl(max, 'navire') : `${n0(max * CLASSES[c].men)} hommes`} possibles dans ${L.length} lieu${L.length > 1 ? 'x' : ''}</small></div><div class="xline"><input type="range" min="0" max="${max}" step="1" value="${n}" data-inp="lq" data-c="${cls}" aria-label="${this.typeName(cls)}"><button class="mini" data-act="levyAll" data-c="${cls}">Max</button></div><div class="row"><small class="grow" data-lq="${cls}">${this.levyText(cls, n)}</small><button class="mini primary" data-act="levy" data-c="${cls}">Lever</button></div></div></div>`;
+    }).join('');
+    return `<p class="muted small">Les recrues rejoignent la garnison de leur ville. Les lieux les plus importants passent d’abord. Une même réserve d’hommes sert à tous les types.</p>` + (rows || '<p class="muted">Aucune levée possible ce mois-ci : réserves d’hommes vides, contentement trop bas ou capacité atteinte.</p>');
+  }
   vArmees() {
-    const g = this.g, n = g.warsOf(g.player).length, w = this.armTab === 'guerres', sub = `<div class="tabs grp">${[['forces', 'Armées et flottes'], ['guerres', `Guerres${n ? ` (${n})` : ''}`]].map(([k, x]) => `<button data-act="armTab" data-t="${k}" class="${(k === 'guerres') === w ? 'on' : ''}">${x}</button>`).join('')}</div>`;
-    return { title: w ? 'Guerres' : 'Armées', sub, body: w ? this.warsHtml() : this.tForces() + '<p class="muted small">Barre verte : moral. Barre orange : vivres. Touchez une force, puis « Déplacer » et un lieu sur la carte.</p>' };
+    const g = this.g, n = g.warsOf(g.player).length, w = this.armTab === 'guerres', r = this.armTab === 'levees', sub = `<div class="tabs grp">${[['forces', 'Armées'], ['levees', 'Recruter'], ['guerres', `Guerres${n ? ` (${n})` : ''}`]].map(([k, x]) => `<button data-act="armTab" data-t="${k}" class="${k === (this.armTab || 'forces') ? 'on' : ''}">${x}</button>`).join('')}</div>`;
+    return { title: w ? 'Guerres' : r ? 'Recruter' : 'Armées', sub, body: w ? this.warsHtml() : r ? this.levyHtml() : this.tForces() + '<p class="muted small">Barre verte : moral. Barre orange : vivres. Touchez une force, puis « Déplacer » et un lieu sur la carte.</p>' };
   }
   /** Boutons pour réunir les forces au même endroit. */
   uniteBtn(L) { const g = this.g, f = L[0], w = g.isFleet(f), s = g.sites[f.at]; return `<button data-act="unite" data-f="${L.map((x) => x.id).join(',')}">Réunir ${L.length === 2 ? 'les deux' : `les ${L.length}`} ${w ? 'flottes' : 'armées'} ${s.kind === 'mer' ? `au large, ${esc(s.name)}` : esc(aLieu(s.name))}<br><small>${w ? `${pl(L.reduce((a, x) => a + g.shipsOf(x), 0), 'navire')} · ` : ''}${n0(L.reduce((a, x) => a + g.forceMen(x), 0))} hommes, sous le meilleur chef</small></button>`; }
@@ -1254,6 +1268,9 @@ export class UI {
       stage(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const r = g.stage(d.g, d.k); this.toast(r.ok ? 'Il part en formation' : r.reason); this.renderSheet(); },
       agHire(d) { const r = g.hireAgent(d.id); this.toast(r.ok ? 'Elle rejoint votre équipe' : r.reason); this.renderSheet(); },
       farBest(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); let b = null; const L = g.sites.filter((s) => s.owner === g.player && s.res === d.r && s.lv.res > 0 && !g.routesOf(g.player).some((r) => r.a === s.index)).sort((x, y) => y.lv.res - x.lv.res).slice(0, 6); for (const s of L) for (const x of g.tradeFrom(g.player, s.index, 99)) if (x.mk === d.k && (!b || x.v > b.v)) b = x; if (!b) return this.toast('Aucun chemin ouvert vers cette porte'); if (!confirm(`${RESOURCES[d.r].name} de ${g.sites[b.a].name} vers ${g.destName(b)} : environ ${n0(b.v)} or par mois. Ouvrir la route pour ${b.cost} or ?`)) return; this.toast(g.openRoute(b) ? 'Route ouverte' : 'Or insuffisant'); this.renderSheet(); },
+      buyGrain() { const r = g.buyGrain(); this.toast(r.q >= 1 ? `${n0(r.q)} vivres achetés pour ${n0(r.cost)} or` : 'Rien à acheter'); this.renderSheet(); },
+      levy(d) { const n = (this.levyN || {})[d.c] || 0; if (!n) return this.toast('Choisissez le nombre avec le curseur'); const r = g.levyDo(d.c, n); this.levyN[d.c] = 0; this.toast(r.n ? `${r.n} levée${r.n > 1 ? 's' : ''} lancée${r.n > 1 ? 's' : ''} pour ${n0(r.cost)} or` : 'Or insuffisant', 2600); this.renderSheet(); },
+      levyAll(d) { this.levyN ||= {}; this.levyN[d.c] = g.levyPlaces(d.c).reduce((a, e) => a + e.k, 0); this.renderSheet(); },
       gFltOff() { this.gFlt = {}; this.renderSheet(); },
       intrigueAt(d) { this.diploTarget = d.p; this.open('diplo'); $('sheetBody').scrollTop = 0; },
       gF(d) { this.gF = d.k; this.gAll = false; this.renderSheet(); },
@@ -1337,6 +1354,7 @@ export class UI {
     const g = this.g;
     return {
       xq(d, v, el) { const x = this.xf; if (!x) return; const k = d.k, max = Number(el.max); let n = Number(v); if (!k.startsWith('ship')) { n = n <= 25 ? 0 : n >= max - 25 ? max : Math.round(n / 50) * 50; } x.d[k] = n - (x.b[k] || 0); $('modal').querySelector(`[data-l="${k}"]`).textContent = n0(max - n); $('modal').querySelector(`[data-r="${k}"]`).textContent = n0(n); $('xwhy').textContent = this.xferWhy(); },
+      lq(d, v) { (this.levyN ||= {})[d.c] = Number(v); $('sheetBody').querySelector(`[data-lq="${d.c}"]`).innerHTML = this.levyText(d.c, Number(v)); },
       chs(d, v, el) { this.chSlider[d.k] = Number(v); el.nextElementSibling.textContent = this.chantierText(d.k, Number(v)); },
       gpct(d, v, el) { const c = g.regionCfg(g.player, Number(d.r)); c.pct = Number(v); el.nextElementSibling.textContent = `${v} % · réserve ${n0(c.carry)}`; },
     };

@@ -1,0 +1,12 @@
+import { Game } from '../js/game.js';
+const assert = (c, m) => { if (!c) throw new Error(m || 'échec'); };
+const g = new Game(); g.start(1, 'mg', 3); const me = g.player, P = g.polities[me]; P.gold = 100000;
+for (const s of g.sites) if (s.owner === me) s.reserve = 1200;
+const L = g.levyPlaces('inf'), max = L.reduce((a, e) => a + e.k, 0); assert(max > 5);
+const q = () => g.sites.reduce((a, s) => a + (s.owner === me ? s.queue.filter((x) => x.kind === 'recruit').length : 0), 0);
+const q0 = q(), r = g.levyDo('inf', 5); assert(r.n === 5 && q() === q0 + 5 && r.cost > 0, JSON.stringify(r));
+const all = g.levyPlaces('inf').reduce((a, e) => a + e.k, 0), r2 = g.levyDo('inf', all); assert(r2.n === all, `${r2.n}/${all}`); assert(g.levyPlaces('inf').length === 0);
+for (const s of g.sites) assert(s.reserve >= 0);
+P.gold = 3000; P.granary = 0; const R = g.granRush(); assert(R.q > 0 && R.cost <= 3000); g.buyGrain(); assert(P.granary === R.q && P.gold === 3000 - R.cost && P.stock === 2);
+await g.endTurn(() => 'def'); assert(P.granary > R.q * 0.8, `réserve rabotée ${P.granary}/${R.q}`);
+console.log('levées', max, 'grain', R.q, R.cost, 'tout va bien');

@@ -4,7 +4,7 @@ import { clamp } from './util.js';
 
 const LOSS = 0.1, SELL = 0.12, HUNGRY = 0.35, URGENT = 0.8, DRY = 0;   // pertes en route, prix du vivre : ordinaire, disette, famine
 const need = (s) => s.pop / 130;
-export const STOCKS = [['Courante', 1], ['Constituée', 2], ['De guerre', 4]], GRAIN_PRICE = 0.25;   // réserve d'État : taille visée, prix du vivre acheté pour la remplir
+export const STOCKS = [['Courante', 1], ['Constituée', 2], ['De guerre', 4]], GRAIN_PRICE = 0.25, RUSH_PRICE = 0.5;   // réserve d'État : taille visée, prix du vivre acheté pour la remplir
 export const stockMax = (s) => s.pop / 100 * 12 + 20;
 
 export const grain = {
@@ -12,6 +12,13 @@ export const grain = {
   granCap(pid, k = this.polities[pid].stock || 0) { return (150 + 40 * this.countOwned(pid)) * STOCKS[k][1]; },
   /** Achats du mois pour remplir la réserve : un quinzième de sa taille, en gardant toujours un peu d'or. */
   granBuy(pid, k = this.polities[pid].stock || 0) { const p = this.polities[pid]; if (!k) return 0; const cap = this.granCap(pid, k), lim = Math.max(0, p.gold - 100) * 0.1 / GRAIN_PRICE; return Math.max(0, Math.min(cap - (p.granary || 0), cap / 15, lim)); },
+  /** Achat immédiat pour la réserve, plus cher que les achats réguliers des intendants. */
+  granRush(pid = this.player) { const p = this.polities[pid], room = Math.max(0, this.granCap(pid, Math.max(2, p.stock || 0)) - (p.granary || 0)), q = Math.floor(Math.min(room, Math.max(0, p.gold) / RUSH_PRICE)); return { q, cost: Math.round(q * RUSH_PRICE) }; },
+  buyGrain(pid = this.player) {
+    const p = this.polities[pid], r = this.granRush(pid); if (r.q < 1) return r;
+    if ((p.stock || 0) < 2) p.stock = 2;   // sans cela la réserve serait rabotée à sa petite taille au mois suivant
+    p.gold -= r.cost; p.granary = (p.granary || 0) + r.q; this.emit(false); return r;
+  },
   /** La réserve part vers les villes affamées que l'on peut encore atteindre. */
   granMonth(notes) {
     const L = {}; for (const s of this.sites) if (s.owner && s.kind === 'ville' && !s.siege && !this.cutBy(s) && s.food < (this.isDry(s) ? 2 * need(s) : 0)) (L[s.owner] ||= []).push(s);
