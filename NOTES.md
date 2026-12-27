@@ -100,3 +100,10 @@ Essai : `tools/test_monde.mjs`.
 - **Interface** (`js/engine/bilan.js`) : Aperçu, Provinces, Cour, Commerce, Finances ; chaque grand chiffre donne ses raisons ; « À régler ».
 - À surveiller : Européens entre 6 et 17 % des lieux après 12 ans selon les essais.
 - Reste : images (École des interprètes, Cabinet noir, `b_quart_huis_4`), plus de personnes par faction avec l'atelier.
+
+## 11. Interface, suite, local, pas encore publié
+- Barre du bas : Royaume, Armées, Fin de tour, Diplomatie, Cour. La sélection de lieux passe dans le menu des calques et dans Provinces, Lieux.
+- Cour : `vCour`, tous les personnages (`tGens`) avec filtres, tri, liste ou portraits.
+- Icônes : `js/data/icones.js`, dessins de game-icons.net (CC BY 3.0, crédit dans le menu des calques). Une image `u_<nom>_1` dans `assets/v2/resources` remplace le dessin toute seule.
+- Atelier : `tools/factions/interface_img.py` (19 icônes, École des interprètes, Cabinet noir, quartier Huis IV).
+- Principes retenus : cibles de 44 points, un mot sous chaque icône, information séparée des actions, chaque chiffre explicable.
