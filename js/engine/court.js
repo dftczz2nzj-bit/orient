@@ -114,6 +114,8 @@ export const court = {
   command(f, g) { if (!g && f) { const c = this.chiefOf(f); return c ? c.tact * 0.5 : 0; } return !g ? 0 : f && this.isFleet(f) ? g.sea : g.tact; },
   /** Valeur d'un gouverneur sur sa région ; les lettrés administrent mieux, les religieux apaisent. */
   govBonus(pid, region, key) { const c = this.polities[pid]?.gov[region], v = c && c.gov ? this.gen.get(c.gov) : null; return v ? v[key] + ((key === 'order' && FACT[v.fam].a === 'religieux') || (key === 'admin' && FACT[v.fam].a === 'lettres') ? 2 : 0) : 0; },
+  /** Part de vivres en plus qu'un gouverneur tire de sa province : sa gestion, et davantage s'il a la nourriture pour priorité. */
+  govFood(pid, region) { const c = this.polities[pid]?.gov[region]; return c && c.gov && this.gen.get(c.gov) ? (5 + this.govBonus(pid, region, 'admin') + (c.prio === 'food' ? 15 : 0)) / 100 : 0; },
   govOf(pid, region) { const c = this.polities[pid]?.gov[region]; return c && c.gov ? this.gen.get(c.gov) : null; },
 
   // ---------- ce que réclament les familles ----------

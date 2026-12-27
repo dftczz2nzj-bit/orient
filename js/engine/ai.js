@@ -1,7 +1,6 @@
 import { POLITIES } from '../data/polities.js';
 import { CLASSES, TECH_ART_MIN } from '../data/troops.js';
 import { clamp, MONTHS } from './util.js';
-import { GAME_MONTHS_CONST } from './consts.js';
 import { displayBuilding } from '../data/slots.js';
 
 const PRIOS = {
@@ -472,8 +471,9 @@ export const ai = {
     const d = this.date;
     this.summary = { turn: this.t, year: d.year, month: MONTHS[d.month], notes, gold: Math.round(this.polities[this.player].gold), delta: Math.round(this.polities[this.player].gold) - before, sites: this.countOwned(this.player) - sitesBefore };
     this.history.push({ t: this.t, pts: Math.round(this.points(this.player) / Math.max(1, this.totalPoints()) * 100), ...this.snapshot() });
+    if (this.history.length > 240) this.history.splice(0, this.history.length - 240);   // parties sans fin : la sauvegarde ne doit pas grossir sans limite
     this.busy = false;
-    this.save();
+    this.saveSoon();
     this.emit(true);
     return this.summary;
   },
@@ -509,7 +509,6 @@ export const ai = {
     const hasCore = this.sites.some((s) => s.owner === me && s.tier <= 2 && s.kind !== 'pont');
     this.noCore = hasCore || !this.hadCore ? 0 : (this.noCore || 0) + 1;
     if (!mine || this.noCore >= 12) { this.over = { win: false, title: 'Défaite', pct, rank: 'Royaume effacé', t: this.t }; this.polities[me].alive = false; return; }
-    if (this.t >= GAME_MONTHS_CONST && !this.endless) this.over = { win: pct >= 0.2, title: 'Fin du règne', pct, rank, t: this.t };
   },
 
   // ---------- sauvegarde ----------
@@ -524,6 +523,12 @@ export const ai = {
     };
   },
   save() { try { if (typeof localStorage !== 'undefined') localStorage.setItem('inde2_save', JSON.stringify(this.saveData())); } catch (e) { /* plein */ } },
+  /** En fin de tour : on enregistre juste après l'affichage (et tout de suite si l'on quitte la page), pour ne pas allonger le tour. */
+  saveSoon() {
+    if (typeof window === 'undefined') return this.save();
+    if (!this._flush) { this._flush = () => { if (this._saveT) { clearTimeout(this._saveT); this._saveT = null; this.save(); } }; addEventListener('pagehide', this._flush); document.addEventListener('visibilitychange', () => { if (document.hidden) this._flush(); }); }
+    clearTimeout(this._saveT); this._saveT = setTimeout(this._flush, 400);
+  },
   loadData(d) {
     if ((d.v || 1) < 2 && d.sites.length === 1505) d = migrate1(d);
     this.start(d.era, d.player, d.seed);

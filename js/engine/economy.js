@@ -95,6 +95,7 @@ export const economy = {
       if (r.food) P.farm = FOOD_PROD[s.lv.res] * cf * this.harvestMul(s); else P.resGold = GOLD_MULT[r.cat] * s.lv.res * cf * adm;
       P.resBase = s.lv.res * (1 + 0.05 * Math.max(0, s.tech - 1)) * cf * adm;
     }
+    if (owner) { const k = 1 + this.govFood(owner, s.region); P.base *= k; P.farm *= k; }
     if (s.lv.rel > 0) { P.relCost = s.lv.rel * 2; P.relFood = s.lv.rel * Math.min(1, s.pop / 3000); }
     if (s.comptoir) P.comptoir = 6 + 2 * s.lv.port;
     P.up = DEF_UP[s.lv.def] + WALL_UP[s.wall] + s.lv.port + (s.colony ? COLONY_UP : 0); P.ransom = owner ? this.ransomGold(s) : 0;

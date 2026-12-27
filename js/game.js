@@ -53,7 +53,6 @@ import { fog } from './engine/fog.js';
 import { events } from './engine/events.js';
 
 export const START_YEAR = 1515;
-export const GAME_MONTHS = 480;
 
 const SLOTS_BY_TIER = [4, 3, 2, 1];
 const BIG = new Set(['delhi', 'agra', 'vijayanagara', 'bijapur', 'lahore', 'ahmedabad', 'gaur', 'kaboul', 'goa', 'calicut', 'cuttack', 'samarcande', 'boukhara', 'herat', 'le_caire', 'constantinople', 'ispahan', 'tabriz', 'pekin', 'nankin', 'hangzhou', 'canton', 'kyoto', 'edo', 'osaka', 'seoul', 'ayutthaya', 'thang_long', 'malacca', 'batavia', 'manille', 'bagdad', 'damas', 'alep', 'sanaa', 'aden', 'mascate', 'ormuz', 'lhassa', 'xi_an', 'suzhou', 'chengdu', 'gondar', 'kilwa', 'mombasa']);

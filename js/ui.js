@@ -31,7 +31,6 @@ import { CATS, slotName, wallName, TECH_REQ } from './data/slots.js';
 import { CLASSES, NAVS, navSpeed } from './data/troops.js';
 import { ERAS } from './data/eras.js';
 import { MONTHS, aLieu, deLieu } from './engine/util.js';
-import { GAME_MONTHS } from './game.js';
 import { Game } from './game.js';
 import { unitIcon, catIcon, ICON, resImg, bImg, quartImg, popImg, siteBuildingKey } from './icons.js';
 import { portraitUrl } from './portraits.js';
@@ -133,7 +132,7 @@ export class UI {
     const p = this.me();
     const d = g.date;
     $('date').textContent = `${MONTHS[d.month]} ${d.year}`;
-    $('turnno').textContent = g.endless ? `Tour ${g.turn}` : `Tour ${g.turn}/${GAME_MONTHS}`;
+    $('turnno').textContent = `Tour ${g.turn}`;
     $('dot').style.background = `center/cover url(${flagURL(g.player, POLITIES[g.player].css)})`;
     $('who').textContent = POLITIES[g.player].short;
     $('gold').textContent = n0(p.gold);
@@ -1056,14 +1055,15 @@ export class UI {
   }
 
   // ---------- vue : nommer les gouverneurs ----------
-  govText(e) { const f = (v, unit, digits = 0) => { const x = Number(v.toFixed(digits)); return x ? `<span class="${x > 0 ? 'pos' : 'neg'}">${x > 0 ? '+' : '−'}${n0(Math.abs(x))} ${unit}</span>` : ''; }; return [f(e.gold, 'or / mois'), f(e.content, 'contentement'), e.build ? `<span class="${e.build > 0 ? 'pos' : 'neg'}">chantiers ${e.build > 0 ? '−' : '+'}${Math.abs(e.build)} %</span>` : ''].filter(Boolean).join(' · ') || '<span class="muted">aucun effet sensible</span>'; }
+  govText(e) { const f = (v, unit, digits = 0) => { const x = Number(v.toFixed(digits)); return x ? `<span class="${x > 0 ? 'pos' : 'neg'}">${x > 0 ? '+' : '−'}${n0(Math.abs(x))} ${unit}</span>` : ''; }; return [f(e.gold, 'or / mois'), f(e.food, 'vivres / mois'), f(e.content, 'contentement'), e.build ? `<span class="${e.build > 0 ? 'pos' : 'neg'}">chantiers ${e.build > 0 ? '−' : '+'}${Math.abs(e.build)} %</span>` : ''].filter(Boolean).join(' · ') || '<span class="muted">aucun effet sensible</span>'; }
   govCard(e, idle, free) {
     const g = this.g, me = g.player, cfg = g.regions[e.r] && (g.polities[me].gov[e.r] || { pct: 0, prio: 'bal' }), now = g.govEffect(me, e.r, e.gov), cur = e.gov ? g.gen.get(e.gov) : null, more = this.govMore === e.r;
     const rank = (L) => L.map((x) => ({ x, d: g.govGain(me, e.r, x.id, now) })).sort((a, b) => b.d.score - a.d.score);
     const line = ({ x, d }, hire) => `<div class="row"><span data-act="openPerson" data-g="${x.id}">${this.pf('p', x)}</span><span class="grow"><b>${esc(x.name)}</b> <small class="muted">gestion ${Math.round(g.talent(x, 'gov'))}</small><small>${this.govText(d)}</small></span><button class="mini" data-act="${hire ? 'govHire' : 'govSet'}" data-r="${e.r}" data-id="${x.id}">${hire ? `Engager<br>${g.hireCost(x, me)} or` : 'Nommer'}</button></div>`;
     const R = rank(idle), F = R.length < 3 || more ? rank(free).slice(0, more ? 8 : 3 - Math.min(2, R.length)) : [];
     let b = `<div class="card"><div class="row"><b class="grow">${esc(g.regions[e.r].name)}</b><small class="muted">${e.n} lieu${e.n > 1 ? 'x' : ''}</small></div>`;
-    if (cur) b += `<div class="row"><span data-act="openPerson" data-g="${cur.id}">${this.pf('p', cur)}</span><span class="grow"><b>${esc(cur.name)}</b><small>Apporte : ${this.govText((({ gold, content, build }) => ({ gold: now.gold - gold, content: now.content - content, build: now.build - build }))(g.govEffect(me, e.r, null)))}</small></span><button class="mini bad" data-act="govSet" data-r="${e.r}" data-id="">Retirer</button></div><div class="row"><select data-chg="gpctSel" data-r="${e.r}">${[0, 10, 20, 30, 50, 70, 100].map((v) => `<option value="${v}" ${cfg.pct === v ? 'selected' : ''}>${v ? `Bâtit ${v} % · ${n0(e.rev * v / 100)} or` : 'Ne bâtit rien'}</option>`).join('')}</select><select data-chg="prio" data-r="${e.r}">${Object.entries(PRIO).map(([k, v]) => `<option value="${k}" ${cfg.prio === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>`;
+    if (cur) b += `<div class="row"><span data-act="openPerson" data-g="${cur.id}">${this.pf('p', cur)}</span><span class="grow"><b>${esc(cur.name)}</b><small>Apporte : ${this.govText((({ gold, content, build, food }) => ({ gold: now.gold - gold, content: now.content - content, build: now.build - build, food: now.food - food }))(g.govEffect(me, e.r, null)))}</small></span><button class="mini bad" data-act="govSet" data-r="${e.r}" data-id="">Retirer</button></div><div class="row"><select data-chg="gpctSel" data-r="${e.r}">${[0, 10, 20, 30, 50, 70, 100].map((v) => `<option value="${v}" ${cfg.pct === v ? 'selected' : ''}>${v ? `Bâtit ${v} % · ${n0(e.rev * v / 100)} or` : 'Ne bâtit rien'}</option>`).join('')}</select><select data-chg="prio" data-r="${e.r}">${Object.entries(PRIO).map(([k, v]) => `<option value="${k}" ${cfg.prio === k ? 'selected' : ''}>${k === 'food' ? 'Nourriture (+15 % vivres)' : v}</option>`).join('')}</select></div>`;
+    if (cur) b += cfg.prio === 'food' ? '<p class="muted small">Il pousse les récoltes : 15 % de vivres en plus.</p>' : `<div class="btns"><button class="mini" data-act="govFoodPrio" data-r="${e.r}">Priorité aux vivres : ${this.govText({ gold: 0, content: 0, build: 0, food: g.govFoodGain(me, e.r) })}</button></div>`;
     if (!cur || more) b += (R.length ? R.slice(0, more ? 30 : 2).map((c) => line(c, false)).join('') : '<p class="muted small">Personne de libre à la cour.</p>') + (F.length ? `<small class="muted">À engager</small>${F.map((c) => line(c, true)).join('')}` : '');
     return b + (more ? '' : `<div class="btns"><button class="mini" data-act="govMore" data-r="${e.r}">${cur ? 'Remplacer' : 'Voir plus de candidats'}</button></div>`) + '</div>';
   }
@@ -1362,6 +1362,7 @@ export class UI {
       allPrio(d, v) { if (!v) return; const n = g.allRegions({ prio: v }); this.toast(`${pl(n, 'province')} : priorité ${PRIO[v].toLowerCase()}`); this.renderSheet(); },
       allPct(d, v) { if (v === '') return; const n = g.allRegions({ pct: Number(v) }); this.toast(n ? `${pl(n, 'gouverneur')} : ${v} % des revenus` : 'Aucun gouverneur en poste'); this.renderSheet(); },
       sort(d, v) { this.sortBy = v; this.renderSheet(); },
+      govFoodPrio(d) { g.regionCfg(g.player, Number(d.r)).prio = 'food'; g.recompute(); this.renderSheet(); },
       gpctSel(d, v) { g.regionCfg(g.player, Number(d.r)).pct = Number(v); this.renderSheet(); },
       gov(d, v) { g.setGovernor(g.player, Number(d.r), v || null); },
       prio(d, v) { g.regionCfg(g.player, Number(d.r)).prio = v; this.renderSheet(); },
@@ -1460,6 +1461,9 @@ export class UI {
     if (g.busy || g.over) return;
     if (g.alerts.some((a) => a.prio === 1 && a.type === 'gold') && !confirm('Les soldes sont impayées. Passer quand même ?')) return;
     $('endTurn').classList.add('busy');
+    // laisser l'écran montrer le sablier avant de calculer, sinon le bouton paraît ne pas répondre
+    await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+    if (g.busy || g.over) return $('endTurn').classList.remove('busy');
     const sum = await g.endTurn((info) => this.askStance(info));
     $('endTurn').classList.remove('busy');
     if (!sum) return;

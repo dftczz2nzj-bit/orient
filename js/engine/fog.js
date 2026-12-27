@@ -1,6 +1,7 @@
 import { POLITIES } from '../data/polities.js';
 import { KM } from './util.js';
 
+const CELL = 20;
 export const fog = {
   initKnowledge() {
     const n = this.sites.length;
@@ -59,10 +60,18 @@ export const fog = {
     this.sources = sources;
     this.fogN = this.vis.reduce((a, v) => a + (v >= 1 ? 1 : 0), 0);
     this.revealRegions();
-    for (const s of this.sites) {
-      for (const [x, y, r] of sources) if ((s.x - x) ** 2 + (s.y - y) ** 2 <= r * r) { this.vis[s.index] = 2; break; }
-      if (this.vis[s.index] === 2) this.known[s.index] = { owner: s.owner, building: s.building, turn: this.t };
+    // par cases : chaque guetteur ne regarde que les lieux proches (bien plus rapide que tous les essayer)
+    const G = this.fogGrid();
+    for (const [x, y, r] of sources) {
+      for (let cx = Math.floor((x - r) / CELL); cx <= Math.floor((x + r) / CELL); cx++) for (let cy = Math.floor((y - r) / CELL); cy <= Math.floor((y + r) / CELL); cy++) {
+        for (const s of G.get(cx * 4096 + cy) || []) if ((s.x - x) ** 2 + (s.y - y) ** 2 <= r * r) this.vis[s.index] = 2;
+      }
     }
+    for (const s of this.sites) if (this.vis[s.index] === 2) this.known[s.index] = { owner: s.owner, building: s.building, turn: this.t };
+  },
+  fogGrid() {
+    if (this._grid?.of !== this.sites) { const m = new Map(); for (const s of this.sites) { const k = Math.floor(s.x / CELL) * 4096 + Math.floor(s.y / CELL); (m.get(k) || m.set(k, []).get(k)).push(s); } this._grid = { of: this.sites, m }; }
+    return this._grid.m;
   },
   isVisible(i) { return this.vis[i] === 2; },
   isKnown(i) { return this.vis[i] >= 1; },
