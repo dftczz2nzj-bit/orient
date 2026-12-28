@@ -1,3 +1,4 @@
+import { forceAt } from './trace.js';
 import { readSave } from './engine/sauvegarde.js';
 import { TYPES, typeOf } from './engine/effectifs.js';
 import { EXPED_COST, EXPED_MONTHS } from './engine/naval.js';
@@ -1263,7 +1264,7 @@ export class UI {
         if (this.view === 'force') { this.selForce = r.a || r.b; if (!this.selForce) return this.open('armees'); }
         this.toast('Troupes transférées'); this.renderSheet(); this.renderer.requestDraw();
       },
-      openForce(d) { this.selForce = d.f; const f = g.forces.get(d.f); g.selected = null; this.open('force'); if (f) { const [x, y] = g.forcePos(f); this.revealPt(x, y); } this.renderer.requestDraw(); },
+      openForce(d) { this.selForce = d.f; const f = g.forces.get(d.f); g.selected = null; this.open('force'); if (f) { const [x, y] = forceAt(g, f); this.revealPt(x, y); } this.renderer.requestDraw(); },
       back() { if (this.view === 'diplo') { this.diploTarget = null; this.renderSheet(); } else { this.selForce = null; this.preview = null; this.open('armees'); this.renderer.requestDraw(); } },
       moveMode() { this.moveList = this.selForce; this.moveAll = false; this.moveMode = true; this.view = 'force'; this.renderSheet(); $('sheetBody').scrollTop = 0; },
       moveMap() { this.moveList = null; this.moveMode = true; this.view = 'force'; $('sheet').classList.remove('on'); this.toast('Touchez la destination sur la carte', 3500); },
@@ -1278,7 +1279,7 @@ export class UI {
       stopForce() { g.stopForce(this.selForce); },
       garrison() { g.garrisonForce(this.selForce); this.selForce = null; this.open('armees'); },
       disembark() { const nf = g.disembark(this.selForce); if (nf) { this.selForce = nf.id; this.renderSheet(); } else this.toast('Pas de troupes à débarquer'); },
-      centerForce() { const f = g.forces.get(this.selForce); const [x, y] = g.forcePos(f); this.cam.focus(x, y, 50); $('sheet').classList.remove('on'); this.renderer.requestDraw(); setTimeout(() => { this.view = 'force'; this.renderSheet(); }, 900); },
+      centerForce() { const f = g.forces.get(this.selForce); const [x, y] = forceAt(g, f); this.cam.focus(x, y, 50); $('sheet').classList.remove('on'); this.renderer.requestDraw(); setTimeout(() => { this.view = 'force'; this.renderSheet(); }, 900); },
       embark(d) { if (g.embark(this.selForce, d.o)) { this.selForce = d.o; this.renderSheet(); } else { const a = g.forces.get(this.selForce), F = g.forces.get(d.o); this.toast(a && F && g.forceMen(a) > g.holdOf(F) ? `Trop de monde : il reste ${n0(Math.max(0, g.holdOf(F)))} places. Ajoutez des transports` : 'Embarquement impossible', 3000); } },
       unite(d) { const L = d.f.split(','), f = g.unite(L); if (!f) return this.toast('Elles ne sont plus au même endroit'); const c = g.generalOf(f); g.recompute(); if (this.view === 'force') this.selForce = f.id; this.toast(`${f.name} : ${n0(g.forceMen(f))} hommes${c ? `, sous ${c.name}` : ''}`, 3200); this.renderSheet(); this.renderer.requestDraw(); },
       armTab(d) { this.armTab = d.t; this.renderSheet(); $('sheetBody').scrollTop = 0; },
@@ -1577,7 +1578,7 @@ export class UI {
     }
     if (this.multiMode && site && site.owner === g.player) { this.multi.has(site.index) ? this.multi.delete(site.index) : this.multi.add(site.index); this.renderBulk(); this.renderer.requestDraw(); if (this.view === 'royaume') this.renderSheet(); return; }
     const f = ov && ov.pickForce(sx, sy);
-    if (f && !site) { if (f.owner === g.player) { this.selForce = f.id; g.selected = null; this.open('force'); const [fx, fy] = g.forcePos(f); this.revealPt(fx, fy); } else this.toast(`${g.polityName(f.owner)} · ~${n0(Math.round(g.forceMen(f) / 100) * 100)} hommes`); this.renderer.requestDraw(); return; }
+    if (f && !site) { if (f.owner === g.player) { this.selForce = f.id; g.selected = null; this.open('force'); const [fx, fy] = forceAt(g, f); this.revealPt(fx, fy); } else this.toast(`${g.polityName(f.owner)} · ~${n0(Math.round(g.forceMen(f) / 100) * 100)} hommes`); this.renderer.requestDraw(); return; }
     if (!site && !this.multiMode) { const x = ov && ov.pickLine(sx, sy); if (x) { if (x.flux) { this.fluxSel = x.flux; this.renderSheet(); this.renderer.requestDraw(); } else { g.selected = null; this.voieCur = x.voie; this.fluxSel = null; this.open('route'); } return; } }
     if (site) this.reveal(site.index);
     else if (ov?.layer === 'provinces') { const r = provinceEn(g, ...this.renderer.cam.toWorld(sx, sy)); if (r != null) this.toast(g.regions[r].name); }

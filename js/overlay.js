@@ -1,3 +1,4 @@
+import { forceAt, forcePath } from './trace.js';
 import { calqueProvinces } from './carte.js';
 import { project } from './geo.js';
 import { CLASSES } from './data/troops.js';
@@ -401,7 +402,7 @@ export class Overlay {
     let best = 'inf', bv = -1; for (const k in by) if (by[k] > bv) { bv = by[k]; best = k; }
     return best;
   }
-  forcePosScreen(f) { const [x, y] = this.game.forcePos(f); return this.cam.toScreen(x, y); }
+  forcePosScreen(f) { const [x, y] = forceAt(this.game, f); return this.cam.toScreen(x, y); }
   drawForces(ctx) {
     const g = this.game, cam = this.cam; this.hits = [];
     const list = g.visibleForces();
@@ -427,12 +428,7 @@ export class Overlay {
     const g = this.game, cam = this.cam;
     const f = this.ui.selForce ? g.forces.get(this.ui.selForce) : null;
     const pts = [];
-    if (f && (f.route.length || f.edge)) {
-      pts.push(this.forcePosScreen(f));
-      if (f.edge) pts.push(cam.toScreen(g.sites[f.edge.to].x, g.sites[f.edge.to].y));
-      for (const i of f.route.slice(f.edge ? 1 : 0)) pts.push(cam.toScreen(g.sites[i].x, g.sites[i].y));
-    }
-    if (this.ui.preview) { pts.length = 0; pts.push(this.forcePosScreen(f)); for (const i of this.ui.preview.path) pts.push(cam.toScreen(g.sites[i].x, g.sites[i].y)); }
+    if (f && (this.ui.preview || f.route.length || f.edge)) for (const [x, y] of forcePath(g, f, this.ui.preview?.path)) pts.push(cam.toScreen(x, y));
     if (f?.conv?.path && !this.ui.preview) {   // route des convois
       const S = g.sites, n = S.length; ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); f.conv.path.forEach((u, i) => { const s = S[u % n], q = cam.toScreen(s.x, s.y); i ? ctx.lineTo(...q) : ctx.moveTo(...q); });
       ctx.strokeStyle = 'rgba(255,248,225,.75)'; ctx.lineWidth = 5; ctx.stroke(); ctx.setLineDash([3, 6]); ctx.strokeStyle = '#4c8a35'; ctx.lineWidth = 3; ctx.stroke(); ctx.restore();

@@ -1,3 +1,4 @@
+import { PAR_TERRE } from '../data/cabotage.js';
 import { ROAD } from './routes.js';
 import { Heap } from './campaign.js';
 import { displayBuilding, DEF_BONUS, WALL_BONUS } from '../data/slots.js';
@@ -185,7 +186,7 @@ export const war = {
     const co = this.coastIdx(), has = adj.map((l) => new Set(l.map((e) => e.to)));
     for (let a = 0; a < co.length; a++) for (let b = a + 1; b < co.length; b++) {
       const i = co[a], j = co[b];
-      if (has[i].has(j)) continue;
+      if (has[i].has(j) || PAR_TERRE.has([this.sites[i].name, this.sites[j].name].sort().join('|'))) continue;
       const d = Math.hypot(this.sites[i].x - this.sites[j].x, this.sites[i].y - this.sites[j].y);
       if (d <= 4) { const km = d * KM * 1.25; adj[i].push({ to: j, ocean: false, km }); adj[j].push({ to: i, ocean: false, km }); has[i].add(j); has[j].add(i); }
     }
