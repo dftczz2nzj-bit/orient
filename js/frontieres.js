@@ -271,7 +271,9 @@ export function carteStrategique(ov, ctx) {
   const boxes = [], libre = (b) => !boxes.some((o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
   const noms = ov.r.sansPays ? [] : nomsPuissances(ov, ctx, libre, boxes);
   // villes : un point selon l'importance, une étoile pour les capitales
-  const B = [];
+  const B = [], E = [];
+  // soldats présents dans vos villes : la garnison et les armées qui y campent
+  const campes = new Map(); for (const f of g.forces.values()) if (f.owner === g.player && f.at != null && !f.edge) campes.set(f.at, (campes.get(f.at) || 0) + g.forceUnits(f).reduce((a, u) => a + (u.cls === 'ship' ? 0 : u.men), 0));
   const ordre = g.sites.map((_, i) => i).sort((a, b) => (g.sites[a].rang ? 1 : 0) - (g.sites[b].rang ? 1 : 0));   // vos places par-dessus les autres points
   for (const i of ordre) {
     const t = g.sites[i]; if (t.kind === 'mer' || t.kind === 'pont' || !vu(i)) continue;
@@ -286,9 +288,17 @@ export function carteStrategique(ov, ctx) {
     ctx.closePath(); ctx.fillStyle = rang === 'cit' ? '#c8372d' : rang === 'fort' ? '#2f5d8c' : rang === 'nu' ? 'rgba(251,244,222,0.25)' : cap ? '#ffd34d' : '#fbf4de'; ctx.fill(); ctx.strokeStyle = '#1c120a'; ctx.lineWidth = 1.4; ctx.stroke();
     if (camp) { ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x, y - 24); ctx.strokeStyle = '#1c120a'; ctx.lineWidth = 2; ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y - 24); ctx.lineTo(x + 14, y - 19); ctx.lineTo(x, y - 14); ctx.closePath(); ctx.fillStyle = '#f4f0e0'; ctx.fill(); ctx.lineWidth = 1.5; ctx.stroke(); }
     if (g.selected === i) { ctx.beginPath(); ctx.arc(x, y, R + 6, 0, 7); ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 3; ctx.stroke(); }
-    if (cap || (tier >= 3 && s >= 7) || (tier >= 2 && s >= 16) || s >= 30 || g.selected === i) B.push({ x, y: y + R + 10, t: t.name, w: cap ? 9 : tier, R });
+    const men = t.owner === g.player ? g.menAt(t) + (campes.get(i) || 0) : 0;
+    if (men > 0) E.push({ x, y: y + R + 8, men });
+    if (cap || (tier >= 3 && s >= 7) || (tier >= 2 && s >= 16) || s >= 30 || g.selected === i) B.push({ x, y: y + R + (men > 0 ? 22 : 10), t: t.name, w: cap ? 9 : tier, R });
   }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  ctx.font = '700 10.5px system-ui, sans-serif';
+  for (const e of E.sort((a, c) => c.men - a.men)) {
+    const txt = e.men >= 10000 ? `${Math.round(e.men / 1000)}k` : e.men >= 1000 ? `${(e.men / 1000).toFixed(1).replace('.', ',')}k` : String(Math.round(e.men));
+    const w = ctx.measureText(txt).width / 2 + 3.5, box = [e.x - w, e.y - 6.5, e.x + w, e.y + 6.5]; if (!libre(box)) continue; boxes.push(box);
+    ctx.beginPath(); ctx.roundRect(box[0], box[1], 2 * w, 13, 6.5); ctx.fillStyle = 'rgba(28,18,10,0.85)'; ctx.fill(); ctx.fillStyle = '#fff4d8'; ctx.fillText(txt, e.x, e.y + 0.5);
+  }
   for (const b of B.sort((a, c) => c.w - a.w)) {
     ctx.font = `${b.w >= 3 ? 600 : 500} ${b.w >= 9 ? 13 : 11.5}px Georgia, serif`; const w = ctx.measureText(b.t).width / 2 + 2, box = [b.x - w, b.y - 7, b.x + w, b.y + 7];
     if (!libre(box)) continue; boxes.push(box); ctx.strokeStyle = 'rgba(250,242,218,0.9)'; ctx.lineWidth = 3; ctx.strokeText(b.t, b.x, b.y); ctx.fillStyle = '#1c120a'; ctx.fillText(b.t, b.x, b.y);
