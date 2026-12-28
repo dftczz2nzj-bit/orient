@@ -1,4 +1,5 @@
 import { PLACED } from './data/placed.js';
+import { carteStrategique } from './frontieres.js';
 import { DEV_SWAP } from './data/placement2.js';
 import { BORDS } from './data/bords.js';
 import { buildRoadSprites, drawRoadSprites, buildRoadside, drawRoadside } from './roadsprites.js';
@@ -436,6 +437,7 @@ export class MapRenderer {
     const h = cam.h;
     const s = cam.scale;
     if (this.roadVersion !== game.version || this.roadFog !== this.fogKey()) this.buildRoads();
+    if (this.overlayObj?.layer === 'strategique') { carteStrategique(this.overlayObj, ctx); this.overlayObj.draw(ctx); return; }
 
     // cadre sombre autour de la carte
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

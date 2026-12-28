@@ -6,6 +6,7 @@ import { POLITIES, POLITY_IDS } from './data/polities.js';
 import { RESOURCES } from './data/resources.js';
 import { drawBanner } from './icons.js';
 import { getLandMask, TW, TH } from './territory.js';
+import { teinteCarte, tracerFrontieres, carteStrategique } from './frontieres.js';
 import { WORLD_W, WORLD_H } from './geo.js';
 
 const RES_COL = { 1: '#7cae5b', 2: '#d6a032', 3: '#b84db0' };
@@ -24,17 +25,20 @@ export class Overlay {
   draw(ctx) {
     const g = this.game, cam = this.cam;
     if (!g.sites || !g.vis) return;
-    if (this.layer !== 'politique') this.drawLayer(ctx);
+    const plan = this.layer === 'strategique';
+    if (!plan && this.layer !== 'politique') this.drawLayer(ctx);
     if (this.ui.multi.size) {
       ctx.save(); ctx.lineWidth = 3; ctx.strokeStyle = '#ffd34d';
       for (const i of this.ui.multi) { const s = g.sites[i]; const [x, y] = cam.toScreen(s.x, s.y); ctx.beginPath(); ctx.arc(x, y, 15, 0, 7); ctx.stroke(); }
       ctx.restore();
     }
-    this.drawLanes(ctx);
-    this.drawTrade(ctx);
+    if (!plan) { this.drawLanes(ctx); this.drawTrade(ctx); }
     this.drawWar(ctx);
-    this.drawProvinces(ctx);
-    if (this.fogOn) this.drawFog(ctx);
+    if (!plan) {
+      if (this.layer === 'provinces') this.drawProvinces(ctx);
+      tracerFrontieres(this, ctx);
+      if (this.fogOn) this.drawFog(ctx);
+    }
     if (this.layer === 'provinces') this.drawRegions(ctx);
     this.drawForces(ctx);
     this.drawPath(ctx);
@@ -223,22 +227,14 @@ export class Overlay {
     for (const [r, m] of cnt) for (const [o, n] of Object.entries(m)) if (n / tot.get(r) >= 0.7) res.set(r, o);
     this.pmVer = g.version; return (this.pm = res);
   }
-  /** Territoire de chaque puissance, case par case (plus proche lieu) : teinte légère au cœur, fin liseré le long de ses frontières. */
-  provTint() {
-    const g = this.game, key = g.version + '|' + (g._ov || 0) + '|' + (g.fogVer || 0);
-    if (this.ptKey === key && this.pt) return this.pt;
-    const { W, H } = this.regionGrid(), S = g.sites, sg = this.sg, ids = [''], num = {}; const own = new Uint8Array(W * H);
-    for (let i = 0; i < W * H; i++) { const o = sg[i] >= 0 ? S[sg[i]].owner : null; if (o) own[i] = num[o] ||= ids.push(o) - 1; }
-    // distance à la frontière, sur quatre cases
-    const D = new Uint8Array(W * H).fill(9); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const n = j * W + i; if (sg[n] < 0) continue; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i + a, y = j + b; if (x >= 0 && y >= 0 && x < W && y < H && sg[y * W + x] >= 0 && own[y * W + x] !== own[n]) { D[n] = 0; break; } } }
-    for (let r = 0; r < 3; r++) for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) { const n = j * W + i; if (D[n] === 9 && own[n] && [n - 1, n + 1, n - W, n + W].some((q) => D[q] === r && own[q] === own[n])) D[n] = r + 1; }
-    if (!this.ptRaw) { this.ptRaw = document.createElement('canvas'); this.ptRaw.width = W; this.ptRaw.height = H; this.pt = document.createElement('canvas'); this.pt.width = 1500; this.pt.height = Math.round(1500 * H / W); }
-    const c = this.ptRaw.getContext('2d'), im = c.createImageData(W, H), A = [205, 122, 90, 80];
-    for (let i = 0; i < W * H; i++) { if (!own[i]) continue; const col = POLITIES[ids[own[i]]].rgb; im.data[i * 4] = col[0]; im.data[i * 4 + 1] = col[1]; im.data[i * 4 + 2] = col[2]; im.data[i * 4 + 3] = A[D[i]] || 78; }
-    c.putImageData(im, 0, 0);
-    const t = this.pt.getContext('2d'); t.clearRect(0, 0, this.pt.width, this.pt.height); t.imageSmoothingEnabled = true; t.imageSmoothingQuality = 'high';
-    if ('filter' in t) t.filter = 'blur(1.6px)'; t.drawImage(this.ptRaw, 0, 0, this.pt.width, this.pt.height); if ('filter' in t) t.filter = 'none';
-    this.ptKey = key; return this.pt;
+  /** Couleur légère de chaque puissance, plus soutenue le long de ses frontières. */
+  provTint() { return teinteCarte(this.game); }
+  /** Les terres inconnues, voilées de parchemin (carte stratégique). */
+  unknownMaskTint() {
+    const g = this.game; if (this.umt && this.umtVer === g.fogVer) return this.umt;
+    const m = this.unknownMask(), cv = this.umt || (this.umt = document.createElement('canvas')); cv.width = m.width; cv.height = m.height;
+    const c = cv.getContext('2d'); c.drawImage(m, 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = '#cfc0a0'; c.fillRect(0, 0, cv.width, cv.height); c.globalCompositeOperation = 'source-over';
+    this.umtVer = g.fogVer; return cv;
   }
   drawProvinces(ctx) {
     const g = this.game, cam = this.cam, s = cam.scale, dpr = this.r.dpr || 1;

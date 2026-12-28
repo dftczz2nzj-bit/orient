@@ -39,7 +39,7 @@ import { unitIcon, catIcon, ICON, resImg, bImg, quartImg, popImg, siteBuildingKe
 import { portraitUrl } from './portraits.js';
 import { STOCKS, GRAIN_PRICE } from './engine/grain.js';
 import { evPick, evUrl } from './evenements.js';
-import { retourHtml, groupsHtml } from './ui-groupes.js';
+import { retourHtml, groupsHtml, musterHtml, formingCity, formingAll } from './ui-groupes.js';
 import { concerns, RUBRIQUES, RUBRIQUE_TYPES } from './bilan-tour.js';
 import { MASS_BUILD, MASS_REC } from './engine/masse.js';
 import { ZONES } from './engine/ralliement.js';
@@ -287,7 +287,7 @@ export class UI {
     // recrutement
     b += '<!--arm-->';
     const RC = s.qs?.length ? (this.recC && g.quarter(s, this.recC) ? this.recC : g.quarter(s, s.culture) ? s.culture : s.qs[0].c) : null, rc = RC || s.culture;
-    b += `<h4>Recruter</h4>${s.qs?.length > 1 ? `<small class="muted">Dans quel quartier ? Une troupe garde la culture de son quartier ; un quartier aisé donne des hommes déjà entraînés.</small><div class="btns">${s.qs.map((q) => `<button data-act="recC" data-c="${q.c}" class="${q.c === rc ? 'on' : ''}">${esc(g.cultName(q.c))} · ${Math.max(1, Math.round(q.n * 100))} %</button>`).join('')}</div>` : ''}<div class="btns rec">`;
+    b += (own ? musterHtml(this, s.index) + formingCity(this, s) : '') + `<h4>Recruter</h4>${s.qs?.length > 1 ? `<small class="muted">Dans quel quartier ? Une troupe garde la culture de son quartier ; un quartier aisé donne des hommes déjà entraînés.</small><div class="btns">${s.qs.map((q) => `<button data-act="recC" data-c="${q.c}" class="${q.c === rc ? 'on' : ''}">${esc(g.cultName(q.c))} · ${Math.max(1, Math.round(q.n * 100))} %</button>`).join('')}</div>` : ''}<div class="btns rec">`;
     for (const cls of ['inf', 'cav', 'art', 'spe', ...(s.coastal ? ['ship:leg', 'ship:gue', 'ship:tra'] : [])]) {
       const why = g.recruitReq(s.index, cls, me, false, RC);
       const [c0, nav] = cls.split(':'), sample = g.unitName({ cls: c0, nav, cult: rc, tech: s.tech, owner: me });
@@ -443,7 +443,7 @@ export class UI {
     const U = g.mergeGroups().filter((L) => !g.isFleet(L[0])).map((L) => this.uniteBtn(L)).join('');
     const gather = land.length || g.sites.some((s) => s.owner === g.player && s.garrison.length) ? '<div class="btns"><button data-act="rallyOpen">Rassembler les troupes…</button><button data-act="provMap">Carte des provinces</button></div>' : '';
     const mc = g.mercIds(), merc = mc.length ? `<div class="btns"><button data-act="demob" data-merc="1">Démobiliser les mercenaires · −${n0(g.upkeepOf(mc))} or/mois</button></div>` : '';
-    return gather + (land.length ? retourHtml(this) : '') + merc + groupsHtml(this) + this.massArmyHtml() + (U ? `<div class="btns col ords">${U}</div>` : '') + (land.length ? `<h4>Armées <small class="muted">${land.length}</small></h4>${land.map((f) => this.forceRow(f)).join('')}` : '<p class="muted">Aucune armée en campagne.</p>') + this.garsHtml();
+    return musterHtml(this) + formingAll(this) + gather + (land.length ? retourHtml(this) : '') + merc + groupsHtml(this) + this.massArmyHtml() + (U ? `<div class="btns col ords">${U}</div>` : '') + (land.length ? `<h4>Armées <small class="muted">${land.length}</small></h4>${land.map((f) => this.forceRow(f)).join('')}` : '<p class="muted">Aucune armée en campagne.</p>') + this.garsHtml();
   }
   /** La marine, tout au même endroit : les flottes, puis les navires à quai, port par port. */
   tMarine() {
@@ -1231,6 +1231,9 @@ export class UI {
       endTurn() { this.doEndTurn(); },
       pleaYes(d) { const r = g.fundWar(d.k, g.player); this.toast(r.ok ? `Guerre déclarée, ${r.gold} or reçus` : r.reason); this.renderSheet(); },
       pleaNo(d) { g.refusePlea(d.k); this.toast('Offre refusée'); this.renderSheet(); },
+      musterOpen(d) { const me = this.me(); this.muster = d.i !== '' ? Number(d.i) : me.capital; this.renderSheet(); if (d.i === '') $('sheetBody').scrollTop = 0; },
+      musterClose() { this.muster = null; this.renderSheet(); },
+      musterGo(d) { const P = g.muster(this.muster, Number(d.n) || Infinity, !!d.o); this.muster = null; if (P.go.length) this.toast(P.months ? `${n0(P.total)} hommes rappelés : au complet dans ${P.months} mois` : `Armée formée : ${n0(P.total)} hommes`, 2800); this.renderSheet(); this.renderer.requestDraw(); },
       homeAsk() { this.homeAsk = !this.homeAsk; this.renderSheet(); },
       homeGo(d) { const P = g.garde(d.k); this.homeAsk = false; this.toast(P.go.length ? (P.months ? `En route : tous en ville dans ${P.months} mois au plus` : 'Les armées sont en garnison') : 'Aucune place libre', 2600); this.renderSheet(); this.renderer.requestDraw(); },
       gNew() { const x = g.marshalPool()[0], G = x && g.newGroup(x.id); if (G) this.gOpen = G.id; this.renderSheet(); this.renderer.requestDraw(); },
@@ -1514,6 +1517,7 @@ export class UI {
       fgen(d, v) { const f = g.forces.get(this.selForce); if (!v) { if (f.general) g.recall(f.general); } else g.assignGeneral(f.id, v); },
       fstance(d, v) { g.forces.get(this.selForce).stance = v; },
       fsiege(d, v) { g.forces.get(this.selForce).siegeMode = v; },
+      musterTo(d, v) { this.muster = Number(v); this.renderSheet(); },
       gMar(d, v) { if (v) g.setMarshal(d.g, v); const G = g.groupOf({ grp: d.g }); if (G) g.groupPlan(G, []); this.renderSheet(); },
       gPose(d, v) { g.setGroup(d.g, 'posture', v); this.renderSheet(); this.renderer.requestDraw(); },
       gZone(d) { g.setGroup(d.g, d.k, d.r); this.renderSheet(); this.renderer.requestDraw(); },
