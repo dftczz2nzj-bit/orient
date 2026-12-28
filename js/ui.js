@@ -119,7 +119,12 @@ export class UI {
   touched(el) { (this.rS ||= new Reste($('sheetBody'))).touch(el); (this.rM ||= new Reste($('modal'))).touch(el); }
   /** Page affichée : la même après une action, une autre quand on navigue. */
   pageId() { const v = this.view, g = this.g; return [v, { site: `${g.selected}|${this.cityTab}`, royaume: this.tab, cour: this.tab, person: this.pId, force: this.selForce, armees: this.armTab || '', diplo: this.diploTarget || '', prov: this.provCur, route: this.voieCur }[v] ?? ''].join('|'); }
-  open(view, extra = {}) { this.view = view; Object.assign(this, extra); this.moveMode = false; this.moveList = null; this.renderSheet(); }
+  open(view, extra = {}) { this.view = view; Object.assign(this, extra); this.moveMode = false; this.moveList = null; this.renderSheet(); if (view === 'diplo' && this.diploTarget) this.showCapital(this.diploTarget); }
+  /** À l'ouverture de la fiche d'un royaume, la carte se centre sur sa capitale ; si elle est en terre inconnue, sur son lieu connu le plus proche d'elle. */
+  showCapital(t) {
+    const g = this.g, c = g.sites[g.polities[t]?.capital], d = (x) => (c ? Math.hypot(x.x - c.x, x.y - c.y) : 0), s = g.sites.filter((x) => x.owner === t && x.kind !== 'pont' && g.isKnown(x.index)).sort((a, b) => d(a) - d(b))[0];
+    if (!s) return; $('sheet').classList.remove('full'); this.cam.focus(s.x, s.y, 32); this.reveal(s.index); this.renderer.requestDraw();
+  }
   /** Feuille au doigt : tirer vers le haut l'agrandit, vers le bas la réduit puis la ferme ; toucher la poignée alterne. */
   bindSheetDrag() {
     const sh = $('sheet'); let y0 = null, tap = false; const hit = (e) => e.target.closest('.grab') || (e.target.closest('.sh-head') && !e.target.closest('button'));
@@ -167,7 +172,7 @@ export class UI {
     const fx0 = this.fluxShow; this.fluxShow = null; const { title, body, sub } = R(); if (fx0 !== this.fluxShow) this.renderer.requestDraw();
     { const S = $('sheetSub'), T = [...S.querySelectorAll('.tabs')].map((x) => x.scrollLeft); $('sheetTitle').innerHTML = title; S.innerHTML = sub || ''; S.querySelectorAll('.tabs').forEach((x, i) => { if (T[i]) x.scrollLeft = T[i]; }); }
     { const id = this.pageId(), vid = v === 'site' ? `site|${this.cityTab}` : v === 'person' || v === 'force' ? v : id; (this.rS ||= new Reste($('sheetBody'))).write(id, vid, body, { back: ['royaume', 'cour', 'diplo', 'armees', 'prov', 'alertes', 'govs', 'rally'].includes(v), stay: this._stay }); this._stay = false; }
-    sh.classList.add('on'); sh.classList.toggle('tall', v === 'govs' || v === 'rally' || v === 'royaume' || v === 'cour' || v === 'person' || v === 'diplo' || v === 'route' || v === 'prov' || (v === 'armees' && this.armTab === 'levees') || (v === 'armees' && this.armTab === 'guerres')); sh.classList.toggle('city', v === 'site');
+    sh.classList.add('on'); sh.classList.toggle('tall', v === 'govs' || v === 'rally' || v === 'royaume' || v === 'cour' || v === 'person' || (v === 'diplo' && !this.diploTarget) || v === 'route' || v === 'prov' || (v === 'armees' && this.armTab === 'levees') || (v === 'armees' && this.armTab === 'guerres')); sh.classList.toggle('city', v === 'site');
     this.updateNav();
   }
   renderBulk() {
