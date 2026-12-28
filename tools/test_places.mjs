@@ -42,3 +42,16 @@ console.log('rangs groupés : tout va bien');
   const E = g.quotas('mu'); console.log('après 8 mois', E.rows.map((r) => `${r.s.name} ${r.here}/${r.want} nav ${r.navHere}/${r.navWant}`).join(' ; '));
   assert.ok(E.rows.every((r) => r.here > 0));
 }
+// compléter la défense : les quotas d'abord, puis les places les plus proches
+{
+  const g = new Game(); g.start(3, 'mu', 5);
+  const own = g.sites.filter((s) => s.owner === 'mu' && s.kind === 'ville' && !g.garrisonUnits(s).length);
+  const [a, b, c] = own; g.setRanks([a.index], 'cit', 'mu'); g.setRanks([b.index], 'fort', 'mu'); g.setWanted(a.index, 2000, 'mu'); g.setWanted(b.index, 1000, 'mu');
+  const uids = []; for (let i = 0; i < 10; i++) uids.push(g.makeUnit('mu', 'inf', c).id);
+  const f = g.createForce('mu', uids, c.index);
+  const P = g.gardePlan('dispositif', new Set([f.id]), 'mu'), vers = (s) => P.go.filter((e) => e.s === s).reduce((n, e) => n + e.units.length, 0);
+  assert.equal(P.over, 0); assert.equal(vers(a) + vers(b), 10, 'tout va aux places');
+  assert.ok(vers(a) >= 4 && vers(b) >= 2, `quotas remplis : ${vers(a)} et ${vers(b)}`);
+  g.garde('dispositif', new Set([f.id]), 'mu');
+  console.log('dispositif : tout va bien', vers(a), vers(b));
+}

@@ -145,6 +145,8 @@ export class UI {
     sh.addEventListener('pointerup', (e) => { if (y0 === null) return; const d = e.clientY - y0; y0 = null; if (d < -24) sh.classList.add('full'); else if (d > 24) { if (sh.classList.contains('full')) sh.classList.remove('full'); else this.closeSheet(); } else if (tap) sh.classList.toggle('full'); });
     sh.addEventListener('pointercancel', () => { y0 = null; });
   }
+  /** La sélection de plusieurs villes ne survit pas à un changement d'écran ou de carte. */
+  dropMulti() { if (!this.multi.size && !this.multiMode) return; this.multi.clear(); this.multiMode = false; this.renderBulk(); this.renderer.requestDraw(); }
   closeSheet() {
     queueMicrotask(() => this.stratBar()); $('sheet').classList.remove('full'); this.view = null; this.moveMode = false; this.moveList = null; this.voieMode = false; this.voieShow = null; this.fluxShow = null; this.fluxSel = null; this.preview = null; $('sheet').classList.remove('on'); $('sheet').classList.remove('tall'); this.g.select(null); this.renderer.requestDraw(); this.updateNav(); }
 
@@ -207,8 +209,8 @@ export class UI {
     const n = this.multi.size; const bar = $('bulk');
     bar.hidden = !n;
     if (!n) return;
-    bar.innerHTML = `<b>${n} lieux</b><button class="on" data-act="rangOpen">Rang…</button><button class="on" data-act="massOpen">Actions…</button>` + CAT_ORDER.map((c) => `<button data-act="batchBuild" data-cat="${c}" title="${CATS[c].name}">${catIcon(c, POLITIES[this.g.player].culture)}↑</button>`).join('')
-      + `<button data-act="batchRecruit" data-cls="inf">${unitIcon('inf')}+</button><button data-act="batchRecruit" data-cls="cav">${unitIcon('cav')}+</button><button data-act="multiOff">✕</button>`;
+    bar.innerHTML = `<button data-act="multiOff" class="on" aria-label="Effacer la sélection">✕</button><b>${n} lieux</b><button class="on" data-act="rangOpen">Rang…</button><button class="on" data-act="massOpen">Actions…</button>` + CAT_ORDER.map((c) => `<button data-act="batchBuild" data-cat="${c}" title="${CATS[c].name}">${catIcon(c, POLITIES[this.g.player].culture)}↑</button>`).join('')
+      + `<button data-act="batchRecruit" data-cls="inf">${unitIcon('inf')}+</button><button data-act="batchRecruit" data-cls="cav">${unitIcon('cav')}+</button>`;
   }
 
   // ---------- vue : lieu ----------
@@ -1143,6 +1145,7 @@ export class UI {
     if (fleet) b += this.corsHtml({ f: f.id });
     b += `<div class="btns"><button class="primary" data-act="moveMode">Déplacer…</button><button data-act="stopForce">Arrêter</button>`;
     if (f.at != null && site.owner === f.owner) b += `<button data-act="garrison">Mettre en garnison</button>`;
+    if (!fleet && g.sites.some((s) => s.owner === f.owner && (s.rang === 'cit' || s.rang === 'fort'))) b += `<button data-act="joinDef">Compléter la défense</button>`;
     if (fleet && f.at != null && g.forceUnits(f).some((u) => u.cls !== 'ship')) b += `<button data-act="disembark">Débarquer les troupes</button>`;
     b += `<button data-act="centerForce">Voir sur la carte</button></div>`;
     { const mc = g.mercIds(f.id), up = (L) => n0(g.upkeepOf(L)); b += `<div class="btns"><button data-act="demob" data-f="${f.id}">Démobiliser ${fleet ? 'la flotte' : 'l’armée'} · −${up(f.units)} or/mois</button>${mc.length && mc.length < f.units.length ? `<button data-act="demob" data-f="${f.id}" data-merc="1">Seulement les mercenaires · −${up(mc)} or/mois</button>` : ''}</div>`; }
@@ -1335,8 +1338,8 @@ export class UI {
   get acts() {
     const g = this.g;
     return {
-      view(d) { const v = d.view; if (this.view === v) return this.closeSheet(); this.g.selected = null; this.multiMode = false; if (v === 'royaume' && INCOURT.has(this.tab)) this.tab = this._lastR || 'apercu'; this.open(v); },
-      close() { this.closeSheet(); },
+      view(d) { const v = d.view; this.dropMulti(); if (this.view === v) return this.closeSheet(); this.g.selected = null; if (v === 'royaume' && INCOURT.has(this.tab)) this.tab = this._lastR || 'apercu'; this.open(v); },
+      close() { this.dropMulti(); this.closeSheet(); },
       tab(d) { this.tab = d.t; const v = INCOURT.has(d.t) ? 'cour' : 'royaume'; if (v === 'royaume') this._lastR = d.t; if (this.view !== v) this.open(v); this.renderSheet(); $('sheetBody').scrollTop = 0; { const o = document.querySelector('.tabs.sub .on'); if (o) o.parentNode.scrollLeft = o.offsetLeft - 90; } this.renderer.requestDraw(); },
       endTurn() { this.doEndTurn(); },
       pleaYes(d) { const r = g.fundWar(d.k, g.player); this.toast(r.ok ? `Guerre déclarée, ${r.gold} or reçus` : r.reason); this.renderSheet(); },
@@ -1345,6 +1348,7 @@ export class UI {
       musterClose() { this.muster = null; this.renderSheet(); },
       musterGo(d) { const P = g.muster(this.muster, Number(d.n) || Infinity, !!d.o); this.muster = null; if (P.go.length) this.toast(P.months ? `${n0(P.total)} hommes rappelés : au complet dans ${P.months} mois` : `Armée formée : ${n0(P.total)} hommes`, 2800); this.renderSheet(); this.renderer.requestDraw(); },
       homeAsk() { this.homeAsk = !this.homeAsk; this.renderSheet(); },
+      joinDef() { const P = g.garde('dispositif', new Set([this.selForce])); this.toast(P.go.length ? (P.months ? `En route : en place dans ${P.months} mois au plus` : 'En place') : 'Aucune place libre', 2600); if (!g.forces.has(this.selForce)) { this.selForce = null; this.open('armees'); } else this.renderSheet(); this.renderer.requestDraw(); },
       homeGo(d) { const P = g.garde(d.k); this.homeAsk = false; this.toast(P.go.length ? (P.months ? `En route : tous en ville dans ${P.months} mois au plus` : 'Les armées sont en garnison') : 'Aucune place libre', 2600); this.renderSheet(); this.renderer.requestDraw(); },
       gNew() { const x = g.marshalPool()[0], G = x && g.newGroup(x.id); if (G) this.gOpen = G.id; this.renderSheet(); this.renderer.requestDraw(); },
       gOpen(d) { this.gOpen = this.gOpen === d.g ? null : d.g; this.renderSheet(); },
@@ -1572,7 +1576,7 @@ export class UI {
       pick(d, el) { const i = Number(d.i); el.checked ? this.multi.add(i) : this.multi.delete(i); this.renderBulk(); this.renderer.requestDraw(); },
       selAll() { (this._list || []).forEach((i) => this.multi.add(i)); this.renderSheet(); this.renderBulk(); this.renderer.requestDraw(); },
       multiOff() { this.multi.clear(); this.multiMode = false; if (this.view === 'rang') this.closeSheet(); else this.renderSheet(); this.renderBulk(); this.renderer.requestDraw(); },
-      multiMode() { this.multiMode = !this.multiMode; if (this.multiMode) this.closeSheet(); { const m = $('layerMenu'); if (m) m.hidden = true; } this.toast(this.multiMode ? 'Touchez des lieux pour les sélectionner' : 'Sélection terminée'); },
+      multiMode() { this.multiMode = !this.multiMode; if (this.multiMode) this.closeSheet(); { const m = $('layerMenu'); if (m) m.hidden = true; } this.toast(this.multiMode ? 'Touchez des lieux pour les sélectionner' : 'Sélection terminée'); if (!this.multiMode) this.dropMulti(); },
       batchBuild(d) { this.batchBuild(d.cat); },
       batchRecruit(d) { let n = 0, c = 0; for (const i of this.multi) if (g.recruit(i, d.cls)) { n++; c += g.recruitCost(g.player, d.cls, g.sites[i]); } this.toast(n ? `${n} recrutements lancés` : 'Aucun recrutement possible'); },
       upAll(d) { this.upAll(d.k); },
@@ -1608,7 +1612,7 @@ export class UI {
         location.replace(location.pathname + '?v=' + Date.now());
       },
       layers() { const el = $('layerMenu'); el.hidden = !el.hidden; },
-      layer(d) { this.layerName = d.l; this.overlay.layer = d.l === 'fog' ? this.overlay.layer : d.l; if (d.l === 'fog') this.overlay.fogOn = !this.overlay.fogOn; $('layerMenu').hidden = true; this.stratBar(); this.renderer.requestDraw(); },
+      layer(d) { this.dropMulti(); this.layerName = d.l; this.overlay.layer = d.l === 'fog' ? this.overlay.layer : d.l; if (d.l === 'fog') this.overlay.fogOn = !this.overlay.fogOn; $('layerMenu').hidden = true; this.stratBar(); this.renderer.requestDraw(); },
       ask(d) { const r = g.answerAsk(d.id, Number(d.c)); this.toast(r.ok ? r.text : r.reason, 2600); if (this._sum) this.showSummary(this._sum); else this.showAsks(); },
       askMode(d) { this.me().askMode = Number(d.v); if (this._sum) this.showSummary(this._sum); else this.showAsks(); },
       sumClose() { $('modal').hidden = true; },
@@ -1740,6 +1744,7 @@ export class UI {
   async doEndTurn() {
     const g = this.g;
     if (g.busy || g.over) return;
+    this.dropMulti();
     if (g.alerts.some((a) => a.prio === 1 && a.type === 'gold') && !confirm('Les soldes sont impayées. Passer quand même ?')) return;
     $('endTurn').classList.add('busy');
     // laisser l'écran montrer le sablier avant de calculer, sinon le bouton paraît ne pas répondre

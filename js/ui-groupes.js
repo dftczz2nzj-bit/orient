@@ -7,14 +7,15 @@ import { MONTHS } from './engine/util.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pl = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
 const n0 = (n) => Math.round(n).toLocaleString('fr-FR');
-export const RETOURS = { proche: 'Vers les villes les plus proches', agitees: 'Vers les villes les plus mécontentes' };
+export const RETOURS = { dispositif: 'Compléter la défense (conseillé)', proche: 'Vers les villes les plus proches', agitees: 'Vers les villes les plus mécontentes' };
 
 export function retourHtml(ui) {
   const g = ui.g;
   if (!ui.homeAsk) return '<div class="btns"><button data-act="homeAsk">Toutes les armées en garnison…</button></div>';
-  const B = Object.entries(RETOURS).map(([k, n]) => {
+  const places = g.sites.some((s) => s.owner === g.player && (s.rang === 'cit' || s.rang === 'fort'));
+  const B = Object.entries(RETOURS).filter(([k]) => places || k !== 'dispositif').map(([k, n]) => {
     const P = g.gardePlan(k);
-    return `<button data-act="homeGo" data-k="${k}" class="${P.go.length ? '' : 'dis'}" ${P.go.length ? '' : 'data-why="Aucune armée à rentrer ou aucune place libre"'}>${n}<br><small>${n0(P.men)} hommes dans ${pl(P.towns, 'ville')}${P.months ? ` · au plus ${P.months} mois` : ' · tout de suite'}${P.over ? ` · ${n0(P.over)} hommes sans place resteront en campagne` : ''}${P.busy ? ` · ${pl(P.busy, 'armée')} en siège non concernée${P.busy > 1 ? 's' : ''}` : ''}</small></button>`;
+    return `<button data-act="homeGo" data-k="${k}" class="${P.go.length ? (k === 'dispositif' ? 'primary' : '') : 'dis'}" ${P.go.length ? '' : 'data-why="Aucune armée à rentrer ou aucune place libre"'}>${n}<br><small>${k === 'dispositif' ? 'quotas d’abord, puis les places les plus proches · ' : ''}${n0(P.men)} hommes dans ${pl(P.towns, 'ville')}${P.months ? ` · au plus ${P.months} mois` : ' · tout de suite'}${P.over ? ` · ${n0(P.over)} hommes sans place resteront en campagne` : ''}${P.busy ? ` · ${pl(P.busy, 'armée')} en siège non concernée${P.busy > 1 ? 's' : ''}` : ''}</small></button>`;
   });
   return `<div class="card"><div class="row"><b>Rentrer en garnison</b><button class="mini" data-act="homeAsk">Annuler</button></div><div class="btns col ords">${B.join('')}</div></div>`;
 }
