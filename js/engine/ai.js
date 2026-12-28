@@ -202,6 +202,7 @@ export const ai = {
       const gap = this.warGap(pid, q);
       if (this.t - Math.max(pr0.since ?? 0, pr0.act ?? 0) > 36 && this.rand() < 0.5) { this.makePeace(pid, q, 0, notes); continue; }
       if (gap >= 25 && this.rand() < 0.4) { this.makePeace(pid, q, Math.round(Math.min(this.polities[q].gold, gap * 12)), notes, Math.min(10, Math.floor(gap / 8))); continue; }
+      if (q === this.player && (gap <= -10 || (gap < 0 && p.weary >= 10))) { if (this.rand() < 0.15) notes.push({ type: 'diplo', p: [pid, q], text: `${this.polityName(pid)} est à bout : vous pouvez lui imposer vos conditions (onglet Guerres)` }); continue; }
       if (gap <= -20 && this.rand() < 0.4) { const ev = this.evaluate('peace', pid, q); if (ev.ok) this.makePeace(q, pid, ev.tribute || 0, notes, ev.cede || 0); continue; }
       if (p.weary > 16 && this.rand() < 0.2) this.makePeace(pid, q, 0, notes);
     }

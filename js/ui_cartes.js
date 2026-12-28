@@ -1,0 +1,130 @@
+// Ce qui se choisit sur la carte des provinces : découvrir les provinces, viser plusieurs cibles, exiger des lieux à la paix ; et la démobilisation.
+import { openCarte } from './carte.js';
+import { AUTO, autoDef } from './engine/orders.js';
+import { SEAAUTO } from './engine/marine.js';
+import { POLITIES } from './data/polities.js';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const n0 = (v) => Math.round(v).toLocaleString('fr-FR');
+function rgb(p) { const [h, s, l] = POLITIES[p].hsl, a = (s / 100) * Math.min(l, 100 - l) / 100, f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); }; return [f(0), f(8), f(4)]; }
+
+export const CARTES = {
+  /** La carte des provinces, pour apprendre à les reconnaître. */
+  openProvinces(start = null) {
+    const g = this.g, me = g.player; let r = start;
+    const lieux = (x) => g.sites.filter((s) => s.region === x && s.kind !== 'pont' && s.kind !== 'mer' && g.isKnown(s.index));
+    openCarte(g, {
+      title: 'Les provinces', hint: () => 'Touchez une province. Pincez pour zoomer.', focus: start == null ? null : lieux(start),
+      sel: (s) => s.region === r, tapRegion: (x) => { r = x; },
+      dots: () => (r == null ? g.sites.filter((s) => s.owner === me && s.kind !== 'pont' && s.kind !== 'mer') : lieux(r)).map((s) => ({ i: s.index, small: true })),
+      panel: () => {
+        if (r == null) return '<p class="small">Les points marquent vos lieux.</p>';
+        const L = lieux(r).sort((a, b) => b.pop - a.pop), who = {}; for (const s of L) { const k = s.owner ? g.polityName(s.owner) : 'Indépendants'; who[k] = (who[k] || 0) + 1; }
+        const mine = L.filter((s) => s.owner === me).length;
+        return `<h3>${esc(g.regions[r].name)}</h3><p class="small">${Object.entries(who).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${esc(k)} : ${n}`).join(' · ') || 'Terre inconnue'}</p><p class="small muted">${L.slice(0, 8).map((s) => esc(s.name)).join(', ')}${L.length > 8 ? '…' : ''}</p>${mine ? '<div class="btns"><button class="primary" data-cact="open">Ouvrir la province</button></div>' : ''}`;
+      },
+      act: (k) => { if (k === 'open') { $('carte').remove(); this.g.select(null); this.open('prov', { provCur: r }); $('sheetBody').scrollTop = 0; } },
+    });
+  },
+
+  /** D'où rassembler : une ou plusieurs provinces touchées sur la carte. */
+  openRallyMap() {
+    const g = this.g, o = this.rallyO, mine = new Set(g.sites.filter((s) => s.owner === g.player && (s.garrison.length)).map((s) => s.region));
+    for (const f of g.forces.values()) if (f.owner === g.player) mine.add(g.forceSite(f).region);
+    const set = new Set(o.scope[0] === 'm' ? o.scope.slice(2).split(',').map(Number) : o.scope[0] === 'r' ? [Number(o.scope.slice(2))] : []);
+    openCarte(g, {
+      title: 'D’où les rassembler ?', hint: () => 'Touchez les provinces où vous avez des troupes.', focus: g.sites.filter((s) => s.owner === g.player),
+      can: (s) => mine.has(s.region), sel: (s) => set.has(s.region), tapRegion: (r) => { if (!mine.has(r)) return this.toast('Aucune troupe à vous ici'); if (set.has(r)) set.delete(r); else set.add(r); },
+      panel: () => `<p class="small">${set.size ? [...set].map((r) => esc(g.regions[r].name)).join(', ') : 'Rien de coché : tout le royaume.'}</p><div class="btns"><button class="primary" data-cact="ok">Valider</button></div>`,
+      act: (a) => { if (a === 'ok') { o.scope = set.size ? `m:${[...set].join(',')}` : 'all'; $('carte').remove(); this.renderSheet(); } },
+    });
+  },
+
+  /** Les cibles que l'on est en train de cocher pour la force choisie. */
+  autoPick(f, k) {
+    if (!this.pick || this.pick.f !== f.id || this.pick.k !== k) this.pick = { f: f.id, k, set: new Set(f.auto?.k === k ? (f.auto.list || [f.auto.to]).map(String) : []) };
+    return this.pick.set;
+  },
+  autoName(k, t) { const g = this.g, on = autoDef(k).on; return on === 'pays' ? g.polityName(t) : on === 'voie' ? g.voies[t]?.nom : on === 'noeud' ? g.sites[t]?.name : g.regions[t]?.name; },
+  autoStart() {
+    const g = this.g, p = this.pick; if (!p || !p.set.size) return this.toast('Cochez au moins une cible');
+    const r = g.setAuto(p.f, p.k, [...p.set]); this.toast(r.ok ? 'La campagne est entre ses mains' : r.reason);
+    if (r.ok) { this.pick = null; this.autoK = null; $('carte')?.remove(); }
+    this.renderSheet(); this.renderer.requestDraw();
+  },
+  /** Choisir les provinces (ou les pays) d'une mission en les touchant. */
+  openCibles(fid, k) {
+    const g = this.g, f = g.forces.get(fid); if (!f) return;
+    const on = autoDef(k).on, M = (g.isFleet(f) ? SEAAUTO : AUTO)[k], T = new Map(g.autoTargets(f, k, true).map(([i, n]) => [String(i), n])), set = this.autoPick(f, k);
+    const keys = (s) => String(on === 'pays' ? s.owner : on === 'noeud' ? s.index : s.region), can = (s) => T.has(keys(s));
+    const flip = (x) => { if (!T.has(x)) return this.toast(on === 'pays' ? 'Vous n’êtes pas en guerre avec ce pays' : 'Pas une cible pour cette mission'); if (set.has(x)) set.delete(x); else set.add(x); };
+    openCarte(g, {
+      title: `${M.name} : ${on === 'pays' ? 'les pays' : on === 'noeud' ? 'les places' : 'les provinces'}`, hint: () => 'Touchez pour cocher ou décocher.',
+      focus: [...g.sites.filter((s) => s.kind !== 'pont' && can(s)), g.forceSite(f)],
+      can, sel: (s) => can(s) && set.has(keys(s)),
+      owner: on === 'pays' ? (s) => (s.owner && T.has(s.owner) ? rgb(s.owner) : null) : null,
+      tapRegion: on === 'noeud' ? null : (r, i) => flip(on === 'pays' ? String(g.sites[i].owner) : String(r)),
+      tapSite: on === 'noeud' ? (i) => flip(String(i)) : null,
+      dots: () => on === 'noeud' ? [...T.keys()].map((i) => ({ i: Number(i), ok: true, on: set.has(i), label: T.get(i) })) : [{ i: g.forceSite(f).index, on: true, label: f.name }],
+      panel: () => `<p class="small">${set.size ? [...set].map((x) => esc(T.get(x) || '')).filter(Boolean).join(', ') : 'Rien de coché.'}</p><div class="btns"><button data-cact="all">Tout cocher</button><button data-cact="none">Effacer</button><button class="primary" data-cact="go">Lancer (${set.size})</button></div>`,
+      act: (a) => { if (a === 'all') for (const x of T.keys()) set.add(x); else if (a === 'none') set.clear(); else if (a === 'go') this.autoStart(); },
+      onClose: () => this.renderSheet(),
+    });
+  },
+
+  /** Traité de paix : le score de guerre se dépense en lieux, puis en or. */
+  openPaix(q) {
+    const g = this.g, me = g.player; if (!g.atWar(me, q)) return this.toast('Vous n’êtes pas en guerre');
+    const ids = new Set(); let gold = true; const name = g.polityName(q);
+    const plan = () => g.demandPlan(q, [...ids]);
+    const theirs = () => g.sites.filter((s) => s.owner === q && s.kind !== 'pont' && s.kind !== 'mer');
+    openCarte(g, {
+      title: `Paix avec ${POLITIES[q].short}`, hint: () => { const P = plan(); return `Score ${P.gap} · demandé ${P.total} · reste ${P.left}`; },
+      focus: theirs(),
+      owner: (s) => (s.owner === q ? rgb(q) : s.owner === me ? rgb(me) : [112, 102, 84]),
+      sel: () => false,
+      dots: () => { const P = plan(); return P.sites.map((e) => ({ i: e.i, on: ids.has(e.i), ok: !e.why && e.cost <= P.left && ids.size < P.cap, label: String(e.cost) })); },
+      tapSite: (i) => {
+        if (ids.has(i)) { ids.delete(i); return; }
+        const P = plan(), e = P.sites.find((x) => x.i === i), s = g.sites[i];
+        if (!e) return this.toast(`${s.name} : pas à eux`);
+        if (e.why) return this.toast(`${s.name} : ${e.why}`, 3000);
+        if (ids.size >= P.cap) return this.toast('Ils doivent garder au moins 3 lieux', 3000);
+        if (e.cost > P.left) return this.toast(`${s.name} coûte ${e.cost}, il vous reste ${P.left}`, 3000);
+        ids.add(i); this.toast(`${s.name} : ${e.cost} points`);
+      },
+      panel: () => {
+        const P = plan(); if (!P.ready) return `<p class="small neg">${esc(name)} refuse encore de céder. Il faut mener de 10 points au score de guerre (ici ${g.warGap(me, q)}), ou qu’il soit épuisé.</p><p class="small muted">Gagnez des batailles et prenez des lieux.</p>`;
+        const L = [...ids].map((i) => g.sites[i].name);
+        return `<p class="small">${L.length ? `Vous exigez : <b>${L.map(esc).join(', ')}</b>.` : 'Touchez un point clair pour l’exiger. Le chiffre est son prix.'}</p><div class="btns"><button data-cact="gold" class="${gold ? 'on' : ''}">${gold ? '☑' : '☐'} Or pour le reste : ${n0(P.gold)}</button><button class="primary" data-cact="sign">Signer la paix</button></div>`;
+      },
+      act: (a) => {
+        if (a === 'gold') gold = !gold;
+        if (a === 'sign') {
+          const P = plan(), L = [...ids].map((i) => g.sites[i].name);
+          if (!confirm(`Signer la paix avec ${name} ?\n${L.length ? `Ils cèdent : ${L.join(', ')}.` : 'Aucun lieu cédé.'}${gold && P.gold ? `\nIls paient ${n0(P.gold)} or.` : ''}`)) return;
+          const r = g.demand(q, [...ids], gold); if (!r.ok) return this.toast(r.reason, 3000);
+          $('carte').remove(); this.toast('La paix est signée'); this.renderSheet(); this.renderer.requestDraw();
+        }
+      },
+    });
+  },
+
+  /** Renvoyer des hommes chez eux, après confirmation. */
+  demob(ids, quoi) {
+    const g = this.g; if (!ids.length) return this.toast('Personne à renvoyer');
+    const U = ids.map((id) => g.units.get(id)), men = U.reduce((a, u) => a + u.men, 0), up = g.upkeepOf(ids), ships = U.filter((u) => u.cls === 'ship').length;
+    if (!confirm(`Démobiliser ${quoi} ?\n${ships ? `${ships} navire${ships > 1 ? 's' : ''}, ` : ''}${n0(men)} hommes, ${up.toFixed(up < 10 ? 1 : 0).replace('.', ',')} or d’entretien en moins par mois.\nC’est définitif.`)) return;
+    const o = g.demobilize(ids); this.toast(`${n0(o.men)} hommes renvoyés`);
+    if (this.selForce && !g.forces.has(this.selForce)) { this.selForce = null; if (this.view === 'force') this.view = 'armees'; }
+    this.renderSheet(); this.renderer.requestDraw();
+  },
+  /** Ce qu'on peut renvoyer : une force, la garnison d'un lieu (terre ou navires), ou les mercenaires. */
+  demobFrom(d) {
+    const g = this.g;
+    if (d.merc) return this.demob(g.mercIds(d.f || null), 'les mercenaires');
+    if (d.f) { const f = g.forces.get(d.f); return this.demob([...f.units], f.name); }
+    const s = g.sites[Number(d.i)], sea = !!d.sea; return this.demob(g.garrisonUnits(s).filter((u) => (u.cls === 'ship') === sea).map((u) => u.id), sea ? `les navires à quai (${s.name})` : `la garnison de ${s.name}`);
+  },
+};

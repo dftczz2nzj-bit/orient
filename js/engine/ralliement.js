@@ -13,7 +13,7 @@ export const ZONES = [
 
 export const ralliement = {
   /** Vrai si la province fait partie du choix : 'all', 'z:n' (grande région) ou 'r:n' (province). */
-  inScope(region, scope) { return scope === 'all' || (scope[0] === 'r' ? region === Number(scope.slice(2)) : !!ZONES[Number(scope.slice(2))]?.[1].includes(this.regions[region]?.name)); },
+  inScope(region, scope) { if (scope[0] === 'm') return scope.slice(2).split(',').map(Number).includes(region); return scope === 'all' || (scope[0] === 'r' ? region === Number(scope.slice(2)) : !!ZONES[Number(scope.slice(2))]?.[1].includes(this.regions[region]?.name)); },
   /** Les lieux du royaume où l'on peut donner rendez-vous (pour une flotte : sur la côte). */
   rallyPlaces(fleet, pid = this.player) { return this.sites.filter((s) => s.owner === pid && s.kind !== 'pont' && s.kind !== 'mer' && (!fleet || s.coastal || s.lv.port > 0)); },
   /** Ce qui partirait : forces en campagne et garnisons du choix. keep : une unité à terre reste dans chaque lieu. */

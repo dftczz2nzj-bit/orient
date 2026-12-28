@@ -377,14 +377,23 @@ export const economy = {
   },
   garrisonCap(s) { return Math.max(2, 2 * s.lv.def); },
   garrisonUnits(s) { return s.garrison.map((id) => this.units.get(id)).filter(Boolean); },
-  disband(uid) {
-    const u = this.units.get(uid);
-    if (!u) return;
-    const home = u.origin != null ? this.sites[u.origin] : null;
-    if (home && home.owner === u.owner) { this.addPeople(home, u.cult, Math.round(u.men * 0.5)); home.reserve = Math.min(home.reserve + Math.round(u.men * 0.5), Math.max(home.reserve, Math.round(home.pop * 0.1 + 400))); }
-    this.removeUnit(uid);
-    this.recompute(); this.emit(true);
+  disband(uid) { return this.demobilize([uid]); },
+  /** Renvoie des unités chez elles. La moitié des hommes du pays retrouve son foyer ; les mercenaires, eux, repartent. */
+  demobilize(ids) {
+    const out = { units: 0, men: 0, up: 0 };
+    for (const uid of ids) {
+      const u = this.units.get(uid); if (!u) continue;
+      const home = !u.merc && u.origin != null ? this.sites[u.origin] : null;
+      out.units++; out.men += u.men; out.up += this.unitUpkeep(u);
+      if (home && home.owner === u.owner) { this.addPeople(home, u.cult, Math.round(u.men * 0.5)); home.reserve = Math.min(home.reserve + Math.round(u.men * 0.5), Math.max(home.reserve, Math.round(home.pop * 0.1 + 400))); }
+      this.removeUnit(uid);
+    }
+    if (out.units) { this.recompute(); this.emit(true); }
+    return out;
   },
+  /** Les mercenaires d'un royaume, ou d'une seule force. */
+  mercIds(fid = null, pid = this.player) { return [...this.units.values()].filter((u) => u.owner === pid && u.merc && (fid == null || u.force === fid)).map((u) => u.id); },
+  upkeepOf(ids) { return ids.reduce((a, id) => { const u = this.units.get(id); return a + (u ? this.unitUpkeep(u) : 0); }, 0); },
   removeUnit(uid) {
     const u = this.units.get(uid);
     if (!u) return;
