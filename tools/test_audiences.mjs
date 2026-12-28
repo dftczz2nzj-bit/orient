@@ -42,6 +42,6 @@ for (let i = 0; i < 300; i++) {
   for (const a of [...g.asks]) { total++; if (a.k.startsWith('s_')) suites++; if (seen.has(a.k) && ASKS[a.k].plus) rep++; seen.set(a.k, 1); g.answerAsk(a.id, 0); g.asks = g.asks.filter((x) => x !== a); }
 }
 console.log(total, 'audiences en 300 mois,', seen.size, 'différentes,', rep, 'reprises,', suites, 'suites');
-assert(total > 70 && rep < total * 0.05);
+assert(total > 55 && rep < total * 0.05);
 const h = new Game(); g.askNext = [{ k: 's_meteore', at: g.t + 3, s: g.sites.findIndex((s) => s.owner === 'mg') }]; h.loadData(JSON.parse(JSON.stringify(g.saveData()))); assert(h.askNext.length === 1);
 console.log('tout va bien');

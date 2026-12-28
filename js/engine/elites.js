@@ -73,7 +73,8 @@ export const elites = {
   },
   /** Fait entrer n membres d'une faction étrangère à la cour. */
   welcome(pid, fam, n) {
-    const F = FACT[fam], S = this.subjects(pid)[F.c], k = this.homeOf(F.c, S?.cults), L = []; for (let i = 0; i < n && this.courtRoom(pid) > 0; i++) { const kind = F.good.some((g) => ['tact', 'siege', 'march', 'sea'].includes(g)) ? 'g' : 'v', x = this.mkPerson(k, kind, F.s === 'f' || (F.s === 'x' && this.rand() < 0.5), null, fam); x.owner = pid; x.status = 'hired'; x.loy = 58; x.seen = this.t; x.conq = 1; x.lvl = Math.max(x.lvl, 2); L.push(x); }
+    const F = FACT[fam], S = this.subjects(pid)[F.c], k = this.homeOf(F.c, S?.cults), L = []; for (let i = 0; i < n && this.courtRoom(pid) > 0; i++) { const kind = F.good.some((g) => ['tact', 'siege', 'march', 'sea'].includes(g)) ? 'g' : 'v', x = this.mkPerson(k, kind, F.s === 'f' || (F.s === 'x' && this.rand() < 0.5), null, fam); x.owner = pid; x.status = 'hired'; x.loy = 58; x.seen = this.t; x.conq = 1; x.home = pid; x.lvl = Math.max(x.lvl, 2); L.push(x); }
+    if (L.length) (this.polities[pid].facs ||= {})[fam] = 1;
     const p = this.polities[pid]; (p.elite ||= {})[F.c] = Math.min(100, (p.elite[F.c] || 0) + 3 * L.length); return L;
   },
   inviteFact(fam, pid = this.player) { const w = this.canInviteFact(pid, fam); if (w) return { ok: false, reason: w }; const p = this.polities[pid]; p.gold -= this.inviteFactCost(pid, fam); (p.inv ||= {})[FACT[fam].c] = this.t; const L = this.welcome(pid, fam, 2); this.recompute(); this.emit(false); return { ok: true, names: L.map((x) => x.name) }; },

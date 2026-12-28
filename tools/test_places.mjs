@@ -162,3 +162,24 @@ console.log('rangs groupés : tout va bien');
   g.loadData(JSON.parse(JSON.stringify(g.saveData()))); assert.equal(g.freeSlots(g.sites[s.index]), free);
   console.log('ouvrages : tout va bien', s.lv.def, s.wall);
 }
+// la cour : autant de candidats et de recrues qu'on veut
+{
+  const g = new Game(); g.start(3, 'mu', 5); g.polities.mu.gold = 1e6;
+  let hired = 0; for (let k = 0; k < 12; k++) for (const x of g.callCandidates('war')) if (g.hire(x.id, 'mu').ok) hired++;
+  assert.equal(hired, 96, 'sans plafond'); assert.ok(g.courtOf('mu').length > g.courtMax('mu'));
+  for (let k = 0; k < 20; k++) g.callCandidates('gov'); assert.ok([...g.gen.values()].filter((x) => x.called != null && x.status === 'free').length <= 60);
+  assert.equal(g.callCandidates('sea').length, 8);
+  g.loadData(JSON.parse(JSON.stringify(g.saveData()))); await g.endTurn(() => 'auto');
+  console.log('cour : tout va bien', g.courtOf('mu').length);
+}
+// factions ralliées : comptées du pays, et on peut en faire venir d'autres
+{
+  const g = new Game(); g.start(3, 'mu', 5); g.polities.mu.gold = 1e6;
+  const c = g.invitable('mu')[0], fam = c.facs[0];
+  assert.ok(g.inviteFact(fam, 'mu').ok); const x = g.courtOf('mu').filter((y) => y.fam === fam && y.conq)[0];
+  assert.ok(g.isHome(x, 'mu')); assert.deepEqual(g.joined('mu'), [fam]);
+  const L = g.callCandidates(fam, 'mu'); assert.ok(L.length === 8 && L.every((y) => y.fam === fam && g.isHome(y, 'mu') && y.status === 'free'));
+  assert.ok(g.hire(L[0].id, 'mu').ok);
+  g.loadData(JSON.parse(JSON.stringify(g.saveData()))); assert.ok(g.isHome(g.gen.get(L[0].id), 'mu'));
+  console.log('factions : tout va bien', fam);
+}

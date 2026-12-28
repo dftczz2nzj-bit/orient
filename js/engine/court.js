@@ -107,9 +107,22 @@ export const court = {
   governorsOf(pid) { return this.courtOf(pid).filter((x) => x.region != null || (this.isIdle(x) && this.talent(x, 'gov') >= 3)).sort((a, b) => this.talent(b, 'gov') - this.talent(a, 'gov')); },
   /** La cour s'agrandit peu à peu avec les revenus : 10 personnes au moins, 54 au plus. */
   courtMax(pid) { const p = this.polities[pid], x = Math.max(0, p.courtI ?? p.income ?? 0); return 2 * Math.round(5 + 22 * x / (x + 1000)); },
-  courtRoom(pid) { return this.courtMax(pid) - this.courtOf(pid).length; },
-  salaryOf(x) { const F = FACT[x.fam]; return x.lvl * 1.2 * F.pay * (x.k === x.owner ? 1 : 1.6) + (x.at ? (1 + 0.5 * x.lvl) * (F.style === 'fastueux' ? 2 : 1) : 0); },
-  hireCost(x, pid) { return Math.round(x.lvl * 40 * (x.k === pid ? 1 : 2 * (1 + this.nv(pid, 'mercCost') / 200))); },
+  // le joueur engage qui il veut : seuls les salaires le retiennent
+  courtRoom(pid) { return pid === this.player ? 999 : this.courtMax(pid) - this.courtOf(pid).length; },
+  /** Compte comme quelqu'un du pays : né chez nous, ou d'une faction qui a rejoint la cour. */
+  isHome(x, pid) { return !!pid && (x.k === pid || x.home === pid || (!!x.conq && x.owner === pid)); },
+  /** Les factions étrangères qui ont rejoint la cour. */
+  joined(pid = this.player) { const S = new Set(Object.keys(this.polities[pid].facs || {})); for (const x of this.courtOf(pid)) if (x.conq) S.add(x.fam); return [...S].filter((f) => FACT[f]); },
+  /** Faire venir de nouveaux candidats de chez soi, à la demande. Au-delà de soixante venus sans emploi, les plus anciens repartent. */
+  callCandidates(kind, pid = this.player, n = 8) {
+    const L = [], fam = this.joined(pid).includes(kind) ? kind : null, F = fam && FACT[fam];
+    if (F) kind = F.good.some((q) => ['tact', 'siege', 'march', 'sea'].includes(q)) ? 'war' : 'gov';
+    for (let i = 0; i < n; i++) { const female = F ? F.s === 'f' || (F.s === 'x' && this.rand() < 0.5) : this.rand() < (kind === 'gov' ? 0.4 : 0.25), x = this.mkPerson(F ? this.homeOf(F.c, this.subjects(pid)[F.c]?.cults) : pid, kind === 'gov' ? 'v' : 'g', female, null, fam || (kind === 'sea' ? 'marin' : null)); if (F) x.home = pid; x.called = this.t; this.life(x); L.push(x); }
+    const old = [...this.gen.values()].filter((x) => x.called != null && x.status === 'free' && this.isHome(x, pid)); for (const x of old.slice(0, Math.max(0, old.length - 60))) this.gen.delete(x.id);
+    this.emit(false); return L;
+  },
+  salaryOf(x) { const F = FACT[x.fam]; return x.lvl * 1.2 * F.pay * (this.isHome(x, x.owner) ? 1 : 1.6) + (x.at ? (1 + 0.5 * x.lvl) * (F.style === 'fastueux' ? 2 : 1) : 0); },
+  hireCost(x, pid) { return Math.round(x.lvl * 40 * (this.isHome(x, pid) ? 1 : 2 * (1 + this.nv(pid, 'mercCost') / 200))); },
   /** Qualité de commandement d'une force : tactique à terre, science de la mer pour une flotte. */
   command(f, g) { if (!g && f) { const c = this.chiefOf(f); return c ? c.tact * 0.5 : 0; } return !g ? 0 : f && this.isFleet(f) ? g.sea : g.tact; },
   /** Valeur d'un gouverneur sur sa région ; les lettrés administrent mieux, les religieux apaisent. */
