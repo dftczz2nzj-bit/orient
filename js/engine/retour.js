@@ -26,11 +26,11 @@ export const retour = {
       if (!take.length) return false;
       const had = go.find((e) => e.f === f && e.s === s); if (had) had.units.push(...take.map((u) => u.id)); else go.push({ f, s, units: take.map((u) => u.id), path: r.path }); return true;
     };
-    if (mode === 'dispositif') {
-      // d'abord compléter les quotas (citadelles en tête, depuis les armées voisines), puis le reste dans les places les plus proches, ailleurs seulement s'il n'y a plus de place
+    const places = towns.filter((s) => s.rang === 'cit' || s.rang === 'fort').sort((a, b) => this.rankWeight(b) - this.rankWeight(a));
+    if (mode === 'dispositif' || (mode === 'proche' && places.length)) {
+      // d'abord compléter les quotas (citadelles en tête, depuis les armées voisines), puis le reste dans la ville la plus proche
       const arme = { inf: 0, art: 0, spe: 1, cav: 2 };
       for (const L of left.values()) L.sort((a, b) => (arme[a.cls] ?? 1) - (arme[b.cls] ?? 1) || this.roomOf(b) - this.roomOf(a));
-      const places = towns.filter((s) => s.rang === 'cit' || s.rang === 'fort').sort((a, b) => this.rankWeight(b) - this.rankWeight(a));
       for (const s of places) {
         let lack = this.wanted(s) - this.menAt(s);
         for (const f of this.forces.values()) if (f.garde === s.index && !moving.has(f.id)) for (const u of this.forceUnits(f)) lack -= u.men;
@@ -42,7 +42,7 @@ export const retour = {
       }
       for (const f of armies) {
         const here = this.sites[from(f)], near = (L) => [...L].sort((a, b) => d2(here, a) - d2(here, b));
-        for (const s of [...near(places), ...near(towns.filter((t) => !places.includes(t)))]) { if (!left.get(f.id).length) break; if (room.get(s.index) >= 0.3) send(f, s); }
+        for (const s of near(towns)) { if (!left.get(f.id).length) break; if (room.get(s.index) >= 0.3) send(f, s); }
       }
     } else if (mode === 'agitees') {
       // les villes les plus mécontentes d'abord, quelques unités chacune : une seule ne doit pas tout absorber

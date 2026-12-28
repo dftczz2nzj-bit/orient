@@ -1144,8 +1144,7 @@ export class UI {
     if (this.moveList === f.id) return { title: `Déplacer : ${esc(f.name)}`, sub: '', body: this.moveHtml(f) };
     if (fleet) b += this.corsHtml({ f: f.id });
     b += `<div class="btns"><button class="primary" data-act="moveMode">Déplacer…</button><button data-act="stopForce">Arrêter</button>`;
-    if (f.at != null && site.owner === f.owner) b += `<button data-act="garrison">Mettre en garnison</button>`;
-    if (!fleet && g.sites.some((s) => s.owner === f.owner && (s.rang === 'cit' || s.rang === 'fort'))) b += `<button data-act="joinDef">Compléter la défense</button>`;
+    if (!fleet || (f.at != null && site.owner === f.owner)) b += `<button data-act="garrison">Mettre en garnison</button>`;
     if (fleet && f.at != null && g.forceUnits(f).some((u) => u.cls !== 'ship')) b += `<button data-act="disembark">Débarquer les troupes</button>`;
     b += `<button data-act="centerForce">Voir sur la carte</button></div>`;
     { const mc = g.mercIds(f.id), up = (L) => n0(g.upkeepOf(L)); b += `<div class="btns"><button data-act="demob" data-f="${f.id}">Démobiliser ${fleet ? 'la flotte' : 'l’armée'} · −${up(f.units)} or/mois</button>${mc.length && mc.length < f.units.length ? `<button data-act="demob" data-f="${f.id}" data-merc="1">Seulement les mercenaires · −${up(mc)} or/mois</button>` : ''}</div>`; }
@@ -1348,7 +1347,6 @@ export class UI {
       musterClose() { this.muster = null; this.renderSheet(); },
       musterGo(d) { const P = g.muster(this.muster, Number(d.n) || Infinity, !!d.o); this.muster = null; if (P.go.length) this.toast(P.months ? `${n0(P.total)} hommes rappelés : au complet dans ${P.months} mois` : `Armée formée : ${n0(P.total)} hommes`, 2800); this.renderSheet(); this.renderer.requestDraw(); },
       homeAsk() { this.homeAsk = !this.homeAsk; this.renderSheet(); },
-      joinDef() { const P = g.garde('dispositif', new Set([this.selForce])); this.toast(P.go.length ? (P.months ? `En route : en place dans ${P.months} mois au plus` : 'En place') : 'Aucune place libre', 2600); if (!g.forces.has(this.selForce)) { this.selForce = null; this.open('armees'); } else this.renderSheet(); this.renderer.requestDraw(); },
       homeGo(d) { const P = g.garde(d.k); this.homeAsk = false; this.toast(P.go.length ? (P.months ? `En route : tous en ville dans ${P.months} mois au plus` : 'Les armées sont en garnison') : 'Aucune place libre', 2600); this.renderSheet(); this.renderer.requestDraw(); },
       gNew() { const x = g.marshalPool()[0], G = x && g.newGroup(x.id); if (G) this.gOpen = G.id; this.renderSheet(); this.renderer.requestDraw(); },
       gOpen(d) { this.gOpen = this.gOpen === d.g ? null : d.g; this.renderSheet(); },
@@ -1406,7 +1404,18 @@ export class UI {
       rallyGo() { const o = this.rallyO, P = g.rally(o); if (!P.go.length) return this.toast('Personne à faire partir'); this.toast(`En route vers ${g.sites[o.to].name} : ${P.months ? `tous arrivés dans ${P.months} mois` : 'arrivée imminente'}`, 3500); this.armTab = 'forces'; this.open('armees'); this.renderer.requestDraw(); },
       moveTo(d) { this.orderTo(Number(d.i)); },
       stopForce() { g.stopForce(this.selForce); },
-      garrison() { g.garrisonForce(this.selForce); this.selForce = null; this.open('armees'); },
+      garrison() {
+        const f = g.forces.get(this.selForce); if (!f) return;
+        if (g.isFleet(f)) g.garrisonForce(f.id);
+        else {
+          // les quotas des places d'abord, puis la ville la plus proche
+          const P = g.garde('proche', new Set([f.id]));
+          if (!P.go.length) return this.toast('Aucune place libre en garnison', 2600);
+          const vers = [...new Set(P.go.map((e) => e.s.name))].join(', ');
+          this.toast(P.months ? `En route vers ${vers} : au plus ${P.months} mois` : `En garnison : ${vers}`, 3200);
+        }
+        this.selForce = null; this.open('armees'); this.renderer.requestDraw();
+      },
       disembark() { const nf = g.disembark(this.selForce); if (nf) { this.selForce = nf.id; this.renderSheet(); } else this.toast('Pas de troupes à débarquer'); },
       centerForce() { const f = g.forces.get(this.selForce); const [x, y] = forceAt(g, f); this.cam.focus(x, y, 50); $('sheet').classList.remove('on'); this.renderer.requestDraw(); setTimeout(() => { this.view = 'force'; this.renderSheet(); }, 900); },
       embark(d) { if (g.embark(this.selForce, d.o)) { this.selForce = d.o; this.renderSheet(); } else { const a = g.forces.get(this.selForce), F = g.forces.get(d.o); this.toast(a && F && g.forceMen(a) > g.holdOf(F) ? `Trop de monde : il reste ${n0(Math.max(0, g.holdOf(F)))} places. Ajoutez des transports` : 'Embarquement impossible', 3000); } },

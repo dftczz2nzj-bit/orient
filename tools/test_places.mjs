@@ -50,8 +50,19 @@ console.log('rangs groupés : tout va bien');
   const uids = []; for (let i = 0; i < 10; i++) uids.push(g.makeUnit('mu', 'inf', c).id);
   const f = g.createForce('mu', uids, c.index);
   const P = g.gardePlan('dispositif', new Set([f.id]), 'mu'), vers = (s) => P.go.filter((e) => e.s === s).reduce((n, e) => n + e.units.length, 0);
-  assert.equal(P.over, 0); assert.equal(vers(a) + vers(b), 10, 'tout va aux places');
+  assert.equal(P.over, 0); assert.equal(P.go.reduce((n, e) => n + e.units.length, 0), 10, 'tout le monde a une ville');
   assert.ok(vers(a) >= 4 && vers(b) >= 2, `quotas remplis : ${vers(a)} et ${vers(b)}`);
   g.garde('dispositif', new Set([f.id]), 'mu');
   console.log('dispositif : tout va bien', vers(a), vers(b));
+}
+// « Mettre en garnison » : le quota d'abord, même loin, puis la ville la plus proche
+{
+  const g = new Game(); g.start(3, 'mu', 5);
+  const own = g.sites.filter((s) => s.owner === 'mu' && s.kind === 'ville' && !g.garrisonUnits(s).length);
+  const here = own[0], cit = own[5]; g.setRanks([cit.index], 'cit', 'mu'); g.setWanted(cit.index, 1000, 'mu');
+  const uids = []; for (let i = 0; i < 6; i++) uids.push(g.makeUnit('mu', 'inf', here).id);
+  const f = g.createForce('mu', uids, here.index);
+  const P = g.gardePlan('proche', new Set([f.id]), 'mu'), vers = (s) => P.go.filter((e) => e.s === s).reduce((n, e) => n + e.units.length, 0);
+  assert.equal(vers(cit), 2, 'le quota'); assert.equal(vers(here), 4, 'le reste sur place');
+  console.log('garnison : tout va bien');
 }
