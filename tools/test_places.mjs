@@ -66,3 +66,19 @@ console.log('rangs groupés : tout va bien');
   assert.equal(vers(cit), 2, 'le quota'); assert.equal(vers(here), 4, 'le reste sur place');
   console.log('garnison : tout va bien');
 }
+// camps de réserve : les surplus s'y postent
+{
+  const g = new Game(); g.start(3, 'mu', 5);
+  const own = g.sites.filter((s) => s.owner === 'mu' && s.kind === 'ville' && !g.garrisonUnits(s).length);
+  const here = own[0], camp = own[3], cit = own[5];
+  g.setRanks([cit.index], 'cit', 'mu'); g.setWanted(cit.index, 1000, 'mu'); assert.equal(g.setDepot([camp.index], true, 'mu'), 1);
+  const uids = []; for (let i = 0; i < 6; i++) uids.push(g.makeUnit('mu', 'inf', here).id);
+  const f = g.createForce('mu', uids, here.index);
+  const P = g.gardePlan('proche', new Set([f.id]), 'mu'), vers = (s) => P.go.filter((e) => e.s === s).reduce((n, e) => n + e.units.length, 0);
+  assert.equal(vers(cit), 2, 'le quota'); assert.equal(vers(camp), 4, 'le reste au camp');
+  g.garde('proche', new Set([f.id]), 'mu');
+  g.loadData(JSON.parse(JSON.stringify(g.saveData()))); assert.ok(g.sites[camp.index].depot);
+  assert.ok(g.pushSpare(null, 'mu') > 0, 'le surplus part aux camps');
+  g.setRank(camp.index, 'nu', 'mu'); assert.ok(!g.sites[camp.index].depot);
+  console.log('camps : tout va bien');
+}

@@ -233,13 +233,14 @@ export function carteStrategique(ov, ctx) {
     const t = g.sites[i]; if (t.kind === 'mer' || t.kind === 'pont' || !vu(i)) continue;
     const [x, y] = cam.toScreen(t.x, t.y); if (x < -20 || y < -20 || x > cam.w + 20 || y > cam.h + 20) continue;
     const cap = t.owner && g.polities[t.owner]?.capital === i, tier = t.tier || 1;
-    const rang = t.owner === g.player ? t.rang : null, mine = t.owner === g.player && s >= 5;
+    const camp = t.owner === g.player && t.depot, rang = t.owner === g.player ? t.rang || (camp ? 'camp' : null) : null, mine = t.owner === g.player && s >= 5;
     if (!cap && !rang && !mine && g.selected !== i && (s < 2.5 || (s < 5 && tier < 4) || (s < 9 && tier < 3) || (s < 14 && tier < 2))) continue;
     const R = cap ? Math.min(7, 3 + s / 2) : Math.min(5, Math.min(1.6 + tier * 0.8, 1 + s / 5));
     ctx.beginPath();
     if (cap) for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, q = k % 2 ? R * 0.45 : R; ctx.lineTo(x + q * Math.cos(a), y + q * Math.sin(a)); } else ctx.arc(x, y, R, 0, 7);
     if (rang === 'cit' || rang === 'fort') { const q = rang === 'cit' ? Math.max(10, R + 5) : Math.max(7, R + 3); ctx.beginPath(); if (rang === 'cit') { ctx.moveTo(x, y - q - 2); ctx.lineTo(x + q, y - q / 2); ctx.lineTo(x + q, y + q / 3); ctx.lineTo(x, y + q + 1); ctx.lineTo(x - q, y + q / 3); ctx.lineTo(x - q, y - q / 2); } else ctx.rect(x - q, y - q, 2 * q, 2 * q); }
     ctx.closePath(); ctx.fillStyle = rang === 'cit' ? '#c8372d' : rang === 'fort' ? '#2f5d8c' : rang === 'nu' ? 'rgba(251,244,222,0.25)' : cap ? '#ffd34d' : '#fbf4de'; ctx.fill(); ctx.strokeStyle = '#1c120a'; ctx.lineWidth = 1.4; ctx.stroke();
+    if (camp) { ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x, y - 24); ctx.strokeStyle = '#1c120a'; ctx.lineWidth = 2; ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y - 24); ctx.lineTo(x + 14, y - 19); ctx.lineTo(x, y - 14); ctx.closePath(); ctx.fillStyle = '#f4f0e0'; ctx.fill(); ctx.lineWidth = 1.5; ctx.stroke(); }
     if (g.selected === i) { ctx.beginPath(); ctx.arc(x, y, R + 6, 0, 7); ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 3; ctx.stroke(); }
     if (cap || (tier >= 3 && s >= 7) || (tier >= 2 && s >= 16) || s >= 30 || g.selected === i) B.push({ x, y: y + R + 10, t: t.name, w: cap ? 9 : tier, R });
   }

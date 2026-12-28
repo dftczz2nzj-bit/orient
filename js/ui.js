@@ -187,6 +187,7 @@ export class UI {
   vRangs() {
     const g = this.g, L = g.rankable(this.multi), R = L.filter((s) => s.rang), one = (k) => L.length && L.every((s) => (s.rang || '') === k);
     let b = `<p class="small">${L.map((s) => esc(s.name)).join(', ') || 'Touchez vos villes sur la carte.'}</p><div class="seg">${[['', 'Ordinaire'], ...Object.entries(RANGS).map(([k, v]) => [k, v.name])].map(([k, n]) => `<button data-act="rangs" data-v="${k}" class="${one(k) ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+    b += this.campBtn(L, L.length > 0 && L.every((s) => s.depot), 'camps');
     const D = R.filter((s) => s.rang !== 'nu'), dm = D.map((s) => g.wanted(s));
     if (D.length) b += `<div class="row"><span>Hommes à tenir dans chacune<br><small class="muted">${pl(D.length, 'place')}</small></span>${this.wheel('veuts', '', dm.every((m) => m === dm[0]) ? dm[0] : null, 100000, 1000)}</div><div class="btns"><button data-act="quotas">Tableau des quotas</button></div>`;
     return { title: pl(L.length, 'ville'), sub: '<button class="mini" data-act="multiOff">Terminer la sélection</button>', body: b };
@@ -481,6 +482,7 @@ export class UI {
     b += `<p class="muted small">${r ? RANGS[r].text[0].toUpperCase() + RANGS[r].text.slice(1) + '.' : 'Les troupes y restent, sans priorité.'}</p>`;
     if (r && r !== 'nu') b += `<div class="row"><span>Hommes à y tenir<br><small class="muted">présents ${n0(g.menAt(s))}${g.menTo(s) ? ` · en route ${n0(g.menTo(s))}` : ''}</small></span>${this.wheel('veut', s.index, want, 100000, 1000)}</div>`;
     if (r && r !== 'nu' && s.lv.port) b += `<div class="row"><span>Navires à y tenir<br><small class="muted">au port ${g.shipsIn(s)}${g.shipsTo(s) ? ` · en route ${g.shipsTo(s)}` : ''}</small></span>${this.wheel('veutNav', s.index, g.wantedNav(s), 20, 1)}</div>`;
+    b += this.campBtn([s], s.depot, 'camp', s.index);
     if (r && r !== 'nu') b += `<div class="btns"><button data-act="sameRank" data-i="${s.index}">Appliquer à toutes : ${RANGS[r].name.toLowerCase()}</button><button data-act="quotas">Tableau des quotas</button></div>`;
     return b;
   }
@@ -493,6 +495,7 @@ export class UI {
     if (el.dataset.k === key) return; el.dataset.k = key;
     el.innerHTML = `<div class="seg"><button data-act="strat" data-v="" class="${d ? '' : 'on'}">Nations</button><button data-act="strat" data-v="1" class="${d ? 'on' : ''}">Diplomatie</button></div>` + (d ? `<div class="leg">${Object.values(STATUTS).map((x) => `<span><i style="background:rgb(${x.rgb})"></i>${x.name}</span>`).join('')}</div>` : '');
   }
+  campBtn(list, on, act, i = '') { return `<div class="btns col"><button data-act="${act}" data-i="${i}" data-v="${on ? '' : '1'}" class="${on ? 'on' : ''}">${on ? '⚑ Camp de réserve (toucher pour retirer)' : '⚑ En faire un camp de réserve'}<br><small>les surplus viennent s’y poster, prêts à compléter les places</small></button></div>`; }
   /** Une roulette (sur iPhone) : une liste de nombres que l'on fait défiler. */
   wheel(chg, i, v, max, step) {
     let o = v == null ? '<option value="" selected>variable</option>' : '';
@@ -502,7 +505,7 @@ export class UI {
   /** Le tableau des quotas : ce qui manque à chaque place, et les trois manières d'y remédier. */
   vQuotas() {
     const g = this.g, Q = g.quotas(), P = g.recruitPlan(), C = Q.rows.filter((r) => r.s.rang === 'cit');
-    if (!Q.rows.length) return { title: 'Places et quotas', sub: '', body: '<p class="muted">Aucune citadelle ni place forte. Passez la carte en vue stratégique et touchez une ville pour lui donner un rang.</p>' };
+    if (!Q.rows.length && !g.camps().length) return { title: 'Places et quotas', sub: '', body: '<p class="muted">Aucune citadelle ni place forte. Passez la carte en vue stratégique et touchez une ville pour lui donner un rang.</p>' };
     const row = (r) => `<div class="row link" data-act="rangOne" data-i="${r.s.index}"><span class="grow"><b>${esc(r.s.name)}</b> <small class="muted">${RANGS[r.s.rang].name.toLowerCase()}</small><br><small class="muted">${n0(r.here)} sur ${n0(r.want)} h${r.way ? ` · ${n0(r.way)} en route` : ''}${r.levy ? ` · ${n0(r.levy)} en levée` : ''}${r.navWant ? ` · navires ${r.navHere}/${r.navWant}${r.navWay + r.navLevy ? ` (+${r.navWay + r.navLevy})` : ''}` : ''}</small></span><span class="${r.lack || r.navLack ? 'neg' : 'pos'}">${r.lack || r.navLack ? `−${[r.lack ? n0(r.lack) + ' h' : '', r.navLack ? r.navLack + ' nav.' : ''].filter(Boolean).join(' · ')}` : '✓'}</span></div>`;
     const some = Q.spare > 0 || Q.ships > 0, missing = Q.lack > 0 || Q.navLack > 0, enough = Q.spare >= Q.lack && Q.ships >= Q.navLack;
     let b = `<div class="stats"><div><i>Voulus</i><b>${n0(Q.want)}</b></div><div><i>En place ou en route</i><b>${n0(Q.have)}</b></div><div><i>Manquent</i><b class="${Q.lack ? 'neg' : 'pos'}">${n0(Q.lack)}</b></div></div>`;
@@ -511,10 +514,12 @@ export class UI {
     if (P.L.length) b += `<div class="btns col"><button class="${this.me().gold < P.cost ? '' : 'primary'}" data-act="recruitLack">Recruter ce qui manque<br><small>${n0(P.men)} hommes${P.ships ? ` · ${pl(P.ships, 'navire')}` : ''} · ${n0(P.cost)} or</small></button></div>`;
     else if (missing && !some) b += '<p class="muted small">Impossible de recruter maintenant : plus d’hommes à lever ou bâtiments insuffisants.</p>';
     if (some) {
-      const O = [...C, ...Q.rows.filter((r) => r.s.rang === 'fort')];
-      b += `<div class="row"><span>Envoyer le surplus vers</span><select id="surplusTo"><option value="">${C.length ? 'les citadelles' : 'choisir'}</option>${O.map((r) => `<option value="${r.s.index}">${esc(r.s.name)}</option>`).join('')}</select></div><div class="btns col"><button data-act="pushSpare">Envoyer le surplus</button></div>`;
+      const K = g.camps(), O = [...K, ...[...C, ...Q.rows.filter((r) => r.s.rang === 'fort')].map((r) => r.s).filter((s) => !s.depot)];
+      b += `<div class="row"><span>Envoyer le surplus vers</span><select id="surplusTo"><option value="">${K.length ? 'les camps de réserve' : C.length ? 'les citadelles' : 'choisir'}</option>${K.length && C.length ? '<option value="cit">les citadelles</option>' : ''}${O.map((s) => `<option value="${s.index}">${s.depot ? '⚑ ' : ''}${esc(s.name)}</option>`).join('')}</select></div><div class="btns col"><button data-act="pushSpare">Envoyer le surplus</button></div>`;
     }
-    return { title: 'Places et quotas', sub: '<button class="mini" data-act="back">‹ Armées</button>', body: b + '<h4>Vos places</h4>' + Q.rows.map(row).join('') };
+    const camps = g.camps().map((s) => `<div class="row link" data-act="rangOne" data-i="${s.index}"><span class="grow"><b>⚑ ${esc(s.name)}</b><br><small class="muted">${n0(Math.max(0, g.menAt(s) - (g.wanted(s) || 0)))} hommes en réserve${g.menTo(s) ? ` · ${n0(g.menTo(s))} en route` : ''}</small></span><span>›</span></div>`).join('');
+    b += '<h4>Vos places</h4>' + Q.rows.map(row).join('') + '<h4>Camps de réserve</h4>' + (camps || '<p class="muted small">Aucun. Sur la carte stratégique, touchez une ville puis « En faire un camp de réserve » : les surplus iront s’y poster.</p>');
+    return { title: 'Places et quotas', sub: '<button class="mini" data-act="back">‹ Armées</button>', body: b };
   }
   /** La course : un seul ordre, depuis une flotte ou depuis des navires à quai. */
   corsHtml(src) {
@@ -1540,9 +1545,11 @@ export class UI {
       quotas() { g.selected = null; this.open('quotas'); },
       rangOne(d) { this.rangMany = false; this.rangSite = Number(d.i); g.selected = null; this.open('rang'); },
       share() { const n = g.share(); this.toast(n ? `${pl(n, 'unité')} en route` : 'Rien ne peut partir'); this.renderSheet(); this.renderer.requestDraw(); },
-      pushSpare() { const v = $('surplusTo')?.value; const n = g.pushSpare(v === '' || v == null ? null : Number(v)); this.toast(n ? `${pl(n, 'unité')} en route` : 'Choisissez une place'); this.renderSheet(); this.renderer.requestDraw(); },
+      pushSpare() { const v = $('surplusTo')?.value; const n = g.pushSpare(v === '' || v == null ? null : v === 'cit' ? v : Number(v)); this.toast(n ? `${pl(n, 'unité')} en route` : 'Choisissez une place'); this.renderSheet(); this.renderer.requestDraw(); },
       recruitLack() { const P = g.recruitPlan(); if (!window.confirm(`Lever ${n0(P.men)} hommes${P.ships ? ` et ${P.ships} navires` : ''} pour ${n0(P.cost)} or ?`)) return; const r = g.recruitLack(); this.toast(r.n ? `${pl(r.n, 'levée')} lancée${r.n > 1 ? 's' : ''}${r.short ? ' (or insuffisant pour le reste)' : ''}` : 'Or insuffisant'); this.renderSheet(); },
       strat(d) { this.overlay.diplo = !!d.v; this.stratBar(); this.renderer.requestDraw(); },
+      camp(d) { g.setDepot([Number(d.i)], !!d.v); this.renderSheet(); this.renderer.requestDraw(); },
+      camps(d) { const n = g.setDepot(this.multi, !!d.v); this.toast(`${pl(n, 'ville')} : ${d.v ? 'camp de réserve' : 'plus de camp'}`); this.renderSheet(); this.renderer.requestDraw(); },
       corsOpen(d) { this.corsPick = d.k || null; this.renderSheet(); },
       corsGo(d) { const [t, v] = d.k.split(':'), to = d.to || null; if (to && !g.atWar(g.player, to) && !window.confirm(`Vous êtes en paix avec ${g.polityName(to)} : c’est de la piraterie. Continuer ?`)) return; const r = g.corsairLaunch(t === 'f' ? { f: v } : { i: Number(v) }, to); this.corsPick = null; this.toast(r.ok ? 'Les corsaires prennent la mer' : r.reason, 2400); if (r.ok && t === 's') { this.selForce = r.force.id; g.selected = null; this.open('force'); } else this.renderSheet(); this.renderer.requestDraw(); },
       corsStop(d) { const r = g.corsairRecall(d.f); this.toast(r.ok ? 'La flotte rentre au port' : r.reason); this.renderSheet(); this.renderer.requestDraw(); },

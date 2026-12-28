@@ -12,7 +12,7 @@ export const RETOURS = { proche: 'Vers les villes les plus proches', agitees: 'V
 export function retourHtml(ui) {
   const g = ui.g;
   if (!ui.homeAsk) return '<div class="btns"><button data-act="homeAsk">Toutes les armées en garnison…</button></div>';
-  const places = g.sites.some((s) => s.owner === g.player && (s.rang === 'cit' || s.rang === 'fort'));
+  const places = g.sites.some((s) => s.owner === g.player && (s.rang === 'cit' || s.rang === 'fort' || s.depot));
   const B = Object.entries(RETOURS).map(([k, n]) => {
     if (places && k === 'proche') n = 'Compléter les quotas, puis au plus près';
     const P = g.gardePlan(k);
