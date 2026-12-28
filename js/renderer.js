@@ -1,5 +1,6 @@
 import { PLACED } from './data/placed.js';
 import { carteStrategique } from './frontieres.js';
+import { embouchures, tracerEmbouchure } from './embouchures.js';
 import { DEV_SWAP } from './data/placement2.js';
 import { BORDS } from './data/bords.js';
 import { buildRoadSprites, drawRoadSprites, buildRoadside, drawRoadside } from './roadsprites.js';
@@ -655,6 +656,7 @@ export class MapRenderer {
     ctx.lineWidth = (st.coastMode === 'dots' ? 1.9 : 1.3) / s;
     ctx.strokeStyle = st.coast;
     ctx.stroke(this.landPath);
+    if (this.layers.relief) this.drawEmbouchures(s, st);
     ctx.restore(); // fin du clip du cadre
 
     screen();
@@ -796,6 +798,17 @@ export class MapRenderer {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('N', 0, -R * 1.18);
     ctx.restore();
+  }
+
+  /** Les fleuves s'ouvrent sur la mer : le trait de côte suit leurs rives. */
+  drawEmbouchures(s, st) {
+    const ctx = this.ctx, cm = this.cam, x0 = cm.cx - cm.w / 2 / s - 2, x1 = cm.cx + cm.w / 2 / s + 2, y0 = cm.cy - cm.h / 2 / s - 2, y1 = cm.cy + cm.h / 2 / s + 2;
+    const mo = this.useSprites ? this.seasonMonth() : -1;
+    for (const m of embouchures()) {
+      const [x, y] = m.pts[0]; if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+      const [col, f] = RIVER_LOOK[mo >= 0 ? riverState(m.lat, m.lon, mo) : 'std'], px = (1.1 + m.imp * (2.6 + s * 0.085)) * st.river.scale;
+      tracerEmbouchure(ctx, m, Math.max(0.9, px * f) / s, s, col || st.river.water, st.coast, (st.coastMode === 'dots' ? 1.9 : 1.3) / s);
+    }
   }
 
   /** Tronçons d'un fleuve par état du mois (gel, crue, étiage…), un tracé par état. */

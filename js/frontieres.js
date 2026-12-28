@@ -5,6 +5,7 @@ import { POLITIES } from './data/polities.js';
 import { WORLD_W, WORLD_H, project } from './geo.js';
 import { BBOX } from './data/land.js';
 import { RIVERS, MOUNTS } from './data/relief.js';
+import { embouchures, tracerEmbouchure } from './embouchures.js';
 
 const POIDS = [1, 1.25, 1.55, 1.9], PORTEE = 4.5;   // portée en degrés : au-delà, la terre n'est à personne
 const DEG = () => Math.abs(project(BBOX.latMin, BBOX.lonMin + 1)[0] - project(BBOX.latMin, BBOX.lonMin)[0]);
@@ -214,13 +215,17 @@ export function carteStrategique(ov, ctx) {
   ctx.globalAlpha = 0.85;
   for (const [n, path] of e.fill) { const id = e.ids[n], c = ov.diplo ? STATUTS[statut(g, id)].rgb : POLITIES[id].rgb; ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; ctx.fill(path, 'evenodd'); }
   ctx.globalAlpha = 1;
-  // les fleuves, que les frontières suivent
-  const rv = fleuves(); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = '#3f7fa8';
-  ctx.lineWidth = Math.max(1.6, Math.min(3.5, s / 8)) * px; ctx.stroke(rv.grands); ctx.lineWidth = Math.max(0.9, Math.min(2.2, s / 14)) * px; ctx.stroke(rv.petits);
-  if (ov.fogOn) { ctx.globalAlpha = 0.9; ctx.drawImage(ov.unknownMaskTint(), 0, 0, WORLD_W, WORLD_H); ctx.globalAlpha = 1; }
   ctx.restore();
   ctx.strokeStyle = 'rgba(40,52,60,0.6)'; ctx.lineWidth = px; ctx.stroke(r.landPath);
   tracerFrontieres(ov, ctx, true);
+  world();
+  if (ov.fogOn) { ctx.save(); ctx.clip(r.landPath, 'evenodd'); ctx.globalAlpha = 0.9; ctx.drawImage(ov.unknownMaskTint(), 0, 0, WORLD_W, WORLD_H); ctx.restore(); }
+  // les fleuves, par-dessus les frontières qui les suivent (sinon elles les cachent), liseré clair pour les détacher
+  world(); ctx.save(); ctx.clip(r.landPath, 'evenodd'); const rv = fleuves(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const grand = Math.max(2.4, Math.min(4.5, s / 6)), petit = Math.max(1.3, Math.min(3, s / 10));
+  for (const [c, plus] of [['rgba(232,244,250,0.85)', 1.6], ['#2476b8', 0]]) { ctx.strokeStyle = c; ctx.lineWidth = (grand + plus) * px; ctx.stroke(rv.grands); ctx.lineWidth = (petit + plus) * px; ctx.stroke(rv.petits); }
+  ctx.restore();
+  for (const m of embouchures()) tracerEmbouchure(ctx, m, (m.major ? grand : petit) * px, s, '#2476b8', '#34434d', px, 0.9);
   // routes terrestres
   world(); ctx.beginPath();
   for (let i = 0; i < g.sites.length; i++) for (const e of g.adj[i] || []) if (e.kind === 'land' && e.to > i && (vu(i) || vu(e.to))) { ctx.moveTo(g.sites[i].x, g.sites[i].y); ctx.lineTo(g.sites[e.to].x, g.sites[e.to].y); }
