@@ -267,7 +267,7 @@ export class UI {
       if (opts.length) b += `<div class="fxlist"><b>Que bâtir ?</b>${opts.map((c) => `<div>${catIcon(c, s.culture)} <b>${esc(CATS[c].name)}</b> : ${esc(g.effectText(s, c, 0, 1))}</div>`).join('')}</div>`;
     }
     for (let i = 0; i < free; i++) b += `<div class="tile free"><div class="ti">+</div><div class="tn">Libre</div>${this.freeChoices(s)}</div>`;
-    if (quay) b += `<div class="tile free"><div class="ti">${catIcon('port', s.culture)}</div><div class="tn">Port</div><small class="fx">ne prend pas d’emplacement</small>${quay.ok ? `<button data-act="build" data-cat="port">Bâtir · ${n0(quay.cost)} or</button>` : `<small class="why">${esc(quay.reason)}</small>`}</div>`;
+    if (quay) b += `<div class="tile free"><div class="ti">${catIcon('port', s.culture)}</div><div class="tn">Port</div><small class="fx">ne prend pas d’emplacement</small>${quay.ok ? `<button data-act="build" data-cat="port">Bâtir · ${n0(quay.cost)} or</button><small class="fx nx">${esc(g.effectText(s, 'port', 0, 1))}</small>` : `<small class="why">${esc(quay.reason)}</small>`}</div>`;
     b += `</div>`;
     if (s.lv.def) {
       const nxt = s.wall < 3 ? g.canBuild(s.index, 'wall', s.wall + 1) : null;
@@ -328,7 +328,7 @@ export class UI {
   mainClassOf(f) { const by = {}; for (const u of this.g.forceUnits(f)) by[u.cls] = (by[u.cls] || 0) + u.men; let b = 'inf', v = -1; for (const k in by) if (by[k] > v) { v = by[k]; b = k; } return b; }
   tLibres() {
     const g = this.g, B = g.buildables(), P = this.me(), first = ['neuf', 'port', 'mur', 'pont', 'mon', 'col', 'pal'].find((k) => B[k].length), name = (s, o) => `${catIcon(o.cat, s.culture)} ${o.cat === 'wall' ? 'Enceinte' : esc(slotName(o.cat, 1, { culture: s.culture, owner: g.cultOf(g.player), res: s.res }))} · ${n0(o.cost)}`;
-    const where = (s, x = '') => `<span class="grow link" data-act="goBat" data-i="${s.index}"><b>${esc(s.name)}</b> <small>${n0(s.pop)} h · tech ${s.tech}${s.res ? ` · ${RESOURCES[s.res].name}` : ''}${x}</small></span>`, btn = (s, o) => `<button class="mini" data-act="build" data-i="${s.index}" data-cat="${o.cat}">${name(s, o)}</button>`;
+    const where = (s, x = '') => `<span class="grow link" data-act="goBat" data-i="${s.index}"><b>${esc(s.name)}</b> <small>${n0(s.pop)} h · tech ${s.tech}${s.res ? ` · ${RESOURCES[s.res].name}` : ''}${x}</small></span>`, btn = (s, o) => `<button class="mini gainb" data-act="build" data-i="${s.index}" data-cat="${o.cat}">${name(s, o)}<small class="fx nx">${esc(g.effectText(s, o.cat, o.cat === 'wall' ? s.wall : s.lv[o.cat], (o.cat === 'wall' ? s.wall : s.lv[o.cat]) + 1))}</small></button>`;
     const part = (k, t, sub, L, row) => { if (!L.length) return ''; const all = this.batAll === k, n = all ? L.length : 12; return `<details class="eco" ${k === first ? 'open' : ''}><summary><b>${t}</b> <small class="muted">${L.length}</small></summary><p class="muted small">${sub}</p>${L.slice(0, n).map(row).join('')}${L.length > n ? `<button data-act="batAll" data-k="${k}">Voir les ${L.length - n} autres</button>` : ''}</details>`; };
     const line = (x) => `<div class="row">${where(x.s)}${btn(x.s, x.o)}</div>`;
     return `<p class="muted">Tout ce que vous pouvez bâtir maintenant. Prix en or ; vous en avez ${n0(P.gold)}.</p>${B.up ? `<div class="row link" data-act="tab" data-t="chantiers"><span class="grow"><b>${pl(B.up, 'amélioration')} possible${B.up > 1 ? 's' : ''}</b><small>de bâtiments déjà debout, dans Chantiers</small></span><span>›</span></div>` : ''}`
@@ -336,7 +336,7 @@ export class UI {
       + part('port', 'Ports', 'Un port ne prend pas d’emplacement.', B.port, line) + part('mur', 'Enceintes', 'Pour les lieux qui ont déjà une défense. Pas d’emplacement non plus.', B.mur, line) + part('pont', 'Ponts à fortifier', 'Un pont ne reçoit que des défenses.', B.pont, line)
       + part('mon', 'Monuments', 'Villes de niveau 4 ou plus, un seul grand chantier à la fois. Contentement +15 sur place, +2 partout.', B.mon, (x) => `<div class="row">${where(x.s, ` · ${esc(g.monumentName(x.s))}`)}<button class="mini" data-act="monument" data-i="${x.s.index}">${n0(x.o.cost)}</button></div>`)
       + part('col', 'Colonies militaires', 'En terre hostile : +1 emplacement, 15 or par mois.', B.col, (x) => `<div class="row">${where(x.s)}<button class="mini" data-act="colony" data-i="${x.s.index}">Fonder · ${n0(x.o.cost)}</button></div>`)
-      + part('pal', 'Palais', 'Un chantier à la fois, dans la capitale.', B.pal, (x) => `<div class="row"><span class="grow"><b>${esc(PALACE[x.k].name)}</b></span><button class="mini" data-act="palace" data-k="${x.k}">${n0(x.o.cost)}</button></div>`)
+      + part('pal', 'Palais', 'Un chantier à la fois, dans la capitale.', B.pal, (x) => `<div class="row"><span class="grow"><b>${esc(PALACE[x.k].name)}</b><br><small class="fx nx">${esc(PALACE[x.k].text((P.palace?.[x.k] || 0) + 1))}</small></span><button class="mini" data-act="palace" data-k="${x.k}">${n0(x.o.cost)}</button></div>`)
       + (B.stuck.length ? `<details class="eco"><summary><b>Emplacements bloqués</b> <small class="muted">${B.stuck.length} lieux</small></summary><p class="muted small">Il y a de la place, mais rien n’est possible pour l’instant.</p>${B.stuck.slice(0, 40).map((x) => `<div class="row">${where(x.s)}<small class="why">${esc([...new Set(x.L.map((o) => `${CATS[o.cat].name} : ${o.why[0].toLowerCase()}${o.why.slice(1)}`))].join(' · '))}</small></div>`).join('')}</details>` : '')
       + (B.total ? '' : '<p class="muted">Rien à bâtir pour l’instant.</p>');
   }
@@ -426,7 +426,7 @@ export class UI {
       const total = sorted.slice(0, n).reduce((a, x) => a + x.c.cost, 0);
       const label = gr.cat === 'wall' ? (gr.lv ? `Enceintes niveau ${gr.lv}` : 'Premières enceintes') : gr.cat === 'res' ? `Exploitations niveau ${gr.lv}` : lv0(gr.lv, CATS[gr.cat].name);
       b += `<div class="chant"><div class="ch-h"><span>${catIcon(gr.cat, POLITIES[me].culture)} <b>${label}</b> : ${gr.items.length} lieux</span><button class="mini" data-act="upAll" data-k="${key}">Tout améliorer</button></div>
-        <div class="ch-s"><input type="range" min="1" max="${gr.items.length}" value="${n}" data-inp="chs" data-k="${key}"><span>${n} lieux · ${n0(total)} or</span></div></div>`;
+        <div class="ch-s"><input type="range" min="1" max="${gr.items.length}" value="${n}" data-inp="chs" data-k="${key}"><span>${n} lieux · ${n0(total)} or</span></div><small class="fx nx gain">${esc(this.gainText(sorted.slice(0, n), gr.cat, gr.lv))}</small></div>`;
     }
     const ongoing = [];
     for (const s of g.sites) if (s.owner === me) for (const q of s.queue) if (q.kind === 'build') ongoing.push({ s, q });
@@ -1483,7 +1483,7 @@ export class UI {
     return {
       xq(d, v, el) { const x = this.xf; if (!x) return; const k = d.k, max = Number(el.max); let n = Number(v); if (!k.startsWith('ship')) { n = n <= 25 ? 0 : n >= max - 25 ? max : Math.round(n / 50) * 50; } x.d[k] = n - (x.b[k] || 0); $('modal').querySelector(`[data-l="${k}"]`).textContent = n0(max - n); $('modal').querySelector(`[data-r="${k}"]`).textContent = n0(n); $('xwhy').textContent = this.xferWhy(); },
       lq(d, v) { (this.levyN ||= {})[d.c] = Number(v); $('sheetBody').querySelector(`[data-lq="${d.c}"]`).innerHTML = this.levyText(d.c, Number(v)); },
-      chs(d, v, el) { this.chSlider[d.k] = Number(v); el.nextElementSibling.textContent = this.chantierText(d.k, Number(v)); },
+      chs(d, v, el) { this.chSlider[d.k] = Number(v); el.nextElementSibling.textContent = this.chantierText(d.k, Number(v)); const { cat, items } = this.chantierItems(d.k); el.closest('.chant').querySelector('.gain').textContent = this.gainText(items.slice(0, Number(v)), cat, Number(d.k.slice(cat.length))); },
       gpct(d, v, el) { const c = g.regionCfg(g.player, Number(d.r)); c.pct = Number(v); el.nextElementSibling.textContent = `${v} % · réserve ${n0(c.carry)}`; },
     };
   }
@@ -1499,6 +1499,8 @@ export class UI {
     }
     return { cat, items: items.sort((a, c) => a.s.tier - c.s.tier) };
   }
+  /** « Par mois : +45 or · +12 vivres » pour ce que l'on s'apprête à bâtir. */
+  gainText(items, cat, lv) { return `Par mois : ${this.g.effectSum(items.map((x) => x.s), cat, lv, lv + 1)}`; }
   chantierText(key, n) { const { items } = this.chantierItems(key); return `${n} lieux · ${n0(items.slice(0, n).reduce((a, x) => a + x.c.cost, 0))} or`; }
   upAll(key) {
     const g = this.g; const { cat, items } = this.chantierItems(key);

@@ -165,8 +165,14 @@ export const economy = {
     return { gold: b.gold - a.gold, food: b.food - a.food, tech: b.tech - a.tech, up: b.up - a.up };
   },
   /** Texte court : ce que rapporte le passage d'un niveau à un autre. */
-  effectText(s, cat, from, to) {
-    const e = this.effectBetween(s, cat, from, to);
+  effectText(s, cat, from, to) { return this.effectWords(this.effectBetween(s, cat, from, to), cat, from, to); },
+  /** Gain total si plusieurs lieux passent ensemble d'un niveau au suivant. */
+  effectSum(sites, cat, from, to) {
+    const e = { gold: 0, food: 0, tech: 0, up: 0 };
+    for (const s of sites) { const d = this.effectBetween(s, cat, from, to); for (const k in e) e[k] += d[k]; }
+    return this.effectWords(e, cat, from, to);
+  },
+  effectWords(e, cat, from, to) {
     const f = (v) => (v > 0 ? '+' : '−') + Math.abs(v).toFixed(Math.abs(v) < 10 ? 1 : 0).replace('.', ',');
     const out = [];
     if (Math.abs(e.gold) >= 0.05) out.push(`${f(e.gold)} or`);
