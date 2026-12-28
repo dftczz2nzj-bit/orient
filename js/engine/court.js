@@ -105,8 +105,8 @@ export const court = {
   postOf(x) { if (x.force) { const f = this.forces.get(x.force); return f && this.isFleet(f) ? 'amiral' : 'general'; } if (x.region != null) return 'gouverneur'; if (x.at) return 'ambassadeur'; if (x.ch) return 'charge'; return (x.rest || 0) > this.t ? 'voyage' : 'cour'; },
   generalsOf(pid) { return this.courtOf(pid).filter((x) => x.force || (this.isIdle(x) && this.talent(x, 'war') >= 3)).sort((a, b) => this.talent(b, 'war') - this.talent(a, 'war')); },
   governorsOf(pid) { return this.courtOf(pid).filter((x) => x.region != null || (this.isIdle(x) && this.talent(x, 'gov') >= 3)).sort((a, b) => this.talent(b, 'gov') - this.talent(a, 'gov')); },
-  /** La cour s'agrandit peu à peu avec les revenus : 5 personnes au moins, 27 au plus. */
-  courtMax(pid) { const p = this.polities[pid], x = Math.max(0, p.courtI ?? p.income ?? 0); return Math.round(5 + 22 * x / (x + 1000)); },
+  /** La cour s'agrandit peu à peu avec les revenus : 10 personnes au moins, 54 au plus. */
+  courtMax(pid) { const p = this.polities[pid], x = Math.max(0, p.courtI ?? p.income ?? 0); return 2 * Math.round(5 + 22 * x / (x + 1000)); },
   courtRoom(pid) { return this.courtMax(pid) - this.courtOf(pid).length; },
   salaryOf(x) { const F = FACT[x.fam]; return x.lvl * 1.2 * F.pay * (x.k === x.owner ? 1 : 1.6) + (x.at ? (1 + 0.5 * x.lvl) * (F.style === 'fastueux' ? 2 : 1) : 0); },
   hireCost(x, pid) { return Math.round(x.lvl * 40 * (x.k === pid ? 1 : 2 * (1 + this.nv(pid, 'mercCost') / 200))); },

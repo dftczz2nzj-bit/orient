@@ -128,7 +128,7 @@ export const envoys = {
       const q = x.at, r = this.pair(pid, q).rel, foe = !this.friendly(pid, q) && (r < -5 || this.rand() < 0.08) && !(q === this.player && this.t < 18);
       const M = (foe ? ['or', 'savoir', 'sabotage', 'emeute', 'brouille', 'poison', 'guerre'] : r < 60 ? ['amitie', 'amitie', 'siens'] : []).filter((m) => this.canMission(x, m).ok && this.missionOdds(x, m) > (m === 'poison' || m === 'guerre' ? 0.33 : 0.4)); if (M.length) this.startMission(x.id, M[Math.floor(this.rand() * M.length)]);   // toutes les intrigues jouables ont leur chance
     }
-    if (this.rand() > 0.5 || A.length >= 4 + this.courtMax(pid) / 4) return; const E = this.embList(pid).filter((e) => !this.ambassador(pid, e.q)).sort((a, b) => this.power(b.q) - this.power(a.q)); if (!E.length) return;
+    if (this.rand() > 0.5 || A.length >= 4 + this.courtMax(pid) / 8) return; const E = this.embList(pid).filter((e) => !this.ambassador(pid, e.q)).sort((a, b) => this.power(b.q) - this.power(a.q)); if (!E.length) return;
     const c = this.idleOf(pid).filter((x) => !(FACT[x.fam].a === 'royale' && !x.fictional) && Math.max(x.dip, x.intr) >= 3 && x.loy > 30).sort((a, b) => b.dip + b.intr - a.dip - a.intr)[0], e = c && (E.find((y) => this.envTie(c, y.q) && this.canPost(c, y.q).ok) || E.find((y) => this.canPost(c, y.q).ok)); if (e) this.postEnvoy(c.id, e.q);
   },
 };
