@@ -114,11 +114,20 @@ export const orders = {
     const valide = (t) => on === 'pays' ? W.has(t) : on === 'voie' || on === 'noeud' ? true : lieux(t).length > 0;
     const presse = (t) => A.k === 'garder' || A.k === 'veiller' ? lieux(t).some((x) => x.siege || foes.some((o) => o === x)) : A.k === 'pacifier' ? lieux(t).some((x) => x.content < 55) : A.k === 'chasser' || A.k === 'escumer' ? foes.some((o) => o.owner === t || [...this.forces.values()].some((q) => q.owner === t && this.forceVisible(q))) : false;
     const V = A.list.filter(valide); if (!V.length) return;
-    const P = V.filter(presse), pool = P.length ? P : V;
+    const prises = new Set([...this.forces.values()].filter((o) => o !== f && o.owner === me && o.auto?.k === A.k && o.id < f.id).map((o) => o.auto.to));
+    const P = V.filter(presse), base = P.length ? P : V, libres = base.filter((t) => !prises.has(t)), pool = libres.length ? libres : base;
     if (pool.includes(A.to)) return;
     const loin = (t) => Math.min(1e9, ...lieux(t).map(d));
     A.to = pool.map((t) => [t, loin(t)]).sort((a, b) => a[1] - b[1])[0][0]; A.told = 0;
   },
+  /** Les places déjà prises en charge par vos autres armées en mission : assiégées, visées, ou tenues. */
+  claimed(f) {
+    const T = new Set(), sea = this.isFleet(f);
+    for (const o of this.forces.values()) { if (o === f || o.owner !== f.owner || !o.auto || o.auto.rest || this.isFleet(o) !== sea) continue; const t = o.route.length ? o.route[o.route.length - 1] : o.at ?? o.edge?.to; if (t != null) T.add(t); }
+    return T;
+  },
+  /** Parmi des cibles classées, celles que personne d'autre n'a prises ; s'il n'en reste pas, on prête main-forte. */
+  spread(f, L) { const T = this.claimed(f), free = L.filter((x) => !T.has(x.index)); return free.length ? free : L; },
   autoEnd(f, notes, why) { notes.push({ type: 'move', force: f.id, text: `${f.name} : ${why}` }); f.auto = null; },
   /** Marche d'une mission : le plus proche lieu de la liste que l'on puisse atteindre. */
   autoGo(f, L) { for (const s of L.slice(0, 6)) if (s.index === f.at || (this.isFleet(f) ? this.seaOrder(f, s.index) : this.aiOrder(f, s.index))) return s; return null; },
@@ -133,24 +142,28 @@ export const orders = {
       if (autoDef(A.k).on === 'voie') { this.voieGuardMonth(f, A, s, here, pw, foes, notes); continue; }
       if (sea) { this.seaAuto(f, A, s, here, pw, W, foes, notes); continue; }
       if (f.mode === 'siege' && A.k === 'harceler') this.setTask(f.id, this.canTask(f, 'rav') ? 'conv' : 'rav');   // on ne s'attarde pas devant les murs
-      if (f.mode === 'siege') continue;   // le siège se poursuit selon la consigne choisie
+      if (f.mode === 'siege') {   // le siège se poursuit selon la consigne choisie ; une armée de trop repart si une autre suffit ici
+        const chief = A.k === 'prendre' && [...this.forces.values()].find((o) => o !== f && o.owner === me && o.auto?.k === 'prendre' && o.at === f.at && o.mode === 'siege' && o.id < f.id);
+        if (!chief || this.forcePower(chief) < this.unitsPower(this.garrisonUnits(s)) * (1 + this.fortBonus(s)) * 1.2 || !this.sites.some((x) => x !== s && inR(x) && x.owner && W.has(x.owner) && x.kind !== 'pont' && !this.claimed(f).has(x.index))) continue;
+        f.mode = 'hold'; f.arrived = false;
+      }
       if (A.k === 'prendre') {
-        const L = this.sites.filter((x) => inR(x) && x.owner && W.has(x.owner) && x.kind !== 'pont'); if (!L.length) { this.autoEnd(f, notes, this.sites.some((x) => inR(x) && x.owner === me) ? `mission accomplie, plus d’ennemi en ${who}` : `mission abandonnée, plus d’ennemi à combattre en ${who}`); continue; } if (f.route.length && W.has(this.sites[f.route[f.route.length - 1]].owner)) continue;
-        const def = (x) => this.unitsPower(this.garrisonUnits(x)) * (1 + this.fortBonus(x)), ok = L.filter((x) => def(x) < pw * 1.6 && !foes.some((o) => o.at === x.index && this.forcePower(o) > pw)); if (!ok.length) { if (!A.told) { A.told = 1; notes.push({ type: 'move', force: f.id, text: `${f.name} attend des renforts : les places de ${who} sont trop fortes` }); } continue; }
-        if (W.has(s.owner) && ok.includes(s)) { f.mode = 'siege'; s.siege ||= { breach: 0, months: 0, starve: 0 }; continue; } if (!this.autoGo(f, ok.sort((a, b) => def(a) / pw * 4 + Math.hypot(a.x - s.x, a.y - s.y) - def(b) / pw * 4 - Math.hypot(b.x - s.x, b.y - s.y))) && !A.told) { A.told = 1; notes.push({ type: 'move', force: f.id, text: `${f.name} ne trouve pas de route vers ${who}` }); }
+        const L = this.sites.filter((x) => inR(x) && x.owner && W.has(x.owner) && x.kind !== 'pont'); if (!L.length) { this.autoEnd(f, notes, this.sites.some((x) => inR(x) && x.owner === me) ? `mission accomplie, plus d’ennemi en ${who}` : `mission abandonnée, plus d’ennemi à combattre en ${who}`); continue; } if (f.route.length && W.has(this.sites[f.route[f.route.length - 1]].owner)) { const g = f.route[f.route.length - 1], T = this.claimed(f); if (!T.has(g) || L.every((x) => T.has(x.index))) continue; }
+        const def = (x) => this.unitsPower(this.garrisonUnits(x)) * (1 + this.fortBonus(x)), ok = L.filter((x) => def(x) < pw * 1.6 && !foes.some((o) => o.at === x.index && this.forcePower(o) > pw)); const libres = this.spread(f, ok); if (!ok.length) { if (!A.told) { A.told = 1; notes.push({ type: 'move', force: f.id, text: `${f.name} attend des renforts : les places de ${who} sont trop fortes` }); } continue; }
+        if (W.has(s.owner) && libres.includes(s)) { f.mode = 'siege'; s.siege ||= { breach: 0, months: 0, starve: 0 }; continue; } if (!this.autoGo(f, libres.sort((a, b) => def(a) / pw * 4 + Math.hypot(a.x - s.x, a.y - s.y) - def(b) / pw * 4 - Math.hypot(b.x - s.x, b.y - s.y))) && !A.told) { A.told = 1; notes.push({ type: 'move', force: f.id, text: `${f.name} ne trouve pas de route vers ${who}` }); }
       } else if (A.k === 'garder') {
         const own = this.sites.filter((x) => inR(x) && x.owner === me); if (!own.length) { this.autoEnd(f, notes, `${who} est perdue, la mission s’arrête`); continue; } const T = foes.filter((o) => inR(this.forceSite(o)) && this.forcePower(o) < pw * 1.15).map((o) => this.forceSite(o)).sort((a, b) => (b.siege ? 1 : 0) - (a.siege ? 1 : 0) || here(a, b));
-        if (T.length) { f.haste = !!T[0].siege && f.morale > 55; this.autoGo(f, T); } else { f.haste = false; if (!f.route.length) { const post = own.sort((a, b) => this.weight(b) - this.weight(a))[0]; if (!inR(s)) this.autoGo(f, [post, ...own]); else if (!f.task) { if (foes.some((o) => near(this.forceSite(o), s, 8))) this.setTask(f.id, 'camp'); else if (this.polities[me].gold > 400 && U.some((u) => !u.vet)) this.setTask(f.id, 'drill'); } } }
+        if (T.length) { const V = this.spread(f, T); f.haste = !!V[0].siege && f.morale > 55; this.autoGo(f, V); } else { f.haste = false; if (!f.route.length) { const post = this.spread(f, own.sort((a, b) => this.weight(b) - this.weight(a)))[0]; if (!inR(s)) this.autoGo(f, [post, ...own]); else if (!f.task) { if (foes.some((o) => near(this.forceSite(o), s, 8))) this.setTask(f.id, 'camp'); else if (this.polities[me].gold > 400 && U.some((u) => !u.vet)) this.setTask(f.id, 'drill'); } } }
       } else if (A.k === 'chasser') {
-        const T = foes.filter((o) => o.owner === A.to && this.forcePower(o) * 0.95 < pw && near(this.forceSite(o), s, 30)).map((o) => this.forceSite(o)).sort(here); f.chase = true; if (T.length) this.autoGo(f, T); else if (!f.route.length) {   // personne en vue : on se poste à la frontière la plus proche de l'ennemi
+        const T = foes.filter((o) => o.owner === A.to && this.forcePower(o) * 0.95 < pw && near(this.forceSite(o), s, 30)).map((o) => this.forceSite(o)).sort(here); f.chase = true; if (T.length) this.autoGo(f, this.spread(f, T)); else if (!f.route.length) {   // personne en vue : on se poste à la frontière la plus proche de l'ennemi
           const E = this.sites.filter((x) => x.owner === A.to && x.kind !== 'pont' && this.isKnown(x.index)), gap = (x) => E.reduce((a, e) => Math.min(a, Math.hypot(e.x - x.x, e.y - x.y)), 1e9); const post = this.sites.filter((x) => x.owner === me && x.kind !== 'pont').map((x) => [x, gap(x)]).sort((a, b) => a[1] - b[1]).slice(0, 6).map(([x]) => x); if (!post.includes(s)) this.autoGo(f, post);
         }
       } else if (A.k === 'harceler') {
-        if (foes.some((o) => o.at === f.at && this.forcePower(o) > pw)) { f.task = 'evit'; continue; } if (s.owner === A.to) { const big = foes.some((o) => near(this.forceSite(o), s, 4.5)), k = big ? 'conv' : 'rav'; if (f.taskN >= 3 || this.canTask(f, k)) this.autoGo(f, this.sites.filter((x) => x.owner === A.to && x.index !== f.at && x.kind !== 'pont' && this.isKnown(x.index)).sort(here)); else if (f.task !== k) this.setTask(f.id, k); }
-        else if (!f.route.length) this.autoGo(f, this.sites.filter((x) => x.owner === A.to && x.kind !== 'pont' && this.isKnown(x.index)).sort(here));
+        if (foes.some((o) => o.at === f.at && this.forcePower(o) > pw)) { f.task = 'evit'; continue; } if (s.owner === A.to) { const big = foes.some((o) => near(this.forceSite(o), s, 4.5)), k = big ? 'conv' : 'rav'; if (f.taskN >= 3 || this.canTask(f, k)) this.autoGo(f, this.spread(f, this.sites.filter((x) => x.owner === A.to && x.index !== f.at && x.kind !== 'pont' && this.isKnown(x.index)).sort(here))); else if (f.task !== k) this.setTask(f.id, k); }
+        else if (!f.route.length) this.autoGo(f, this.spread(f, this.sites.filter((x) => x.owner === A.to && x.kind !== 'pont' && this.isKnown(x.index)).sort(here)));
       } else if (A.k === 'pacifier') {
         const L = this.sites.filter((x) => inR(x) && x.owner === me && x.kind !== 'pont'); if (!L.length) { this.autoEnd(f, notes, `${who} n’est plus à vous`); continue; } if (s.owner === me && inR(s) && !f.route.length && s.content < 60) { s.content = Math.min(100, s.content + 4); continue; } const T = L.filter((x) => x.content < 55).sort((a, b) => a.content - b.content);
-        if (!T.length) { if (!f.route.length) this.autoEnd(f, notes, `${who} est calme, mission accomplie`); } else if (!f.route.length) this.autoGo(f, T);
+        if (!T.length) { if (!f.route.length) this.autoEnd(f, notes, `${who} est calme, mission accomplie`); } else if (!f.route.length) this.autoGo(f, this.spread(f, T));
       }
     }
   },
