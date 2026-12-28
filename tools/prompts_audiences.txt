@@ -1,0 +1,249 @@
+all_0|an old stone bridge with one cracked and fallen arch over a swollen river, ox carts queuing while carters argue on the bank
+all_1|women and water carriers with clay jars waiting in a long line at a single stone well beside an abandoned brackish one
+all_2|butchers and cloth merchants quarrelling over the same market square, stalls half unpacked, bolts of fabric against hanging scales
+all_3|townsmen with lanterns and staffs setting out on a night watch through a narrow sleeping street
+all_4|a travelling showman with a dancing bear and hand drums standing before a town gate, guards hesitating, curious townspeople
+all_5|a great bronze bell with a long crack lying beneath its wooden frame, bell founders and townsmen gathered around it
+all_6|an inspector comparing a royal standard weight against several merchants' different balance scales in a crowded market
+all_7|shepherds with torches and spears driving back a wolf pack from a snowy sheepfold at dusk
+all_8|idle men playing dice on a quay while frowning town notables watch from a doorway
+all_9|rats scurrying over torn grain sacks in a dim granary, a keeper with a broom and several cats at the door
+all_10|poor families with bundles, hoes and a yoke of oxen walking towards wild fallow land at sunrise
+all_11|an old teacher with a slate instructing a circle of adult pupils under a great tree as dark rain clouds gather
+all_12|workers heaping earth baskets on a river embankment while the brown flood rises almost to the top
+all_13|two brothers arguing before a judge beside a water mill, witnesses crowding behind each of them
+all_14|sacks and cones of white salt on a customs counter, a tax officer with a ledger and a worried salt seller
+all_15|labourers clearing a foul choked drain channel with long rakes, passers by holding cloth to their noses
+all_16|a troupe of jugglers, acrobats and drummers performing by torchlight in a palace courtyard before a delighted crowd
+all_17|a plain airy hospice with rows of simple beds, a physician and attendants caring for poor elderly patients
+all_18|porters sitting with folded arms beside their heaps of unmoved bales in an idle street, merchants pleading
+all_19|a craftsman proudly lifting a freshly printed sheet from carved wooden blocks, pages drying on cords
+all_20|money changers weighing gold coins on fine scales at low tables, strongboxes and ledgers
+all_21|a harbour breakwater broken by a storm, three wrecked boats thrown against the quay, fishermen surveying the damage
+all_22|villagers carrying bales from a wrecked wooden ship on a sandy beach under a grey sky
+all_23|grieving women in shawls watching an empty sea from a shore with drawn up nets and one broken oar
+all_24|smugglers unloading casks and bales from a small boat in a hidden cove by moonlight
+all_25|stern creditors with account books waiting at the carved door of a noble house
+all_26|a festive wedding in a noble courtyard, veiled bride in rich dress, adult groom, garlands, musicians and gift trays
+all_27|a ruler's hand holding an unsigned letter with a broken seal under an oil lamp, courtiers whispering behind
+all_28|a court officer bowing with a travelling cloak and bundle, a saddled horse waiting at the palace gate
+all_29|an official unrolling account registers and a single great seal before uneasy clerks in a chancery
+all_30|a wedding procession with decorated horses and gift bearers entering a neighbouring palace
+all_31|herdsmen driving large flocks of sheep and goats across a high pasture past a boundary stone
+all_32|a fugitive nobleman in a torn rich cloak kneeling at a palace gate at night, guards with torches
+all_33|two groups of cartographers comparing large blank coastline drawings with compasses and dividers over a long table
+all_34|farmers of two villages facing each other across a half dammed irrigation channel with spades in hand
+all_35|weary soldiers mending worn sandals beside a camp fire, a cobbler with new boots on a cart
+all_36|two officers held apart by comrades after a sword fight among military tents
+all_37|old veterans raising cups and a faded victory banner without emblem at a lantern lit camp feast
+all_38|a recruiting officer frowning over a muster roll at a table, an oversized helmet and sword lying beside it
+all_39|a court painter at his easel painting a seated sovereign in ceremonial robes, assistants grinding pigments
+all_40|learned chroniclers writing with reed pens among stacks of manuscripts by lamplight
+all_41|courtiers jostling politely for the seat at the right hand of an empty throne cushion at a long banquet
+all_42|a great royal hunt with riders, hounds and hawks crossing open grassland at dawn
+all_43|a treasurer displaying sealed appointment scrolls and robes of honour to eager rich merchants
+all_44|a long line of common people waiting to speak before a sovereign seated at an open palace gate
+eu_0|masons on wooden scaffolding and a treadwheel crane finishing a half built gothic church nave
+eu_1|burghers in dark gowns presenting a sealed charter request in a timbered town hall
+eu_2|a noisy masked carnival procession with drums in a cobbled street while two clergymen look on disapprovingly
+eu_3|peasants carrying a poached stag through a misty forest, a gamekeeper spying from behind an oak
+eu_4|university doctors in gowns with a globe, astrolabe and geometry instruments in a vaulted lecture hall
+eu_5|a bookseller hiding volumes under his counter as a bishop's officer enters the shop
+eu_6|shipwrights with adzes around the oak ribs of a half built ship, a nearly empty timber stack
+eu_7|sailors of a press gang seizing a struggling man in a candlelit tavern
+eu_8|a gentleman kneeling before a king to receive a parchment with a great seal, court looking on
+eu_9|two armoured young nobles charging with lances in a tiltyard, painted stands and spectators
+eu_10|deputies of the three estates examining account books on a long table before an impatient king
+eu_11|an envoy unveiling a framed portrait of a noblewoman before a foreign court
+eu_12|travellers with packs waiting at a barrier outside city walls, a barber surgeon keeping them back
+eu_13|bakers arranging loaves behind a shutter counter as angry townswomen protest the price
+ar_0|a craftsman opening a new tiled street fountain at a crossroads, passers by drinking from brass cups
+ar_1|a turbaned qadi seated in judgement while the relatives of a condemned rich merchant plead
+ar_2|a pilgrim caravan with camels, litters and water skins camped beneath city walls at sunset
+ar_3|a wealthy man setting bags of coin before a vizier in exchange for a sealed tax farming document
+ar_4|scholars copying old optics and astronomy manuscripts, pages damaged by insects, lenses and astrolabes
+ar_5|a bazaar master showing plans beneath half built brick vaults of a covered market
+ar_6|a stone lighthouse with a fire at its top on a rocky point, dhows approaching at night
+ar_7|a confident corsair captain offering a chest of prize goods on a quay, lateen rigged ships behind him
+ar_8|a courtier in white pilgrim cloth taking leave of the palace, a camel caravan waiting in the distance
+ar_9|long low tables with lamps and dishes set in a street for the evening breaking of the fast
+ar_10|grooms parading magnificent Arabian horses with embroidered saddle cloths before an envoy
+ar_11|soldiers in turbans selling cloth and coffee from a small shop beside their stacked arms
+ar_12|farmers quarrelling at night by lantern light over a sluice gate on an irrigation canal among palms
+ar_13|three poets with scrolls waiting eagerly at a palace doorway, a doorkeeper holding them back
+pe_0|well diggers with leather buckets and windlass working at the shafts of an underground water channel on a dry plain below mountains
+pe_1|a brick caravanserai with an arched gateway, muleteers and laden mules sleeping outside its walls
+pe_2|a gardener tracing a fourfold garden with water channels, young cypresses and an open tiled pavilion
+pe_3|a workshop of miniature painters bent over pages, grinding blue lapis pigment
+pe_4|dervishes chanting with frame drums by night while stern religious scholars watch from an arcade
+pe_5|a spring new year celebration with bonfires, trays of sweets and blossoming branches in a city square
+pe_6|silk merchants weighing glossy skeins and loading bales on camels
+pe_7|a courtier presenting a scroll of verses to a ruler, pleading for an exiled poet seen travelling in an inset distance
+pe_8|a court astrologer with astrolabe and star tables warning the sovereign, alms bowls being filled
+pe_9|proud tribal horsemen with lances riding under their own chiefs before a regular army camp
+pe_10|an illuminated manuscript with golden margins being presented on a silk cloth to a foreign lord
+pe_11|mountain villagers with long matchlocks offering to guard a narrow pass where a caravan approaches
+pe_12|land surveyors stretching a knotted measuring rope across fields, a clerk recording, farmers watching warily
+pe_13|master weavers arriving with loom parts on donkeys at a town workshop
+hi_0|villagers carrying baskets of silt out of a great stone stepwell before the monsoon
+hi_1|craftsmen fitting huge carved wooden wheels onto a towering temple chariot
+hi_2|a town lit by countless small clay oil lamps on steps and rooftops, merchants pouring oil
+hi_3|five village elders seated on a platform under a banyan while an aggrieved man protests
+hi_4|astronomers teaching calculation on a sand board beside large stone astronomical instruments
+hi_5|merchant guild heads offering bags of coin to a ruler's minister beside a city gate
+hi_6|boatmen mooring by a collapsing brick river quay sinking into mud
+hi_7|a large band of ash smeared robed ascetics with tridents and swords camped at a town gate
+hi_8|a noble family setting out with covered carts and palanquin on pilgrimage towards a broad sacred river
+hi_9|a sovereign seated on one pan of a great ceremonial balance, sacks of grain heaped on the other
+hi_10|soldiers decorating stacked swords, spears and matchlocks with marigold garlands before a priest
+hi_11|a richly caparisoned elephant being admired by a foreign envoy
+hi_12|priests ladling rice from great cauldrons to a seated row of poor people in a temple courtyard
+hi_13|wild elephants trampling flooded rice fields, farmers beating drums and waving torches
+bu_0|craftsmen on bamboo scaffolding applying gold leaf to a tall pointed stupa spire
+bu_1|lay people offering folded saffron robes to a line of adult monks at a monastery
+bu_2|many young adult men with shaved heads receiving robes while fields lie half worked behind
+bu_3|villagers rebuilding an ancient earthen dam around a great reservoir with lotus flowers
+bu_4|monks copying crumbling palm leaf manuscripts with styluses
+bu_5|an elderly abbot calmly settling a dispute between two villagers as royal officers stand aside
+bu_6|long decorated racing boats paddled hard on a river, crowds cheering on the banks
+bu_7|hunters peering through jungle leaves at a pale white elephant in morning mist
+bu_8|foreign merchants of several nations petitioning on a river quay to choose their own headman
+bu_9|a courtier setting aside his rich robe and sword at the gate of a forest monastery
+bu_10|a royal first ploughing ceremony with gilded plough and white oxen before the court
+bu_11|a golden reliquary carried under tiered white parasols towards a foreign delegation
+bu_12|soldiers receiving blessed amulets and tied threads from an old monk before marching
+bu_13|highland families in woven clothes with back baskets descending a forest path to lowland fields
+sk_0|volunteers serving flatbread and lentils to people of all ranks seated in rows in a community kitchen, flour sacks nearly empty
+sk_1|volunteers clearing mud from a sacred pool by hand with baskets before a white domed shrine
+sk_2|turbaned warriors seated in a circle in council, swords laid before them
+sk_3|young adult volunteers in turbans presenting their own sabres to a commander
+sk_4|a courtier standing with joined hands before a solemn seated assembly asking pardon
+sk_5|families arguing around a village well while an elder offers water to a stranger
+sk_6|scribes writing a large holy book on a stand with reverence, paper and ink pots
+sk_7|a spring festival with mock combats, horsemen, yellow cloth and flowering fields
+sk_8|persecuted families with carts and bundles waiting anxiously at a frontier river, border guards opening the way
+zh_0|heavy grain barges stuck in the mud of a silted canal, gangs of workers dredging
+zh_1|old men pointing at a swollen yellow river pressing against a great dyke
+zh_2|adult examination candidates sleeping with their brushes and bundles in a street outside a full hall
+zh_3|townspeople presenting a long signed petition against a severe magistrate seated behind his desk
+zh_4|a night street hung with countless paper lanterns, stalls open and city gates left wide
+zh_5|a retired scholar demonstrating a wooden chain pump in a rice field, an open treatise beside him
+zh_6|shipowners beside large sailing junks petitioning a harbour official under a closed sea notice without writing
+zh_7|peasants offering sacks of grain to a tax clerk who points at a silver balance
+zh_8|stonemasons carving a tall commemorative stele on a stone tortoise, scholars supervising
+zh_9|an official in coarse white mourning clothes bowing before an ancestral altar
+zh_10|a minister kneeling upright to present a bold memorial scroll to a frowning emperor
+zh_11|a foreign envoy presenting modest gifts while attendants bring out far richer silks and porcelain
+zh_12|soldiers ploughing fields beside their stacked arms near a frontier watchtower
+zh_13|clerks storing grain in a great public granary with measuring baskets and counting rods
+no_0|herders among frozen livestock and felt tents in a bitter white steppe blizzard
+no_1|two clans on horseback confronting each other across a green mountain valley with flocks
+no_2|wrestlers, mounted archers and racing horses at a great summer gathering
+no_3|clan chiefs with composite bows offering their riders to a lord before his tent
+no_4|robed monks surveying a high valley with stakes and prayer flags for a new monastery
+no_5|a mounted courier galloping into a lonely post station where only one tired horse remains
+no_6|a falconer sadly holding an empty leather glove beside an empty perch
+no_7|tribal chiefs feasting and debating inside a large felt tent around a central fire
+no_8|gaunt army horses with visible ribs on a bare winter pasture, worried riders
+no_9|a frontier market where herders trade horses for bricks of tea and rolls of cloth
+no_10|a newly arrived clan unloading felt tent frames from camels outside a walled town
+no_11|a mountain physician sorting dried herbs and teaching adult apprentices
+no_12|women and men churning mare's milk in leather bags at a summer festival among tents
+no_13|horse thieves driving a herd up a moonlit mountain pass
+ja_0|carpenters raising a new plain cypress wood shrine beside the old one
+ja_1|villagers in straw coats sealing a solemn mutual oath at night in front of a small shrine
+ja_2|adults dancing in a circle by lantern light in summer robes, drummers on a raised stage
+ja_3|artisans opening stalls freely in a bustling castle town street while old guild masters glare
+ja_4|a swordsmith turned gunsmith filing a long matchlock barrel at his forge
+ja_5|a large merchant ship with mat sails being loaded, a captain receiving a red sealed permit
+ja_6|farmers digging a channel to bring water to terraced rice fields on a hillside
+ja_7|a tea master and a guest contemplating a single old tea bowl in a small tea room
+ja_8|an offended warrior bowing before his lord while a rival looks away, tension in a hall
+ja_9|masked actors in rich costumes performing on a bare wooden stage with a painted pine
+ja_10|ragged masterless swordsmen presenting themselves at a military camp gate
+ja_11|a pair of fine swords in lacquered sheaths offered on a stand to a foreign envoy
+ja_12|a fire chief with hooked pole pointing across tightly packed wooden roofs
+ja_13|officers collecting swords and spears from reluctant farmers in a village
+ko_0|an official in black horsehair hat reading a bronze rain gauge on a stone stand
+ko_1|founders casting and sorting small metal printing type beside a furnace
+ko_2|a teacher showing adult farmers and women how to write simple letters with a brush
+ko_3|officials lending seed rice from a public storehouse to thin spring farmers
+ko_4|a captain showing drawings of a covered warship bristling with iron spikes, the hull on the slipway
+ko_5|two groups of scholars in white robes and black hats disputing with open books
+ko_6|a family offering rice cakes before round grassy tombs under a full autumn moon
+ko_7|a scholar politely returning an appointment scroll while caring for his aged parents
+ko_8|court historiographers locking their notes in a chest as a king stands at the door
+ko_9|a long embassy procession with musicians, banners without writing and calligraphers on a mountain road
+ko_10|bowyers gluing horn composite bows, archers testing them on a range
+ko_11|villagers with farm tools and bows gathered around a schoolmaster who raises his sword
+ma_0|a harbour master greeting merchants of many nations on a crowded tropical quay
+ma_1|sea captains waiting beside anchored ships under heavy monsoon skies, pleading with a customs officer
+ma_2|hill villagers guarding baskets of rice while port traders wait below
+ma_3|families living on their boats moored off a waterfront town, shore dwellers complaining
+ma_4|fire threatening houses on stilts, men building a solid stone warehouse nearby
+ma_5|a shadow puppet master performing behind a lit screen with flat leather puppets through the night
+ma_6|travelling scholars stepping ashore with chests of books
+ma_7|villagers secretly loading sacks of cloves into a small boat in a jungle creek at night
+ma_8|a sly merchant unwrapping a wavy bladed heirloom dagger before a tense nobleman
+ma_9|a royal procession with tiered parasols and great bronze gongs
+ma_10|opened perfumed chests of camphor and pearls presented before a ruler
+ma_11|rowers of war boats arguing over the share of captured goods on a beach
+ma_12|refugee merchants disembarking with strongboxes from crowded ships
+ma_13|carpenters repairing the tiered roof of a wooden mosque in heavy rain
+af_0|craftsmen restoring an ancient church carved down into the living rock, priests with processional crosses
+af_1|masons rebuilding coral stone houses and a crumbling quay battered by waves
+af_2|a caravan of camels carrying salt slabs meeting traders with small leather pouches of gold at a town gate
+af_3|women walking a long highland path with large water jars toward a new stone cistern
+af_4|a council of elders seated under a tree turning their backs on a tax collector
+af_5|great bonfires topped with yellow flowers in a highland town, crowds singing
+af_6|scribes preparing parchment skins and inks to copy an illuminated book
+af_7|a vast dark cloud of locusts descending on fields, farmers beating pans
+af_8|a clan in fine cloaks arriving with gifts and grievances before the throne
+af_9|a travelling royal court of countless tents crossing the highlands with mules and banners without emblem
+af_10|a trader presenting elephant tusks and small horn flasks of perfume, posing as an ambassador
+af_11|warriors stretching new hide on round shields, a smith forging spear heads
+af_12|coastal pilots reading the winds on a beach with a simple sighting cord, sewn boats behind
+af_13|thin cattle crossing cracked dry earth, herders leaning on staffs
+vie_0|a long tailed comet over a silent night market, frightened townspeople and a fortune teller counting coins
+vie_1|a giraffe led off a wooden ship onto a quay, astonished officials and crowd
+vie_2|a smoking black meteorite in a crater in a field, some villagers kneeling and a blacksmith eyeing it
+vie_3|villagers crowding a barn door to see a calf with two heads standing by its mother
+vie_4|night watchmen with a trembling lantern staring at a pale shape in an abandoned mansion window
+vie_5|astonished merchants staring at a long counting slate filled with tally marks, abacus and caravan ledgers
+vie_6|a determined widow with a spear directing armed villagers on a river bank at dawn
+vie_7|a man strapped to great wings of bamboo and silk standing on the edge of a high tower, crowd below
+vie_8|a water diviner with a forked stick pacing a dry hill while villagers watch with spades
+vie_9|a huge stranded whale on a beach with people climbing around it with knives and barrels
+vie_10|a rescued sailor in foreign rags drawing unknown coastlines in the sand
+vie_11|a giant wrestler standing over beaten champions in a ring of cheering townspeople
+vie_12|a travelling healer selling bottles of miracle water from a painted cart
+vie_13|counterfeiters striking coins in a hidden cellar, one holding up a badly drawn royal profile
+vie_14|a mysterious man in a borrowed rich robe showing an old signet ring to a doubtful crowd
+vie_15|rich buyers bidding wildly for a small songbird in an ornate cage
+vie_16|a marvellous water clock tower with carved figurines striking bronze hours, its maker bowing
+vie_17|overflowing granaries and heaps of grain spilling in the street, a farmer scratching his head
+vie_18|a tiger prowling at night beneath an old city gate, a sentry frozen with his torch
+vie_19|a ruler pondering a chessboard while a mounted messenger waits with a sealed note
+vie_20|a craftsman secretly demonstrating a porcelain glaze beside a glowing kiln
+vie_21|a dignified nobleman riding a stubborn donkey backwards through a laughing capital street
+vie_22|a court officer writing secret memoirs by candlelight, a shadow watching at the door
+vie_23|a monkey wearing a tiny helmet stealing food from an officer's plate in a military camp
+vie_24|travellers unpacking unknown young shrubs growing in clay pots
+vie_25|a merchant unrolling a faded plan of a lost city with ruins in misty mountains beyond
+vie_26|a splendid embassy boarding ships with gift chests at sunrise, maps spread on a barrel
+vie_27|soldiers roaring with laughter around a camp singer imitating a pompous general
+s_meteore|pilgrims queuing to touch a black stone under a small canopy, busy inns and food stalls behind
+s_prodige|a grown young scholar confidently presenting new treasury registers to surprised ministers
+s_naufrage|a former castaway pointing to an island on a hand drawn chart, sweet smelling logs on the table
+s_pretendant|a small group of notables dining and whispering with a pretender by candlelight
+s_ambassade|returning envoys unpacking seeds, brass instruments and curiosities before the court
+s_expedition|thin ragged explorers back from the mountains telling their story with a few odd relics
+s_arbre|terraced hills covered with rows of young shrubs, pickers with baskets
+dev_0|an adult courtier of about thirty five hurriedly hiding a fine silk scarf as fully dressed court ladies and gentlemen of forty smile behind fans
+dev_1|an adult nobleman of about thirty five glancing from a council chamber towards a moonlit garden where an adult woman of about thirty five in full robes waits
+dev_2|an adult officer of about forty reading a perfumed letter with a ribbon by lamplight while a spymaster watches from a curtain
+dev_3|a candlelit masked ball of fully dressed adults aged thirty to fifty exchanging glances behind ornate masks
+dev_4|a visiting prince of forty and a celebrated poetess of thirty eight, both richly dressed, waiting at opposite sides of an audience door
+dev_5|a mature court dancer of about thirty five in full flowing costume speaking discreetly to a minister behind a screen
+dev_6|an adult lady of about thirty five and an adult officer of about forty, fully dressed, holding hands before two disapproving courts
+dev_7|a hooded blackmailer showing a sealed bundle of love letters to a worried courtier of about forty in a dark alley
