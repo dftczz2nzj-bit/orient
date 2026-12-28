@@ -47,10 +47,12 @@ export const economy = {
   // ---------- avantages nationaux ----------
   refreshNat() {
     this.nat = {};
+    const own = new Map(), come = new Map(), add = (m, k, v) => { const l = m.get(k); if (l) l.push(v); else m.set(k, [v]); };
+    for (const s of this.sites) if (s.owner && s.res && s.lv.res > 0) add(own, s.owner, s.res);
+    for (const p of Object.values(this.polities)) for (const r of p.routes || []) if (!r.mk) { const o = this.sites[r.b].owner; if (o) add(come, o, [p.id, r.res]); }
     for (const id of Object.keys(this.polities)) {
-      const have = new Set();
-      for (const s of this.sites) if (s.owner === id && s.res && s.lv.res > 0) have.add(s.res);
-      for (const p of Object.values(this.polities)) for (const r of p.routes || []) if (!r.mk && this.sites[r.b].owner === id && !this.atWar(p.id, id)) have.add(r.res);   // ce que les marchands lui apportent
+      const have = new Set(own.get(id));
+      for (const [from, res] of come.get(id) || []) if (!this.atWar(from, id)) have.add(res);   // ce que les marchands lui apportent
       for (const x of this.polities[id].imports || []) if (this.importOk(id, x)) have.add(x.res);
       const out = {};
       for (const r of have) for (const [k, v] of Object.entries(RESOURCES[r].nat)) out[k] = Math.min(NAT_CAP[k] ?? 999, (out[k] || 0) + v);

@@ -111,7 +111,8 @@ export const trade = {
       if (!p.alive || !p.routes) continue;
       for (const r of p.routes) { const x = X.get(r), k = (r.jam = this.jamOf(r.path)).k; if (k < 1) { x.v *= k; x.g *= k; for (const y of x.pay) y[1] *= k; } r.v = Math.round(x.v * 10) / 10; r.g = Math.round(x.g * 10) / 10; r.stop = x.stop; if (x.stop) { r.v = 0; continue; } p.tradeR += r.v; for (const [o, g] of x.pay) if (P[o]) P[o].tollIn += g; r.pay = x.pay; for (const u of r.path) { const m = u < n ? this.traffic : this.seaTr; m.set(u % n, (m.get(u % n) || 0) + x.g); } }
     }
-    for (const p of Object.values(P)) { p.netG = p.alive ? this.netGold(p.id) : 0; p.trade += p.tradeR + p.netG + (p.grainIn || 0) - (p.grainOut || 0); p.dipIn += p.tollIn; }
+    const mine = new Map(); for (const s of this.sites) if (s.owner) { const l = mine.get(s.owner); if (l) l.push(s); else mine.set(s.owner, [s]); }
+    for (const p of Object.values(P)) { p.netG = p.alive ? this.netGold(p.id, mine.get(p.id) || []) : 0; p.trade += p.tradeR + p.netG + (p.grainIn || 0) - (p.grainOut || 0); p.dipIn += p.tollIn; }
     this.voieFlows();
   },
 

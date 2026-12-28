@@ -211,8 +211,9 @@ export const war = {
   seaKm(a, b, pol) { return this.seaDist(a, this.oceanCapable(pol))[b]; },
   seaEdges(u, pol) {
     if (!this.sites[u].coastal && this.sites[u].kind !== 'mer') return [];
-    const d = this.seaDist(u, this.oceanCapable(pol));
-    return (this._seaStops ||= [...this.coastIdx(), ...this.sites.filter((s) => s.kind === 'mer').map((s) => s.index)]).filter((v) => v !== u && d[v] < Infinity).map((v) => ({ to: v, kind: 'sea', km: d[v] }));
+    const d = this.seaDist(u, this.oceanCapable(pol)), C = (this._se ||= new WeakMap()); let L = C.get(d);
+    if (!L) C.set(d, L = (this._seaStops ||= [...this.coastIdx(), ...this.sites.filter((s) => s.kind === 'mer').map((s) => s.index)]).filter((v) => v !== u && d[v] < Infinity).map((v) => ({ to: v, kind: 'sea', km: d[v] })));
+    return L;
   },
   route(from, to, polity, sea = false, allow = null) {
     const n = this.sites.length;

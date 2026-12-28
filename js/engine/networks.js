@@ -44,14 +44,14 @@ export const networks = {
   /** Ce que vaut la confrérie du port d'arrivée ou de départ pour une route de pid. */
   holdRoute(pid, a, b) { let v = 0; for (const i of [a, b]) { const k = this.portHolder(i); if (!k) continue; const o = this.netOp(k, pid); v += o < -30 ? -0.2 : o >= 0 ? 0.05 + 0.1 * (o / 100) + (this.netPol(k, pid) === 'charte' ? 0.03 : 0) : 0; } return v; },
   /** Commissions laissées au souverain par les confréries qui tiennent ses ports. */
-  holdGold(pid) { let g = 0; for (const s of this.sites) if (s.owner === pid && this.isHub(s)) { const k = this.portHolder(s.index); if (k && this.netPol(k, pid) !== 'taxe' && this.netOp(k, pid) >= 0) g += 2 * this.quartLv(s.index); } return g; },
+  holdGold(pid, L = this.sites) { let g = 0; for (const s of L) if (s.owner === pid && this.isHub(s)) { const k = this.portHolder(s.index); if (k && this.netPol(k, pid) !== 'taxe' && this.netOp(k, pid) >= 0) g += 2 * this.quartLv(s.index); } return g; },
   netsAt(i) { return Object.keys(NETS).filter((k) => this.nets[k].com[i]).map((k) => [k, this.nets[k].com[i]]); },
   /** Route vers un autre royaume : bonus des réseaux présents aux deux bouts, malus si un réseau maltraité y est installé. */
   netRoute(pid, q) {
     if (!q || q === pid) return 0; let b = 0; for (const k in NETS) { if (!this.netIn(k, q)) continue; const o = this.netOp(k, pid), pol = this.netPol(k, pid); if (o < -30) b -= 0.08; else if (this.netIn(k, pid)) b += pol === 'charte' ? 0.12 : pol === 'tol' ? 0.04 : 0; } return clamp(b, -0.3, 0.35);
   },
   /** Droits payés chaque mois par les communautés. */
-  netGold(pid) { let g = 0; for (const k in NETS) g += this.netIn(k, pid) * GOLD[this.netPol(k, pid)]; return g + this.holdGold(pid); },
+  netGold(pid, L) { let g = 0; for (const k in NETS) g += this.netIn(k, pid) * GOLD[this.netPol(k, pid)]; return g + this.holdGold(pid, L); },
   /** Achats à l'étranger moins chers quand un réseau ami vend ce produit et tient aussi les places du vendeur. */
   netDeal(pid, q, res) { return Object.keys(NETS).some((k) => NETS[k].res.includes(res) && this.netPol(k, pid) === 'charte' && this.netIn(k, pid) && this.netIn(k, q)) ? 0.7 : 1; },
   netLoyal(pid, fam) { for (const k in NETS) if (NETS[k].fac.includes(fam)) return this.netOp(k, pid) / 8; return 0; },

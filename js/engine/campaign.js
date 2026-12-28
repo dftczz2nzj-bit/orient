@@ -5,10 +5,22 @@ import { clamp } from './util.js';
 
 /** File de priorité minimale [coût, valeur]. */
 export class Heap {
-  constructor() { this.a = []; }
-  get size() { return this.a.length; }
-  push(k, v) { const a = this.a; let i = a.length; a.push([k, v]); while (i) { const p = (i - 1) >> 1; if (a[p][0] <= a[i][0]) break; [a[p], a[i]] = [a[i], a[p]]; i = p; } }
-  pop() { const a = this.a, r = a[0], x = a.pop(); if (a.length) { a[0] = x; let i = 0; for (;;) { let l = 2 * i + 1, m = i; if (l < a.length && a[l][0] < a[m][0]) m = l; if (++l < a.length && a[l][0] < a[m][0]) m = l; if (m === i) break; [a[m], a[i]] = [a[i], a[m]]; i = m; } } return r; }
+  constructor() { this.k = []; this.v = []; }
+  get size() { return this.k.length; }
+  push(key, val) {
+    const K = this.k, V = this.v; let i = K.length; K.push(key); V.push(val);
+    while (i) { const p = (i - 1) >> 1; if (K[p] <= key) break; K[i] = K[p]; V[i] = V[p]; i = p; }
+    K[i] = key; V[i] = val;
+  }
+  pop() {
+    const K = this.k, V = this.v, top = [K[0], V[0]], key = K.pop(), val = V.pop(), n = K.length;
+    if (n) {
+      let i = 0;
+      for (;;) { let l = 2 * i + 1; if (l >= n) break; let m = l, mk = K[l]; if (l + 1 < n && K[l + 1] < mk) { m = l + 1; mk = K[m]; } if (!(mk < key)) break; K[i] = mk; V[i] = V[m]; i = m; }
+      K[i] = key; V[i] = val;
+    }
+    return top;
+  }
 }
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const AGGR = { expansionniste: 1, opportuniste: 0.8, religieux: 0.7, marchand: 0.45, defensif: 0.3 };
