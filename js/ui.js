@@ -1049,7 +1049,7 @@ export class UI {
     const act = (type, label, opts = '') => { const ev = g.evaluate(type, me, t, opts ? JSON.parse(opts.replace(/&quot;/g, '"')) : {}); return `<button data-act="propose" data-type="${type}" data-opts="${opts}" class="${ev.ok ? '' : 'dis'}" ${ev.ok ? '' : `data-why="${esc(ev.reason)}"`}>${label}</button>`; };
     let b = band([pr.war ? 'd_guerre' : `d_${famOf(t)}`, `d_${famOf(t)}`, 'd_liste']) + `<div class="stats"><div><i>Relation</i><b class="${pr.rel < 0 ? 'neg' : 'pos'}">${Math.round(pr.rel)}</b></div><div><i>Lieux</i><b>${g.countOwned(t)}</b></div><div><i>Puissance</i><b>${n0(g.power(t))}</b></div></div>`;
     b += this.whyHtml('Ce qui fait bouger la relation chaque mois', g.relParts(t, me)) + this.courtFaceHtml(t);
-    b += this.embHtml(t) + this.agentsAt(t) + this.lureHtml(t) + this.agentsIn(t);
+    b += this.embHtml(t);
     { const L = g.knownOf(t).slice(0, 14); if (L.length) b += `<details class="eco"><summary><b>Personnages connus (${g.knownOf(t).length})</b></summary>${L.map((x) => this.pCard(x, '', this.postTxt(x))).join('')}<p class="muted small">Vous voyez ses gouverneurs grâce à votre ambassade, ses généraux quand leurs armées sont en vue.</p></details>`; }
     for (const { enemy, c, p: wp } of g.pactCalls(me)) if (enemy === t || c.ally === t) { const l = g.pactLeft(me, enemy, wp, c), far = !g.pactReach(me, enemy, c); b += `<div class="card"><b>Devoir d’alliance</b><p class="small ${l <= 3 ? 'neg' : ''}">Aidez ${esc(g.polityName(c.ally))} contre ${esc(g.polityName(enemy))} ${l > 0 ? `d’ici ${l} mois` : 'tout de suite'}, sinon vous risquez l’exclusion : réputation −15.</p>${far ? `<button data-act="aid" data-p="${enemy}">Envoyer de l’or · ${n0(g.aidCost(me))}</button><p class="muted small">Ennemi hors de portée : l’or compte pour un an.</p>` : '<p class="muted small">Livrez bataille, assiégez ou prenez un lieu ennemi.</p>'}</div>`; }
     const st = [];
@@ -1073,6 +1073,7 @@ export class UI {
       if (pr.coop) cancels.push(['coop', 'Rompre la coopération']); if (pr.passage) cancels.push(['passage', 'Retirer le passage']); if (pr.alliance) cancels.push(['alliance', 'Rompre l’alliance (réputation −7, −15 s’il est en guerre)']);
       if (cancels.length) b += `<h4>Accords</h4><div class="btns">${cancels.map(([k, n]) => `<button data-act="cancelTreaty" data-k="${k}">${n}</button>`).join('')}</div>`;
     }
+    b += this.agentsAt(t) + this.lureHtml(t) + this.agentsIn(t);   // les intrigues en dernier
     return { title: esc(POLITIES[t].name), sub: `<button class="mini" data-act="back">‹ Diplomatie</button>`, body: b };
   }
 
