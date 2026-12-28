@@ -84,26 +84,26 @@ export const CARTES = {
       focus: theirs(),
       owner: (s) => (s.owner === q ? rgb(q) : s.owner === me ? rgb(me) : [112, 102, 84]),
       sel: () => false,
-      dots: () => { const P = plan(); return P.sites.map((e) => ({ i: e.i, on: ids.has(e.i), ok: !e.why && e.cost <= P.left && ids.size < P.cap, label: String(e.cost) })); },
+      dots: () => { const P = plan(); return P.sites.map((e) => ({ i: e.i, on: ids.has(e.i), ok: !e.why && e.cost <= P.left, label: String(e.cost) })); },
       tapSite: (i) => {
         if (ids.has(i)) { ids.delete(i); return; }
         const P = plan(), e = P.sites.find((x) => x.i === i), s = g.sites[i];
         if (!e) return this.toast(`${s.name} : pas à eux`);
         if (e.why) return this.toast(`${s.name} : ${e.why}`, 3000);
-        if (ids.size >= P.cap) return this.toast('Ils doivent garder au moins 3 lieux', 3000);
         if (e.cost > P.left) return this.toast(`${s.name} coûte ${e.cost}, il vous reste ${P.left}`, 3000);
-        ids.add(i); this.toast(`${s.name} : ${e.cost} points`);
+        ids.add(i); this.toast(`${s.name}${e.capital ? ' (leur capitale)' : ''} : ${e.cost} points`);
       },
       panel: () => {
         const P = plan(); if (!P.ready) return `<p class="small neg">${esc(name)} refuse encore de céder. Il faut mener de 10 points au score de guerre (ici ${g.warGap(me, q)}), ou qu’il soit épuisé.</p><p class="small muted">Gagnez des batailles et prenez des lieux.</p>`;
-        const L = [...ids].map((i) => g.sites[i].name);
-        return `<p class="small">${L.length ? `Vous exigez : <b>${L.map(esc).join(', ')}</b>.` : 'Touchez un point clair pour l’exiger. Le chiffre est son prix.'}</p><div class="btns"><button data-cact="gold" class="${gold ? 'on' : ''}">${gold ? '☑' : '☐'} Or pour le reste : ${n0(P.gold)}</button><button class="primary" data-cact="sign">Signer la paix</button></div>`;
+        const L = [...ids].map((i) => g.sites[i].name), fin = theirs().every((s) => ids.has(s.index));
+        return `${fin ? `<p class="small neg">${esc(name)} disparaîtra.</p>` : ''}<p class="small">${L.length ? `Vous exigez : <b>${L.map(esc).join(', ')}</b>.` : 'Touchez un point clair pour l’exiger. Le chiffre est son prix.'}</p><div class="btns"><button data-cact="gold" class="${gold ? 'on' : ''}">${gold ? '☑' : '☐'} Or pour le reste : ${n0(P.gold)}</button><button class="primary" data-cact="sign">Signer la paix</button></div>`;
       },
       act: (a) => {
         if (a === 'gold') gold = !gold;
         if (a === 'sign') {
           const P = plan(), L = [...ids].map((i) => g.sites[i].name);
-          if (!confirm(`Signer la paix avec ${name} ?\n${L.length ? `Ils cèdent : ${L.join(', ')}.` : 'Aucun lieu cédé.'}${gold && P.gold ? `\nIls paient ${n0(P.gold)} or.` : ''}`)) return;
+          const fin = theirs().every((s) => ids.has(s.index));
+          if (!confirm(`Signer la paix avec ${name} ?${fin ? '\nCe royaume disparaîtra.' : ''}\n${L.length ? `Ils cèdent : ${L.join(', ')}.` : 'Aucun lieu cédé.'}${gold && P.gold ? `\nIls paient ${n0(P.gold)} or.` : ''}`)) return;
           const r = g.demand(q, [...ids], gold); if (!r.ok) return this.toast(r.reason, 3000);
           $('carte').remove(); this.toast('La paix est signée'); this.renderSheet(); this.renderer.requestDraw();
         }

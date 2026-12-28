@@ -21,6 +21,23 @@ function cells(g) {
 }
 const teinte = (r) => { const h = (r * 137.508) % 360, f = (n) => { const k = (n + h / 30) % 12, a = 0.32 * 0.56; return Math.round(255 * (0.56 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); }; return [f(0), f(8), f(4)]; };
 
+/** La carte « Provinces » posée sur la carte principale : teintes, frontières et noms. */
+let calque = null;
+export function calqueProvinces(g) {
+  if (calque?.sites === g.sites) return calque;
+  const { near, centres } = cells(g), land = getLandMask(), S = g.sites, img = document.createElement('canvas'); img.width = TW; img.height = TH;
+  const ictx = img.getContext('2d'), data = ictx.createImageData(TW, TH), d = data.data;
+  for (let i = 0, p = 0; i < TW * TH; i++, p += 4) {
+    const n = near[i]; if (n < 0 || !land[i]) continue;
+    const a = i % TW < TW - 1 ? near[i + 1] : n, b = i + TW < TW * TH ? near[i + TW] : n, bord = a >= 0 && b >= 0 && (S[a].region !== S[n].region || S[b].region !== S[n].region);
+    const c = bord ? [45, 25, 10] : teinte(S[n].region); d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2]; d[p + 3] = bord ? 235 : 135;
+  }
+  ictx.putImageData(data, 0, 0);
+  return (calque = { sites: g.sites, img, centres: centres.map((c) => ({ r: c.r, name: c.name, x: c.x / K, y: c.y / K, n: c.n })).sort((x, y) => y.n - x.n), w: TW / K, h: TH / K });
+}
+/** La province sous un point de la carte (coordonnées du monde), ou null en mer. */
+export function provinceEn(g, x, y) { const gx = Math.floor(x * K), gy = Math.floor(y * K); if (gx < 0 || gy < 0 || gx >= TW || gy >= TH) return null; const i = gy * TW + gx, n = cells(g).near[i]; return n < 0 || !getLandMask()[i] ? null : g.sites[n].region; }
+
 /**
  * o : { title, hint(), sel(site), can(site), owner(site) → [r,g,b] | null, dots() → [{i,label,on,ok}], focus: [lieux],
  *       tapRegion(r), tapSite(i), panel() → html, act(k, el) }.  Renvoie { redraw, close }.

@@ -44,6 +44,7 @@ import { famOf } from './evenements.js';
 import { GRADES } from './engine/elites.js';
 import { ULT } from './engine/canonniere.js';
 import { CARTES } from './ui_cartes.js';
+import { provinceEn } from './carte.js';
 /** Onglets : méthode qui les écrit, et bannière à défaut de la leur. */
 const TABF = { apercu: 'tApercu', lieux: 'tLieux', libres: 'tLibres', chantiers: 'tChantiers', forces: 'tForces', gens: 'tGens', factions: 'tFactions', savoir: 'tSavoir', intrigue: 'tIntrigue', peuples: 'tPeuples', palais: 'tPalais', regions: 'tRegions', commerce: 'tCommerce', monde: 'tMonde', voies: 'tVoies', confreries: 'tConfreries', vivres: 'tVivres', mer: 'tMer', tresor: 'tTresor', eco: 'tEco' };
 const PARENT = { intrigue: 'gens', factions: 'gens', savoir: 'gens', peuples: 'gens', monde: 'commerce', voies: 'commerce', confreries: 'commerce', vivres: 'commerce', mer: 'commerce', apercu: 'regions' };
@@ -187,8 +188,9 @@ export class UI {
     const stars = '★'.repeat(5 - s.tier).padEnd(4, '☆').slice(0, 4);
     const nav = own ? `<button class="mini" data-act="siteStep" data-d="-1">◀</button><button class="mini" data-act="siteStep" data-d="1">▶</button>` : '';
     const title = `${esc(s.name)} <small class="own" style="--c:${s.owner ? POLITIES[s.owner].css : '#999'}">${esc(g.polityName(s.owner))}</small>`;
-    let sub = `<span>${cult.name}</span><span class="tier">${stars}</span>${nav}`;
-    if (!known) return { title: esc(s.name), sub: '', body: '<p class="muted">Terre inconnue. Envoyez des éclaireurs.</p>' };
+    const prov = g.regions[s.region] ? `<button class="mini" data-act="provMap" data-r="${s.region}">Province : ${esc(g.regions[s.region].name)}</button>` : '';
+    let sub = `<span>${cult.name}</span><span class="tier">${stars}</span>${prov}${nav}`;
+    if (!known) return { title: esc(s.name), sub: prov, body: '<p class="muted">Terre inconnue. Envoyez des éclaireurs.</p>' };
     let b = this.cityHero(s, own, seen);
     if (!seen) b += `<p class="muted">Hors de vue — renseignements vieux de ${g.infoAge(s.index)} mois (propriétaire : ${esc(g.polityName(g.known[s.index].owner))}).</p>`;
     b += `<div class="stats">
@@ -1539,6 +1541,7 @@ export class UI {
     if (f && !site) { if (f.owner === g.player) { this.selForce = f.id; g.selected = null; this.open('force'); const [fx, fy] = g.forcePos(f); this.revealPt(fx, fy); } else this.toast(`${g.polityName(f.owner)} · ~${n0(Math.round(g.forceMen(f) / 100) * 100)} hommes`); this.renderer.requestDraw(); return; }
     if (!site && !this.multiMode) { const x = ov && ov.pickLine(sx, sy); if (x) { if (x.flux) { this.fluxSel = x.flux; this.renderSheet(); this.renderer.requestDraw(); } else { g.selected = null; this.voieCur = x.voie; this.fluxSel = null; this.open('route'); } return; } }
     if (site) this.reveal(site.index);
+    else if (ov?.layer === 'provinces') { const r = provinceEn(g, ...this.renderer.cam.toWorld(sx, sy)); if (r != null) this.toast(g.regions[r].name); }
     g.select(site ? site.index : null);
     if (!site && this.view !== 'royaume' && this.view !== 'diplo') { this.closeSheet(); }
   }

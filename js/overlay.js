@@ -1,3 +1,4 @@
+import { calqueProvinces } from './carte.js';
 import { project } from './geo.js';
 import { CLASSES } from './data/troops.js';
 import { POLITIES, POLITY_IDS } from './data/polities.js';
@@ -33,6 +34,7 @@ export class Overlay {
     this.drawWar(ctx);
     this.drawProvinces(ctx);
     if (this.fogOn) this.drawFog(ctx);
+    if (this.layer === 'provinces') this.drawRegions(ctx);
     this.drawForces(ctx);
     this.drawPath(ctx);
   }
@@ -95,8 +97,22 @@ export class Overlay {
     }
     ctx.restore();
   }
+  /** Les provinces, avec les autres cartes. */
+  drawRegions(ctx) {
+    const g = this.game, cam = this.cam, C = calqueProvinces(g), [x0, y0] = cam.toScreen(0, 0), [x1, y1] = cam.toScreen(C.w, C.h);
+    ctx.save(); ctx.drawImage(C.img, x0, y0, x1 - x0, y1 - y0);
+    ctx.font = '700 13px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3.5; ctx.lineJoin = 'round';
+    const pris = [];
+    for (const c of C.centres) {
+      const [x, y] = cam.toScreen(c.x, c.y); if (x < -40 || y < -20 || x > cam.w + 40 || y > cam.h + 20) continue;
+      const w = ctx.measureText(c.name).width + 8; if (pris.some((q) => Math.abs(q[0] - x) < (q[2] + w) / 2 && Math.abs(q[1] - y) < 17)) continue; pris.push([x, y, w]);
+      ctx.strokeStyle = 'rgba(30,18,6,.85)'; ctx.strokeText(c.name, x, y); ctx.fillStyle = '#fff6dd'; ctx.fillText(c.name, x, y);
+    }
+    ctx.restore();
+  }
   drawLayer(ctx) {
     const g = this.game, cam = this.cam, L = this.layer;
+    if (L === 'provinces') return;
     for (const s of g.sites) {
       if (s.kind === 'pont' || !g.isKnown(s.index)) continue;
       const [x, y] = cam.toScreen(s.x, s.y);

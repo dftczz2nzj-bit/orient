@@ -23,9 +23,13 @@ assert(foe, 'il faut un voisin'); g.declareWar ? g.declareWar(me, foe, []) : (g.
 // paix exigée
 { g.addScore(me, foe, -g.warGap(me, foe)); assert.equal(g.warGap(me, foe), 0); assert(!g.demandPlan(foe).ready); assert(!g.demand(foe, []).ok);
   g.addScore(me, foe, 60); const plan = g.demandPlan(foe); assert(plan.ready && plan.gap >= 60);
-  assert(!g.demand(foe, [g.polities[foe].capital]).ok, 'pas la capitale');
   const ids = []; for (let k = 0; k < 40; k++) { const q = g.demandPlan(foe, ids), e = q.sites.filter((x) => !x.why && !ids.includes(x.i) && x.cost <= q.left).sort((a, b) => a.cost - b.cost)[0]; if (!e || ids.length >= 4) break; ids.push(e.i); }
   assert(ids.length >= 2, 'des lieux à exiger');
   const gold = g.polities[foe].gold, mine = g.countOwned(me); const r = g.demand(foe, ids, true); assert(r.ok, r.reason);
   assert(ids.every((i) => g.sites[i].owner === me) && g.countOwned(me) === mine + ids.length && !g.atWar(me, foe)); assert(g.polities[foe].gold <= gold); console.log('paix : ', ids.length, 'lieux et', r.gold, 'or'); }
+// la capitale s'exige aussi, et un royaume peut disparaître
+{ const G = new Game(); G.start(3, 'mu', 5); const q = G.alive().map((x) => x.id).find((x) => x !== 'mu' && G.countOwned(x) > 4); for (const s of G.sites) G.known && (G.isKnown = () => true);
+  G.pair('mu', q).war = true; G.addScore('mu', q, 1e5);
+  const cap = G.polities[q].capital; for (const s of G.sites) if (s.owner === q) s.coastal = true; // tout à portée, pour l'essai
+  const all = G.demandPlan(q).sites.map((e) => e.i); assert(all.includes(cap)); const r = G.demand(q, all); assert(r.ok, r.reason); assert(G.sites[cap].owner === 'mu' && !G.polities[q].alive); console.log('royaume annexé :', all.length, 'lieux'); }
 console.log('tout va bien');

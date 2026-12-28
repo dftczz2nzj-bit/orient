@@ -162,28 +162,27 @@ export const diplo = {
 
   /** Ce que l'on peut exiger de q : chaque lieu a un prix en points de score de guerre. */
   demandPlan(q, ids = [], me = this.player) {
-    const gap = Math.max(0, this.warGap(me, q)), P = this.polities[q], cap = Math.max(0, this.countOwned(q) - 3), sel = new Set(ids);
+    const gap = Math.max(0, this.warGap(me, q)), P = this.polities[q], sel = new Set(ids);
     const touche = (s) => s.coastal || s.lv.port > 0 || this.adj[s.index].some((e) => this.sites[e.to].owner === me || sel.has(e.to));
-    const sites = this.sites.filter((s) => s.owner === q && s.kind !== 'pont' && s.kind !== 'mer' && this.isKnown(s.index)).map((s) => ({ i: s.index, cost: 3 + 3 * this.weight(s), why: P.capital === s.index ? 'Sa capitale ne se cède pas par traité' : touche(s) ? '' : 'Trop loin de chez vous : exigez d’abord un lieu voisin' }));
+    const sites = this.sites.filter((s) => s.owner === q && s.kind !== 'pont' && s.kind !== 'mer' && this.isKnown(s.index)).map((s) => ({ i: s.index, cost: 3 + 3 * this.weight(s), capital: P.capital === s.index, why: touche(s) ? '' : 'Trop loin de chez vous : exigez d’abord un lieu voisin' }));
     const total = sites.reduce((a, e) => a + (sel.has(e.i) ? e.cost : 0), 0);
     const ready = gap >= 10 || (gap > 0 && (P.weary || 0) >= 10);
-    return { gap, cap, ready, sites, total, left: gap - total, gold: Math.round(Math.min(P.gold, Math.max(0, gap - total) * 12)) };
+    return { gap, ready, sites, total, left: gap - total, gold: Math.round(Math.min(P.gold, Math.max(0, gap - total) * 12)) };
   },
   /** Impose la paix : les lieux choisis, et l'or pour le reste du score si on le demande. */
   demand(q, ids, gold = false, me = this.player) {
     if (!this.atWar(me, q)) return { ok: false, reason: 'Pas en guerre' };
     const P = this.demandPlan(q, ids, me); if (!P.ready) return { ok: false, reason: 'Il refuse encore : menez de 10 points au score de guerre, ou attendez qu’il s’épuise' };
     if (P.total > P.gap) return { ok: false, reason: 'Vous demandez plus que votre avantage ne permet' };
-    if (ids.length > P.cap) return { ok: false, reason: 'Un traité n’efface pas un royaume : il garde au moins 3 lieux' };
     // chaque lieu doit tenir au vôtre, directement ou par un autre lieu cédé
     const reste = new Set(ids), pris = new Set();
-    for (let tour = 0; tour < ids.length; tour++) for (const i of reste) { const s = this.sites[i]; if (s.owner !== q || this.polities[q].capital === i) return { ok: false, reason: 'Lieu impossible à exiger' }; if (s.coastal || s.lv.port > 0 || this.adj[i].some((e) => this.sites[e.to].owner === me || pris.has(e.to))) { pris.add(i); reste.delete(i); } }
+    for (let tour = 0; tour < ids.length; tour++) for (const i of reste) { const s = this.sites[i]; if (s.owner !== q) return { ok: false, reason: 'Lieu impossible à exiger' }; if (s.coastal || s.lv.port > 0 || this.adj[i].some((e) => this.sites[e.to].owner === me || pris.has(e.to))) { pris.add(i); reste.delete(i); } }
     if (reste.size) return { ok: false, reason: 'Certains lieux ne touchent pas vos terres' };
     const tribute = gold ? P.gold : 0; if (!ids.length && !tribute) return { ok: false, reason: 'Choisissez un lieu ou demandez de l’or' };
     const notes = this.pendingNotes || [];
     this.makePeace(me, q, tribute, notes);
     for (const i of ids) this.giveSite(this.sites[i], me, { calm: 18 });
-    if (ids.length) { notes.push({ type: 'capture', p: [me, q], text: `${this.polityName(q)} cède ${ids.length} lieu${ids.length > 1 ? 'x' : ''} à ${this.polityName(me)}` }); this.dirty = true; this.checkAlive(q, notes); }
+    if (ids.length) { notes.push({ type: 'capture', p: [me, q], text: `${this.polityName(q)} cède ${ids.length} lieu${ids.length > 1 ? 'x' : ''} à ${this.polityName(me)}` }); this.dirty = true; this.capitalOf(q); this.checkAlive(q, notes); }
     this.recompute(); this.emit(true);
     return { ok: true, n: ids.length, gold: tribute };
   },
