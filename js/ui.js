@@ -90,6 +90,8 @@ export class UI {
   }
 
   bind() {
+    // toucher la zone grisée autour d'une fenêtre la referme (sauf les choix à faire : bataille, fin de partie, transfert)
+    document.addEventListener('click', (e) => { if (e.target === $('modal')) this.guard(() => this.shutModal()); });
     document.addEventListener('click', (e) => {
       const el = e.target.closest('[data-act]');
       if (!el) return;
@@ -1658,6 +1660,14 @@ export class UI {
   }
 
   // ---------- écran de départ ----------
+  shutModal() {
+    const md = $('modal'), d = md.querySelector('.dlg'); if (!d) return;
+    if (d.classList.contains('sum')) { md.hidden = true; return; }
+    if (!d.classList.contains('start')) return;
+    if (this.g.live) { md.hidden = true; return; }   // une partie est en cours derrière
+    let save = false; try { save = !!localStorage.getItem('inde2_save'); } catch (_) { /* rien */ }
+    if (save) this.onRestart('load'); else if (d.querySelector('.plist')) this.onRestart();
+  }
   showStart(canContinue) {
     const md = $('modal'); md.hidden = false; this.view = null; $('sheet').classList.remove('on');
     md.innerHTML = `<div class="dlg start">${band('titre')}<h1>Orient</h1><p class="muted">De Suez au Japon · 1498–1914</p>
