@@ -6,6 +6,7 @@ import { WORLD_W, WORLD_H, project } from './geo.js';
 import { BBOX } from './data/land.js';
 import { RIVERS, MOUNTS } from './data/relief.js';
 import { embouchures, tracerEmbouchure } from './embouchures.js';
+import { edgeClosed } from './climat.js';
 
 const POIDS = [1, 1.25, 1.55, 1.9], PORTEE = 4.5;   // portée en degrés : au-delà, la terre n'est à personne
 const DEG = () => Math.abs(project(BBOX.latMin, BBOX.lonMin + 1)[0] - project(BBOX.latMin, BBOX.lonMin)[0]);
@@ -259,6 +260,11 @@ export function carteStrategique(ov, ctx) {
   world(); ctx.beginPath();
   for (let i = 0; i < g.sites.length; i++) for (const e of g.adj[i] || []) if (e.kind === 'land' && e.to > i && (vu(i) || vu(e.to))) { ctx.moveTo(g.sites[i].x, g.sites[i].y); ctx.lineTo(g.sites[e.to].x, g.sites[e.to].y); }
   ctx.strokeStyle = 'rgba(60,38,20,0.55)'; ctx.lineWidth = Math.min(2.2, 0.5 + s / 30) * px; ctx.stroke();
+  // cols fermés par la neige ce mois-ci : la route en tirets blancs et rouges, un flocon au milieu
+  const fermes = [];
+  for (let i = 0; i < g.sites.length; i++) for (const e of g.adj[i] || []) if (e.kind === 'land' && e.to > i && (vu(i) || vu(e.to)) && edgeClosed(g.sites[i], g.sites[e.to], g.month)) fermes.push([g.sites[i], g.sites[e.to]]);
+  ctx.beginPath(); for (const [a, b] of fermes) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
+  ctx.lineCap = 'butt'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4 * px; ctx.stroke(); ctx.setLineDash([4 * px, 3 * px]); ctx.strokeStyle = '#c8372d'; ctx.lineWidth = 2.4 * px; ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = 'round';
   screen();
   // noms des puissances : placés d'abord, pour qu'aucune ville ne les chasse
   const boxes = [], libre = (b) => !boxes.some((o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
@@ -285,6 +291,13 @@ export function carteStrategique(ov, ctx) {
   for (const b of B.sort((a, c) => c.w - a.w)) {
     ctx.font = `${b.w >= 3 ? 600 : 500} ${b.w >= 9 ? 13 : 11.5}px Georgia, serif`; const w = ctx.measureText(b.t).width / 2 + 2, box = [b.x - w, b.y - 7, b.x + w, b.y + 7];
     if (!libre(box)) continue; boxes.push(box); ctx.strokeStyle = 'rgba(250,242,218,0.9)'; ctx.lineWidth = 3; ctx.strokeText(b.t, b.x, b.y); ctx.fillStyle = '#1c120a'; ctx.fillText(b.t, b.x, b.y);
+  }
+  const R = Math.max(5, Math.min(9, 3 + s / 8));
+  for (const [a, b] of fermes) {
+    const [x, y] = cam.toScreen((a.x + b.x) / 2, (a.y + b.y) / 2); if (x < -20 || y < -20 || x > cam.w + 20 || y > cam.h + 20) continue;
+    ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#c8372d'; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.beginPath(); for (let k = 0; k < 3; k++) { const t = Math.PI / 2 + k * Math.PI / 3, dx = Math.cos(t) * R * 0.7, dy = Math.sin(t) * R * 0.7; ctx.moveTo(x - dx, y - dy); ctx.lineTo(x + dx, y + dy); }
+    ctx.strokeStyle = '#1f5f9a'; ctx.lineWidth = 1.3; ctx.stroke();
   }
   for (const N of noms) {
     ctx.font = `700 ${N.size}px Georgia, serif`; ctx.strokeStyle = 'rgba(250,242,218,0.85)'; ctx.lineWidth = 3.5; ctx.strokeText(N.txt, N.x, N.y); ctx.fillStyle = 'rgba(70,16,10,0.95)'; ctx.fillText(N.txt, N.x, N.y);
