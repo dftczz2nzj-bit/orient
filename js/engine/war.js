@@ -242,12 +242,12 @@ export const war = {
     if (!f || f.at == null) return null;
     const r = this.route(f.at, to, f.owner, this.isFleet(f));
     if (!r) return null;
-    delete f.rally; f.route = r.path; f.mode = 'move'; f.task = null; f.taskN = 0; f.auto = null;
+    delete f.rally; f.grp = null; f.garde = null; f.route = r.path; f.mode = 'move'; f.task = null; f.taskN = 0; f.auto = null;
     f.eta = this.marchEta(f, r.path).m;
     this.emit(false);
     return r;
   },
-  stopForce(fid) { const f = this.forces.get(fid); if (f) { f.auto = null; f.route = []; if (f.at != null) f.mode = 'hold'; this.emit(false); } },
+  stopForce(fid) { const f = this.forces.get(fid); if (f) { f.auto = null; f.grp = null; f.garde = null; f.route = []; if (f.at != null) f.mode = 'hold'; this.emit(false); } },
 
   // ---------- mouvement mensuel ----------
   moveForces(notes) {

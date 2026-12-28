@@ -39,6 +39,8 @@ import { unitIcon, catIcon, ICON, resImg, bImg, quartImg, popImg, siteBuildingKe
 import { portraitUrl } from './portraits.js';
 import { STOCKS, GRAIN_PRICE } from './engine/grain.js';
 import { evPick, evUrl } from './evenements.js';
+import { retourHtml, groupsHtml } from './ui-groupes.js';
+import { concerns, RUBRIQUES, RUBRIQUE_TYPES } from './bilan-tour.js';
 import { MASS_BUILD, MASS_REC } from './engine/masse.js';
 import { ZONES } from './engine/ralliement.js';
 import { LAWS, PROS, prosLv, SETTLE_MIN } from './engine/peuples.js';
@@ -441,7 +443,7 @@ export class UI {
     const U = g.mergeGroups().filter((L) => !g.isFleet(L[0])).map((L) => this.uniteBtn(L)).join('');
     const gather = land.length || g.sites.some((s) => s.owner === g.player && s.garrison.length) ? '<div class="btns"><button data-act="rallyOpen">Rassembler les troupes…</button><button data-act="provMap">Carte des provinces</button></div>' : '';
     const mc = g.mercIds(), merc = mc.length ? `<div class="btns"><button data-act="demob" data-merc="1">Démobiliser les mercenaires · −${n0(g.upkeepOf(mc))} or/mois</button></div>` : '';
-    return gather + merc + this.massArmyHtml() + (U ? `<div class="btns col ords">${U}</div>` : '') + (land.length ? `<h4>Armées <small class="muted">${land.length}</small></h4>${land.map((f) => this.forceRow(f)).join('')}` : '<p class="muted">Aucune armée en campagne.</p>') + this.garsHtml();
+    return gather + (land.length ? retourHtml(this) : '') + merc + groupsHtml(this) + this.massArmyHtml() + (U ? `<div class="btns col ords">${U}</div>` : '') + (land.length ? `<h4>Armées <small class="muted">${land.length}</small></h4>${land.map((f) => this.forceRow(f)).join('')}` : '<p class="muted">Aucune armée en campagne.</p>') + this.garsHtml();
   }
   /** La marine, tout au même endroit : les flottes, puis les navires à quai, port par port. */
   tMarine() {
@@ -486,6 +488,7 @@ export class UI {
   loyTag(x) { const v = Math.round(x.loy); return `<span class="${v < 35 ? 'neg' : v > 65 ? 'pos' : ''}">loyauté ${v}</span>`; }
   postTxt(x) {
     const g = this.g, k = g.postOf(x); if (k === 'general' || k === 'amiral') { const f = g.forces.get(x.force); return `${k === 'amiral' ? (x.female ? 'Amirale' : 'Amiral') : (x.female ? 'Générale' : 'Général')} · ${esc(f ? f.name : '')}`; }
+    if (k === 'marechal') return `${x.female ? 'Maréchale' : 'Maréchal'} · ${esc(g.groupOf({ grp: x.mar })?.name || '')}`;
     if (k === 'gouverneur') return `${x.female ? 'Gouverneure' : 'Gouverneur'} · ${esc(g.regions[x.region].name)}`; if (k === 'ambassadeur') return `${x.female ? 'Ambassadrice' : 'Ambassadeur'} · ${esc(POLITIES[x.at].short)}`; if (k === 'charge') return esc(g.chargeTitle(x.owner, x.ch)); return k === 'voyage' ? `${x.stg ? esc(STAGES[x.stg].name) : 'En voyage'}, encore ${x.rest - g.t} mois` : x.stu ? `Élève · ${esc(PALACE[x.stu].name)}` : 'À la cour';
   }
   pCard(x, right = '', more = '') { return `<div class="card"><div class="row"><span data-act="openPerson" data-g="${x.id}">${this.pf('p', x)}</span><span class="grow" data-act="openPerson" data-g="${x.id}"><b>${esc(x.name)}</b> <small>niv. ${x.lvl}</small><br><small class="muted">${esc(famName(x))}</small><br><small class="fx">${this.tal(x)}${more ? `<br>${more}` : ''}</small></span>${right}</div></div>`; }
@@ -1046,7 +1049,10 @@ export class UI {
       b += `<div class="row"><span>Siège</span><select data-chg="fsiege">${[['auto', 'Automatique'], ['blockade', 'Blocus'], ['bombard', 'Bombarder'], ['assault', 'Assaut']].map(([k, v]) => `<option value="${k}" ${f.siegeMode === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>`;
       b += `<div class="btns"><button data-act="negotiate">Négocier la reddition</button><label class="chk"><input type="checkbox" data-chg="fpill" ${f.pillage ? 'checked' : ''}> Piller à la prise</label></div>`;
     }
-    b += (fleet ? this.ultHtml(f) : '') + this.autoHtml(f) + (fleet ? this.seaHtml(f) : this.ordersHtml(f));
+    const G = g.groupOf(f), M = G && g.marshalOf(G);
+    if (G) b += `<div class="card"><p class="small"><b>${esc(G.name)}</b> : ${M ? `le maréchal ${esc(M.name)} donne les ordres de cette armée à chaque tour.` : 'sans maréchal, l’armée attend.'} Un ordre de marche ou une mission de votre part l’en retire.</p><div class="btns"><button data-act="fleave">Retirer du groupe</button></div></div>`;
+    if (f.garde != null) b += `<p class="small">Rentre en garnison à ${esc(g.sites[f.garde].name)}.</p>`;
+    b += (fleet ? this.ultHtml(f) : '') + (G ? '' : this.autoHtml(f)) + (fleet ? this.seaHtml(f) : this.ordersHtml(f));
     b += `<h4>Effectifs</h4>` + this.troopRows(g.forceUnits(f), true);
     if (f.at != null) b += `<div class="btns"><button class="primary" data-act="xfer" data-i="${f.at}" data-f="${f.id}">Transférer des troupes</button></div>`;
     if (f.at != null && !fleet) for (const o of [...g.forces.values()].filter((o) => o.owner === f.owner && o.at === f.at && g.isFleet(o))) b += `<div class="btns"><button data-act="embark" data-o="${o.id}">Embarquer sur ${esc(o.name)}<br><small>${n0(Math.max(0, g.holdOf(o)))} places à bord</small></button></div>`;
@@ -1225,6 +1231,12 @@ export class UI {
       endTurn() { this.doEndTurn(); },
       pleaYes(d) { const r = g.fundWar(d.k, g.player); this.toast(r.ok ? `Guerre déclarée, ${r.gold} or reçus` : r.reason); this.renderSheet(); },
       pleaNo(d) { g.refusePlea(d.k); this.toast('Offre refusée'); this.renderSheet(); },
+      homeAsk() { this.homeAsk = !this.homeAsk; this.renderSheet(); },
+      homeGo(d) { const P = g.garde(d.k); this.homeAsk = false; this.toast(P.go.length ? (P.months ? `En route : tous en ville dans ${P.months} mois au plus` : 'Les armées sont en garnison') : 'Aucune place libre', 2600); this.renderSheet(); this.renderer.requestDraw(); },
+      gNew() { const x = g.marshalPool()[0], G = x && g.newGroup(x.id); if (G) this.gOpen = G.id; this.renderSheet(); this.renderer.requestDraw(); },
+      gOpen(d) { this.gOpen = this.gOpen === d.g ? null : d.g; this.renderSheet(); },
+      gDrop(d) { g.dissolveGroup(d.g); this.renderSheet(); },
+      fleave() { const f = g.forces.get(this.selForce), G = f && g.groupOf(f); if (G) g.groupArmy(G.id, f.id, false); this.renderSheet(); this.renderer.requestDraw(); },
       fautoK(d) { this.autoK = d.k; this.renderSheet(); },
       cible(d) { const s = this.pick?.set; if (!s) return; if (s.has(d.to)) s.delete(d.to); else s.add(d.to); this.autoK = this.pick.k; this.renderSheet(); },
       cibleMap(d) { this.autoK = d.k; this.openCibles(this.selForce, d.k); },
@@ -1502,6 +1514,10 @@ export class UI {
       fgen(d, v) { const f = g.forces.get(this.selForce); if (!v) { if (f.general) g.recall(f.general); } else g.assignGeneral(f.id, v); },
       fstance(d, v) { g.forces.get(this.selForce).stance = v; },
       fsiege(d, v) { g.forces.get(this.selForce).siegeMode = v; },
+      gMar(d, v) { if (v) g.setMarshal(d.g, v); const G = g.groupOf({ grp: d.g }); if (G) g.groupPlan(G, []); this.renderSheet(); },
+      gPose(d, v) { g.setGroup(d.g, 'posture', v); this.renderSheet(); this.renderer.requestDraw(); },
+      gZone(d) { g.setGroup(d.g, d.k, d.r); this.renderSheet(); this.renderer.requestDraw(); },
+      gArmy(d, v, el) { g.groupArmy(d.g, d.f, el.checked); this.renderSheet(); this.renderer.requestDraw(); },
       fhaste(d, v, el) { g.forces.get(this.selForce).haste = el.checked; this.renderSheet(); },
       fchase(d, v, el) { g.forces.get(this.selForce).chase = el.checked; },
       fpill(d, v, el) { g.forces.get(this.selForce).pillage = el.checked; },
@@ -1622,10 +1638,14 @@ export class UI {
     const g = this.g; const md = $('modal'); md.hidden = false;
     if (g.over) return this.showOver();
     const icon = { battle: ICON.sword, capture: ICON.flag, build: catIcon('urb'), recruit: unitIcon('inf'), diplo: ICON.scroll, revolt: ICON.bell, supply: ICON.food, tech: ICON.star, siege: ICON.sword, gold: ICON.gold, gov: ICON.crown, move: ICON.map };
+    const mine = sum.notes.filter((n) => concerns(n, g)), others = sum.notes.filter((n) => !concerns(n, g));
+    const row = (n) => `<div class="row link note" data-act="sumGo" data-i="${n.site ?? ''}"${n.rt ? ` data-r="${n.rt.o}|${n.rt.a}|${n.rt.b}"` : ''}${n.rv != null ? ` data-v="${esc(String(n.rv))}"` : ''}>${icon[n.type] || ''}<span>${esc(n.text)}${n.rt || n.rv != null ? ' <small class="pos">voir la route ›</small>' : ''}</span></div>`;
     md.innerHTML = `<div class="dlg sum"><h3>${sum.month} ${sum.year}</h3><div class="stats"><div><i>Trésor</i><b>${n0(sum.gold)}</b></div><div><i>Variation</i><b class="${sum.delta >= 0 ? 'pos' : 'neg'}">${sgn(sum.delta)}</b></div><div><i>Lieux</i><b>${sum.sites ? sgn(sum.sites) : '='}</b></div></div>
-      ${((E) => (E.length ? `<div class="evs">${E.map(([, u, n]) => `<figure data-act="sumGo" data-i="${n.site ?? ''}"${n.rt ? ` data-r="${n.rt.o}|${n.rt.a}|${n.rt.b}"` : ''}${n.rv != null ? ` data-v="${esc(String(n.rv))}"` : ''}><img src="${u}" alt=""><figcaption>${esc(n.text)}</figcaption></figure>`).join('')}</div>` : ''))(evPick(sum.notes, this.g))}
+      ${((E) => (E.length ? `<div class="evs">${E.map(([, u, n]) => `<figure data-act="sumGo" data-i="${n.site ?? ''}"${n.rt ? ` data-r="${n.rt.o}|${n.rt.a}|${n.rt.b}"` : ''}${n.rv != null ? ` data-v="${esc(String(n.rv))}"` : ''}><img src="${u}" alt=""><figcaption>${esc(n.text)}</figcaption></figure>`).join('')}</div>` : ''))(evPick(mine, this.g))}
+      <h4>Ce qui vous concerne <small class="muted">${mine.length}</small></h4>
+      ${Object.entries(RUBRIQUES).map(([t, types]) => { const L = mine.filter((n) => (types.length ? types.includes(n.type) : !RUBRIQUE_TYPES.has(n.type))); return L.length ? `<h4><small>${t}</small></h4><div class="notes">${L.slice(0, 40).map(row).join('')}</div>` : ''; }).join('') || '<p class="muted">Rien de neuf chez vous.</p>'}
       ${this.asksHtml()}
-      <div class="notes">${sum.notes.slice(0, 40).map((n) => `<div class="row link note" data-act="sumGo" data-i="${n.site ?? ''}"${n.rt ? ` data-r="${n.rt.o}|${n.rt.a}|${n.rt.b}"` : ''}${n.rv != null ? ` data-v="${esc(String(n.rv))}"` : ''}>${icon[n.type] || ''}<span>${esc(n.text)}${n.rt || n.rv != null ? ' <small class="pos">voir la route ›</small>' : ''}</span></div>`).join('') || (g.asks.length ? '' : '<p class="muted">Mois calme.</p>')}</div>
+      ${others.length ? `<h4 class="ailleurs">Ailleurs dans le monde <small class="muted">${others.length}</small></h4><div class="notes autres">${others.slice(0, 30).map(row).join('')}</div>` : ''}
       <div class="btns"><button class="primary" data-act="sumClose">Continuer</button></div></div>`;
   }
   showOver() {

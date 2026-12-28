@@ -225,3 +225,5 @@ html.app { min-height: calc(100% + env(safe-area-inset-top, 0px)); }
 #sheet.on{transform:none}#sheet .grab{display:none}#toast{left:calc(50% - 220px)}#bulk{right:auto;width:520px;bottom:96px}
 #carte{flex-direction:column}#carte .c-head,#carte .c-foot{width:100%;max-width:900px;margin:0 auto;box-sizing:border-box}
 }
+
+.dlg.sum .notes{max-height:none}.dlg.sum .notes.autres{opacity:.75}.dlg.sum h4.ailleurs{margin-top:14px;padding-top:10px;border-top:1px solid var(--gold)}label.chk.row{min-height:40px;gap:8px}

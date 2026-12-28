@@ -99,10 +99,10 @@ export const court = {
   // ---------- lectures ----------
   talent(x, d) { const L = TALENTS[d][1]; let n = 0; for (const k of L) n += x[k]; return n / L.length; },
   courtOf(pid) { const L = []; for (const x of this.gen.values()) if (x.owner === pid && x.status === 'hired') L.push(x); return L; },
-  isIdle(x) { return !!x && x.status === 'hired' && !!x.owner && !x.force && x.region == null && !x.at && !x.ch && !((x.rest || 0) > this.t); },
+  isIdle(x) { return !!x && x.status === 'hired' && !!x.owner && !x.force && x.region == null && !x.at && !x.ch && !x.mar && !((x.rest || 0) > this.t); },
   idleOf(pid, d = null) { const L = this.courtOf(pid).filter((x) => this.isIdle(x)); return d ? L.sort((a, b) => this.talent(b, d) - this.talent(a, d)) : L; },
   /** Poste occupé : general, amiral, gouverneur, ambassadeur, voyage ou cour. */
-  postOf(x) { if (x.force) { const f = this.forces.get(x.force); return f && this.isFleet(f) ? 'amiral' : 'general'; } if (x.region != null) return 'gouverneur'; if (x.at) return 'ambassadeur'; if (x.ch) return 'charge'; return (x.rest || 0) > this.t ? 'voyage' : 'cour'; },
+  postOf(x) { if (x.mar) return 'marechal'; if (x.force) { const f = this.forces.get(x.force); return f && this.isFleet(f) ? 'amiral' : 'general'; } if (x.region != null) return 'gouverneur'; if (x.at) return 'ambassadeur'; if (x.ch) return 'charge'; return (x.rest || 0) > this.t ? 'voyage' : 'cour'; },
   generalsOf(pid) { return this.courtOf(pid).filter((x) => x.force || (this.isIdle(x) && this.talent(x, 'war') >= 3)).sort((a, b) => this.talent(b, 'war') - this.talent(a, 'war')); },
   governorsOf(pid) { return this.courtOf(pid).filter((x) => x.region != null || (this.isIdle(x) && this.talent(x, 'gov') >= 3)).sort((a, b) => this.talent(b, 'gov') - this.talent(a, 'gov')); },
   /** La cour s'agrandit peu à peu avec les revenus : 10 personnes au moins, 54 au plus. */
@@ -160,7 +160,7 @@ export const court = {
   vacate(x, travel = 0) {
     if (x.force) { const f = this.forces.get(x.force); if (f && f.general === x.id) f.general = null; x.force = null; }
     if (x.region != null) { const c = this.polities[x.owner]?.gov[x.region]; if (c && c.gov === x.id) c.gov = null; x.region = null; }
-    if (x.at) { x.at = null; x.job = null; this._amb = null; } if (x.ch) { const C = this.polities[x.owner]?.ch; if (C && C[x.ch] === x.id) delete C[x.ch]; x.ch = null; } x.since = null; if (travel) x.rest = this.t + travel;
+    if (x.at) { x.at = null; x.job = null; this._amb = null; } if (x.ch) { const C = this.polities[x.owner]?.ch; if (C && C[x.ch] === x.id) delete C[x.ch]; x.ch = null; } x.mar = null; x.since = null; if (travel) x.rest = this.t + travel;
   },
   recall(id, pid = this.player) { const x = this.gen.get(id); if (!x || x.owner !== pid) return false; this.vacate(x, REST); this.recompute(); this.emit(false); return true; },
   /** Un souverain historique ne sert que son royaume ; il ne s'engage ailleurs que si ce royaume est tombé. */

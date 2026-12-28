@@ -38,7 +38,7 @@ export const orders = {
   },
   /** Effet de la posture sur la puissance au combat. */
   taskPower(f, defending, site) {
-    if (!f) return 1; let m = f.haste && f.arrived ? 0.9 : 1; if (f.task === 'amb' && f.taskN >= 1 && defending) m *= site && (this.isRough(site) || site.kind === 'pont') ? 1.5 : 1.25; if (f.task === 'camp' && defending) m *= 1 + 0.15 * Math.min(3, f.taskN); if (f.task === 'rav' || f.task === 'conv') m *= 0.85; return m;   // des troupes dispersées se battent moins bien
+    if (!f) return 1; let m = f.haste && f.arrived ? 0.9 : 1; if (f.task === 'amb' && f.taskN >= 1 && defending) m *= site && (this.isRough(site) || site.kind === 'pont') ? 1.5 : 1.25; if (f.task === 'camp' && defending) m *= 1 + 0.15 * Math.min(3, f.taskN); { const G = f.grp && this.groupOf(f), x = G && this.marshalOf(G); if (x) m *= 1 + 0.01 * this.talent(x, 'war'); } if (f.task === 'rav' || f.task === 'conv') m *= 0.85; return m;   // des troupes dispersées se battent moins bien
   },
   hidden(f) { return f.task === 'amb' && f.taskN >= 1; },
   /** Une armée qui esquive se dérobe si elle est plus rapide et si un passage est libre. */
@@ -102,7 +102,7 @@ export const orders = {
     const R = new Map(); for (const s of this.sites) { if (s.kind === 'pont' || (sea && !s.lv.port) || !(k === 'prendre' ? s.owner && W.has(s.owner) && this.isKnown(s.index) : s.owner === me)) continue; const d = Math.hypot(s.x - s0.x, s.y - s0.y); if (!(R.get(s.region) <= d)) R.set(s.region, d); } return [...R].sort((a, b) => a[1] - b[1]).slice(0, all ? 999 : 14).map(([r]) => [r, this.regions[r].name]);
   },
   setAuto(fid, k, to) {
-    const f = this.forces.get(fid); if (!f) return { ok: false, reason: 'Impossible' }; if (!k) { f.auto = null; this.emit(false); return { ok: true }; } if (!!SEAAUTO[k] !== this.isFleet(f)) return { ok: false, reason: 'Impossible pour cette force' };
+    const f = this.forces.get(fid); if (!f) return { ok: false, reason: 'Impossible' }; if (k) { f.grp = null; f.garde = null; } if (!k) { f.auto = null; this.emit(false); return { ok: true }; } if (!!SEAAUTO[k] !== this.isFleet(f)) return { ok: false, reason: 'Impossible pour cette force' };
     const T = this.autoTargets(f, k, true), list = (Array.isArray(to) ? to : [to]).map((v) => T.find(([i]) => String(i) === String(v))?.[0]).filter((v) => v !== undefined);
     if (!list.length) return { ok: false, reason: T.length ? 'Choisissez une cible' : 'Aucune cible' }; f.auto = { k, to: list[0], list, since: this.t, rest: false }; f.task = null; f.taskN = 0; if (list.length > 1 && f.at != null) this.autoChoose(f, f.auto); this.emit(false); return { ok: true };
   },
