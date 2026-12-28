@@ -1,3 +1,4 @@
+import { readSave } from './engine/sauvegarde.js';
 import { TYPES, typeOf } from './engine/effectifs.js';
 import { EXPED_COST, EXPED_MONTHS } from './engine/naval.js';
 import { DIWANI_COST } from './engine/statecraft.js';
@@ -801,7 +802,7 @@ export class UI {
     let b = `<div class="stats"><div><i>Or / mois</i><b class="${G.net + g.metroSub(pid) >= 0 ? 'pos' : 'neg'}">${sgn(G.net + g.metroSub(pid))}</b></div><div><i>Vivres / mois</i><b class="${F.net >= 0 ? 'pos' : 'neg'}">${sgn(F.net)}</b></div><div><i>Population</i><b>${n0(P.total)}</b></div><div><i>Techno. royaume</i><b>${R.natTech}</b></div></div>`;
     { const H = (g.history || []).filter((x) => x.h != null).slice(-120); if (H.length > 2) b += sec('Évolution du royaume', [['h', 'Population'], ['i', 'Solde mensuel'], ['g', 'Trésor'], ['m', 'Soldats'], ['q', 'Prospérité'], ['c', 'Contentement']].map(([k, n]) => { const V = H.map((x) => x[k]), a = Math.min(...V), z = Math.max(...V); return `<div class="row"><small style="width:96px">${n}</small><svg class="spark" viewBox="0 0 120 26" preserveAspectRatio="none"><polyline points="${V.map((v, i) => `${((120 * i) / (V.length - 1)).toFixed(1)},${(24 - (22 * (v - a)) / (z - a || 1)).toFixed(1)}`).join(' ')}"/></svg><small><b>${n0(V[V.length - 1])}</b><br><span class="${V[V.length - 1] < V[0] ? 'neg' : 'pos'}">${sgn(V[V.length - 1] - V[0])}</span></small></div>`; }).join('') + `<p class="muted small">Sur ${H.length} mois.</p>`, true); }
     b += sec('Or : revenus', inc.map(([l, v, s]) => row(l, plus(v), 'pos', s)).join('') + row('Total des revenus', plus(totIn), 'pos'), true);
-    b += sec('Or : dépenses', out.map(([l, v, s]) => row(l, minus(v), 'neg', s)).join('') + row('Total des dépenses', minus(totOut), 'neg') + row('Solde mensuel', sgn(totIn - totOut), totIn - totOut >= 0 ? 'pos' : 'neg'), true);
+    b += sec('Or : dépenses', out.map(([l, v, s]) => row(l, minus(v), 'neg', s) + (l === 'Tributs et péages versés' ? g.tributeLines(pid).map((x) => row(`<span class="muted">↳ ${x.to ? `→ ${esc(g.polityName(x.to))}` : 'autres'}</span>`, minus(x.g), 'neg', esc(x.why))).join('') : '')).join('') + row('Total des dépenses', minus(totOut), 'neg') + row('Solde mensuel', sgn(totIn - totOut), totIn - totOut >= 0 ? 'pos' : 'neg'), true);
     b += sec('Armées : coût par type', Object.entries(R.byCls).map(([c, x]) => row(CN[c] || c, minus(x.up), 'neg', `${x.n} unités · ${n0(x.men)} h${x.merc ? ` · ${x.merc} mercenaires` : ''}`)).join('') || '<p class="muted small">Aucune unité.</p>');
     b += sec('Lieux qui rapportent le plus', R.top.map((x) => row(`<a data-act="goSite" data-i="${x.i}">${esc(x.name)}</a>`, plus(x.g) + ' or', 'pos', x.food >= 0 ? `vivres ${plus(x.food)}` : `vivres ${minus(-x.food)}`)).join('') + '<p class="muted small">Les moins rentables :</p>' + R.worst.map((x) => row(`<a data-act="goSite" data-i="${x.i}">${esc(x.name)}</a>`, (x.g >= 0 ? plus(x.g) : minus(-x.g)) + ' or', x.g >= 0 ? '' : 'neg')).join(''));
     b += sec('Ressources', R.perRes.map((r) => row(r.name, r.food ? plus(r.farm) + ' vivres' : plus(r.gold) + ' or', 'pos', `${r.n} exploitation${r.n > 1 ? 's' : ''}`)).join('') || '<p class="muted small">Aucune exploitation.</p>');
@@ -1425,6 +1426,14 @@ export class UI {
         this._vide = true; $('layerMenu').hidden = true; this.toast('Cache en cours de vidage…', 6000); const ok = await dropAll(); try { sessionStorage.setItem('orient_vide', ok ? '1' : '0'); } catch (e) {}
         return this.acts.refresh.call(this);
       },
+      async exportSave() {
+        const raw = localStorage.getItem('inde2_save'); if (!raw) return this.toast('Aucune partie enregistrée');
+        try {
+          const d = await readSave(raw), f = new File([JSON.stringify(d)], 'orient-partie.json', { type: 'application/json' });
+          if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f] }).catch(() => {}); return; }
+          const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        } catch (_) { this.toast('Export impossible'); }
+      },
       async refresh() {
         $('layerMenu').hidden = true; this.toast('Mise à jour…');
         try { if (g.live) g.save(); } catch (e) {}   // sur l'écran d'accueil, la partie affichée n'est qu'un décor
@@ -1610,7 +1619,8 @@ export class UI {
     md.innerHTML = `<div class="dlg start">${band('titre')}<h1>Orient</h1><p class="muted">De Suez au Japon · 1498–1914</p>
       <h3>Choisissez une époque</h3><div class="eras">${ERAS.map((e) => `<button data-act="pickEra" data-e="${e.id}"><b>${e.name}</b><small>${e.span}</small></button>`).join('')}</div>
       ${canContinue ? '<div class="btns"><button data-act="continueSave">Reprendre la partie</button></div>' : ''}
-      <div class="btns"><button data-act="refresh">↻ Forcer la dernière version</button></div></div>`;
+      <div class="btns"><button data-act="refresh">↻ Forcer la dernière version</button></div>
+      ${canContinue ? '<div class="btns"><button data-act="exportSave">⇪ Exporter la partie (JSON)</button></div>' : ''}</div>`;
   }
   showPolities(era) {
     const g = this.g; const md = $('modal'); md.hidden = false;

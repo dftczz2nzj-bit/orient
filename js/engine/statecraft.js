@@ -82,15 +82,30 @@ export const statecraft = {
   /** Flux d'or mensuels de tous ces arrangements : ajoute p.dipIn / p.dipOut. */
   pactFlows() {
     const P = this.polities; for (const p of Object.values(P)) { p.dipIn = (p.cartazIn || 0) + (p.seaIn || 0); p.dipOut = (p.cartazOut || 0) + (p.seaOut || 0); }
-    const mv = (from, to, g) => { if (g > 0 && P[from] && P[to]) { P[from].dipOut += g; P[to].dipIn += g; } };
+    for (const [from, to, g] of this.pactList()) if (g > 0 && P[from] && P[to]) { P[from].dipOut += g; P[to].dipIn += g; }
+  },
+  /** Chaque versement entre royaumes : [payeur, bénéficiaire, or par mois, motif]. */
+  pactList() {
+    const P = this.polities, L = [], mv = (from, to, g, why) => { if (g > 0) L.push([from, to, g, why]); };
     let R = null; const inc = (x) => Math.max(0, P[x]?.income || 0);
     const lent = {}; for (const u of this.units.values()) if (u.lentBy) { const k = u.lentBy + '|' + u.owner; lent[k] = (lent[k] || 0) + 1; }
     for (const p of this.pairs.values()) {
-      if (p.hire) mv(p.hire.to, p.hire.from, 12 * (lent[p.hire.from + '|' + p.hire.to] || 0));
-      if (p.chauth) { const v = p.chauth.by === p.a ? p.b : p.a; mv(v, p.chauth.by, inc(v) * CHAUTH); }
-      if (p.secret) mv(p.secret.by, p.secret.to, inc(p.secret.by) * SECRET);
-      if (p.diwani) for (const d of p.diwani) { if (!R) { R = new Map(); for (const s of this.sites) if (s.owner) { const k = s.owner + '|' + s.region; R.set(k, (R.get(k) || 0) + Math.max(0, s.gold)); } } const v = d.by === p.a ? p.b : p.a; mv(v, d.by, (R.get(v + '|' + d.region) || 0) * DIWANI); }
+      if (p.hire) { const n = lent[p.hire.from + '|' + p.hire.to] || 0; mv(p.hire.to, p.hire.from, 12 * n, `${n} régiments loués, 12 or chacun`); }
+      if (p.chauth) { const v = p.chauth.by === p.a ? p.b : p.a; mv(v, p.chauth.by, inc(v) * CHAUTH, `chauth : ${Math.round(CHAUTH * 100)} % de vos revenus contre la paix`); }
+      if (p.secret) mv(p.secret.by, p.secret.to, inc(p.secret.by) * SECRET, 'subsides secrets à un rebelle ou un rival');
+      if (p.diwani) for (const d of p.diwani) { if (!R) { R = new Map(); for (const s of this.sites) if (s.owner) { const k = s.owner + '|' + s.region; R.set(k, (R.get(k) || 0) + Math.max(0, s.gold)); } } const v = d.by === p.a ? p.b : p.a; mv(v, d.by, (R.get(v + '|' + d.region) || 0) * DIWANI, `diwani : la moitié des revenus de ${d.region}`); }
     }
+    return L;
+  },
+  /** Le détail de « Tributs et péages versés » pour un royaume. */
+  tributeLines(pid = this.player) {
+    const out = this.pactList().filter(([from]) => from === pid).map(([, to, g, why]) => ({ to, g, why }));
+    const by = {}; for (const [who, payer] of this.tolls || []) if (payer === pid) by[who] = (by[who] || 0) + 1;
+    const toll = {}; for (const [who, payer, i] of this.tolls || []) if (payer === pid) toll[who] = (toll[who] || 0) + 3 + 2 * this.sites[i].lv.port;
+    for (const who in toll) out.push({ to: who, g: toll[who], why: `péage maritime (cartaz) sur ${by[who]} de vos ports` });
+    const P = this.polities[pid], rest = (P.dipOut || 0) - out.reduce((a, x) => a + x.g, 0);
+    if (rest >= 1) out.push({ to: null, g: rest, why: 'péages en mer (le détail revient au prochain tour)' });
+    return out.sort((a, b) => b.g - a.g);
   },
 
   // ---------- péage maritime ----------
