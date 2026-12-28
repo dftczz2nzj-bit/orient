@@ -12,6 +12,7 @@ import { ralliement } from './engine/ralliement.js';
 import { retour } from './engine/retour.js';
 import { rappel } from './engine/rappel.js';
 import { savoir } from './engine/savoir.js';
+import { places } from './engine/places.js';
 import { marechal } from './engine/marechal.js';
 import { effectifs } from './engine/effectifs.js';
 import { batir } from './engine/batir.js';
@@ -221,4 +222,4 @@ export class Game {
   recompute() { if (this.busy) return; this.economyPreview(); this.refreshFog(); this.buildAlerts(); }
 }
 
-Object.assign(Game.prototype, socle, charges, carrieres, agentes, routes, marches, sympathies, solidarite, guerres, coalition, batir, effectifs, gouverneurs, ralliement, retour, rappel, savoir, marechal, bilan, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, dettes, fog, events);
+Object.assign(Game.prototype, socle, charges, carrieres, agentes, routes, marches, sympathies, solidarite, guerres, coalition, batir, effectifs, gouverneurs, ralliement, retour, rappel, savoir, places, marechal, bilan, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, dettes, fog, events);

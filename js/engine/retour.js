@@ -15,7 +15,7 @@ export const retour = {
     const armies = [...this.forces.values()].filter((f) => f.owner === pid && !this.isFleet(f) && f.mode !== 'siege' && (!only || only.has(f.id)));
     const busy = [...this.forces.values()].filter((f) => f.owner === pid && !this.isFleet(f) && f.mode === 'siege').length;
     const moving = new Set(armies.map((f) => f.id)), from = (f) => f.at ?? f.edge.to;
-    const towns = this.sites.filter((s) => s.owner === pid && s.kind !== 'pont' && s.kind !== 'mer' && !s.siege && s.index !== skip);
+    const towns = this.sites.filter((s) => s.owner === pid && s.kind !== 'pont' && s.kind !== 'mer' && !s.siege && s.index !== skip && s.rang !== 'nu');
     const room = new Map(towns.map((s) => [s.index, this.freeRoom(s, moving)])), left = new Map(armies.map((f) => [f.id, this.forceUnits(f).sort((a, b) => this.roomOf(b) - this.roomOf(a))]));
     const paths = new Map(), path = (f, s) => { const k = `${from(f)}|${s.index}`; if (!paths.has(k)) paths.set(k, from(f) === s.index ? { path: [] } : this.wayHome(from(f), s.index, pid)); return paths.get(k); };
     const go = [], full = new Set();
@@ -41,7 +41,7 @@ export const retour = {
     } else {
       for (const f of armies) {
         const here = this.sites[from(f)];
-        for (const s of [...towns].sort((a, b) => d2(here, a) - d2(here, b))) { if (!left.get(f.id).length) break; if (room.get(s.index) >= 0.3) send(f, s); }
+        for (const s of [...towns].sort((a, b) => d2(here, a) / (this.rankWeight(a) > 1 ? this.rankWeight(a) : 1) - d2(here, b) / (this.rankWeight(b) > 1 ? this.rankWeight(b) : 1))) { if (!left.get(f.id).length) break; if (room.get(s.index) >= 0.3) send(f, s); }
       }
     }
     let men = 0, months = 0, over = 0;

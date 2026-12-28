@@ -1287,8 +1287,9 @@ export class MapRenderer {
     let best = null;
     let bestD = Infinity;
     const vis = visibleLevel(this.cam.scale);
+    const strat = this.overlayObj?.layer === 'strategique';   // vue stratégique : toutes vos villes se touchent
     for (const site of this.game.sites) {
-      if (siteLevel(site) > vis) continue;
+      if (siteLevel(site) > vis && !(strat && site.owner === this.game.player)) continue;
       const [px, py] = this.cam.toScreen(site.x, site.y);
       const d = Math.hypot(px - sx, py - sy);
       const reach = Math.max(18, this.markerSize(site) + 8);

@@ -18,7 +18,15 @@ export const batir = {
       if (!s.colony && s.slots < 4 && this.harsh(s)) { const c = this.canColony(s.index, pid); if (c.ok) R.col.push({ s, o: c }); }
     }
     if (this.capitalOf(pid) != null) for (const k of this.palaceChoices(pid)) if (!this.polities[pid].palace?.[k]) { const c = this.canPalace(k, pid); if (c.ok) R.pal.push({ k, o: c }); }
-    for (const k of ['neuf', 'port', 'mur', 'pont', 'mon', 'col', 'stuck']) R[k].sort((a, b) => b.s.pop - a.s.pop || a.s.index - b.s.index);
+    for (const k of ['neuf', 'port', 'mur', 'pont', 'mon', 'col', 'stuck']) R[k].sort((a, b) => (k === 'mur' || k === 'pont' ? this.rankWeight(b.s) - this.rankWeight(a.s) : 0) || b.s.pop - a.s.pop || a.s.index - b.s.index);
+    // vos places : la défense et l'enceinte des citadelles d'abord, puis des places fortes
+    R.forts = [];
+    for (const s of this.sites) {
+      if (s.owner !== pid || (s.rang !== 'cit' && s.rang !== 'fort')) continue;
+      const O = []; if (s.lv.def < 5) { const o = one(s, 'def'); if (o.ok) O.push(o); } if (s.lv.def && s.wall < 3) { const o = one(s, 'wall'); if (o.ok) O.push(o); }
+      if (O.length) R.forts.push({ s, O });
+    }
+    R.forts.sort((a, b) => this.rankWeight(b.s) - this.rankWeight(a.s) || a.s.lv.def - b.s.lv.def || b.s.pop - a.s.pop);
     R.total = R.neuf.reduce((a, x) => a + x.n, 0) + R.port.length + R.mur.length + R.pont.length + R.col.length + (R.mon.length ? 1 : 0) + (R.pal.length ? 1 : 0); return R;
   },
 };

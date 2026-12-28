@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import { Game } from '../js/game.js';
+const g = new Game(); g.start(3, 'mu', 5);
+const own = g.sites.filter((s) => s.owner === 'mu' && s.kind === 'ville');
+const a = own.find((s) => g.menAt(s) >= 1000) || own[0];
+for (let i = 0; i < 4; i++) g.makeUnit('mu', 'inf', a);
+const b = own.filter((s) => s !== a).sort((x, y) => Math.hypot(x.x - a.x, x.y - a.y) - Math.hypot(y.x - a.x, y.y - a.y))[0];
+assert.ok(g.setRank(b.index, 'cit')); assert.equal(g.wanted(b), 20000);
+assert.ok(g.setRank(a.index, 'nu')); assert.equal(g.menAt(a), 0, 'la ville sans défense se vide');
+assert.ok(g.menTo(b) > 0, 'les renforts sont en route');
+assert.ok(g.buildables('mu').forts.some((x) => x.s === b), 'proposée aux fortifications');
+g.loadData(JSON.parse(JSON.stringify(g.saveData()))); assert.equal(g.sites[b.index].rang, 'cit');
+const before = g.menTo(g.sites[b.index]) + g.menAt(g.sites[b.index]);
+for (let i = 0; i < 6; i++) await g.endTurn(() => 'auto');
+assert.ok(g.menAt(g.sites[b.index]) > 0, 'les renforts sont arrivés ' + before);
+// après la paix, l'étranger s'en va
+const foe = Object.keys(g.polities).find((q) => q !== 'mu' && g.polities[q].alive && g.countOwned(q) && !g.atWar(q, 'mu') && !g.friendly(q, 'mu'));
+const home = g.sites.find((s) => s.owner === 'mu' && s.kind === 'ville');
+const u = g.makeUnit(foe, 'inf', g.sites.find((s) => s.owner === foe && s.kind !== 'pont' && s.kind !== 'mer'));
+const f = g.createForce(foe, [u.id], u.site); f.at = home.index; f.route = [];
+assert.ok(g.sendHome() >= 1); assert.notEqual(g.sites[f.at].owner, 'mu');
+console.log('places : tout va bien');
