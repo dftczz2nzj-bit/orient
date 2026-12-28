@@ -520,13 +520,15 @@ export class UI {
     }).join('');
     return { title: `Citadelles (${L.length})`, sub: back, body: b };
   }
+  /** Le chantier gratuit de la garnison au travail. */
+  workText(s) { const w = this.g.nextWork(s); return w ? `Chantier sans frais : ${w.cat === 'wall' ? 'remparts' : 'défenses'} niveau ${w.lv}, ${w.months ? `encore ${w.months} mois` : 'en attente de soldats'}.` : 'Plus rien à fortifier ici (ou technologie insuffisante).'; }
   /** Le commandant de la citadelle et la vie de sa garnison. */
   cdtCard(s) {
     const g = this.g, x = g.cdtOf(s), vie = s.vie || 'drill', L = g.idleOf(g.player, VIES[vie].talent), pct = (v) => Math.round(v * 100);
     const note = (y) => `${esc(y.name)} (guerre ${Math.round(g.talent(y, 'war'))}, gestion ${Math.round(g.talent(y, 'gov'))})`;
     let h = `<h4>Commandant de la citadelle</h4><div class="row"><select style="width:100%;max-width:none;flex:1" data-chg="cdt" data-i="${s.index}"><option value="">— aucun commandant —</option>${x ? `<option value="${x.id}" selected>${note(x)}</option>` : ''}${L.map((y) => `<option value="${y.id}">${note(y)}</option>`).join('')}</select></div>`;
     if (!x) return h + `<p class="muted small">${L.length ? 'Choisissez une personne de votre cour pour tenir la place.' : 'Personne n’est libre : engagez quelqu’un à la cour.'}</p>`;
-    const e = g.cdtEffect(s), fait = vie === 'drill' ? 'Les unités de la garnison gagnent de l’expérience chaque mois.' : vie === 'def' ? `Bonus défensif préparé : +${pct(s.prep || 0)} % (gagne ${(e.prep * 100).toFixed(1).replace('.', ',')} % par mois, 50 % au plus).` : `Entretien de la garnison −${pct(e.up)} %, production du lieu +${pct(e.prod)} %.`;
+    const e = g.cdtEffect(s), fait = vie === 'drill' ? 'Les unités de la garnison gagnent de l’expérience chaque mois.' : vie === 'def' ? `Bonus défensif préparé : +${pct(s.prep || 0)} % (gagne ${(e.prep * 100).toFixed(1).replace('.', ',')} % par mois, 50 % au plus).` : `Entretien de la garnison −${pct(e.up)} %, production du lieu +${pct(e.prod)} %. ${this.workText(s)}`;
     return h + `<div class="seg">${Object.entries(VIES).map(([k, v]) => `<button data-act="vie" data-i="${s.index}" data-v="${k}" class="${k === vie ? 'on' : ''}">${v.name}</button>`).join('')}</div><p class="muted small">${fait}${vie !== 'def' && s.prep > 0.005 ? ` Les défenses préparées (+${pct(s.prep)} %) se dégradent peu à peu.` : ''}</p>`;
   }
   campBtn(list, on, act, i = '') { return `<div class="btns col"><button data-act="${act}" data-i="${i}" data-v="${on ? '' : '1'}" class="${on ? 'on' : ''}">${on ? '⚑ Camp de réserve (toucher pour retirer)' : '⚑ En faire un camp de réserve'}<br><small>les surplus viennent s’y poster, prêts à compléter les places</small></button></div>`; }

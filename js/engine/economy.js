@@ -11,7 +11,7 @@ import { clamp } from './util.js';
 const AFG = new Set(['kaboul', 'ghazni', 'jalalabad', 'bamiyan', 'faizabad', 'panjshir', 'logar', 'sar_e_sang']);
 const TIER_W = [4, 3, 2, 1];
 const PORT_GOLD = [0, 2, 4, 6.5, 9, 11.5]; // rendement décroissant : les grands ports ne dominent pas toute l'économie
-const WALL_TECH = [0, 2, 6, 12];
+export const WALL_TECH = [0, 2, 6, 12];
 
 /** Ce qu'il faut pour lever la troupe d'élite d'un peuple : [explication, condition]. */
 const SPE = {

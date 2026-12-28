@@ -1,10 +1,12 @@
 // Commandants de citadelle : une personne de la cour tient la place et règle la vie de la garnison.
+import { TECH_REQ } from '../data/slots.js';
+import { WALL_TECH } from './economy.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const PREP_MAX = 0.5;
 export const VIES = {
   drill: { name: 'Entraînement', talent: 'war', text: 'les troupes montent en grade, mois après mois' },
   def: { name: 'Défense', talent: 'war', text: 'un bonus défensif se construit peu à peu (jusqu’à +50 %)' },
-  work: { name: 'Travail', talent: 'gov', text: 'la garnison coûte moins cher et le lieu produit davantage' },
+  work: { name: 'Travail', talent: 'gov', text: 'la garnison coûte moins cher, le lieu produit davantage, et les soldats bâtissent sans frais défenses et remparts' },
 };
 
 export const commandants = {
@@ -17,6 +19,15 @@ export const commandants = {
   },
   workUp(s) { return s.vie === 'work' && this.cdtOf(s) ? this.cdtEffect(s).up : 0; },
   workProd(s) { return s.vie === 'work' && this.cdtOf(s) ? this.cdtEffect(s).prod : 0; },
+  /** Ce que la garnison au travail bâtira ensuite, sans frais et sans occuper d'emplacement : défenses puis remparts, à tour de rôle. */
+  nextWork(s) {
+    const t = this.effTech(s), can = (cat, lv) => !s.queue.some((q) => q.kind === 'build' && q.cat === cat) && t >= (cat === 'wall' ? WALL_TECH : TECH_REQ)[lv];
+    const def = s.lv.def < 5 && can('def', s.lv.def + 1) ? { cat: 'def', lv: s.lv.def + 1 } : null, wall = s.lv.def > 0 && s.wall < 3 && can('wall', s.wall + 1) ? { cat: 'wall', lv: s.wall + 1 } : null;
+    const w = def && wall ? (s.lv.def <= s.wall + 1 ? def : wall) : def || wall; if (!w) return null;
+    // il faut des bras (plein rendement vers 5 000 hommes) et un bon intendant
+    const men = this.menAt(s), pace = this.cdtOf(s) && men > 0 ? (0.6 + 0.08 * this.cdtTalent(s, 'work')) * clamp(men / 5000, 0.2, 1.5) : 0, cost = 6 * w.lv;
+    return { ...w, pace, cost, months: pace ? Math.max(1, Math.ceil((cost - (s.ouvrage || 0)) / pace - 1e-6)) : null };
+  },
   setCommander(i, id, pid = this.player) {
     const s = this.sites[i], x = id ? this.gen.get(id) : null; if (!s || s.owner !== pid || (id && s.rang !== 'cit')) return false;
     if (x && x.id === s.cdt) return true;
@@ -53,6 +64,16 @@ export const commandants = {
       // les ouvrages tenus prêts se dégradent quand plus personne ne les entretient
       if (x && s.vie === 'def' && !s.siege) s.prep = Math.min(PREP_MAX, (s.prep || 0) + this.cdtEffect(s).prep);
       else if (!s.siege) s.prep = clamp((s.prep || 0) - 0.01, 0, PREP_MAX);
+      if (x && s.vie === 'work' && !s.siege) {
+        const w = this.nextWork(s);
+        if (w?.pace) {
+          s.ouvrage = (s.ouvrage || 0) + w.pace;
+          if (s.ouvrage >= w.cost) {
+            s.ouvrage = 0; if (w.cat === 'wall') s.wall = w.lv; else { if (!s.lv.def) s.horsDef = true; s.lv.def = w.lv; } this.dirty = true;
+            if (s.owner === this.player) notes.push({ type: 'build', site: s.index, text: `${s.name} : la garnison a élevé ${w.cat === 'wall' ? 'les remparts' : 'les défenses'} (niveau ${w.lv})` });
+          }
+        }
+      }
       if (x && s.vie === 'drill' && !s.siege) {
         const xp = this.cdtEffect(s).xp; let up = 0;
         for (const u of this.garrisonUnits(s)) { if (u.cls === 'ship') continue; const v = u.vet || 0; this.addXp(u, xp); if ((u.vet || 0) > v) up++; }

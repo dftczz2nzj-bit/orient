@@ -148,3 +148,17 @@ console.log('rangs groupés : tout va bien');
   const f = [...g.forces.values()].find((x) => x.owner === 'mu' && x.garde != null); f.morale = 0; g.supplyMonth(f, []); assert.ok(g.forces.has(f.id) && f.morale >= 30, 'le renfort tient');
   console.log('départs et moral : tout va bien');
 }
+// garnison au travail : défenses et remparts sans frais, même sans emplacement libre
+{
+  const g = new Game(); g.start(3, 'mu', 5);
+  const s = g.sites.find((x) => x.owner === 'mu' && x.kind === 'ville' && !x.lv.def && x.slots > 0);
+  s.tech = 30; s.slots = g.usedSlots(s);   // aucun emplacement libre
+  g.setRanks([s.index], 'cit', 'mu'); for (let i = 0; i < 10; i++) g.makeUnit('mu', 'inf', s);
+  const x = g.idleOf('mu')[0] || g.mkPerson('mu', 'v', false, 'mu'); x.owner = 'mu'; x.status = 'hired'; x.rest = 0;
+  assert.ok(g.setCommander(s.index, x.id, 'mu')); g.setVie(s.index, 'work', 'mu');
+  const gold = g.polities.mu.gold, free = g.freeSlots(s);
+  for (let i = 0; i < 80; i++) g.commanderMonth([]);
+  assert.ok(s.lv.def >= 2 && s.wall >= 1, 'bâti'); assert.equal(g.polities.mu.gold, gold, 'sans frais'); assert.equal(g.freeSlots(s), free, 'sans emplacement');
+  g.loadData(JSON.parse(JSON.stringify(g.saveData()))); assert.equal(g.freeSlots(g.sites[s.index]), free);
+  console.log('ouvrages : tout va bien', s.lv.def, s.wall);
+}
