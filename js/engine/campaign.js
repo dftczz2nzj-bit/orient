@@ -15,7 +15,7 @@ const AGGR = { expansionniste: 1, opportuniste: 0.8, religieux: 0.7, marchand: 0
 
 export const campaign = {
   /** Plafond de soldats d'un royaume : part de la population (15 % en paix, 30 % en guerre), avec un minimum pour les petits. */
-  menCap(pop, mob) { return Math.max(1500, pop * (mob ? 0.3 : 0.15)); },
+  menCap(pop, mob) { return Math.max(3000, pop * (mob ? 0.45 : 0.22)); },
   /** Nombre d'armées en campagne qu'un royaume peut mener de front. */
   maxForces(pid, owned) { return Math.round(clamp(4 + owned.length / 10 + this.polities[pid].gold / 8000, 8, 24)); },
   inCampaign(pid, q) { const c = this.polities[pid].camp; return !!c && c.foes.includes(q); },

@@ -32,9 +32,17 @@ export const guerres = {
   },
   /** Tout ce que l'écran des guerres affiche pour une guerre du joueur contre q. */
   warSum(q, me = this.player) {
-    const W = this.warLog(me, q), gap = this.warGap(me, q), side = (x, y) => this.alive().map((p) => p.id).filter((k) => k !== x && k !== y && this.atWar(k, y) && !this.atWar(k, x) && (this.pair(k, x).alliance || this.pair(k, x).lord || this.pair(k, x).vassal));
-    const men = (k) => [...this.units.values()].reduce((a, u) => a + (u.owner === k ? u.men : 0), 0), pe = this.evaluate('peace', me, q);
-    return { W, gap, months: this.t - W.t0, mine: side(me, q), his: side(q, me), men: [men(me), men(q)], weary: [this.polities[me].weary || 0, this.polities[q].weary || 0], peace: pe.ok, why: pe.reason || '' };
+    const G = this.warGroup(q, me), W = { t0: Infinity, late: null, n: 0, win: {}, dead: {}, hurt: {}, cap: {}, log: [] };
+    for (const x of [me, ...G.friends]) for (const e of G.foes) {
+      if (!this.atWar(x, e) || (x !== me && !G.friends.includes(x))) continue; const L = this.warLog(x, e); W.t0 = Math.min(W.t0, L.t0); if (L.late != null) W.late = Math.max(W.late ?? 0, L.late); W.n += L.n;
+      // les alliés comptent dans « nous », sous le nom du joueur
+      for (const k of ['win', 'dead', 'hurt', 'cap']) { plus(W[k], me, L[k][x] || 0); plus(W[k], G.lead, L[k][e] || 0); }
+      if (x === me) W.log.push(...L.log.map((o) => ({ ...o, q: e })));
+    }
+    W.log.sort((a, b) => b.t - a.t);
+    const lead = G.lead, many = G.foes.length > 1, side = (x, y) => this.alive().map((p) => p.id).filter((k) => k !== x && k !== y && this.atWar(k, y) && !this.atWar(k, x) && (this.pair(k, x).alliance || this.pair(k, x).lord || this.pair(k, x).vassal));
+    const men = (L) => [...this.units.values()].reduce((a, u) => a + (L.includes(u.owner) ? u.men : 0), 0), pe = this.evaluate('peace', me, lead);
+    return { W, G, gap: G.gap, months: this.t - W.t0, mine: many ? G.friends : side(me, lead), his: many ? [] : side(lead, me), men: [men([me]), men(G.foes)], weary: [this.polities[me].weary || 0, this.polities[lead].weary || 0], peace: pe.ok, why: pe.reason || '' };
   },
 
   // ---------- réunir deux forces ----------

@@ -11,11 +11,11 @@ export const solidarite = {
     return L.sort((x, y) => y.chance - x.chance);
   },
   /** Une guerre commence : les grands frères jugent, et parfois s'en mêlent. */
-  kinRally(a, b, notes) {
+  kinRally(a, b, notes, gid) {
     for (const { q, chance } of this.kinOf(b, a)) {
       const p = this.pair(q, a), N = (x) => this.polityName(x); p.rel = clamp(p.rel - 10, -100, 100); p.kin = { by: q, for: b, t: this.t };
       if (q === this.player) { notes.push({ type: 'diplo', p: [q, a, b], text: `${N(a)} attaque ${N(b)}, un ami de votre culture. Vous avez un motif de guerre pendant ${KIN_TIME} mois : le défendre vous vaudrait l’estime des vôtres` }); continue; }
-      if (this.rand() < chance && this.startWar(q, a, -40)) { const r = this.pair(q, b); r.rel = clamp(r.rel + 15, -100, 100); this.kinN = (this.kinN || 0) + 1; notes.push({ type: 'diplo', p: [q, a, b], text: `${N(q)} entre en guerre pour défendre ${N(b)}, de même culture, contre ${N(a)}` }); }
+      if (this.rand() < chance && this.startWar(q, a, -40, gid)) { const r = this.pair(q, b); r.rel = clamp(r.rel + 15, -100, 100); this.kinN = (this.kinN || 0) + 1; notes.push({ type: 'diplo', p: [q, a, b], text: `${N(q)} entre en guerre pour défendre ${N(b)}, de même culture, contre ${N(a)}` }); }
     }
   },
   /** Défendre les siens rapporte l'estime de tous ceux qui partagent la culture. */

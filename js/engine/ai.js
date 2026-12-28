@@ -199,12 +199,15 @@ export const ai = {
       if ((this.inCampaign(pid, q) && this.warGap(pid, q) > -20 && p.weary < 30) || this.inCampaign(q, pid)) continue; // une grande campagne va jusqu'au bout, même jusqu'à effacer un royaume
       if (this.countOwned(q) <= 3 && age >= 3 && q !== this.player && pid !== this.player) { this.makePeace(pid, q, 0, notes); continue; } // on n'achève pas un royaume réduit à presque rien
       if (age < 36) continue;
-      const gap = this.warGap(pid, q);
-      if (this.t - Math.max(pr0.since ?? 0, pr0.act ?? 0) > 36 && this.rand() < 0.5) { this.makePeace(pid, q, 0, notes); continue; }
-      if (gap >= 25 && this.rand() < 0.4) { this.makePeace(pid, q, Math.round(Math.min(this.polities[q].gold, gap * 12)), notes, Math.min(10, Math.floor(gap / 8))); continue; }
+      // contre le joueur, le chef d'une coalition traite pour tous ; ses alliés peuvent seulement se retirer
+      const G = q === this.player ? this.warGroup(pid) : null, many = G && G.foes.length > 1, peace = (...a) => (G ? this.groupPeace(...a) : this.makePeace(...a));
+      if (many && G.lead !== pid) { if (p.weary > 16 && this.rand() < 0.2) this.makePeace(pid, q, 0, notes); continue; }
+      const gap = many ? -G.gap : this.warGap(pid, q);
+      if (this.t - Math.max(pr0.since ?? 0, pr0.act ?? 0) > 36 && this.rand() < 0.5) { peace(pid, q, 0, notes); continue; }
+      if (gap >= 25 && this.rand() < 0.4) { peace(pid, q, Math.round(Math.min(this.polities[q].gold, gap * 12)), notes, Math.min(10, Math.floor(gap / 8))); continue; }
       if (q === this.player && (gap <= -10 || (gap < 0 && p.weary >= 10))) { if (this.rand() < 0.15) notes.push({ type: 'diplo', p: [pid, q], text: `${this.polityName(pid)} est à bout : vous pouvez lui imposer vos conditions (onglet Guerres)` }); continue; }
-      if (gap <= -20 && this.rand() < 0.4) { const ev = this.evaluate('peace', pid, q); if (ev.ok) this.makePeace(q, pid, ev.tribute || 0, notes, ev.cede || 0); continue; }
-      if (p.weary > 16 && this.rand() < 0.2) this.makePeace(pid, q, 0, notes);
+      if (gap <= -20 && this.rand() < 0.4) { const ev = this.evaluate('peace', pid, q); if (ev.ok) peace(q, pid, ev.tribute || 0, notes, ev.cede || 0); continue; }
+      if (p.weary > 16 && this.rand() < 0.2) peace(pid, q, 0, notes);
     }
     // alliances de survie : les faibles s'unissent contre le géant qui les menace
     if (this.rand() < 0.5) {

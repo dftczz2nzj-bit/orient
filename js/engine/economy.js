@@ -334,10 +334,12 @@ export const economy = {
     if (s.content < 40 && !forced) return 'Contentement trop bas';
     if (Q && Q.n * s.pop < 0.25 * men) return 'Quartier trop peu peuplé'; if (Q && Q.m < 30 && !forced) return 'Ce quartier refuse de servir';
     const cnt = s.queue.filter((q) => q.kind === 'recruit').length;
-    if (cnt >= Math.max(2, Math.ceil(Math.max(L.urb, L.def, L.port) / 2))) return 'Capacité de recrutement atteinte ce mois-ci';
+    if (cnt >= this.levySlots(s)) return 'Capacité de recrutement atteinte ce mois-ci';
     if (this.polities[polity].gold < this.recruitCost(polity, full, s)) return 'Or insuffisant';
     return null;
   },
+  /** Combien de levées un lieu peut préparer en même temps. */
+  levySlots(s) { return Math.max(4, Math.max(s.lv.urb, s.lv.def, s.lv.port) + 1); },
   recruit(i, cls, polity = this.player, forced = false, cult = null) {
     if (!this.sites[i]) return false;
     if (this.recruitReq(i, cls, polity, forced, cult)) return false;
@@ -463,7 +465,7 @@ export const economy = {
       const need = (s.pop / 2000) * 3 + this.hostile(s) - this.govBonus(owner, s.region, 'order') * 0.5;
       if (s.content < 20 && s.order < need && (pol.nsites || 0) > 2 && this.rand() < 0.04) this.revolt(s, notes); // un dernier bastion ne se soulève pas
       // vétérans et réserve
-      s.reserve = Math.min(Math.round(s.pop * 0.15), s.reserve + Math.round(s.pop * 0.03));
+      s.reserve = Math.min(Math.round(s.pop * 0.3), s.reserve + Math.round(s.pop * 0.06));
     }
     this.flowFood(notes); this.grainMonth(notes);
   },

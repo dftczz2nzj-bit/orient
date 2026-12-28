@@ -109,10 +109,10 @@ export const diplo = {
     return this.pactBlocksWar(a, b);
   },
   /** Met deux royaumes en guerre et annule tout ce qui est incompatible (trêve, traités, commerce). Renvoie false s'ils sont liés par un protectorat ou si l'un a disparu. */
-  startWar(a, b, rel) {
+  startWar(a, b, rel, gid = null) {
     const p = this.pair(a, b);
     if (a === b || p.war || p.lord || !this.polities[a]?.alive || !this.polities[b]?.alive) return false;
-    p.war = true; p.since = this.t; p.sc = {}; p.wl = null; for (const k of [a, b]) if (!this.warsOf(k).some((q) => q !== a && q !== b)) this.polities[k].wear = 0; p.truce = 0; p.coop = false; p.passage = false; p.alliance = false; p.emb = null; this._pv = (this._pv || 0) + 1; this.clearPacts(p); p.rel = Math.min(p.rel, rel);
+    p.war = true; p.since = this.t; p.gid = gid || this.newId('w'); p.lead = !gid; p.att = a; p.sc = {}; p.wl = null; for (const k of [a, b]) if (!this.warsOf(k).some((q) => q !== a && q !== b)) this.polities[k].wear = 0; p.truce = 0; p.coop = false; p.passage = false; p.alliance = false; p.emb = null; this._pv = (this._pv || 0) + 1; this.clearPacts(p); p.rel = Math.min(p.rel, rel);
     return true;
   },
   declareWar(a, b, notes = this.pendingNotes || []) {
@@ -121,26 +121,29 @@ export const diplo = {
     const motive = this.warMotive(a, b);
     if (!motive) this.polities[a].rep = clamp(this.polities[a].rep - 10, 0, 100);
     if (p.truce > 0) this.polities[a].rep = clamp(this.polities[a].rep - 15, 0, 100);
-    this.startWar(a, b, -40);
+    // plusieurs qui attaquent le joueur au même moment : une seule guerre, menée par le premier
+    const same = b === this.player ? this.warsOf(b).map((q) => this.pair(b, q)).find((x) => x.lead && x.att !== b && this.t - x.since <= 1) : null;
+    this.startWar(a, b, -40, same?.gid);
+    const gid = p.gid;
     notes.push({ type: 'diplo', p: [a, b], text: `${this.polityName(a)} déclare la guerre à ${this.polityName(b)}${motive ? ' (' + motive + ')' : ''}` });
     // les alliés du pays attaqué le rejoignent
     for (const q of Object.keys(this.polities)) {
       if (q === a || q === b || !this.polities[q].alive) continue;
       const pb = this.pair(q, b);
-      if (pb.alliance && !this.pair(q, a).alliance) { if (this.startWar(q, a, -30)) { this.callToArms(q, b, a); notes.push({ type: 'diplo', p: [q, a, b], text: `${this.polityName(q)} se joint à ${this.polityName(b)}` }); } }
+      if (pb.alliance && !this.pair(q, a).alliance) { if (this.startWar(q, a, -30, gid)) { this.callToArms(q, b, a); notes.push({ type: 'diplo', p: [q, a, b], text: `${this.polityName(q)} se joint à ${this.polityName(b)}` }); } }
     }
     // les alliés de l'agresseur le suivent le plus souvent
     for (const q of Object.keys(this.polities)) {
       if (q === a || q === b || !this.polities[q].alive || q === this.player) continue;
-      if (this.pair(q, a).alliance && !this.pair(q, b).alliance && !this.pair(q, b).war && this.rand() < 0.6) { if (this.startWar(q, b, -30)) this.callToArms(q, a, b), notes.push({ type: 'diplo', p: [q, a, b], text: `${this.polityName(q)} se joint à ${this.polityName(a)}` }); }
+      if (this.pair(q, a).alliance && !this.pair(q, b).alliance && !this.pair(q, b).war && this.rand() < 0.6) { if (this.startWar(q, b, -30, gid)) this.callToArms(q, a, b), notes.push({ type: 'diplo', p: [q, a, b], text: `${this.polityName(q)} se joint à ${this.polityName(a)}` }); }
     }
-    for (const v of this.vassalsOf(a)) this.startWar(v, b, -30);
-    this.kinThanks(a, b, notes); this.kinRally(a, b, notes);
+    for (const v of this.vassalsOf(a)) this.startWar(v, b, -30, gid);
+    this.kinThanks(a, b, notes); this.kinRally(a, b, notes, gid);
     // le protecteur vient au secours de son protégé ; celui qui reçoit un tribut secret, parfois
     for (const [L, k] of [[this.lordOf(b), 0.8], [this.secretOf(b), 0.35]]) {
       if (!L || L === a) continue;
       if (L === this.player) notes.push({ type: 'diplo', p: [L], text: `Votre protégé ${this.polityName(b)} est attaqué par ${this.polityName(a)}` });
-      else if (this.rand() < k && this.startWar(L, a, -30)) notes.push({ type: 'diplo', p: [L, a, b], text: `${this.polityName(L)} défend son protégé ${this.polityName(b)}` });
+      else if (this.rand() < k && this.startWar(L, a, -30, gid)) notes.push({ type: 'diplo', p: [L, a, b], text: `${this.polityName(L)} défend son protégé ${this.polityName(b)}` });
     }
     this.emit(false);
     return true;
@@ -161,28 +164,30 @@ export const diplo = {
   },
 
   /** Ce que l'on peut exiger de q : chaque lieu a un prix en points de score de guerre. */
-  demandPlan(q, ids = [], me = this.player) {
-    const gap = Math.max(0, this.warGap(me, q)), P = this.polities[q], sel = new Set(ids);
+  demandPlan(q, ids = [], me = this.player, solo = false) {
+    const G = this.warGroup(q, me), seul = !!G && solo && G.foes.length > 1 && G.lead !== q, chef = !G || seul ? q : G.lead, cibles = !G || seul ? [q] : G.foes;
+    const gap = Math.max(0, !G || seul ? this.warGap(me, q) : G.gap), P = this.polities[chef], sel = new Set(ids);
     const touche = (s) => s.coastal || s.lv.port > 0 || this.adj[s.index].some((e) => this.sites[e.to].owner === me || sel.has(e.to));
-    const sites = this.sites.filter((s) => s.owner === q && s.kind !== 'pont' && s.kind !== 'mer' && this.isKnown(s.index)).map((s) => ({ i: s.index, cost: 3 + 3 * this.weight(s), capital: P.capital === s.index, why: touche(s) ? '' : 'Trop loin de chez vous : exigez d’abord un lieu voisin' }));
+    const sites = this.sites.filter((s) => cibles.includes(s.owner) && s.kind !== 'pont' && s.kind !== 'mer' && this.isKnown(s.index)).map((s) => ({ i: s.index, cost: 3 + 3 * this.weight(s), capital: this.polities[s.owner].capital === s.index, why: touche(s) ? '' : 'Trop loin de chez vous : exigez d’abord un lieu voisin' }));
     const total = sites.reduce((a, e) => a + (sel.has(e.i) ? e.cost : 0), 0);
-    const ready = gap >= 10 || (gap > 0 && (P.weary || 0) >= 10);
-    return { gap, ready, sites, total, left: gap - total, gold: Math.round(Math.min(P.gold, Math.max(0, gap - total) * 12)) };
+    const ready = gap >= (seul ? 5 : 10) || (gap > 0 && (P.weary || 0) >= (seul ? 6 : 10));
+    return { gap, ready, seul, chef, cibles, sites, total, left: gap - total, gold: Math.round(Math.min(P.gold, Math.max(0, gap - total) * 12)) };
   },
   /** Impose la paix : les lieux choisis, et l'or pour le reste du score si on le demande. */
-  demand(q, ids, gold = false, me = this.player) {
+  demand(q, ids, gold = false, me = this.player, solo = false) {
     if (!this.atWar(me, q)) return { ok: false, reason: 'Pas en guerre' };
-    const P = this.demandPlan(q, ids, me); if (!P.ready) return { ok: false, reason: 'Il refuse encore : menez de 10 points au score de guerre, ou attendez qu’il s’épuise' };
+    const P = this.demandPlan(q, ids, me, solo); if (!P.ready) return { ok: false, reason: `Il refuse encore : menez de ${P.seul ? 5 : 10} points au score de guerre, ou attendez qu’il s’épuise` };
     if (P.total > P.gap) return { ok: false, reason: 'Vous demandez plus que votre avantage ne permet' };
     // chaque lieu doit tenir au vôtre, directement ou par un autre lieu cédé
     const reste = new Set(ids), pris = new Set();
-    for (let tour = 0; tour < ids.length; tour++) for (const i of reste) { const s = this.sites[i]; if (s.owner !== q) return { ok: false, reason: 'Lieu impossible à exiger' }; if (s.coastal || s.lv.port > 0 || this.adj[i].some((e) => this.sites[e.to].owner === me || pris.has(e.to))) { pris.add(i); reste.delete(i); } }
+    for (let tour = 0; tour < ids.length; tour++) for (const i of reste) { const s = this.sites[i]; if (!P.cibles.includes(s.owner)) return { ok: false, reason: 'Lieu impossible à exiger' }; if (s.coastal || s.lv.port > 0 || this.adj[i].some((e) => this.sites[e.to].owner === me || pris.has(e.to))) { pris.add(i); reste.delete(i); } }
     if (reste.size) return { ok: false, reason: 'Certains lieux ne touchent pas vos terres' };
-    const tribute = gold ? P.gold : 0; if (!ids.length && !tribute) return { ok: false, reason: 'Choisissez un lieu ou demandez de l’or' };
+    const tribute = gold ? P.gold : 0; q = P.chef; if (!ids.length && !tribute) return { ok: false, reason: 'Choisissez un lieu ou demandez de l’or' };
     const notes = this.pendingNotes || [];
-    this.makePeace(me, q, tribute, notes);
+    const pertes = new Map(); for (const i of ids) pertes.set(this.sites[i].owner, (pertes.get(this.sites[i].owner) || 0) + 1);
+    if (P.seul) this.makePeace(me, q, tribute, notes); else this.groupPeace(me, P.chef, tribute, notes);
     for (const i of ids) this.giveSite(this.sites[i], me, { calm: 18 });
-    if (ids.length) { notes.push({ type: 'capture', p: [me, q], text: `${this.polityName(q)} cède ${ids.length} lieu${ids.length > 1 ? 'x' : ''} à ${this.polityName(me)}` }); this.dirty = true; this.capitalOf(q); this.checkAlive(q, notes); }
+    for (const [o, n] of pertes) { notes.push({ type: 'capture', p: [me, o], text: `${this.polityName(o)} cède ${n} lieu${n > 1 ? 'x' : ''} à ${this.polityName(me)}` }); this.dirty = true; this.capitalOf(o); this.checkAlive(o, notes); }
     this.recompute(); this.emit(true);
     return { ok: true, n: ids.length, gold: tribute };
   },
@@ -215,7 +220,10 @@ export const diplo = {
       }
       case 'peace': {
         if (!p.war) return no('Pas en guerre');
-        const gap = this.warGap(to, from); // avantage de celui qui reçoit la demande
+        const G = from === this.player ? this.warGroup(to) : null, many = G && G.foes.length > 1, chef = many && G.lead === to;
+        const gap = chef ? -G.gap : this.warGap(to, from); // avantage de celui qui reçoit la demande
+        // un allié de la coalition se retire plus volontiers que son chef ne capitule
+        if (many && !chef && gap < 12) return gap <= -5 || this.polities[to].weary >= 6 ? { ok: true, tribute: 0, cede: 0, solo: true } : no(`Il reste aux côtés de ${this.polityName(G.lead)}`);
         const pw = this.power(from) / Math.max(1, this.power(to));
         if (gap >= 25) return { ok: true, tribute: Math.round(Math.min(this.polities[from].gold, gap * 12)), cede: Math.min(10, Math.floor(gap / 8)) };
         if (gap >= 12) return { ok: true, tribute: Math.round(Math.min(this.polities[from].gold, gap * 12)), cede: 0 };
@@ -236,7 +244,7 @@ export const diplo = {
     else if (type === 'alliance') { p.alliance = true; p.rel = clamp(p.rel + 5, -100, 100); }
     else if (type === 'marriage') { p.marriage = true; p.rel = clamp(p.rel + 25, -100, 100); this.polities[from].gold -= 100; }
     else if (type === 'protectorate') { p.lord = from; p.vassal = to; p.passage = true; this._lc = null; }
-    else if (type === 'peace') this.makePeace(to, from, ev.tribute || opts.tribute || 0, notes, ev.cede || 0);
+    else if (type === 'peace') this.groupPeace(to, from, ev.tribute || opts.tribute || 0, notes, ev.cede || 0);
     this.polities[from].rep = clamp(this.polities[from].rep + 0.5, 0, 100);
     this.recompute(); this.emit(true);
     return ev;

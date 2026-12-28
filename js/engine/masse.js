@@ -43,7 +43,7 @@ export const masse = {
     const c = CLASSES[cls.split(':')[0]], p = this.polities[pid], g0 = p.gold, L = [], pool = {}; p.gold = 1e9;
     for (const s of this.sites) {
       if (s.owner !== pid || s.kind === 'pont' || this.recruitReq(s.index, cls, pid)) continue;
-      const k = Math.max(2, Math.ceil(Math.max(s.lv.urb, s.lv.def, s.lv.port) / 2)) - s.queue.filter((q) => q.kind === 'recruit').length;
+      const k = this.levySlots(s) - s.queue.filter((q) => q.kind === 'recruit').length;
       if (k > 0) L.push({ i: s.index, k, cost: this.recruitCost(pid, cls, s) });
     }
     p.gold = g0; L.sort((a, b) => this.sites[a.i].tier - this.sites[b.i].tier || this.sites[b.i].pop - this.sites[a.i].pop);
