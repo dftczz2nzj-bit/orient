@@ -453,6 +453,7 @@ export const ai = {
     this.palaceMonth(notes); this.chargesMonth(); this.careersMonth(notes); this.furyMonth(notes); this.elitesMonth(notes); this.peuplesMonth(notes);
     this.roadsMonth(notes); this.tradeMonth(notes); this.netMonth(notes);
     this.payMonth(notes);
+    this.debtMonth(notes);
     this.diploMonth(notes);
     // des troupes sans navire au large sont perdues
     for (const f of [...this.forces.values()]) if (f.at != null && this.sites[f.at].kind === 'mer' && !this.isFleet(f)) {

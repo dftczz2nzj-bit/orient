@@ -24,6 +24,7 @@ import { TOLLS } from './engine/trade.js';
 import { ROAD } from './engine/routes.js';
 import { EQUIP, EQUIP_COST, voieState } from './engine/voies.js';
 import { PALACE } from './engine/palace.js';
+import { PRET_PARTS, PRET_ANS } from './engine/dettes.js';
 import { spriteImg } from './unitsprites.js';
 import { POLITIES } from './data/polities.js';
 import { CULTURES, CLASS_NAMES } from './data/cultures.js';
@@ -708,7 +709,7 @@ export class UI {
       const n = g.nets[k], z = g.netIn(k, me), o = Math.round(g.netOp(k, me)), pol = g.netPol(k, me), ban = g.netBanned(k, me), H = Object.keys(n.com).filter((i) => g.portHolder(+i) === k), w = g.canLoan(k), pb = (q) => { const y = g.canNetPol(k, q); return `<button data-act="netPol" data-k="${k}" data-p="${q}" class="${pol === q && !ban ? 'on' : y ? 'dis' : ''}" ${y ? `data-why="${esc(y)}"` : ''}>${NETPOL[q][0]}${q === 'charte' && pol !== q ? ` · ${g.charterCost(k, me)} or` : ''}</button>`; };
       return `<details class="eco netd"><summary style="${netBg(k)}"><b>${esc(N.full)}</b> <small class="${o < 0 ? 'neg' : 'pos'}">${o > 0 ? '+' : ''}${o}</small> <small class="muted">${ban ? `expulsés, encore ${n.ban[me] - g.t} mois` : z ? NETPOL[pol][0].toLowerCase() : 'absents de chez vous'}</small></summary><p class="small">${esc(N.text)}<br><small class="muted">Produits : ${N.res.map((r) => RESOURCES[r].name.toLowerCase()).join(', ')}</small></p><p class="small">Présents dans ${Object.keys(n.com).length} villes, dont ${Object.keys(n.com).filter((i) => g.sites[i].owner === me).length} à vous${H.length ? `. Tiennent le quartier de ${H.slice(0, 8).map((i) => esc(g.sites[i].name)).join(', ')}${H.length > 8 ? '…' : ''}` : ''}.</p>
         <div class="seg">${pb('charte')}${pb('tol')}${pb('taxe')}</div><p class="muted small">Protégés (charte) : culte libre, quartier protégé, droits réduits. Routes +12 %, achats −30 %, nouvelles de leurs villes, prêts. Surtaxés : plus d’or tout de suite, mais la confiance tombe et ils s’en vont.</p>
-        <div class="btns">${n.loan ? `<button data-act="netDrop" data-k="${k}" class="danger">Ne plus rembourser · ${n.loan.pay} or, encore ${n.loan.left} mois</button>` : `<button data-act="netLoan" data-k="${k}" class="${w ? 'dis' : ''}" ${w ? `data-why="${esc(w)}"` : ''}>Emprunter ${n0(g.loanMax(k))} or sur deux ans</button>`}${z ? `<button class="danger" data-act="netExpel" data-k="${k}">Expulser · ${n0(g.seizeGold(k, me))} or saisis</button>` : ''}</div>
+        <div class="btns">${n.loan ? `<button data-act="netDrop" data-k="${k}" class="danger">Ne plus rembourser · ${n.loan.pay} or, encore ${n.loan.left} mois</button>` : `<button data-act="tab" data-t="tresor">Emprunter (Trésor)</button>`}${z ? `<button class="danger" data-act="netExpel" data-k="${k}">Expulser · ${n0(g.seizeGold(k, me))} or saisis</button>` : ''}</div>
         <details class="eco"><summary><small>L’histoire</small></summary><p class="small">${esc(N.notice)}</p><p class="muted small">À lire : ${esc(N.lire)}</p></details></details>`;
     }).join('');
   }
@@ -796,7 +797,7 @@ export class UI {
     const plus = (v) => '+' + n0(v), minus = (v) => '−' + n0(v);
     const CN = { inf: 'Infanterie', cav: 'Cavalerie', art: 'Artillerie', spe: 'Spécialistes', ship: 'Navires' };
     const inc = [['Impôts des villes', G.taxCity, 'population × taux d’impôt × contentement'], ['Impôts des campagnes', G.taxRural, 'lieux sans bâtiment urbain'], ['Ports', G.port, 'droits de quai'], ['Ressources locales', G.resGold, 'exploitations à ressource de valeur'], ['Revenu de base des exploitations', G.resBase, 'niveau × (1 + 5 % par niveau de techno)'], ['Comptoirs', G.comptoir, ''], ['Rançons', G.ransom, 'régions rançonnées'], ['Péages des marchands', G.toll, 'marchandises étrangères de passage'], ['Tributs et péages maritimes', G.dipIn, 'chauth, diwani, cartaz, détroits, régiments loués'], ['Dons et petit commerce', G.grant, 'petits royaumes (8 lieux ou moins)'], ['Domaine du souverain', G.dom, 'perdu si la capitale tombe'], ['Excédents de vivres vendus', G.grainIn, 'embarqués sur les routes marchandes'], ['Routes marchandes', G.trade, 'vos produits vendus au loin'], ['Tributs reçus', G.tribIn, 'vos vassaux'], ['Subside de la métropole', g.metroSub(pid), 'petits royaumes européens (18 lieux ou moins)'], ['Autres', G.other, 'écarts et arrondis']].filter((x) => Math.abs(x[1]) >= 0.5);
-    const out = [['Défenses, enceintes, ports, ponts', G.up, 'les grandes places coûtent très cher'], ['Cultes', G.relCost, '2 par niveau'], ['Administration', G.admin, 'croît avec le nombre de lieux'], ['Entretien des routes', G.road, 'niveaux ajoutés aux routes d’origine'], ['Armées', G.units, `${n0(R.men)} hommes`], ['Salaires de la cour', G.gens, `${G.ng} personnes`], ['Tributs et péages versés', G.dipOut, 'chauth, diwani, cartaz, régiments engagés'], ['Achats à l’étranger', G.imp, 'produits importés'], ['Vivres achetés', G.grainOut, 'disette ou réserve à remplir'], ['Ambassades', G.emb, `${g.embList(pid).length} ambassades`], ['Contribution à la métropole', G.metro, ''], ['Budgets des factions', G.court, 'suivent vos revenus et votre or ; écoles et élèves compris'], ['Tribut versé', G.tribOut, 'à votre suzerain']].filter((x) => x[1] >= 0.5);
+    const out = [['Défenses, enceintes, ports, ponts', G.up, 'les grandes places coûtent très cher'], ['Cultes', G.relCost, '2 par niveau'], ['Administration', G.admin, 'croît avec le nombre de lieux'], ['Entretien des routes', G.road, 'niveaux ajoutés aux routes d’origine'], ['Armées', G.units, `${n0(R.men)} hommes`], ['Salaires de la cour', G.gens, `${G.ng} personnes`], ['Tributs et péages versés', G.dipOut, 'chauth, diwani, cartaz, régiments engagés'], ['Achats à l’étranger', G.imp, 'produits importés'], ['Vivres achetés', G.grainOut, 'disette ou réserve à remplir'], ['Ambassades', G.emb, `${g.embList(pid).length} ambassades`], ['Contribution à la métropole', G.metro, ''], ['Budgets des factions', G.court, 'suivent vos revenus et votre or ; écoles et élèves compris'], ['Tribut versé', G.tribOut, 'à votre suzerain'], ['Remboursement des emprunts', G.debt, 'voir Trésor']].filter((x) => x[1] >= 0.5);
     const totIn = inc.reduce((a, x) => a + x[1], 0), totOut = out.reduce((a, x) => a + x[1], 0);
     const sec = (title, inner, open = false) => `<details class="eco" ${open ? 'open' : ''}><summary><b>${title}</b></summary>${inner}</details>`;
     let b = `<div class="stats"><div><i>Or / mois</i><b class="${G.net + g.metroSub(pid) >= 0 ? 'pos' : 'neg'}">${sgn(G.net + g.metroSub(pid))}</b></div><div><i>Vivres / mois</i><b class="${F.net >= 0 ? 'pos' : 'neg'}">${sgn(F.net)}</b></div><div><i>Population</i><b>${n0(P.total)}</b></div><div><i>Techno. royaume</i><b>${R.natTech}</b></div></div>`;
@@ -814,6 +815,19 @@ export class UI {
     { const have = [...(g.nat[pid]?._have || [])]; b += sec('Avantages nationaux', have.map((r) => `<div class="row"><span>${resImg(r)}<b>${RESOURCES[r].name}</b></span><small>${esc(RESOURCES[r].text)}</small></div>`).join('') || '<p class="muted small">Aucun : exploitez des ressources.</p>'); }
     b += sec('Technologie', `<p class="muted small">Le royaume est au niveau ${R.natTech}. Une terre conquise en profite à 2 niveaux près (places fortes, artillerie, enceintes) et rattrape son retard en quelques mois. Le niveau de chaque lieu sert à son revenu et à ses troupes.</p>`);
     return b;
+  }
+  /** Grands emprunts : jusqu'à 100 fois le revenu du mois, pour des travaux ou une guerre. */
+  loansHtml() {
+    const g = this.g, me = g.player, L = g.lenders(me), D = g.debtsOf(me), ans = this.pretAns || 20, ok = L.filter((x) => !x.why), from = ok.some((x) => x.from === this.pretDe) ? this.pretDe : ok[0]?.from;
+    let b = `<h4>Emprunts <small class="muted">encore ${n0(g.debtRoom(me))} or possibles</small></h4>`;
+    b += D.map((d, i) => { const c = g.payoffCost(d); return `<div class="row"><span class="grow"><b>${esc(d.from === 'metro' ? 'La métropole' : NETS[d.from].full)}</b><br><small class="muted">−${n0(d.pay)} or par mois · encore ${Math.ceil(d.reste / d.pay)} mois</small></span><button class="mini ${this.me().gold < c ? 'dis' : ''}" ${this.me().gold < c ? 'data-why="Or insuffisant"' : ''} data-act="payoff" data-i="${i}">Solder · ${n0(c)}</button></div>`; }).join('');
+    if (!L.length) return b + '<p class="muted small">Personne pour vous prêter : il faut une confrérie installée chez vous (onglet Commerce).</p>';
+    b += `<div class="chips">${L.map((x) => `<button data-act="pretDe" data-k="${x.from}" class="${x.from === from ? 'on' : ''} ${x.why ? 'dis' : ''}" ${x.why ? `data-why="${esc(x.why)}"` : ''}>${esc(x.from === 'metro' ? 'Métropole' : NETS[x.from].name)}</button>`).join('')}</div>`;
+    if (!from) return b + `<p class="muted small">${esc(L[0].why)}.</p>`;
+    b += `<div class="seg">${PRET_ANS.map((n) => `<button data-act="pretAns" data-v="${n}" class="${n === ans ? 'on' : ''}">${n} ans</button>`).join('')}</div>`;
+    const O = PRET_PARTS.map((n) => [n, g.loanTerms(from, n, ans, me)]).filter(([, T], i, A) => T.a >= 100 && (!i || T.a > A[i - 1][1].a));
+    b += O.map(([n, T]) => `<div class="row"><span class="grow"><b>${n0(T.a)} or</b><br><small class="muted">−${n0(T.pay)} or par mois · ${n0(T.total)} à rendre en tout</small></span><button class="mini" data-act="borrow" data-k="${from}" data-n="${n}">Emprunter</button></div>`).join('') || '<p class="muted small">Vous avez atteint le plafond : 100 fois votre revenu du mois.</p>';
+    return b + `<p class="muted small">Intérêts : ${from === 'metro' ? 2 : 3} % par an. Si le trésor est vide, la paie manque et les prêteurs se méfient.</p>`;
   }
   /** Lien avec la métropole : contribution choisie, soutien reçu. */
   metroHtml() {
@@ -864,6 +878,7 @@ export class UI {
     return `<div class="stats"><div><i>Trésor</i><b>${n0(p.gold)}</b></div><div><i>Revenus</i><b class="pos">${sgn(p.income)}</b></div><div><i>Commerce</i><b class="pos">${sgn(p.trade || 0)}</b></div><div><i>Entretien</i><b class="neg">−${n0(p.upkeep)}</b></div><div><i>dont administration</i><b>−${n0(p.admin || 0)}</b></div><div><i>Solde / mois</i><b class="${p.net + g.metroSub(g.player) >= 0 ? 'pos' : 'neg'}">${sgn(p.net + g.metroSub(g.player))}</b></div>${g.metroSub(g.player) > 0.5 ? `<div><i>dont métropole</i><b class="pos">${sgn(g.metroSub(g.player))}</b></div>` : ''}</div>
       <h4>Impôts</h4><div class="seg">${['Légers', 'Normaux', 'Lourds'].map((n, i) => `<button data-act="tax" data-v="${i}" class="${p.tax === i ? 'on' : ''}">${n}</button>`).join('')}</div>
       <p class="muted small">Impôts lourds : +25 % d’or mais contentement en baisse. Légers : −20 % d’or, contentement en hausse.</p>
+      ${this.loansHtml()}
       ${this.metroHtml()}
       ${this.courtHtml()}
       <p class="muted small">Réputation ${Math.round(p.rep)}/100 · Lassitude de guerre ${Math.round(p.weary)}</p>`;
@@ -1300,6 +1315,10 @@ export class UI {
       toForce(d) { if (!g.assignGeneral(d.f, d.g)) this.toast('Impossible'); },
       toRegion(d) { const c = g.regionCfg(g.player, Number(d.r)); g.setGovernor(g.player, Number(d.r), d.g); if (!c.pct) this.toast('En poste. Réglez son budget dans Régions'); },
       netPol(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const r = g.setNetPol(d.k, d.p); this.toast(r.ok ? NETPOL[d.p][0] : r.reason); this.renderSheet(); },
+      pretDe(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); this.pretDe = d.k; this.renderSheet(); },
+      pretAns(d) { this.pretAns = Number(d.v); this.renderSheet(); },
+      borrow(d) { const T = g.loanTerms(d.k, Number(d.n), this.pretAns || 20); if (!window.confirm(`Emprunter ${n0(T.a)} or à ${g.lenderName(d.k)} ? Vous rendrez ${n0(T.pay)} or par mois pendant ${T.ans} ans.`)) return; const r = g.borrow(d.k, Number(d.n), this.pretAns || 20); this.toast(r.ok ? `+${n0(r.gold)} or` : r.reason); this.renderSheet(); },
+      payoff(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); if (window.confirm('Solder cet emprunt maintenant ?')) g.payoff(Number(d.i)); this.renderSheet(); },
       netLoan(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const r = g.takeLoan(d.k); this.toast(r.ok ? `+${r.gold} or` : r.reason); this.renderSheet(); },
       netDrop(d) { if (confirm('Refuser de rembourser ? Toutes les confréries le sauront.')) { g.dropLoan(d.k); this.renderSheet(); } },
       netHold(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const r = g.giveHold(d.k, g.selected); this.toast(r.ok ? 'Quartier confié' : r.reason); this.renderSheet(); },

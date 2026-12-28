@@ -1,0 +1,13 @@
+import assert from 'node:assert';
+import { Game } from '../js/game.js';
+const g = new Game(); g.start(3, 'mu', 5); const P = g.polities.mu;
+const L = g.lenders('mu'); assert(L.length && L.every((x) => x.from !== 'metro'), 'pas de métropole pour les Moghols');
+const k = L[0].from; P.gold += 5000; g.setNetPol(k, 'charte', 'mu');
+const max = g.debtRoom('mu'); assert(max >= 99 * g.debtIncome('mu'));
+const court = g.courtDemand('mu'), or = P.gold, r = g.borrow(k, 100, 20); assert(r.ok, r.reason); assert.equal(P.gold, or + r.gold);
+assert(g.debtRoom('mu') < max * 0.05); assert(Math.abs(g.courtDemand('mu') - court) < court * 0.2 + 5, 'les factions ne réclament pas l’argent prêté');
+const d = P.debts[0], avant = d.reste; await g.endTurn(() => 'def'); assert.equal(P.debts[0].reste, avant - d.pay); assert(P.debtC === d.pay);
+const h = new Game(); h.loadData(JSON.parse(JSON.stringify(g.saveData()))); assert.equal(h.debtsOf('mu').length, 1);
+P.gold = 1e7; assert(g.payoff(0)); assert.equal(g.debtsOf('mu').length, 0);
+const e = new Game(); e.start(3, 'gb', 5); assert(e.lenders('gb').some((x) => x.from === 'metro' && !x.why)); assert(e.borrow('metro', 50, 30).ok);
+console.log('tout va bien');
