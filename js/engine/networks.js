@@ -82,6 +82,24 @@ export const networks = {
     if (this.netsAt(i).length >= 3) return 'Trois confréries sont déjà là'; if (this.cityBusy(s) < 14) return 'Trop peu d’affaires ici'; const c = this.inviteCost(k, i); return this.polities[pid].gold < c ? `Or insuffisant (${c})` : null;
   },
   invite(k, i, pid = this.player) { const w = this.canInvite(k, i, pid); if (w) return { ok: false, reason: w }; this.polities[pid].gold -= this.inviteCost(k, i); (this.netInv ||= []).push({ k, i, by: pid, left: 6 }); this.shiftOp(k, pid, 4); this.emit(false); return { ok: true }; },
+  // ---------- installation immédiate, à prix d'or ----------
+  /** La meilleure de vos villes où les faire venir : ni la distance, ni la méfiance, ni le peu d'affaires n'arrêtent des privilèges bien payés. */
+  forceCity(k, pid = this.player) {
+    const N = NETS[k]; let b = null, v = -1;
+    for (const s of this.sites) if (s.owner === pid && !s.siege && this.isHub(s) && !(N.sea && !s.lv.port) && !this.nets[k].com[s.index] && this.netsAt(s.index).length < 3) { const x = this.cityBusy(s); if (x > v) { v = x; b = s; } }
+    return b;
+  },
+  forceCost(k, i) { return Math.max(500, 3 * this.inviteCost(k, i)); },
+  canForce(k, pid = this.player) {
+    if (this.netBanned(k, pid)) return 'Vous les avez expulsés'; const s = this.forceCity(k, pid); if (!s) return NETS[k].sea ? 'Il leur faut un port libre chez vous' : 'Aucune grande ville libre chez vous';
+    const c = this.forceCost(k, s.index); return this.polities[pid].gold < c ? `Or insuffisant (${c})` : null;
+  },
+  forceSettle(k, pid = this.player) {
+    const w = this.canForce(k, pid); if (w) return { ok: false, reason: w }; const s = this.forceCity(k, pid);
+    this.polities[pid].gold -= this.forceCost(k, s.index); this.netInv = (this.netInv || []).filter((x) => !(x.k === k && x.i === s.index));
+    this.nets[k].com[s.index] = 1; this._np = null; if (this.netOp(k, pid) < 0) this.shiftOp(k, pid, -this.netOp(k, pid));   // les privilèges effacent la méfiance
+    this.emit(false); return { ok: true, site: s };
+  },
   inviteMonth(notes) {
     this.netInv = (this.netInv || []).filter((x) => { if (--x.left > 0) return true; const s = this.sites[x.i]; if (s.owner === x.by && !s.siege && !this.netBanned(x.k, x.by)) { this.nets[x.k].com[x.i] = Math.max(1, this.nets[x.k].com[x.i] || 0); if (x.by === this.player) notes.push({ type: 'gold', site: x.i, text: `À votre invitation, des marchands (${NETS[x.k].name}) s’installent à ${s.name}` }); } return false; });
   },
