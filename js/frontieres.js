@@ -203,6 +203,35 @@ function fleuves() {
   return FL;
 }
 
+/** Chaque puissance visible à l'écran reçoit son nom, au milieu de la part de ses terres qu'on voit. */
+function nomsPuissances(ov, ctx, libre, boxes) {
+  const g = ov.game, cam = ov.cam, s = cam.scale, p = etat(g), k = WORLD_W / p.W, [ox, oy] = cam.toScreen(0, 0);
+  const haut = 100, bas = cam.h - 90;   // sous le bandeau, au-dessus des boutons
+  const x0 = Math.max(0, Math.floor(-ox / s / k)), x1 = Math.min(p.W - 1, Math.ceil((cam.w - ox) / s / k));
+  const y0 = Math.max(0, Math.floor((haut - oy) / s / k)), y1 = Math.min(p.H - 1, Math.ceil((bas - oy) / s / k));
+  const pas = Math.max(1, Math.round(Math.sqrt(Math.max(1, (x1 - x0) * (y1 - y0)) / 6000))), S = new Map();
+  for (let y = y0; y <= y1; y += pas) for (let x = x0; x <= x1; x += pas) {
+    const n = p.own[y * p.W + x]; if (n > 0) { const e = S.get(n) || S.set(n, { x: 0, y: 0, c: [] }).get(n); e.x += x; e.y += y; e.c.push([x, y]); }
+  }
+  const connu = ov.fogOn ? new Set(g.sites.filter((t, i) => t.owner && g.isKnown(i)).map((t) => t.owner)) : null, out = [];
+  for (const [n, e] of [...S].sort((a, b) => b[1].c.length - a[1].c.length)) {
+    const aire = e.c.length * (pas * k * s) ** 2; if (aire < 250 || (connu && !connu.has(p.ids[n]))) continue;
+    let cx = e.x / e.c.length, cy = e.y / e.c.length;
+    // un territoire en croissant : on revient sur ses terres
+    if (p.own[Math.round(cy) * p.W + Math.round(cx)] !== n) [cx, cy] = e.c.reduce((m, c) => (Math.hypot(c[0] - cx, c[1] - cy) < Math.hypot(m[0] - cx, m[1] - cy) ? c : m));
+    const txt = POLITIES[p.ids[n]].short.toUpperCase();
+    let size = Math.max(10.5, Math.min(19, Math.sqrt(aire) / 9)); ctx.font = `700 ${size}px Georgia, serif`;
+    let w = ctx.measureText(txt).width; if (w > cam.w * 0.6 && size > 11) { size = Math.max(11, size * cam.w * 0.6 / w); ctx.font = `700 ${size}px Georgia, serif`; w = ctx.measureText(txt).width; }
+    const x = Math.max(w / 2 + 4, Math.min(cam.w - w / 2 - 4, ox + cx * k * s)), y = oy + cy * k * s;
+    for (const d of [0, 1.2, -1.2, 2.4, -2.4, 3.6, -3.6]) {
+      const yy = y + d * size, box = [x - w / 2, yy - size / 2, x + w / 2, yy + size / 2];
+      if (yy < haut || yy > bas || !libre(box)) continue;
+      boxes.push(box); out.push({ txt, x, y: yy, size }); break;
+    }
+  }
+  return out;
+}
+
 /** Carte stratégique : la mer, les couleurs des nations, les routes et les villes. Rien d'autre. */
 export function carteStrategique(ov, ctx) {
   const g = ov.game, r = ov.r, cam = ov.cam, s = cam.scale, dpr = r.dpr || 1, [ox, oy] = cam.toScreen(0, 0), px = 1 / s;
@@ -231,8 +260,11 @@ export function carteStrategique(ov, ctx) {
   for (let i = 0; i < g.sites.length; i++) for (const e of g.adj[i] || []) if (e.kind === 'land' && e.to > i && (vu(i) || vu(e.to))) { ctx.moveTo(g.sites[i].x, g.sites[i].y); ctx.lineTo(g.sites[e.to].x, g.sites[e.to].y); }
   ctx.strokeStyle = 'rgba(60,38,20,0.55)'; ctx.lineWidth = Math.min(2.2, 0.5 + s / 30) * px; ctx.stroke();
   screen();
+  // noms des puissances : placés d'abord, pour qu'aucune ville ne les chasse
+  const boxes = [], libre = (b) => !boxes.some((o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
+  const noms = nomsPuissances(ov, ctx, libre, boxes);
   // villes : un point selon l'importance, une étoile pour les capitales
-  const B = [], boxes = [], libre = (b) => !boxes.some((o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
+  const B = [];
   const ordre = g.sites.map((_, i) => i).sort((a, b) => (g.sites[a].rang ? 1 : 0) - (g.sites[b].rang ? 1 : 0));   // vos places par-dessus les autres points
   for (const i of ordre) {
     const t = g.sites[i]; if (t.kind === 'mer' || t.kind === 'pont' || !vu(i)) continue;
@@ -254,14 +286,8 @@ export function carteStrategique(ov, ctx) {
     ctx.font = `${b.w >= 3 ? 600 : 500} ${b.w >= 9 ? 13 : 11.5}px Georgia, serif`; const w = ctx.measureText(b.t).width / 2 + 2, box = [b.x - w, b.y - 7, b.x + w, b.y + 7];
     if (!libre(box)) continue; boxes.push(box); ctx.strokeStyle = 'rgba(250,242,218,0.9)'; ctx.lineWidth = 3; ctx.strokeText(b.t, b.x, b.y); ctx.fillStyle = '#1c120a'; ctx.fillText(b.t, b.x, b.y);
   }
-  // noms des nations, au milieu de leurs terres
-  if (s < 14) {
-    const p = etat(g); if (!p.noms) { const S = p.ids.map(() => [0, 0, 0]); for (let c = 0; c < p.W * p.H; c += 3) if (p.own[c] > 0) { const e = S[p.own[c]]; e[0] += c % p.W; e[1] += c / p.W | 0; e[2]++; } p.noms = S.map((e, n) => (n && e[2] > 60 ? { n, x: (e[0] / e[2]) * WORLD_W / p.W, y: (e[1] / e[2]) * WORLD_W / p.W, a: e[2] } : null)).filter(Boolean).sort((a, b) => b.a - a.a); }
-    for (const N of p.noms) {
-      const [x, y] = cam.toScreen(N.x, N.y), size = Math.max(11, Math.min(20, Math.sqrt(N.a) * s / 45)); if (ov.fogOn && !g.sites.some((t, i) => t.owner === p.ids[N.n] && g.isKnown(i))) continue;
-      const txt = POLITIES[p.ids[N.n]].short.toUpperCase(); ctx.font = `700 ${size}px Georgia, serif`; const w = ctx.measureText(txt).width / 2, box = [x - w, y - size / 2, x + w, y + size / 2];
-      if (!libre(box)) continue; boxes.push(box); ctx.strokeStyle = 'rgba(250,242,218,0.75)'; ctx.lineWidth = 3.5; ctx.strokeText(txt, x, y); ctx.fillStyle = 'rgba(30,18,10,0.85)'; ctx.fillText(txt, x, y);
-    }
+  for (const N of noms) {
+    ctx.font = `700 ${N.size}px Georgia, serif`; ctx.strokeStyle = 'rgba(250,242,218,0.85)'; ctx.lineWidth = 3.5; ctx.strokeText(N.txt, N.x, N.y); ctx.fillStyle = 'rgba(70,16,10,0.95)'; ctx.fillText(N.txt, N.x, N.y);
   }
   ctx.restore();
 }
