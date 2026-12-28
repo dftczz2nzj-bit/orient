@@ -436,8 +436,8 @@ export class UI {
   tChantiers() {
     const g = this.g; const me = g.player; let b = '';
     const groups = [];
-    // défenses et enceintes : un groupe par rang de ville, les citadelles en tête
-    const DEF = (c) => c === 'def' || c === 'wall', passes = [...['cit', 'fort', '', 'nu'].flatMap((r) => ['def', 'wall'].map((c) => [c, r])), ...CAT_ORDER.filter((c) => !DEF(c)).map((c) => [c, null])];
+    // les bâtiments d’abord ; défenses et enceintes en bas, un groupe par rang de ville, citadelles en tête
+    const DEF = (c) => c === 'def' || c === 'wall', passes = [...CAT_ORDER.filter((c) => !DEF(c)).map((c) => [c, null]), ...['cit', 'fort', '', 'nu'].flatMap((r) => ['def', 'wall'].map((c) => [c, r]))];
     for (const [cat, rang] of passes) {
       for (let lv = 0; lv < (cat === 'wall' ? 3 : 5); lv++) {
         const items = [];
@@ -456,7 +456,6 @@ export class UI {
     for (const gr of groups) {
       const key = `${gr.cat}${gr.lv}${gr.rang === null ? '' : `@${gr.rang}`}`;
       if (gr.rang !== null && gr.rang !== last) b += `<h4>Défenses · ${{ cit: 'citadelles', fort: 'places fortes', '': 'villes ordinaires', nu: 'villes sans défense' }[(last = gr.rang)]}</h4>`;
-      if (gr.rang === null && last !== null) { b += '<h4>Autres bâtiments</h4>'; last = null; }
       const n = cl(this.chSlider[key] ?? gr.items.length, 1, gr.items.length);
       const sorted = [...gr.items].sort((a, c) => a.s.tier - c.s.tier);
       const total = sorted.slice(0, n).reduce((a, x) => a + x.c.cost, 0);
