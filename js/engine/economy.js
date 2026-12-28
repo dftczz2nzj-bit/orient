@@ -21,6 +21,7 @@ const SPE = {
 };
 SPE.mu = SPE.pe; SPE.sk = SPE.bu; SPE.tr = SPE.no;
 
+const CRAFT = 3;
 export const economy = {
   inIndia(s) {
     return true; // v2 : toute la carte compte (de Suez au Japon)
@@ -82,7 +83,7 @@ export const economy = {
 
   // ---------- rapport économique du royaume ----------
   siteParts(s) {
-    const P = { taxCity: 0, taxRural: 0, port: 0, resGold: 0, resBase: 0, comptoir: 0, relCost: 0, up: 0, farm: 0, base: 0, need: 0, relFood: 0, ransom: 0 };
+    const P = { craft: 0, taxCity: 0, taxRural: 0, port: 0, resGold: 0, resBase: 0, comptoir: 0, relCost: 0, up: 0, farm: 0, base: 0, need: 0, relFood: 0, ransom: 0 };
     if (s.kind === 'pont') { P.up = DEF_UP[s.lv.def] + WALL_UP[s.wall]; return P; }
     const owner = s.owner, pol = owner ? this.polities[owner] : null, cult = owner ? this.cultOf(owner) : s.culture;   // un lieu libre se suffit à lui-même
     const taxF = pol ? [0.8, 1, 1.25][pol.tax] : 1, cf = s.content < 40 ? 0.75 : s.content > 70 ? 1.1 : 1;
@@ -91,6 +92,7 @@ export const economy = {
     P.need = s.pop / 130;   // vivres : en proportion ; l'or par habitant vaut la moitié depuis le doublement de la population
     P.base = 0.85 * s.pop / 100 * this.dryMul(s) + (s.canal ? 6 : 0);
     if (s.lv.urb > 0) P.taxCity = 1.1 * (s.pop / 200) * taxF * cf * (1 + nat('cityGold') / 100) * (cult === 'eu' ? 1.1 : 1) * adm * this.prosMul(s); else P.taxRural = (s.pop / 200) * 0.1 * taxF;
+    if (s.lv.urb > 0) P.craft = CRAFT * s.lv.urb * cf * adm * (1 + nat('cityGold') / 100);   // ateliers et marchés : chaque niveau urbain rapporte
     if (s.lv.port > 0) P.port = PORT_GOLD[s.lv.port] * (1 + (nat('portGold') + nat('trade')) / 100) * (cult === 'eu' ? 1.15 : 1) * adm;
     if (s.lv.res > 0 && s.res) {
       const r = RESOURCES[s.res];
@@ -105,7 +107,7 @@ export const economy = {
   },
   ecoReport(pid) {
     const p = this.polities[pid];
-    const R = { taxCity: 0, taxRural: 0, port: 0, resGold: 0, resBase: 0, comptoir: 0, relCost: 0, up: 0, farm: 0, base: 0, need: 0, relFood: 0, ransom: 0 };
+    const R = { craft: 0, taxCity: 0, taxRural: 0, port: 0, resGold: 0, resBase: 0, comptoir: 0, relCost: 0, up: 0, farm: 0, base: 0, need: 0, relFood: 0, ransom: 0 };
     let pop = 0, grow = 0, famine = 0, starving = 0, unhappy = 0, capped = 0, n = 0, men = 0;
     const bad = [], sitesGold = [], perRes = {}, regions = {};
     for (const s of this.sites) {
@@ -113,7 +115,7 @@ export const economy = {
       if (s.kind === 'pont') { R.up += this.siteParts(s).up; continue; } // entretien des ponts
       n++; const P = this.siteParts(s);
       for (const k in R) R[k] += P[k];
-      const g = P.taxCity + P.taxRural + P.port + P.resGold + P.resBase + P.comptoir + P.ransom - P.relCost - P.up;
+      const g = P.craft + P.taxCity + P.taxRural + P.port + P.resGold + P.resBase + P.comptoir + P.ransom - P.relCost - P.up;
       sitesGold.push({ i: s.index, name: s.name, g, food: P.farm + P.base - P.need - P.relFood });
       if (s.res && s.lv.res > 0) { const r = (perRes[s.res] ||= { name: RESOURCES[s.res].name, food: !!RESOURCES[s.res].food, n: 0, gold: 0, farm: 0 }); r.n++; r.gold += P.resGold + P.resBase; r.farm += P.farm; }
       const rg = (regions[s.region] ||= { id: s.region, n: 0, pop: 0, d: 0, gold: 0 }); rg.n++; rg.pop += s.pop; rg.d += s.popD || 0; rg.gold += g;
@@ -130,7 +132,7 @@ export const economy = {
     let tribIn = 0, tribOut = 0;
     for (const pr of this.pairs.values()) if (pr.lord && this.polities[pr.vassal]) { const tr = Math.max(0, this.polities[pr.vassal].income) * 0.1; if (pr.lord === pid) tribIn += tr; if (pr.vassal === pid) tribOut += tr; }
     const grant = n <= 8 ? 8 * n : 0, dom = p.dom || 0;
-    const listed = R.taxCity + R.taxRural + R.port + R.resGold + R.resBase + R.comptoir + R.ransom - R.relCost - R.up + grant + dom;
+    const listed = R.craft + R.taxCity + R.taxRural + R.port + R.resGold + R.resBase + R.comptoir + R.ransom - R.relCost - R.up + grant + dom;
     const trade = (p.trade || 0) - tribIn - (p.grainIn || 0) + (p.grainOut || 0);
     return {
       sites: n, natTech: this.natTech(pid), men,
@@ -149,7 +151,7 @@ export const economy = {
     const out = { gold: 0, food: 0, up: 0, tech: 0 };
     if (s.kind === 'pont') { out.up = DEF_UP[s.lv.def] + WALL_UP[s.wall]; return out; }
     const owner = s.owner;
-    const P = this.siteParts(s); out.gold = P.taxCity + P.taxRural + P.port + P.resGold + P.resBase + P.comptoir + P.ransom - P.relCost; out.food = P.base + P.farm - P.need - P.relFood; out.up = P.up;
+    const P = this.siteParts(s); out.gold = P.craft + P.taxCity + P.taxRural + P.port + P.resGold + P.resBase + P.comptoir + P.ransom - P.relCost; out.food = P.base + P.farm - P.need - P.relFood; out.up = P.up;
     if (s.lv.rel > 0) out.tech += s.lv.rel * (0.25 + s.pop / 50000) * (1 + (owner ? this.nv(owner, 'techPts') : 0) / 100);
     if (s.lv.urb > 0 || s.lv.rel > 0) out.tech += 0.25;
     if (s.qs && this._ct) for (const q of s.qs) if (q.c !== s.culture && (this._ct[q.c] || 0) > s.tech + 1) out.tech += 1.2 * Math.min(0.5, q.n);   // des savoirs venus d'ailleurs
@@ -190,13 +192,16 @@ export const economy = {
   unitUpkeep(u) {
     const base = (u.cls === 'ship' ? navOf(u).up : 1) * CLASSES[u.cls].up * (u.men / CLASSES[u.cls].men);
     const nat = this.nv(u.owner, 'upkeep');
-    return base * (u.force ? 1 : u.site != null && this.sites[u.site].colony ? 0.2 : 0.5) * (1 + nat / 100) * (u.merc ? 1.0 : 1);
+    // en guerre, plein tarif en campagne ; en paix, tout coûte moitié moins : une armée prête ne ruine plus
+    const solde = (u.force ? 1 : u.site != null && this.sites[u.site].colony ? 0.2 : 0.5) * (this.warring?.has(u.owner) ? 1 : 0.5);
+    return base * solde * (1 + nat / 100) * (u.merc ? 1.0 : 1);
   },
 
 
   /** Revenus, dépenses, solde des royaumes (sans modifier l'état). */
   economyPreview() {
     this.refreshNat(); this._amb = null; this.findCuts();
+    this.warring = new Set(); for (const pr of this.pairs.values()) if (pr.war) { this.warring.add(pr.a); this.warring.add(pr.b); }
     for (const p of Object.values(this.polities)) { p.income = 0; p.foodNet = 0; p.upkeep = 0; p.trade = 0; }
     for (const s of this.sites) {
       const e = this.siteEco(s);
@@ -457,7 +462,7 @@ export const economy = {
       // courbe historique : les lieux en retard rattrapent plus vite, ceux en avance sur leur siècle ralentissent
       const curve = 1 + ((this.year - 1498) * 49) / 409;
       const pace = s.tech >= curve + 6 ? 0.15 : s.tech < curve - 4 ? 1.3 : 1;
-      s.techPts += (e.tech + diffusion) * pace;
+      s.techPts += (e.tech + diffusion) * pace * this.savoirMult(owner);
       if (s.tech < this.natTech(owner) - 2) s.techPts += 6; // les terres conquises rattrapent le royaume
       const techCost = 25 + 1.6 * s.tech;
       if (s.tech < 50 && s.techPts >= techCost) { s.techPts -= techCost; s.tech++; if (owner === this.player && s.lv.rel) notes.push({ type: 'tech', site: s.index, text: `${s.name} : technologie niveau ${s.tech}` }); }

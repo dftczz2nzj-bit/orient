@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import { Game } from '../js/game.js';
+const g = new Game(); g.start(3, 'mu', 5); const p = g.polities.mu;
+const rate = g.researchRate('mu'); assert.ok(rate > 0);
+const tech = () => g.sites.filter((s) => s.owner === 'mu').reduce((a, s) => a + s.tech * 1000 + s.techPts, 0);
+const gold = p.gold, r = g.savoirTrade('vend', 24, 'mu'); assert.ok(r.ok && r.gold > 0 && p.gold === gold + r.gold);
+assert.equal(g.savoirMult('mu'), 0);
+assert.ok(!g.savoirTrade('achat', 12, 'mu').ok, 'un seul contrat');
+g.loadData(JSON.parse(JSON.stringify(g.saveData()))); assert.equal(g.savoirMult('mu'), 0, 'contrat sauvegardé');
+const q = g.polities.mu, cost = g.savoirBuyback('mu'); assert.ok(cost > r.gold, 'racheter coûte plus');
+q.gold = cost; assert.ok(g.savoirRedeem('mu').ok); assert.equal(g.savoirMult('mu'), 1);
+q.gold = 0; assert.ok(!g.savoirTrade('achat', 12, 'mu').ok, 'il faut l’or');
+q.gold = 1e7; assert.ok(g.savoirTrade('achat', 12, 'mu').ok); assert.equal(g.savoirMult('mu'), 2);
+g.t += 12; assert.equal(g.savoirDeal('mu'), null);
+console.log('recherche : tout va bien', Math.round(rate), r.gold);

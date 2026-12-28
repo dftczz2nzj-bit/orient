@@ -6,7 +6,7 @@ export const MASS_BUILD = ['urb', 'res', 'port', 'rel', 'def', 'wall'], MASS_REC
 
 export const masse = {
   /** Or net d'un lieu par mois, mêmes comptes que l'écran Économie. */
-  siteNet(s) { const P = this.siteParts(s); return P.taxCity + P.taxRural + P.port + P.resGold + P.resBase + P.comptoir + P.ransom - P.relCost - P.up; },
+  siteNet(s) { const P = this.siteParts(s); return P.craft + P.taxCity + P.taxRural + P.port + P.resGold + P.resBase + P.comptoir + P.ransom - P.relCost - P.up; },
   /** Une ligne par province tenue : lieux, habitants, or, vivres, humeur, prospérité, savoir, soldats, alertes. */
   provStats(pid = this.player) {
     const R = {}; for (const s of this.sites) { const e = (R[s.region] ||= { r: s.region, all: 0, n: 0, v: 0, pop: 0, d: 0, gold: 0, food: 0, c: 0, p: 0, pv: 0, tech: 0, men: 0, free: 0, bad: 0, sites: [] }); if (s.kind === 'mer' || s.kind === 'pont') continue; e.all++; if (s.owner !== pid) continue; e.n++; e.sites.push(s.index); e.pop += s.pop; e.d += s.popD || 0; e.gold += this.siteNet(s); e.food += s.foodNet; e.c += s.content * s.pop; e.tech += s.tech; e.free += this.freeSlots(s); if (s.content < 35 || s.siege || s.food < 0) e.bad++; for (const u of this.garrisonUnits(s)) if (u.cls !== 'ship') e.men += u.men; if (s.qs) { e.v++; e.p += this.cityPros(s) * s.pop; e.pv += s.pop; } }
