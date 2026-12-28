@@ -46,6 +46,19 @@ export const places = {
     if (on) this.concentrate(pid); this.emit(false); return L.length;
   },
   camps(pid = this.player) { return this.sites.filter((s) => s.owner === pid && s.depot && !s.siege); },
+  /** Rééquiper toutes les garnisons : citadelles et places d'abord, tant que l'or suffit. */
+  garRearmPlan(pid = this.player) {
+    const L = [];
+    for (const s of this.sites) { if (s.owner !== pid || !s.garrison.length || !(s.lv.urb || s.lv.def)) continue; const us = this.garrisonUnits(s), cost = this.equipCost(us, s); if (cost >= 1) L.push({ s, us, cost }); }
+    L.sort((a, b) => this.rankWeight(b.s) - this.rankWeight(a.s) || a.cost - b.cost);
+    let gold = this.polities[pid].gold, now = 0, n = 0; for (const e of L) if (e.cost <= gold) { gold -= e.cost; now += e.cost; e.ok = true; n++; }
+    return { L, total: L.reduce((a, e) => a + e.cost, 0), now, n };
+  },
+  rearmAll(pid = this.player) {
+    const P = this.garRearmPlan(pid); let n = 0, cost = 0;
+    for (const e of P.L) if (e.ok) { const r = this.rearm(e.us, e.s, pid); if (r.ok) { n++; cost += r.cost; } }
+    return { n, cost, rest: P.L.length - n };
+  },
   shipsIn(s) { return this.garrisonUnits(s).filter((u) => u.cls === 'ship').length; },
   shipsTo(s) { let n = 0; for (const f of this.forces.values()) if (f.port === s.index && f.owner === s.owner) n += f.units.length; return n; },
   /** Hommes et navires en cours de levée dans une ville. */

@@ -118,3 +118,11 @@ console.log('rangs groupés : tout va bien');
   const e = R.L.at(-1); await g.endTurn(() => 'auto'); if (g.forces.has(e.f.id) && g.isRenfort(e.f)) assert.ok(g.monthsLeft(e.f) <= e.m, 'le compte descend');
   console.log('renforts : tout va bien', R.L.map((x) => x.m).join(' '));
 }
+// rééquiper toutes les garnisons
+{
+  const g = new Game(); g.start(3, 'mu', 5);
+  const s = g.sites.find((x) => x.owner === 'mu' && x.kind === 'ville' && x.lv.urb > 0);
+  const u = g.makeUnit('mu', 'inf', s); u.tech = 1; g.polities.mu.gold = 1e6;
+  const P = g.garRearmPlan('mu'); assert.ok(P.n >= 1); const r = g.rearmAll('mu'); assert.equal(r.n, P.n); assert.equal(u.tech, g.effTech(s)); assert.equal(g.garRearmPlan('mu').L.length, 0);
+  console.log('rééquipement : tout va bien', r.n, r.cost);
+}

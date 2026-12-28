@@ -474,7 +474,7 @@ export class UI {
     const U = g.mergeGroups().filter((L) => !g.isFleet(L[0]) && !L.some((f) => g.isRenfort(f))).map((L) => this.uniteBtn(L)).join('');
     const gather = land.length || g.sites.some((s) => s.owner === g.player && s.garrison.length) ? '<div class="btns"><button data-act="rallyOpen">Rassembler les troupes…</button><button data-act="provMap">Carte des provinces</button></div>' : '';
     const mc = g.mercIds(), merc = mc.length ? `<div class="btns"><button data-act="demob" data-merc="1">Démobiliser les mercenaires · −${n0(g.upkeepOf(mc))} or/mois</button></div>` : '';
-    return '<div class="btns"><button data-act="quotas">Places fortes et quotas</button></div>' + musterHtml(this) + formingAll(this) + gather + (land.length ? retourHtml(this) : '') + merc + groupsHtml(this) + this.massArmyHtml() + (U ? `<div class="btns col ords">${U}</div>` : '') + (land.length ? `<h4>Armées <small class="muted">${land.length}</small></h4>${land.map((f) => this.forceRow(f)).join('')}` : '<p class="muted">Aucune armée en campagne.</p>') + this.renfortsHtml() + this.garsHtml();
+    return '<div class="btns"><button data-act="quotas">Places fortes et quotas</button></div>' + musterHtml(this) + formingAll(this) + gather + (land.length ? retourHtml(this) : '') + merc + groupsHtml(this) + this.massArmyHtml() + (U ? `<div class="btns col ords">${U}</div>` : '') + (land.length ? `<h4>Armées <small class="muted">${land.length}</small></h4>${land.map((f) => this.forceRow(f)).join('')}` : '<p class="muted">Aucune armée en campagne.</p>') + this.renfortsHtml() + this.rearmAllHtml() + this.garsHtml();
   }
   /** Les renforts en route, à part des armées, avec les mois qui restent. */
   renfortsHtml() {
@@ -573,6 +573,12 @@ export class UI {
       + (ports.length ? `<h4>À quai <small class="muted">${pl(ports.length, 'port')}</small></h4>${ports.map((e) => `<div class="row link" data-act="goGar" data-i="${e.s.index}"><span class="grow"><b>${esc(e.s.name)}</b><small class="muted">${kinds(e.L)}</small></span><span>${pl(e.L.length, 'navire')} ›</span></div>`).join('')}` : '');
   }
   /** Les garnisons à terre de toutes les villes, province par province, les plus fournies en tête. Toucher une ville ouvre son onglet Armée. */
+  /** Un seul geste pour donner aux garnisons les armes de leur ville. */
+  rearmAllHtml() {
+    const g = this.g, P = g.garRearmPlan(); if (!P.L.length) return '';
+    const sub = P.n === P.L.length ? `${pl(P.n, 'ville')}` : `${P.n} villes sur ${P.L.length}, places fortes d’abord · tout coûterait ${n0(P.total)} or`;
+    return `<div class="btns col"><button data-act="rearmAll" class="${P.n ? '' : 'dis'}" ${P.n ? '' : 'data-why="Or insuffisant"'}>Rééquiper toutes les garnisons${P.n ? ` · ${n0(P.now)} or` : ''}<br><small>${P.n ? sub : `il faut ${n0(P.total)} or`}</small></button></div>`;
+  }
   garsHtml() {
     const g = this.g, P = new Map(); let men = 0, n = 0;
     for (const s of g.sites) {
@@ -1527,6 +1533,7 @@ export class UI {
       subjTog() { this.subjOpen = !this.subjOpen; setTimeout(() => this.renderSheet(), 0); },
       inviteFac(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const r = g.inviteFact(d.f); this.toast(r.ok ? `${r.names.join(' et ')} ${r.names.length > 1 ? 'rejoignent' : 'rejoint'} votre cour` : r.reason, 3000); this.subjOpen = true; this.renderSheet(); },
       rearm() { const f = g.forces.get(this.selForce), r = g.rearm(g.forceUnits(f), g.sites[f.at], g.player); this.toast(r.ok ? `Troupes rééquipées : ${n0(r.cost)} or` : r.reason); this.renderSheet(); },
+      rearmAll() { const r = g.rearmAll(); this.toast(r.n ? `${pl(r.n, 'garnison rééquipée', 'garnisons rééquipées')} : ${n0(r.cost)} or${r.rest ? `, ${r.rest} restent faute d’or` : ''}` : 'Or insuffisant'); this.renderSheet(); },
       rearmGar() { const s = g.sites[g.selected], r = g.rearm(g.garrisonUnits(s), s, g.player); this.toast(r.ok ? `Garnison rééquipée : ${n0(r.cost)} or` : r.reason); this.renderSheet(); },
       fluxMore() { this.fluxAll = !this.fluxAll; this.renderSheet(); },
       routeMap(d) { const r = g.routesOf(g.player)[Number(d.k)]; if (r) this.showRoute(r); },
