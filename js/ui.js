@@ -175,8 +175,16 @@ export class UI {
   }
 
   vRang() {
+    if (this.rangMany) return this.vRangs();
     const s = this.g.sites[this.rangSite];
-    return { title: esc(s.name), sub: `<button class="mini" data-act="goSite" data-i="${s.index}">Ouvrir la ville ›</button>`, body: this.rangHtml(s) };
+    return { title: esc(s.name), sub: `<button class="mini" data-act="goSite" data-i="${s.index}">Ouvrir la ville ›</button><button class="mini" data-act="rangPlus">Plusieurs villes…</button>`, body: this.rangHtml(s) };
+  }
+  /** Le même rang pour toutes les villes cochées. */
+  vRangs() {
+    const g = this.g, L = g.rankable(this.multi), R = L.filter((s) => s.rang), one = (k) => L.length && L.every((s) => (s.rang || '') === k), men = R.map((s) => g.wanted(s)), same = men.every((m) => m === men[0]);
+    let b = `<p class="small">${L.map((s) => esc(s.name)).join(', ') || 'Touchez vos villes sur la carte.'}</p><div class="seg">${[['', 'Ordinaire'], ...Object.entries(RANGS).map(([k, v]) => [k, v.name])].map(([k, n]) => `<button data-act="rangs" data-v="${k}" class="${one(k) ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+    if (R.length) b += `<div class="row"><span>Hommes à laisser dans chacune<br><small class="muted">${pl(R.length, 'ville')} classée${R.length > 1 ? 's' : ''}</small></span><span><button class="mini" data-act="veuts" data-d="-5000">−</button> <b>${same ? n0(men[0]) : 'variable'}</b> <button class="mini" data-act="veuts" data-d="5000">+</button></span></div>`;
+    return { title: pl(L.length, 'ville'), sub: '<button class="mini" data-act="multiOff">Terminer la sélection</button>', body: b };
   }
   renderSheet() {
     const sh = $('sheet');
@@ -195,7 +203,7 @@ export class UI {
     const n = this.multi.size; const bar = $('bulk');
     bar.hidden = !n;
     if (!n) return;
-    bar.innerHTML = `<b>${n} lieux</b><button class="on" data-act="massOpen">Actions…</button>` + CAT_ORDER.map((c) => `<button data-act="batchBuild" data-cat="${c}" title="${CATS[c].name}">${catIcon(c, POLITIES[this.g.player].culture)}↑</button>`).join('')
+    bar.innerHTML = `<b>${n} lieux</b><button class="on" data-act="rangOpen">Rang…</button><button class="on" data-act="massOpen">Actions…</button>` + CAT_ORDER.map((c) => `<button data-act="batchBuild" data-cat="${c}" title="${CATS[c].name}">${catIcon(c, POLITIES[this.g.player].culture)}↑</button>`).join('')
       + `<button data-act="batchRecruit" data-cls="inf">${unitIcon('inf')}+</button><button data-act="batchRecruit" data-cls="cav">${unitIcon('cav')}+</button><button data-act="multiOff">✕</button>`;
   }
 
@@ -1469,6 +1477,10 @@ export class UI {
       autoTrade() { const p = this.me(); p.autoTrade = !p.autoTrade; this.renderSheet(); },
       exped() { if (!g.launchExped()) this.toast('Or insuffisant'); },
       rang(d) { const i = Number(d.i); g.setRank(i, d.v); this.renderSheet(); this.renderer.requestDraw(); },
+      rangPlus() { this.multi.add(this.rangSite); this.multiMode = true; this.g.selected = null; this.closeSheet(); this.renderBulk(); this.renderer.requestDraw(); this.toast('Touchez vos autres villes, puis « Rang… »', 3000); },
+      rangOpen() { this.rangMany = true; g.selected = null; this.open('rang'); },
+      rangs(d) { const n = g.setRanks(this.multi, d.v); this.toast(`${pl(n, 'ville')} : ${d.v ? RANGS[d.v].name.toLowerCase() : 'rang ordinaire'}`); this.renderSheet(); this.renderer.requestDraw(); },
+      veuts(d) { g.addWanted(this.multi, Number(d.d)); this.renderSheet(); this.renderer.requestDraw(); },
       veut(d) { const s = g.sites[Number(d.i)]; g.setWanted(s.index, g.wanted(s) + Number(d.d)); this.renderSheet(); this.renderer.requestDraw(); },
       corsOpen(d) { this.corsPick = d.k || null; this.renderSheet(); },
       corsGo(d) { const [t, v] = d.k.split(':'), to = d.to || null; if (to && !g.atWar(g.player, to) && !window.confirm(`Vous êtes en paix avec ${g.polityName(to)} : c’est de la piraterie. Continuer ?`)) return; const r = g.corsairLaunch(t === 'f' ? { f: v } : { i: Number(v) }, to); this.corsPick = null; this.toast(r.ok ? 'Les corsaires prennent la mer' : r.reason, 2400); if (r.ok && t === 's') { this.selForce = r.force.id; g.selected = null; this.open('force'); } else this.renderSheet(); this.renderer.requestDraw(); },
@@ -1511,7 +1523,7 @@ export class UI {
       tax(d) { this.me().tax = Number(d.v); g.recompute(); g.emit(false); },
       pick(d, el) { const i = Number(d.i); el.checked ? this.multi.add(i) : this.multi.delete(i); this.renderBulk(); this.renderer.requestDraw(); },
       selAll() { (this._list || []).forEach((i) => this.multi.add(i)); this.renderSheet(); this.renderBulk(); this.renderer.requestDraw(); },
-      multiOff() { this.multi.clear(); this.multiMode = false; this.renderSheet(); this.renderBulk(); this.renderer.requestDraw(); },
+      multiOff() { this.multi.clear(); this.multiMode = false; if (this.view === 'rang') this.closeSheet(); else this.renderSheet(); this.renderBulk(); this.renderer.requestDraw(); },
       multiMode() { this.multiMode = !this.multiMode; if (this.multiMode) this.closeSheet(); { const m = $('layerMenu'); if (m) m.hidden = true; } this.toast(this.multiMode ? 'Touchez des lieux pour les sélectionner' : 'Sélection terminée'); },
       batchBuild(d) { this.batchBuild(d.cat); },
       batchRecruit(d) { let n = 0, c = 0; for (const i of this.multi) if (g.recruit(i, d.cls)) { n++; c += g.recruitCost(g.player, d.cls, g.sites[i]); } this.toast(n ? `${n} recrutements lancés` : 'Aucun recrutement possible'); },
@@ -1662,8 +1674,8 @@ export class UI {
       const E = g.marchEta(f, r.path), W = g.pathRoads([f.at, ...r.path]).sort((x, y) => x.l - y.l)[0]; this.toast(`${site.name} : ${Math.round(E.km)} km, environ ${E.m} mois${W && !g.isFleet(f) ? `, par ${['des sentiers', 'des pistes', 'des chemins', 'de bonnes routes', 'une grande route'][W.l]}` : ''}. Touchez encore pour confirmer`, 3500);
       this.renderer.requestDraw(); return;
     }
-    if (this.multiMode && site && site.owner === g.player) { this.multi.has(site.index) ? this.multi.delete(site.index) : this.multi.add(site.index); this.renderBulk(); this.renderer.requestDraw(); if (this.view === 'royaume') this.renderSheet(); return; }
-    if (ov?.layer === 'strategique' && site && site.owner === g.player && site.kind !== 'pont' && site.kind !== 'mer') { this.rangSite = site.index; g.select(site.index); this.open('rang'); this.renderer.requestDraw(); return; }
+    if (this.multiMode && site && site.owner === g.player) { this.multi.has(site.index) ? this.multi.delete(site.index) : this.multi.add(site.index); this.renderBulk(); this.renderer.requestDraw(); if (this.view === 'royaume' || this.view === 'rang') this.renderSheet(); return; }
+    if (ov?.layer === 'strategique' && site && site.owner === g.player && site.kind !== 'pont' && site.kind !== 'mer') { this.rangMany = false; this.rangSite = site.index; g.select(site.index); this.open('rang'); this.renderer.requestDraw(); return; }
     const f = ov && ov.pickForce(sx, sy);
     if (f && !site) { if (f.owner === g.player) { this.selForce = f.id; g.selected = null; this.open('force'); const [fx, fy] = forceAt(g, f); this.revealPt(fx, fy); } else this.toast(`${g.polityName(f.owner)} · ~${n0(Math.round(g.forceMen(f) / 100) * 100)} hommes`); this.renderer.requestDraw(); return; }
     if (!site && !this.multiMode) { const x = ov && ov.pickLine(sx, sy); if (x) { if (x.flux) { this.fluxSel = x.flux; this.renderSheet(); this.renderer.requestDraw(); } else { g.selected = null; this.voieCur = x.voie; this.fluxSel = null; this.open('route'); } return; } }

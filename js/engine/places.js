@@ -13,15 +13,20 @@ export const places = {
   /** Poids d'un lieu pour les fortifications : la citadelle d'abord, la ville sans défense en dernier. */
   rankWeight(s) { return s.rang === 'cit' ? 3 : s.rang === 'fort' ? 2 : s.rang === 'nu' ? 0 : 1; },
   wanted(s) { return s.rang ? s.veut ?? RANGS[s.rang].men : null; },
-  setRank(i, rang, pid = this.player) {
-    const s = this.sites[i]; if (!s || s.owner !== pid || s.kind === 'pont' || s.kind === 'mer') return false;
-    s.rang = RANGS[rang] ? rang : null; s.veut = null;
-    this.concentrate(pid); this.emit(false); return true;
+  /** Les villes d'une liste qui peuvent recevoir un rang. */
+  rankable(list, pid = this.player) { return [...list].map((i) => this.sites[i]).filter((s) => s && s.owner === pid && s.kind !== 'pont' && s.kind !== 'mer'); },
+  setRank(i, rang, pid = this.player) { return this.setRanks([i], rang, pid) > 0; },
+  setRanks(list, rang, pid = this.player) {
+    const L = this.rankable(list, pid); if (!L.length) return 0;
+    for (const s of L) { s.rang = RANGS[rang] ? rang : null; s.veut = null; }
+    this.concentrate(pid); this.emit(false); return L.length;
   },
-  setWanted(i, men, pid = this.player) {
-    const s = this.sites[i]; if (!s || s.owner !== pid || !s.rang) return false;
-    s.veut = Math.max(0, Math.min(RANG_MAX, Math.round(men / 1000) * 1000));
-    this.concentrate(pid); this.emit(false); return true;
+  setWanted(i, men, pid = this.player) { return this.addWanted([i], men - (this.wanted(this.sites[i]) ?? 0), pid) > 0; },
+  /** Plus ou moins d'hommes, dans chaque ville classée de la liste. */
+  addWanted(list, d, pid = this.player) {
+    const L = this.rankable(list, pid).filter((s) => s.rang); if (!L.length) return 0;
+    for (const s of L) s.veut = Math.max(0, Math.min(RANG_MAX, Math.round((this.wanted(s) + d) / 1000) * 1000));
+    this.concentrate(pid); this.emit(false); return L.length;
   },
   /** Hommes à terre dans une ville, et ceux qui sont en route vers elle. */
   menAt(s) { return this.garrisonUnits(s).reduce((a, u) => a + (u.cls === 'ship' ? 0 : u.men), 0); },

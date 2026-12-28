@@ -20,3 +20,6 @@ const u = g.makeUnit(foe, 'inf', g.sites.find((s) => s.owner === foe && s.kind !
 const f = g.createForce(foe, [u.id], u.site); f.at = home.index; f.route = [];
 assert.ok(g.sendHome() >= 1); assert.notEqual(g.sites[f.at].owner, 'mu');
 console.log('places : tout va bien');
+const many = g.sites.filter((s) => s.owner === 'mu' && s.kind === 'ville').slice(0, 5).map((s) => s.index);
+assert.equal(g.setRanks(many, 'fort', 'mu'), 5); assert.equal(g.addWanted(many, 5000, 'mu'), 5); assert.ok(many.every((i) => g.wanted(g.sites[i]) === 15000));
+console.log('rangs groupés : tout va bien');
