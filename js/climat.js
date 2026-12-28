@@ -85,7 +85,11 @@ export function regionAt(lat, lon) {
   return best;
 }
 /** régions voisines pondérées par la distance (fondu doux des teintes entre provinces) */
+const PRES = new Map();   // chaque point n'est cherché qu'une fois : les mêmes reviennent à chaque mois
 export function regionsNear(lat, lon) {
+  const k = `${lat},${lon}`; let v = PRES.get(k); if (!v) { if (PRES.size > 120000) PRES.clear(); PRES.set(k, v = chercheRegions(lat, lon)); } return v;
+}
+export function chercheRegions(lat, lon) {
   const c = Math.cos(lat * Math.PI / 180), best = new Map();
   for (const a of ANCH) { const dy = lat - a[1], dx = (lon - a[2]) * c, d = Math.sqrt(dx * dx + dy * dy); const w = 1 / Math.pow(d + 1.2, 3.2); best.set(a[0], Math.max(best.get(a[0]) || 0, w)); }
   const arr = [...best].sort((x, y) => y[1] - x[1]).slice(0, 4), tot = arr.reduce((q, x) => q + x[1], 0);

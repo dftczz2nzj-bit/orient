@@ -1,5 +1,5 @@
 // Saisons : teinte climatique par région et par mois (calque basse résolution, dessiné sur la terre au-dessus du fond cuit).
-import { weather, regionsNear } from './climat.js';
+import { weather, regionsNear, chercheRegions } from './climat.js';
 import { WORLD_W, WORLD_H, unproject } from './geo.js';
 
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -34,42 +34,68 @@ function regionColor(w) {
   if (w.snow > 0.15) mix([240, 246, 255], 0.86, w.snow);
   return [col, al];
 }
-function colorAt(lat, lon, m) {
-  const near = regionsNear(lat, lon); let r = 0, g = 0, b = 0, al = 0;
-  for (const [n, wt] of near) { const [c, a] = regionColor(weather(n, lat, m)); r += c[0] * wt; g += c[1] * wt; b += c[2] * wt; al += a * wt; }
-  return [[r, g, b], al];
-}
 const cache = new Map();
 // bruit de valeurs (2 octaves) : variation locale de la teinte du sol
 const H = (i, j) => { const x = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return x - Math.floor(x); };
 function vn(x, y) { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
   return (H(i, j) * (1 - su) + H(i + 1, j) * su) * (1 - sv) + (H(i, j + 1) * (1 - su) + H(i + 1, j + 1) * su) * sv; }
 const nz = (x, y, f, o) => 0.65 * vn(x * f + o, y * f + o * 1.7) + 0.35 * vn(x * f * 2.3 + o * 3, y * f * 2.3 - o);
+// Ce qui ne dépend pas du mois (régions voisines de chaque point, latitude, bruit) n'est calculé qu'une fois.
+let solG = null;
+function solGrain(w, h) {
+  if (solG) return solG;
+  const n = w * h, ids = new Uint8Array(n * 4), wts = new Float32Array(n * 4), bin = new Int16Array(n), q = new Float32Array(n), q2 = new Float32Array(n), noms = [], num = new Map();
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const X = ((i + 0.5) / w) * WORLD_W, Y = ((j + 0.5) / h) * WORLD_H, [lat, lon] = unproject(X, Y), k = j * w + i;
+    // « par endroit » : le climat local est décalé par un bruit (taches de neige, d'automne, de sécheresse…)
+    const la = lat + (nz(X, Y, 0.55, 3) - 0.5) * 5.5;
+    bin[k] = Math.round(la * 4); q[k] = nz(X, Y, 1.6, 11) - 0.5; q2[k] = nz(X, Y, 2.4, 29) - 0.5;
+    chercheRegions(la, lon).forEach(([nom, wt], a) => { let r = num.get(nom); if (r === undefined) { r = noms.push(nom) - 1; num.set(nom, r); } ids[k * 4 + a] = r; wts[k * 4 + a] = wt; });
+  }
+  return (solG = { ids, wts, bin, q, q2, noms });
+}
 export function seasonLayer(m) {
   if (cache.has(m)) return cache.get(m);
   const w = 540, h = Math.round((w * WORLD_H) / WORLD_W), c = document.createElement('canvas'); c.width = w; c.height = h;
-  const x = c.getContext('2d'), im = x.createImageData(w, h);
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const X = ((i + 0.5) / w) * WORLD_W, Y = ((j + 0.5) / h) * WORLD_H, [lat, lon] = unproject(X, Y);
-    // « par endroit » : le climat local est décalé par un bruit (taches de neige, d'automne, de sécheresse…)
-    const dl = (nz(X, Y, 0.55, 3) - 0.5) * 5.5;
-    const [col, al] = colorAt(lat + dl, lon, m), k = (j * w + i) * 4, q = nz(X, Y, 1.6, 11) - 0.5, q2 = nz(X, Y, 2.4, 29) - 0.5;
-    im.data[k] = Math.max(0, Math.min(255, col[0] + q * 46)); im.data[k + 1] = Math.max(0, Math.min(255, col[1] + q2 * 34)); im.data[k + 2] = Math.max(0, Math.min(255, col[2] - q * 30));
-    im.data[k + 3] = Math.min(255, al * (0.8 + q2 * 0.7) * 255);
+  const x = c.getContext('2d'), im = x.createImageData(w, h), { ids, wts, bin, q: Q, q2: Q2, noms } = solGrain(w, h), teintes = new Map();
+  for (let k = 0; k < w * h; k++) {
+    let r = 0, g = 0, b = 0, al = 0;
+    for (let a = 0; a < 4; a++) {
+      const wt = wts[k * 4 + a]; if (!wt) break;
+      const cle = (bin[k] + 512) * 64 + ids[k * 4 + a];
+      let t = teintes.get(cle); if (!t) teintes.set(cle, t = regionColor(weather(noms[ids[k * 4 + a]], bin[k] / 4, m)));   // par quart de degré
+      r += t[0][0] * wt; g += t[0][1] * wt; b += t[0][2] * wt; al += t[1] * wt;
+    }
+    const q = Q[k], q2 = Q2[k], o = k * 4;
+    im.data[o] = Math.max(0, Math.min(255, r + q * 46)); im.data[o + 1] = Math.max(0, Math.min(255, g + q2 * 34)); im.data[o + 2] = Math.max(0, Math.min(255, b - q * 30));
+    im.data[o + 3] = Math.min(255, al * (0.8 + q2 * 0.7) * 255);
   }
   x.putImageData(im, 0, 0); cache.set(m, c); return c;
 }
 const snowC = new Map();
 /** Neige au sol du mois : blanc opaque par plaques, plus large au nord et en altitude. */
+// La neige varie doucement : on calcule la météo un point sur 4 (puis on lisse), et le grain de bord une seule fois pour tous les mois.
+let snowG = null;
+function snowGrain(w, h) {
+  if (snowG) return snowG;
+  const q1 = new Float32Array(w * h), q2 = new Float32Array(w * h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const X = ((i + 0.5) / w) * WORLD_W, Y = ((j + 0.5) / h) * WORLD_H, k = j * w + i; q1[k] = nz(X, Y, 0.9, 7) - 0.5; q2[k] = nz(X, Y, 3.1, 19) - 0.5; }
+  return (snowG = { q1, q2 });
+}
 export function snowLayer(m) {
   if (snowC.has(m)) return snowC.get(m);
   const w = 720, h = Math.round((w * WORLD_H) / WORLD_W), c = document.createElement('canvas'); c.width = w; c.height = h;
-  const x = c.getContext('2d'), im = x.createImageData(w, h);
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const X = ((i + 0.5) / w) * WORLD_W, Y = ((j + 0.5) / h) * WORLD_H, [lat, lon] = unproject(X, Y); let sn = 0; for (const [n, wt] of regionsNear(lat, lon)) sn += weather(n, lat, m).snow * wt;
-    const q = nz(X, Y, 0.9, 7) - 0.5, q2 = nz(X, Y, 3.1, 19) - 0.5, a = sm(0.12, 0.62, sn + q * 0.7 + q2 * 0.25), k = (j * w + i) * 4;
-    im.data[k] = 244 + q2 * 14; im.data[k + 1] = 248 + q2 * 10; im.data[k + 2] = 255; im.data[k + 3] = (sn > 0.04 ? a : 0) * 235;
+  const x = c.getContext('2d'), im = x.createImageData(w, h), E = 4, gw = Math.ceil(w / E) + 1, gh = Math.ceil(h / E) + 1, G = new Float32Array(gw * gh), { q1, q2 } = snowGrain(w, h);
+  for (let b = 0; b < gh; b++) for (let a = 0; a < gw; a++) {
+    const X = ((a * E + 0.5) / w) * WORLD_W, Y = ((b * E + 0.5) / h) * WORLD_H, [lat, lon] = unproject(X, Y); let sn = 0; for (const [n, wt] of regionsNear(lat, lon)) sn += weather(n, lat, m).snow * wt; G[b * gw + a] = sn;
   }
+  for (let j = 0; j < h; j++) { const b = (j / E) | 0, v = j / E - b; for (let i = 0; i < w; i++) {
+    const a = (i / E) | 0, u = i / E - a, o = b * gw + a, k = j * w + i;
+    const sn = (G[o] * (1 - u) + G[o + 1] * u) * (1 - v) + (G[o + gw] * (1 - u) + G[o + gw + 1] * u) * v;
+    if (sn <= 0.04) continue;
+    const g = q2[k], al = sm(0.12, 0.62, sn + q1[k] * 0.7 + g * 0.25);
+    im.data[k * 4] = 244 + g * 14; im.data[k * 4 + 1] = 248 + g * 10; im.data[k * 4 + 2] = 255; im.data[k * 4 + 3] = al * 235;
+  } }
   x.putImageData(im, 0, 0); snowC.set(m, c); return c;
 }
 export const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
