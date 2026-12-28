@@ -213,37 +213,37 @@ export const places = {
   },
   menAt(s) { return this.garrisonUnits(s).reduce((a, u) => a + (u.cls === 'ship' ? 0 : u.men), 0); },
   menTo(s) { let n = 0; for (const f of this.forces.values()) if (f.garde === s.index && f.owner === s.owner) n += this.forceUnits(f).reduce((a, u) => a + (u.cls === 'ship' ? 0 : u.men), 0); return n; },
-  /** Fait partir ce qui dépasse : tout ce qui est en trop dans les villes sans défense, et vers les places qui manquent de monde. */
+  /** Seul départ automatique : les troupes des villes « sans défense » filent vers les places. Tout le reste attend un ordre. */
   concentrate(pid = this.player, notes = null) {
+    if (this.polities[pid]?.noAuto) return 0;
     const mine = this.sites.filter((s) => s.owner === pid && (s.rang || s.depot) && s.kind !== 'pont' && s.kind !== 'mer');
     const goals = mine.filter((s) => s.rang !== 'nu' && !s.siege);
     if (!goals.length) return 0;
     const have = new Map(goals.map((s) => [s.index, this.menAt(s) + this.menTo(s) + this.levying(s).men])), moving = new Set();
-    let sent = 0;
+    let sent = 0; const from = new Set(), to = new Set();
     for (const s of mine.sort((a, b) => this.rankWeight(a) - this.rankWeight(b))) {
-      if (s.siege || !s.garrison.length) continue;
-      const camp = !s.rang, nu = s.rang === 'nu', keep = camp ? 0 : this.wanted(s), by = new Map(), paths = new Map();   // un camp de réserve ne garde rien pour lui quand une place manque de monde
-      let here = this.menAt(s);
+      if (s.siege || s.rang !== 'nu' || !s.garrison.length) continue;
+      const by = new Map(), paths = new Map();
       for (const u of this.garrisonUnits(s).filter((x) => x.cls !== 'ship').sort((a, b) => (GARNISON[a.cls] ?? 1) - (GARNISON[b.cls] ?? 1))) {
-        if (here - u.men < keep) continue;
         const lack = (g) => (this.wanted(g) || 0) - have.get(g.index);
-        const C = goals.filter((g) => g !== s && this.freeRoom(g, moving) >= this.roomOf(u) && (nu || (lack(g) > 0 && (camp || this.rankWeight(g) >= this.rankWeight(s)))));
+        const C = goals.filter((g) => g !== s && this.freeRoom(g, moving) >= this.roomOf(u));
         // d'abord les places qui manquent de monde ; puis les camps de réserve ; sinon la plus proche
         C.sort((a, b) => (lack(b) > 0) - (lack(a) > 0) || !!b.depot - !!a.depot || d2(s, a) - d2(s, b));
         let dest = null, path = null;
         for (const g of C.slice(0, 5)) { if (!paths.has(g.index)) paths.set(g.index, this.wayHome(s.index, g.index, pid)); if (paths.get(g.index)) { dest = g; path = paths.get(g.index).path; break; } }
         if (!dest) continue;
         (by.get(dest) || by.set(dest, { units: [], path }).get(dest)).units.push(u.id);
-        here -= u.men; have.set(dest.index, have.get(dest.index) + u.men);
+        have.set(dest.index, have.get(dest.index) + u.men);
       }
       for (const [dest, e] of by) {
         const f = this.createForce(pid, e.units, s.index);
         f.name = this.forceName(f, 'renfort', dest.name); f.garde = dest.index; f.gardeMode = 'proche';
         this.marcheForcee(f, e.path, dest);
-        sent += e.units.length;
+        sent += e.units.length; from.add(s.name); to.add(dest.name);
       }
     }
-    if (sent) { this.recompute(); if (notes && pid === this.player) notes.push({ type: 'move', text: `${sent} régiment${sent > 1 ? 's partent' : ' part'} vers vos places fortes` }); }
+    const noms = (S) => [...S].slice(0, 3).join(', ') + (S.size > 3 ? '…' : '');
+    if (sent) { this.recompute(); if (notes && pid === this.player) notes.push({ type: 'move', text: `${sent} régiment${sent > 1 ? 's quittent' : ' quitte'} ${noms(from)} (sans défense) pour ${noms(to)}` }); }
     return sent;
   },
   /** Les armées d'un royaume avec qui l'on n'est plus en guerre quittent nos terres sur-le-champ. */

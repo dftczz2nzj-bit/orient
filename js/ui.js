@@ -553,6 +553,7 @@ export class UI {
     }
     const camps = g.camps().map((s) => `<div class="row link" data-act="rangOne" data-i="${s.index}"><span class="grow"><b>⚑ ${esc(s.name)}</b><br><small class="muted">${n0(Math.max(0, g.menAt(s) - (g.wanted(s) || 0)))} hommes en réserve${g.menTo(s) ? ` · ${n0(g.menTo(s))} en route` : ''}</small></span><span>›</span></div>`).join('');
     if (Q.rows.some((r) => r.s.rang === 'cit' && !g.cdtOf(r.s))) b += '<div class="btns"><button data-act="cdtFill">Nommer un commandant dans chaque citadelle</button></div>';
+    b += `<div class="row"><label class="chk"><input type="checkbox" data-chg="autoNu" ${this.me().noAuto ? '' : 'checked'}> Départs automatiques des villes « sans défense »</label></div><p class="muted small">C’est le seul mouvement qui part tout seul. Tout le reste attend un ordre de votre part.</p>`;
     b += '<h4>Vos places</h4>' + Q.rows.map(row).join('') + '<h4>Camps de réserve</h4>' + (camps || '<p class="muted small">Aucun. Sur la carte stratégique, touchez une ville puis « En faire un camp de réserve » : les surplus iront s’y poster.</p>');
     return { title: 'Places et quotas', sub: '<button class="mini" data-act="back">‹ Armées</button>', body: b };
   }
@@ -1699,6 +1700,7 @@ export class UI {
       rallyScope(d, v) { this.rallyO.scope = v; this.renderSheet(); },
       rallyTo(d, v) { this.rallyO.to = v === '' ? null : Number(v); this.renderSheet(); },
       gpctSel(d, v) { g.regionCfg(g.player, Number(d.r)).pct = Number(v); this.renderSheet(); },
+      autoNu(d, v, el) { g.polities[g.player].noAuto = !el.checked; this.renderSheet(); },
       cdt(d, v) { if (!g.setCommander(Number(d.i), v || null)) this.toast('Cette personne n’est plus libre'); this.renderSheet(); },
       gov(d, v) { g.setGovernor(g.player, Number(d.r), v || null); },
       prio(d, v) { g.regionCfg(g.player, Number(d.r)).prio = v; this.renderSheet(); },

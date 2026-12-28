@@ -135,3 +135,16 @@ console.log('rangs groupés : tout va bien');
   assert.equal(g.setAllVie('def', 'mu'), C.length); assert.ok(C.every((x) => x.s.vie === 'def'));
   console.log('citadelles : tout va bien');
 }
+// pas de départs en continu, et un renfort ne se débande pas
+{
+  const g = new Game(); g.start(3, 'mu', 5);
+  const own = g.sites.filter((s) => s.owner === 'mu' && s.kind === 'ville' && !g.garrisonUnits(s).length);
+  const [a, b, c] = [own[0], own[5], own[3]];
+  g.setRanks([b.index], 'cit', 'mu'); g.setRanks([a.index], 'fort', 'mu'); g.setWanted(a.index, 0, 'mu');
+  g.makeUnit('mu', 'inf', a); g.makeUnit('mu', 'inf', c); g.setDepot([c.index], true, 'mu');
+  assert.equal(g.concentrate('mu'), 0, 'ni les places ni les camps n’envoient rien tout seuls');
+  g.setRanks([c.index], 'nu', 'mu'); assert.equal(g.garrisonUnits(c).length, 0, 'la ville sans défense se vide');
+  const d = own[2]; g.polities.mu.noAuto = true; g.setRanks([d.index], 'nu', 'mu'); g.makeUnit('mu', 'inf', d); assert.equal(g.concentrate('mu'), 0, 'coupé');
+  const f = [...g.forces.values()].find((x) => x.owner === 'mu' && x.garde != null); f.morale = 0; g.supplyMonth(f, []); assert.ok(g.forces.has(f.id) && f.morale >= 30, 'le renfort tient');
+  console.log('départs et moral : tout va bien');
+}

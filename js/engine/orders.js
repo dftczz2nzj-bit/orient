@@ -48,7 +48,7 @@ export const orders = {
   },
   ordersMonth(notes) {
     const me = this.player; for (const f of [...this.forces.values()]) {
-      const U = this.forceUnits(f), P = this.polities[f.owner]; if (!U.length || !P) continue; if (f.haste && (f.edge || f.arrived)) { f.morale = clamp(f.morale - 8, 0, 100); for (const u of U) u.men = Math.max(10, Math.round(u.men * 0.98)); }
+      const U = this.forceUnits(f), P = this.polities[f.owner]; if (!U.length || !P) continue; if (f.haste && (f.edge || f.arrived)) { f.morale = clamp(f.morale - 8, f.garde != null || f.port != null ? 30 : 0, 100); for (const u of U) u.men = Math.max(10, Math.round(u.men * 0.98)); }
       if (!f.task) continue; if (f.at == null || f.route.length || f.mode === 'siege' || this.canTask(f, f.task)) { f.task = null; f.taskN = 0; continue; }
       const s = this.sites[f.at]; f.taskN = (f.taskN || 0) + 1;
       if (this.isFleet(f)) { this.seaTaskMonth(f, notes); continue; }

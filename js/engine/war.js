@@ -360,6 +360,7 @@ export const war = {
     if (f.at != null && friendly && !f.route.length && f.mode !== 'siege') add('Repos en pays ami', 10); if (pol.unpaid > 0) add('Soldes impayées', -10); if (starving) add('Famine', -10); add('Soldats d’autres cultures', clamp(5 * this.troopMood(f), -4, 2));   // le chef compte
     if (!friendly) f.away++; else f.away = 0; if (f.away > 6) add('Trop longtemps loin du pays', -Math.min(3, f.away - 6)); for (const x of why) m += x[1]; f.why = why;
     f.morale = clamp(Math.round(m), 0, 100);
+    if (f.garde != null || f.port != null) f.morale = Math.max(30, f.morale);   // un renfort marche vers une garnison : il ne se débande pas
     if (f.morale <= 0) {
       if (f.owner === this.player) notes.push({ type: 'supply', text: `${f.name} s’est dispersée faute de moral` });
       for (const id of [...f.units]) this.removeUnit(id);
