@@ -44,6 +44,7 @@ import { famOf } from './evenements.js';
 import { GRADES } from './engine/elites.js';
 import { ULT } from './engine/canonniere.js';
 import { CARTES } from './ui_cartes.js';
+import { PANEL, surPC } from './pc.js';
 import { provinceEn } from './carte.js';
 /** Onglets : méthode qui les écrit, et bannière à défaut de la leur. */
 const TABF = { apercu: 'tApercu', lieux: 'tLieux', libres: 'tLibres', chantiers: 'tChantiers', forces: 'tForces', gens: 'tGens', factions: 'tFactions', savoir: 'tSavoir', intrigue: 'tIntrigue', peuples: 'tPeuples', palais: 'tPalais', regions: 'tRegions', commerce: 'tCommerce', monde: 'tMonde', voies: 'tVoies', confreries: 'tConfreries', vivres: 'tVivres', mer: 'tMer', tresor: 'tTresor', eco: 'tEco' };
@@ -123,8 +124,10 @@ export class UI {
   /** À l'ouverture de la fiche d'un royaume, la carte se centre sur sa capitale ; si elle est en terre inconnue, sur son lieu connu le plus proche d'elle. */
   showCapital(t) {
     const g = this.g, c = g.sites[g.polities[t]?.capital], d = (x) => (c ? Math.hypot(x.x - c.x, x.y - c.y) : 0), s = g.sites.filter((x) => x.owner === t && x.kind !== 'pont' && g.isKnown(x.index)).sort((a, b) => d(a) - d(b))[0];
-    if (!s) return; $('sheet').classList.remove('full'); this.cam.focus(s.x, s.y, 32); this.reveal(s.index); this.renderer.requestDraw();
+    if (!s) return; $('sheet').classList.remove('full'); this.focusOn(s.x, s.y, 32); this.reveal(s.index); this.renderer.requestDraw();
   }
+  /** Centre la carte sur un point, au milieu de la partie que la fiche ne cache pas. */
+  focusOn(x, y, k) { this.cam.focus(x, y, k); if (surPC()) this.cam.panBy(-PANEL / 2, 0); }
   /** Feuille au doigt : tirer vers le haut l'agrandit, vers le bas la réduit puis la ferme ; toucher la poignée alterne. */
   bindSheetDrag() {
     const sh = $('sheet'); let y0 = null, tap = false; const hit = (e) => e.target.closest('.grab') || (e.target.closest('.sh-head') && !e.target.closest('button'));
@@ -1516,10 +1519,10 @@ export class UI {
   }
 
   // ---------- interactions carte ----------
-  goSite(i) { this.cam.focus(this.g.sites[i].x, this.g.sites[i].y, Math.max(this.cam.scale, 32)); this.reveal(i); this.g.select(i); this.renderer.requestDraw(); }
+  goSite(i) { this.focusOn(this.g.sites[i].x, this.g.sites[i].y, Math.max(this.cam.scale, 32)); this.reveal(i); this.g.select(i); this.renderer.requestDraw(); }
   /** Garde le lieu dans la moitié haute de l'écran, au-dessus de la fiche. */
-  revealPt(x, y) { const [sx, sy] = this.cam.toScreen(x, y); if (sy > this.cam.h * 0.42 || sy < 120 || sx < 30 || sx > this.cam.w - 30) { this.cam.panBy(this.cam.w / 2 - sx, this.cam.h * 0.28 - sy); } }
-  reveal(i) { const s = this.g.sites[i]; const [, sy] = this.cam.toScreen(s.x, s.y); const want = this.cam.h * 0.28; if (sy > this.cam.h * 0.42 || sy < 120) this.cam.panBy(0, want - sy); }
+  revealPt(x, y) { const [sx, sy] = this.cam.toScreen(x, y); if (surPC()) { if (sx > this.cam.w - PANEL - 40 || sx < 40 || sy < 120 || sy > this.cam.h - 120) this.cam.panBy((this.cam.w - PANEL) / 2 - sx, this.cam.h / 2 - sy); return; } if (sy > this.cam.h * 0.42 || sy < 120 || sx < 30 || sx > this.cam.w - 30) { this.cam.panBy(this.cam.w / 2 - sx, this.cam.h * 0.28 - sy); } }
+  reveal(i) { const s = this.g.sites[i]; if (surPC()) return this.revealPt(s.x, s.y); const [, sy] = this.cam.toScreen(s.x, s.y); const want = this.cam.h * 0.28; if (sy > this.cam.h * 0.42 || sy < 120) this.cam.panBy(0, want - sy); }
   orderTo(i) {
     const g = this.g; const f = g.forces.get(this.selForce);
     if (!f || f.at == null) { this.toast('Cette force est en route : arrêtez-la d’abord'); return; }

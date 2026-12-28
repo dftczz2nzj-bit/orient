@@ -12,6 +12,7 @@ import { Game } from './game.js';
 import { Camera } from './camera.js';
 import { MapRenderer } from './renderer.js';
 import { UI } from './ui.js';
+import { clavier } from './pc.js';
 import { Overlay } from './overlay.js';
 import { ICON, unitIcon, catIcon, UI_SCALE } from './icons.js';
 import { computeTerritory, paintTerritory, traceBorders } from './territory.js';
@@ -155,6 +156,8 @@ canvas.addEventListener('wheel', (e) => {
   camera.zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * 0.0016));
   renderer.requestDraw();
 }, { passive: false });
+
+clavier(ui, camera, renderer);
 
 // ---------- décor illustré, réglages, version, rafraîchissement ----------
 const sprBtn = document.getElementById('spr');
