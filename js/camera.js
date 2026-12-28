@@ -1,4 +1,5 @@
 import { WORLD_W, WORLD_H, project, clamp } from './geo.js';
+import { surPC } from './pc.js';
 
 /** Caméra : centre en unités de carte, échelle en pixels par unité (≈ par degré). */
 export class Camera {
@@ -14,7 +15,7 @@ export class Camera {
     return Math.min(this.w / WORLD_W, this.h / WORLD_H);
   }
 
-  get maxScale() { return 280; }
+  get maxScale() { return surPC() ? 700 : 280; }   // grand écran : on peut s'approcher davantage
 
   resize(w, h) {
     this.w = w;

@@ -2,6 +2,7 @@ import { PLACED } from './data/placed.js';
 import { DEV_SWAP } from './data/placement2.js';
 import { BORDS } from './data/bords.js';
 import { buildRoadSprites, drawRoadSprites, buildRoadside, drawRoadside } from './roadsprites.js';
+import { surPC } from './pc.js';
 import { LAND_RINGS, BBOX } from './data/land.js';
 import { RIVERS, MOUNTS } from './data/relief.js';
 import { REGION_LABELS } from './data/labels.js';
@@ -919,7 +920,7 @@ export class MapRenderer {
 // routes rendues une fois par tuile, puis réutilisées ; secondaires pâlies à 30 %
       this._rvis = vis; const minor = (q) => !q.hid && !q.big && q.lv < 3 && Math.max(siteLevel(q.a), siteLevel(q.b)) > this._rvis;
       if (!this.tcRoad) this.tcRoad = new TileCache((c, x, y, S, K) => {
-        const v = [x, y, x + S, y + S], z = K / this.dpr, w = this.roadW ?? 0.1;
+        const v = [x, y, x + S, y + S], z = K / this.dpr, w = (this.roadW ?? 0.1) * (surPC() ? Math.min(1, 150 / z) : 1);   // de très près, les routes ne s'élargissent plus
         drawRoadSprites(c, this.roadSprites, z, w, v, (q) => (minor(q) ? 1 : 0));
         c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'destination-in'; c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(0, 0, 512, 512); c.restore();
         drawRoadSprites(c, this.roadSprites, z, w, v, (q) => (minor(q) ? 0 : 1));
@@ -1034,8 +1035,11 @@ export class MapRenderer {
     const s = this.cam.scale;
     const rank = BUILDINGS[site.building].rank;
     const base = clamp(s * this.style.sceneScale, 22, this.style.sceneMax);
-    return base * (rank >= 3 ? 1.12 : rank === 0 ? 0.82 : 1);
+    return base * (rank >= 3 ? 1.12 : rank === 0 ? 0.82 : 1) * this.zoomPC();
   }
+
+  /** Sur PC, au-delà de l'échelle 120 les lieux grandissent encore quand on s'approche. */
+  zoomPC() { return surPC() ? clamp(Math.sqrt(this.cam.scale / 120), 1, 2.2) : 1; }
 
   sceneKey(site) {
     const b = site.building;
@@ -1047,7 +1051,7 @@ export class MapRenderer {
   /** Largeur (px écran) du sprite d'un lieu : suit le zoom, l'importance (tier) et le curseur de taille. */
   spriteW(site) {
     const tf = { 1: 1.4, 2: 1.05, 3: 0.78, 4: 0.58 }[site.tier] || 0.8;
-    return (this.sceneMode() ? clamp(this.sceneSize(site) * 0.75, 30, 80) * 0.75 : clamp(11 + this.cam.scale * 0.6, 20, 44) * 0.75) * (this.citySize || 1) * tf;
+    return (this.sceneMode() ? clamp(this.sceneSize(site) * 0.75, 30, 80 * this.zoomPC()) * 0.75 : clamp(11 + this.cam.scale * 0.6, 20, 44) * 0.75) * (this.citySize || 1) * tf;
   }
   markerSize(site) {
     if (this.sceneMode()) return this.sceneSize(site) * 0.4;
