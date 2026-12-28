@@ -126,3 +126,12 @@ console.log('rangs groupés : tout va bien');
   const P = g.garRearmPlan('mu'); assert.ok(P.n >= 1); const r = g.rearmAll('mu'); assert.equal(r.n, P.n); assert.equal(u.tech, g.effTech(s)); assert.equal(g.garRearmPlan('mu').L.length, 0);
   console.log('rééquipement : tout va bien', r.n, r.cost);
 }
+// écran des citadelles
+{
+  const g = new Game(); g.start(3, 'mu', 5);
+  const s = g.sites.find((x) => x.owner === 'mu' && x.kind === 'ville');
+  g.setRanks([s.index], 'cit', 'mu'); g.makeUnit('mu', 'inf', s);
+  const C = g.citadels('mu'); assert.ok(C.length >= 1); const c = C.find((x) => x.s === s); assert.ok(c.men > 0 && c.grades.reduce((a, b) => a + b, 0) === c.units);
+  assert.equal(g.setAllVie('def', 'mu'), C.length); assert.ok(C.every((x) => x.s.vie === 'def'));
+  console.log('citadelles : tout va bien');
+}

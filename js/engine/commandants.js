@@ -26,6 +26,16 @@ export const commandants = {
     this.recompute(); this.emit(false); return true;
   },
   setVie(i, vie, pid = this.player) { const s = this.sites[i]; if (!s || s.owner !== pid || !VIES[vie]) return false; s.vie = vie; this.recompute(); this.emit(false); return true; },
+  /** Tout ce qu'il faut savoir d'une citadelle, pour l'écran de gestion. */
+  citadels(pid = this.player) {
+    return this.sites.filter((s) => s.owner === pid && s.rang === 'cit').map((s) => {
+      const us = this.garrisonUnits(s), land = us.filter((u) => u.cls !== 'ship'), grades = [0, 0, 0, 0], arms = {}; let men = 0, xp = 0, up = 0;
+      for (const u of land) { men += u.men; xp += this.xpOf(u) * u.men; grades[u.vet || 0]++; arms[u.cls] = (arms[u.cls] || 0) + u.men; }
+      for (const u of us) up += this.unitUpkeep(u);
+      return { s, men, want: this.wanted(s), way: this.menTo(s), levy: this.levying(s).men, units: land.length, ships: us.length - land.length, arms, grades, xp: men ? xp / men : 0, up, def: this.fortBonus(s), cdt: this.cdtOf(s), vie: s.vie || 'drill' };
+    }).sort((a, b) => b.want - a.want || a.s.name.localeCompare(b.s.name));
+  },
+  setAllVie(vie, pid = this.player) { if (!VIES[vie]) return 0; const L = this.sites.filter((s) => s.owner === pid && s.rang === 'cit'); for (const s of L) s.vie = vie; this.recompute(); this.emit(false); return L.length; },
   /** Les meilleures personnes libres dans chaque citadelle sans commandant. */
   fillCommanders(pid = this.player) {
     let n = 0;
