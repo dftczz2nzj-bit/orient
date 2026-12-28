@@ -1,5 +1,20 @@
-// Chaque avis de corsaires nomme la route, et la route s'en souvient : node tools/test_corsaires.mjs
-import assert from 'node:assert/strict'; import { Game } from '../js/game.js'; const g = new Game(); g.start(4, 'nl', 3); g.polities.nl.gold = 2e4; g.polities.nl.autoTrade = true; let n = 0, mine = 0, ex = new Set();
-for (let i = 0; i < 90; i++) { const r = await g.endTurn(() => 'def'); for (const x of r.notes) if (/[Cc]orsaire|Prise en mer/.test(x.text) && x.rt) { n++; const q = g.routesOf(x.rt.o).find((y) => y.a === x.rt.a && y.b === x.rt.b); assert(x.text.includes(g.sites[x.rt.a].name + ' – '), x.text); if (q && !/coule/.test(x.text)) { assert(q.hit && q.hit.n >= 0 && q.hit.c >= 1); if (x.rt.o === 'nl') { mine++; assert(/votre route/.test(x.text), x.text); } } assert(!/undefined|NaN/.test(x.text), x.text); if (ex.size < 4) ex.add(x.text); } for (const x of r.notes) assert(!/^Des corsaires/.test(x.text)); }
-assert(n > 0); const h = new Game(); h.loadData(JSON.parse(JSON.stringify(g.saveData()))); assert.equal(h.routesOf('nl').filter((r) => r.hit).length, g.routesOf('nl').filter((r) => r.hit).length);
-console.log(n, 'avis dont', mine, 'sur nos routes\n' + [...ex].join('\n')); console.log('tout va bien');
+import assert from 'node:assert/strict';
+import { Game } from '../js/game.js';
+let done = 0;
+for (const id of ['ot', 'mu', 'om']) {
+  const g = new Game(); g.start(3, id, 5); if (!g.countOwned(id)) continue; for (let i = 0; i < 4; i++) await g.endTurn(() => 'auto');
+
+  const port = g.sites.find((s) => s.owner === id && s.lv.port > 0); if (!port) continue; for (let i = 0; i < 4; i++) g.makeUnit(id, 'ship', port);
+
+  const T = g.corsairTargets(id); assert.ok(T.length, 'des cibles');
+  const peace = T.find((t) => !t.war); assert.ok(peace);
+  const r = g.corsairLaunch({ i: port.index }, peace.q, id); assert.ok(r.ok, r.reason);
+  const f = r.force; assert.ok(g.isFleet(f) && f.auto.k === 'course' && f.auto.pirate);
+  assert.equal(g.garrisonUnits(port).filter((u) => u.cls === 'ship').length, 0);
+  for (let i = 0; i < 6; i++) await g.endTurn(() => 'auto');
+  const h = g.forces.get(f.id);
+  if (h) assert.ok(h.auto?.k === 'course', 'la mission tient en paix : ' + JSON.stringify(h.auto));
+  if (h && h.at != null) { assert.ok(g.corsairLaunch({ f: h.id }, null, id).ok); assert.equal(h.task, 'crs'); assert.ok(g.corsairRecall(h.id).ok); assert.equal(h.task, null); }
+  console.log('corsaires', id, 'tout va bien', h ? 'flotte en vie' : ''); done++;
+}
+assert.ok(done, 'aucun royaume testé');

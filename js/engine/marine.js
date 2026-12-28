@@ -26,6 +26,36 @@ const near = (a, b, d) => Math.hypot(a.x - b.x, a.y - b.y) <= d;
 const gapTo = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy, t = l ? clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / l, 0, 1) : 0; return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy); };
 
 export const marine = {
+  /** Qui frapper à la course : les royaumes dont des marchands naviguent, ceux avec qui on est en guerre d'abord. */
+  corsairTargets(pid = this.player) {
+    const L = []; for (const [q, p] of Object.entries(this.polities)) {
+      if (q === pid || !p.alive || this.friendly(pid, q)) continue; const war = this.atWar(pid, q); if (!war && this.pactBlocksWar(pid, q)) continue;
+      const v = (p.routes || []).reduce((a, r) => a + (r.sea && !r.stop ? r.v || 0 : 0), 0); if (v > 0) L.push({ q, war, v });
+    }
+    return L.sort((a, b) => b.war - a.war || b.v - a.v);
+  },
+  /** Un seul ordre : des navires (flotte, ou navires à quai) partent en corsaires, ici même ou contre un royaume. */
+  corsairLaunch(src, to, pid = this.player) {
+    let f = src.f ? this.forces.get(src.f) : null; const s = f ? null : this.sites[src.i];
+    if (to && !this.corsairTargets(pid).some((t) => t.q === to)) return { ok: false, reason: 'Aucun marchand à prendre là' };
+    if (f) { if (f.owner !== pid || !this.isFleet(f)) return { ok: false, reason: 'Impossible' }; if (f.at == null) return { ok: false, reason: 'La flotte est en route' }; }
+    else {
+      const uids = s && s.owner === pid ? this.garrisonUnits(s).filter((u) => u.cls === 'ship').map((u) => u.id) : []; if (!uids.length) return { ok: false, reason: 'Aucun navire à quai' };
+      s.course = false; f = this.createForce(pid, uids, s.index);
+    }
+    if (f.mode === 'siege') { const x = this.sites[f.at]; f.mode = 'hold'; f.arrived = false; if (![...this.forces.values()].some((o) => o !== f && o.at === f.at && o.mode === 'siege')) x.siege = null; }
+    f.route = []; f.grp = null; f.garde = null; f.task = null; f.taskN = 0; f.auto = null; f.mode = 'hold'; delete f.rally;
+    if (to) f.auto = { k: 'course', to, list: [to], since: this.t, rest: false, pirate: !this.atWar(pid, to) };
+    else { f.task = 'crs'; }
+    this.emit(false); return { ok: true, force: f };
+  },
+  /** La flotte corsaire rentre au port le plus proche. */
+  corsairRecall(fid) {
+    const f = this.forces.get(fid); if (!f) return { ok: false, reason: 'Impossible' };
+    f.auto = null; f.task = null; f.taskN = 0; f.route = [];
+    if (f.at != null) { const s = this.sites[f.at]; this.autoGo(f, this.sites.filter((x) => x.owner === f.owner && x.lv.port > 0 && !x.siege).sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y))); }
+    this.emit(false); return { ok: true };
+  },
   canSeaTask(f, k) {
     if (!SEATASKS[k]) return 'Réservé aux armées de terre'; const s = this.sites[f.at], foe = s.owner && this.atWar(f.owner, s.owner);
     if (k === 'rec') return this.lightOf(f) ? null : 'Il faut un navire léger';

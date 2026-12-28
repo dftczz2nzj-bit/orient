@@ -134,7 +134,8 @@ export const orders = {
   autoMonth(notes) {
     const me = this.player; for (const f of [...this.forces.values()]) {
       const A = f.auto; if (!A || f.owner !== me) continue; if (A.list?.length > 1 && f.at != null) this.autoChoose(f, A); const sea = this.isFleet(f); if (sea !== !!SEAAUTO[A.k]) { f.auto = null; continue; } if (f.at == null) continue; const s = this.sites[f.at], here = (a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y), pw = this.forcePower(f), W = new Set(this.warsOf(me)), inR = (x) => x.region === A.to, foes = [...this.forces.values()].filter((o) => W.has(o.owner) && this.isFleet(o) === sea && this.forceVisible(o)), who = autoDef(A.k).on === 'pays' ? this.polityName(A.to) : this.regions[A.to]?.name;
-      if (autoDef(A.k).on === 'pays' && !W.has(A.to)) { this.autoEnd(f, notes, `mission terminée, plus de guerre contre ${who}`); continue; }
+      if (A.pirate && W.has(A.to)) A.pirate = false;   // la guerre déclarée, le pirate devient corsaire
+      if (autoDef(A.k).on === 'pays' && !W.has(A.to) && !A.pirate) { this.autoEnd(f, notes, `mission terminée, plus de guerre contre ${who}`); continue; }
       // repos : une armée usée rentre se refaire, puis repart d'elle-même
       const U = this.forceUnits(f), full = U.reduce((a, u) => a + u.men, 0) / (U.reduce((a, u) => a + u.max, 0) || 1), home = s.owner && this.friendly(me, s.owner); if (A.rest && home && f.morale >= 60 && f.provisions >= 2 && (full > 0.75 || s.reserve < 20)) A.rest = false;
       if (!A.rest && f.mode !== 'siege' && (f.morale < 35 || full < 0.45 || (f.provisions < 1 && !home && A.k !== 'harceler'))) { A.rest = true; notes.push({ type: 'move', force: f.id, text: `${f.name}, épuisée, rentre se refaire avant de reprendre sa mission` }); }

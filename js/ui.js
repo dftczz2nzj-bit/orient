@@ -228,7 +228,7 @@ export class UI {
     if (own && s.kind === 'ville' && s.lv.urb >= 2 && g.polities[me].capital !== s.index) { const c = g.canMove(s.index, me), to = g.polities[me].move?.to === s.index; b += `<div class="row"><small class="fx">${ICON.crown} ${to ? `La cour arrive dans ${g.polities[me].move.left} mois` : 'Déplacer la capitale ici : 6 mois, palais fermé pendant le voyage'}</small>${to ? '' : c.ok ? `<button class="mini" data-act="moveCap">${n0(c.cost)} or</button>` : `<small class="why">${esc(c.reason)}</small>`}</div>`; }
     if (own && g.polities[me].capital === s.index) b += '<div class="btns"><button data-act="palTab">Ouvrir le palais</button></div>';
     if (!own && s.monument) b += `<div class="muted">${ICON.star} ${esc(s.monument)}</div>`;
-    if (own && s.lv.port > 0 && g.shipsAt(me, s) > 0) b += `<div class="row"><small class="fx">${s.course ? 'Vos navires font la course : ils pillent les marchands étrangers proches.' : 'Lancer ces navires à la course : ils pilleront les marchands étrangers, au prix de votre réputation.'}</small><button class="mini ${s.course ? 'bad' : ''}" data-act="course">${s.course ? 'Rappeler' : 'Corsaires'}</button></div>`;
+    if (own && s.lv.port > 0 && g.shipsAt(me, s) > 0) b += s.course ? `<div class="row"><small class="fx">Vos navires à quai font la course : ils pillent les marchands étrangers proches.</small><button class="mini bad" data-act="course">Rappeler</button></div>` : this.corsHtml({ i: s.index });
     if (seen && s.owner && g.cutBy(s)) b += `<div class="neg">Ravitaillement coupé par ${esc(g.polityName(g.cutBy(s)))} : ni grain ni marchands n’entrent. Envoyez une force aussi solide pour rouvrir la voie.</div>`; if (seen && s.owner && g.isDry(s)) b += '<div class="neg">Disette dans la région : les récoltes manquent, le grain se paie cher.</div>'; if (own && s.foodIn >= 0.5) b += `<div class="muted">Vivres reçus par les routes : ${n0(s.foodIn)} ce mois. La ville grandit plus vite et plus haut.</div>`; if (s.canal) b += '<div class="muted">Canal d’irrigation : +6 vivres par mois.</div>';
     b += '<!--com-->';
     { const tr = g.traffic?.get(s.index), mine = own ? g.routesOf(me).find((r) => r.a === s.index) : null; if (tr >= 1) b += `<div class="muted">Carrefour marchand : ${n0(tr)} or de marchandises y passent chaque mois.</div>`; if (seen || own) b += this.fluxHtml({ i: s.index }, this.cityTab === 'com');
@@ -448,6 +448,27 @@ export class UI {
     const mc = g.mercIds(), merc = mc.length ? `<div class="btns"><button data-act="demob" data-merc="1">Démobiliser les mercenaires · −${n0(g.upkeepOf(mc))} or/mois</button></div>` : '';
     return musterHtml(this) + formingAll(this) + gather + (land.length ? retourHtml(this) : '') + merc + groupsHtml(this) + this.massArmyHtml() + (U ? `<div class="btns col ords">${U}</div>` : '') + (land.length ? `<h4>Armées <small class="muted">${land.length}</small></h4>${land.map((f) => this.forceRow(f)).join('')}` : '<p class="muted">Aucune armée en campagne.</p>') + this.garsHtml();
   }
+  /** La course : un seul ordre, depuis une flotte ou depuis des navires à quai. */
+  corsHtml(src) {
+    const g = this.g, me = g.player, f = src.f ? g.forces.get(src.f) : null, key = f ? 'f:' + f.id : 's:' + src.i;
+    if (f && (f.task === 'crs' || f.auto?.k === 'course')) { const q = f.auto?.k === 'course' ? f.auto.to : null; return `<div class="card"><div class="row"><span class="grow"><b class="neg">En corsaire${q ? ` contre ${esc(g.polityName(q))}` : ''}</b><br><small class="fx">${f.auto?.rest ? 'Rentre se refaire, puis repartira.' : f.route.length ? 'En route vers ses marchands.' : 'Guette les marchands qui passent.'}${f.auto?.pirate ? ' En paix, c’est de la piraterie.' : ''}</small></span><button class="mini bad" data-act="corsStop" data-f="${f.id}">Rappeler</button></div></div>`; }
+    if (this.corsPick !== key) return `<div class="btns"><button class="primary" data-act="corsOpen" data-k="${key}">☠ Lancer en corsaire</button></div>`;
+    const s = f ? g.forceSite(f) : g.sites[src.i], T = g.corsairTargets(me).slice(0, 6), data = `data-act="corsGo" data-k="${key}"`;
+    const row = (to, name, sub, cls = '') => `<div class="row"><span class="grow"><b>${esc(name)}</b><br><small class="${cls || 'muted'}">${sub}</small></span><button class="mini" ${data} data-to="${to}">Partir</button></div>`;
+    return `<div class="card"><div class="row"><b>Où frapper ?</b><button class="mini" data-act="corsOpen" data-k="">Fermer</button></div>`
+      + row('', `Ici, au large ${deLieu(s.name)}`, 'tous les marchands étrangers qui passent')
+      + T.map((t) => row(t.q, g.polityName(t.q), `${n0(t.v)} or de marchandises en mer · ${t.war ? 'en guerre' : 'en paix : piraterie'}`, t.war ? 'pos' : 'neg')).join('')
+      + (T.length ? '' : '<p class="muted small">Aucun royaume n’a de marchands en mer pour l’instant.</p>')
+      + '<p class="muted small">En guerre, les prises sont bonnes. En paix, elles sont rares, et les relations et votre réputation en souffrent.</p></div>';
+  }
+  corsAllHtml(fleets, ports) {
+    const g = this.g, out = fleets.filter((f) => f.task === 'crs' || f.auto?.k === 'course'), free = fleets.filter((f) => !out.includes(f));
+    const row = (src, name, sub) => `<p class="small"><b>${esc(name)}</b> <span class="muted">${sub}</span></p>` + this.corsHtml(src);
+    return `<details class="eco" ${out.length || this.corsPick ? 'open' : ''}><summary><b>☠ Corsaires</b> <small class="muted">${out.length ? pl(out.length, 'flotte') + ' en course' : 'piller les marchands'}</small></summary>`
+      + out.map((f) => row({ f: f.id }, f.name, pl(g.shipsOf(f), 'navire'))).join('')
+      + free.map((f) => row({ f: f.id }, f.name, pl(g.shipsOf(f), 'navire'))).join('')
+      + ports.map((e) => row({ i: e.s.index }, e.s.name, `${pl(e.L.length, 'navire')} à quai`)).join('') + '</details>';
+  }
   /** La marine, tout au même endroit : les flottes, puis les navires à quai, port par port. */
   tMarine() {
     const g = this.g, fleets = [...g.forces.values()].filter((f) => f.owner === g.player && g.isFleet(f));
@@ -456,7 +477,7 @@ export class UI {
     if (!total) return '<p class="muted">Aucun navire. On en construit dans une ville côtière, onglet Armée.</p>';
     const kinds = (L) => Object.entries(L.reduce((o, u) => ((o[u.nav] = (o[u.nav] || 0) + 1), o), {})).map(([k, n]) => `${NAVS[k]?.name || 'Navire'} ${n}`).join(' · ');
     const U = g.mergeGroups().filter((L) => g.isFleet(L[0])).map((L) => this.uniteBtn(L)).join('');
-    return `<p class="small">${pl(total, 'navire')} en tout.</p><div class="btns"><button data-act="rallyOpen" data-fleet="1">Rassembler les navires…</button></div>` + (U ? `<div class="btns col ords">${U}</div>` : '')
+    return `<p class="small">${pl(total, 'navire')} en tout.</p><div class="btns"><button data-act="rallyOpen" data-fleet="1">Rassembler les navires…</button></div>` + this.corsAllHtml(fleets, ports) + (U ? `<div class="btns col ords">${U}</div>` : '')
       + (fleets.length ? `<h4>Flottes <small class="muted">${fleets.length}</small></h4>${fleets.map((f) => this.forceRow(f)).join('')}` : '')
       + (ports.length ? `<h4>À quai <small class="muted">${pl(ports.length, 'port')}</small></h4>${ports.map((e) => `<div class="row link" data-act="goGar" data-i="${e.s.index}"><span class="grow"><b>${esc(e.s.name)}</b><small class="muted">${kinds(e.L)}</small></span><span>${pl(e.L.length, 'navire')} ›</span></div>`).join('')}` : '');
   }
@@ -952,12 +973,12 @@ export class UI {
     const g = this.g, A = f.auto, fleet = g.isFleet(f), AU = fleet ? SEAAUTO : AUTO, edit = this.pick?.f === f.id && this.pick.edit;
     if (A && !edit) { const L = A.list?.length ? A.list : [A.to], noms = L.map((t) => this.autoName(A.k, t)).filter(Boolean), cur = L.length > 1 ? this.autoName(A.k, A.to) : null; return `<h4>Mission autonome</h4><div class="card"><div class="row"><span><b>${autoDef(A.k).name}</b> · ${esc(noms.join(', '))}<br><small class="fx">${autoDef(A.k).text}. ${cur ? `En ce moment : ${esc(cur)}. ` : ''}${A.rest ? 'Rentre se refaire, puis repartira.' : `En mission depuis ${g.t - A.since} mois.`}</small></span></div><div class="btns"><button data-act="autoEdit">Changer les cibles</button><button data-act="fauto" data-k="">Reprendre la main</button></div></div>`; }
     const k = AU[this.autoK] ? this.autoK : edit && AU[this.pick.k] ? this.pick.k : Object.keys(AU)[0], T = g.autoTargets(f, k), set = this.autoPick(f, k), on = AU[k].on, map = on !== 'voie' && T.length;
-    return `<details class="eco" ${this.autoK || edit ? 'open' : ''}><summary><b>Mission autonome</b> <small class="muted">${fleet ? 'l’amiral' : 'le général'} décide seul</small></summary><div class="btns">${Object.entries(AU).map(([q, M]) => `<button data-act="fautoK" data-k="${q}" class="${q === k ? 'on' : ''}">${M.name}</button>`).join('')}</div><p class="small">${AU[k].text[0].toUpperCase() + AU[k].text.slice(1)}.</p>${T.length ? `${map ? `<div class="btns"><button class="primary" data-act="cibleMap" data-k="${k}">Choisir sur la carte</button></div>` : ''}<p class="muted small">Cochez une ou plusieurs cibles.</p><div class="btns">${T.map(([i, n]) => `<button data-act="cible" data-to="${esc(String(i))}" class="${set.has(String(i)) ? 'on' : ''}">${esc(n)}</button>`).join('')}</div><div class="btns"><button class="primary" data-act="autoGo">Lancer la mission${set.size ? ` (${set.size})` : ''}</button></div>` : `<p class="muted small">${on === 'pays' || k === 'prendre' ? 'Aucun ennemi connu : il faut être en guerre.' : on === 'voie' ? 'Aucune grande route ne passe chez vous ou chez vos amis.' : 'Aucune région à vous.'}</p>`}<p class="muted small">Elle rentre d’elle-même se reposer quand elle est épuisée, puis repart. La déplacer ou l’arrêter met fin à la mission.</p></details>`;
+    return `<details class="eco" ${this.autoK || edit ? 'open' : ''}><summary><b>Mission autonome</b> <small class="muted">${fleet ? 'l’amiral' : 'le général'} décide seul</small></summary><div class="btns">${Object.entries(AU).filter(([q]) => q !== 'course').map(([q, M]) => `<button data-act="fautoK" data-k="${q}" class="${q === k ? 'on' : ''}">${M.name}</button>`).join('')}</div><p class="small">${AU[k].text[0].toUpperCase() + AU[k].text.slice(1)}.</p>${T.length ? `${map ? `<div class="btns"><button class="primary" data-act="cibleMap" data-k="${k}">Choisir sur la carte</button></div>` : ''}<p class="muted small">Cochez une ou plusieurs cibles.</p><div class="btns">${T.map(([i, n]) => `<button data-act="cible" data-to="${esc(String(i))}" class="${set.has(String(i)) ? 'on' : ''}">${esc(n)}</button>`).join('')}</div><div class="btns"><button class="primary" data-act="autoGo">Lancer la mission${set.size ? ` (${set.size})` : ''}</button></div>` : `<p class="muted small">${on === 'pays' || k === 'prendre' ? 'Aucun ennemi connu : il faut être en guerre.' : on === 'voie' ? 'Aucune grande route ne passe chez vous ou chez vos amis.' : 'Aucune région à vous.'}</p>`}<p class="muted small">Elle rentre d’elle-même se reposer quand elle est épuisée, puis repart. La déplacer ou l’arrêter met fin à la mission.</p></details>`;
   }
   /** Ordres d'une flotte. */
   seaHtml(f) {
     const g = this.g; let b = '<h4>Ordres en mer</h4>'; if (f.task) b += `<div class="card"><div class="row"><span><b>${SEATASKS[f.task].name}</b><br><small class="fx">${SEATASKS[f.task].text}${f.taskN ? ` · depuis ${f.taskN} mois` : ''}</small></span><button class="mini" data-act="ftask" data-k="">Lever</button></div></div>`;
-    return b + `<div class="btns col ords">${Object.entries(SEATASKS).filter(([k]) => k !== f.task).map(([k, T]) => [k, T, g.canTask(f, k)]).filter(([k, , w]) => !w || !['bomb', 'raz', 'bloc', 'cano', 'rec'].includes(k)).map(([k, T, w]) => `<button data-act="ftask" data-k="${k}" class="${w ? 'dis' : ''}" ${w ? `data-why="${esc(w)}"` : ''}>${T.name}<br><small>${T.text}</small></button>`).join('')}</div>`;
+    return b + `<div class="btns col ords">${Object.entries(SEATASKS).filter(([k]) => k !== f.task && k !== 'crs').map(([k, T]) => [k, T, g.canTask(f, k)]).filter(([k, , w]) => !w || !['bomb', 'raz', 'bloc', 'cano', 'rec'].includes(k)).map(([k, T, w]) => `<button data-act="ftask" data-k="${k}" class="${w ? 'dis' : ''}" ${w ? `data-why="${esc(w)}"` : ''}>${T.name}<br><small>${T.text}</small></button>`).join('')}</div>`;
   }
   /** Ordres de campagne : postures, marche, poursuite, et ce qu'on peut tenter sur place. */
   ordersHtml(f) {
@@ -1053,6 +1074,7 @@ export class UI {
     if (!fleet && f.trail && g.t - f.trail.t <= 1) b += `<p class="muted small">Dernière étape par ${['un sentier', 'une piste', 'un chemin', 'une bonne route', 'une grande route'][f.trail.l]} : ${n0(f.trail.n)} hommes perdus en chemin.</p>`;
     if (f.route.length || f.edge) b += `<div class="muted">Destination : ${esc(g.sites[f.route[f.route.length - 1] ?? f.edge.to].name)}</div>`;
     if (this.moveList === f.id) return { title: `Déplacer : ${esc(f.name)}`, sub: '', body: this.moveHtml(f) };
+    if (fleet) b += this.corsHtml({ f: f.id });
     b += `<div class="btns"><button class="primary" data-act="moveMode">Déplacer…</button><button data-act="stopForce">Arrêter</button>`;
     if (f.at != null && site.owner === f.owner) b += `<button data-act="garrison">Mettre en garnison</button>`;
     if (fleet && f.at != null && g.forceUnits(f).some((u) => u.cls !== 'ship')) b += `<button data-act="disembark">Débarquer les troupes</button>`;
@@ -1068,7 +1090,7 @@ export class UI {
     const G = g.groupOf(f), M = G && g.marshalOf(G);
     if (G) b += `<div class="card"><p class="small"><b>${esc(G.name)}</b> : ${M ? `le maréchal ${esc(M.name)} donne les ordres de cette armée à chaque tour.` : 'sans maréchal, l’armée attend.'} Un ordre de marche ou une mission de votre part l’en retire.</p><div class="btns"><button data-act="fleave">Retirer du groupe</button></div></div>`;
     if (f.garde != null) b += `<p class="small">Rentre en garnison à ${esc(g.sites[f.garde].name)}.</p>`;
-    b += (fleet ? this.ultHtml(f) : '') + (G ? '' : this.autoHtml(f)) + (fleet ? this.seaHtml(f) : this.ordersHtml(f));
+    b += (fleet ? this.ultHtml(f) : '') + (G || f.auto?.k === 'course' ? '' : this.autoHtml(f)) + (fleet ? this.seaHtml(f) : this.ordersHtml(f));
     b += `<h4>Effectifs</h4>` + this.troopRows(g.forceUnits(f), true);
     if (f.at != null) b += `<div class="btns"><button class="primary" data-act="xfer" data-i="${f.at}" data-f="${f.id}">Transférer des troupes</button></div>`;
     if (f.at != null && !fleet) for (const o of [...g.forces.values()].filter((o) => o.owner === f.owner && o.at === f.at && g.isFleet(o))) b += `<div class="btns"><button data-act="embark" data-o="${o.id}">Embarquer sur ${esc(o.name)}<br><small>${n0(Math.max(0, g.holdOf(o)))} places à bord</small></button></div>`;
@@ -1431,6 +1453,9 @@ export class UI {
       toll(d) { g.setToll(g.player, Number(d.v)); },
       autoTrade() { const p = this.me(); p.autoTrade = !p.autoTrade; this.renderSheet(); },
       exped() { if (!g.launchExped()) this.toast('Or insuffisant'); },
+      corsOpen(d) { this.corsPick = d.k || null; this.renderSheet(); },
+      corsGo(d) { const [t, v] = d.k.split(':'), to = d.to || null; if (to && !g.atWar(g.player, to) && !window.confirm(`Vous êtes en paix avec ${g.polityName(to)} : c’est de la piraterie. Continuer ?`)) return; const r = g.corsairLaunch(t === 'f' ? { f: v } : { i: Number(v) }, to); this.corsPick = null; this.toast(r.ok ? 'Les corsaires prennent la mer' : r.reason, 2400); if (r.ok && t === 's') { this.selForce = r.force.id; g.selected = null; this.open('force'); } else this.renderSheet(); this.renderer.requestDraw(); },
+      corsStop(d) { const r = g.corsairRecall(d.f); this.toast(r.ok ? 'La flotte rentre au port' : r.reason); this.renderSheet(); this.renderer.requestDraw(); },
       course() { g.setCourse(g.selected, !g.sites[g.selected].course); },
       cartaz() { g.setCartaz(g.player, !this.me().cartaz); },
       scorch() { if (!window.confirm('Abandonner et brûler ce lieu ?')) return; if (!g.scorch(g.selected)) this.toast('Impossible'); },
