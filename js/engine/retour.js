@@ -12,7 +12,8 @@ export const retour = {
   wayHome(a, b, pid) { return this.route(a, b, pid, false) || this.route(a, b, pid, false, null, true); },
   /** Qui va où. mode : 'proche' ou 'agitees'. Ne change rien. only : ces forces-là seulement. */
   gardePlan(mode, only = null, pid = this.player, skip = null) {
-    const armies = [...this.forces.values()].filter((f) => f.owner === pid && !this.isFleet(f) && f.mode !== 'siege' && (!only || only.has(f.id)));
+    // sans choix précis, les renforts déjà en route gardent leur destination : on les compte, on ne les détourne pas
+    const armies = [...this.forces.values()].filter((f) => f.owner === pid && !this.isFleet(f) && f.mode !== 'siege' && (only ? only.has(f.id) : !(f.garde != null && (f.route.length || f.edge))));
     const busy = [...this.forces.values()].filter((f) => f.owner === pid && !this.isFleet(f) && f.mode === 'siege').length;
     const moving = new Set(armies.map((f) => f.id)), from = (f) => f.at ?? f.edge.to;
     const towns = this.sites.filter((s) => s.owner === pid && s.kind !== 'pont' && s.kind !== 'mer' && !s.siege && s.index !== skip && s.rang !== 'nu');
@@ -33,7 +34,7 @@ export const retour = {
       const arme = { inf: 0, art: 0, spe: 1, cav: 2 };
       for (const L of left.values()) L.sort((a, b) => (arme[a.cls] ?? 1) - (arme[b.cls] ?? 1) || this.roomOf(b) - this.roomOf(a));
       for (const s of places) {
-        let lack = this.wanted(s) - this.menAt(s);
+        let lack = this.wanted(s) - this.menAt(s) - this.levying(s).men;
         for (const f of this.forces.values()) if (f.garde === s.index && !moving.has(f.id)) for (const u of this.forceUnits(f)) lack -= u.men;
         for (const f of [...armies].sort((a, b) => d2(this.sites[from(a)], s) - d2(this.sites[from(b)], s))) {
           if (lack <= 0) break;
@@ -66,7 +67,7 @@ export const retour = {
     let men = 0, months = 0, over = 0;
     for (const e of go) {
       for (const id of e.units) men += this.units.get(id).men;
-      const ghost = { ...e.f, units: e.units, at: from(e.f) }; const m = e.path.length ? this.marchEta(ghost, e.path).m : 0; e.m = m; months = Math.max(months, m);
+      const ghost = { ...e.f, units: e.units, at: from(e.f), haste: true }; const m = e.path.length ? this.marchEta(ghost, e.path).m : 0; e.m = m; months = Math.max(months, m);
     }
     for (const L of left.values()) for (const u of L) over += u.men;
     return { go, men, months, over, busy, towns: new Set(go.map((e) => e.s.index)).size };
@@ -86,7 +87,7 @@ export const retour = {
         g.garde = e.s.index; g.gardeMode = mode; g.grp = null; g.auto = null; g.task = null; g.taskN = 0; g.rally = null; g.haste = false;
         if (g.at === e.s.index) { g.route = []; g.mode = 'hold'; continue; }
         const via = g.at == null ? [g.edge.to, ...e.path] : [...e.path];
-        g.route = via; g.mode = 'move'; g.pillage = false;
+        this.marcheForcee(g, via, this.sites[e.s.index]);
       }
     }
     for (const f of [...this.forces.values()]) if (f.owner === pid && f.garde != null && f.at === f.garde && !f.route.length) this.garrisonForce(f.id);

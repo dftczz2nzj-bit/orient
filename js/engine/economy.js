@@ -88,7 +88,7 @@ export const economy = {
     const owner = s.owner, pol = owner ? this.polities[owner] : null, cult = owner ? this.cultOf(owner) : s.culture;   // un lieu libre se suffit à lui-même
     const taxF = pol ? [0.8, 1, 1.25][pol.tax] : 1, cf = s.content < 40 ? 0.75 : s.content > 70 ? 1.1 : 1;
     const nat = (k) => (owner ? this.nv(owner, k) : 0);
-    const adm = owner ? 1 + 0.02 * this.govBonus(owner, s.region, 'admin') : 1;
+    const adm = owner ? 1 + 0.02 * this.govBonus(owner, s.region, 'admin') : 1, travail = s.cdt ? 1 + this.workProd(s) : 1;
     P.need = s.pop / 130;   // vivres : en proportion ; l'or par habitant vaut la moitié depuis le doublement de la population
     P.base = 0.85 * s.pop / 100 * this.dryMul(s) + (s.canal ? 6 : 0);
     if (s.lv.urb > 0) P.taxCity = 1.1 * (s.pop / 200) * taxF * cf * (1 + nat('cityGold') / 100) * (cult === 'eu' ? 1.1 : 1) * adm * this.prosMul(s); else P.taxRural = (s.pop / 200) * 0.1 * taxF;
@@ -100,6 +100,7 @@ export const economy = {
       P.resBase = s.lv.res * (1 + 0.05 * Math.max(0, s.tech - 1)) * cf * adm;
     }
     if (owner) { const k = 1 + this.govFood(owner, s.region); P.base *= k; P.farm *= k; }
+    if (travail > 1) for (const k of ['craft', 'taxCity', 'taxRural', 'port', 'resGold', 'resBase', 'farm', 'base']) P[k] *= travail;
     if (s.lv.rel > 0) { P.relCost = s.lv.rel * 2; P.relFood = s.lv.rel * Math.min(1, s.pop / 3000); }
     if (s.comptoir) P.comptoir = 6 + 2 * s.lv.port;
     P.up = DEF_UP[s.lv.def] + WALL_UP[s.wall] + s.lv.port + (s.colony ? COLONY_UP : 0); P.ransom = owner ? this.ransomGold(s) : 0;
@@ -194,7 +195,8 @@ export const economy = {
     const nat = this.nv(u.owner, 'upkeep');
     // en guerre, plein tarif en campagne ; en paix, tout coûte moitié moins : une armée prête ne ruine plus
     const solde = (u.force ? 1 : u.site != null && this.sites[u.site].colony ? 0.2 : 0.5) * (this.warring?.has(u.owner) ? 1 : 0.5);
-    return base * solde * (1 + nat / 100) * (u.merc ? 1.0 : 1);
+    const chantiers = u.site != null && this.sites[u.site].cdt ? 1 - this.workUp(this.sites[u.site]) : 1;
+    return base * solde * chantiers * (1 + nat / 100) * (u.merc ? 1.0 : 1);
   },
 
 

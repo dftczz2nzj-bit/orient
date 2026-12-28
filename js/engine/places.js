@@ -92,11 +92,39 @@ export const places = {
       if (!f) continue;
       if (there) { this.garrisonForce(f.id); sent += e.ids.length; continue; }
       if (sea) { if (!this.seaOrder(f, e.dest.index)) { this.garrisonForce(f.id); continue; } f.port = e.dest.index; }
-      else { const r = this.wayHome(f.at, e.dest.index, pid); if (!r) { this.garrisonForce(f.id); continue; } f.garde = e.dest.index; f.gardeMode = 'proche'; f.route = r.path; f.mode = 'move'; }
+      else { const r = this.wayHome(f.at, e.dest.index, pid); if (!r) { this.garrisonForce(f.id); continue; } f.garde = e.dest.index; f.gardeMode = 'proche'; this.marcheForcee(f, r.path, e.dest); }
       if (!e.f) f.name = this.forceName(f, sea ? 'escadre' : 'renfort', e.dest.name);
       sent += e.ids.length;
     }
     if (sent) this.recompute(); this.emit(false); return sent;
+  },
+  /** Un renfort : une colonne ou une escadre en route vers la place qu'on lui a assignée. */
+  isRenfort(f) { return (f.garde != null || f.port != null) && (f.route.length > 0 || !!f.edge); },
+  /** Mois de route qu'il lui reste (au train où elle va aujourd'hui). */
+  monthsLeft(f) {
+    const sea = this.isFleet(f); let x = f.edge ? f.edge.km - f.edge.done : 0, u = f.edge ? f.edge.to : f.at;
+    for (const v of f.edge ? f.route.slice(1) : f.route) { if (sea) x += this.seaKm(u, v, f.owner); else { const e = this.adj[u].find((q) => q.to === v && q.kind === 'land'); if (e) x += this.edgeKm(u, v, e) * this.marchMul(f, this.roadAt(u, v)); } u = v; }
+    return Math.max(1, Math.ceil(x / this.forceSpeed(f) - 1e-6));
+  },
+  /** Tous les renforts, le plus proche de l'arrivée en tête. */
+  renforts(pid = this.player) {
+    const L = [...this.forces.values()].filter((f) => f.owner === pid && this.isRenfort(f)).map((f) => ({ f, dest: this.sites[f.garde ?? f.port], m: this.monthsLeft(f), men: this.forceUnits(f).reduce((a, u) => a + (u.cls === 'ship' ? 0 : u.men), 0), ships: this.forceUnits(f).filter((u) => u.cls === 'ship').length })).sort((a, b) => a.m - b.m || b.men - a.men);
+    return { L, men: L.reduce((a, e) => a + e.men, 0), ships: L.reduce((a, e) => a + e.ships, 0), months: L.reduce((a, e) => Math.max(a, e.m), 0) };
+  },
+  /** Un renfort part à marche forcée. Si aucun ennemi n'est sur le chemin, chaque arme file à sa vitesse : la cavalerie n'attend ni les fantassins ni les canons. */
+  marcheForcee(f, path, dest) {
+    const pid = f.owner, tenu = (v) => { const s = this.sites[v]; return (s.owner && this.atWar(pid, s.owner)) || [...this.forces.values()].some((o) => o.at === v && this.atWar(pid, o.owner)); };
+    const parts = [f];
+    if (f.at != null && path.length && ![f.at, ...path].some(tenu)) {
+      const men = new Map(); for (const u of this.forceUnits(f)) men.set(u.cls, (men.get(u.cls) || 0) + u.men);
+      // le gros de la troupe garde l'armée (et son général)
+      for (const cls of [...men.keys()].sort((a, b) => men.get(b) - men.get(a)).slice(1)) {
+        const g = this.splitForce(f.id, this.forceUnits(f).filter((u) => u.cls === cls).map((u) => u.id));
+        if (g) { g.name = this.forceName(g, 'renfort', dest.name); g.garde = f.garde; g.gardeMode = f.gardeMode; parts.push(g); }
+      }
+    }
+    for (const g of parts) { g.route = [...path]; g.mode = 'move'; g.haste = true; g.pillage = false; }
+    return parts;
   },
   /** Répartir : chaque unité disponible va à la place la moins pourvue en proportion ; s'il y en a assez, les quotas sont remplis. */
   share(pid = this.player) {
@@ -177,16 +205,16 @@ export const places = {
     const mine = this.sites.filter((s) => s.owner === pid && (s.rang || s.depot) && s.kind !== 'pont' && s.kind !== 'mer');
     const goals = mine.filter((s) => s.rang !== 'nu' && !s.siege);
     if (!goals.length) return 0;
-    const have = new Map(goals.map((s) => [s.index, this.menAt(s) + this.menTo(s)])), moving = new Set();
+    const have = new Map(goals.map((s) => [s.index, this.menAt(s) + this.menTo(s) + this.levying(s).men])), moving = new Set();
     let sent = 0;
     for (const s of mine.sort((a, b) => this.rankWeight(a) - this.rankWeight(b))) {
-      if (s.siege || !s.rang || !s.garrison.length) continue;
-      const nu = s.rang === 'nu', keep = this.wanted(s), by = new Map(), paths = new Map();
+      if (s.siege || !s.garrison.length) continue;
+      const camp = !s.rang, nu = s.rang === 'nu', keep = camp ? 0 : this.wanted(s), by = new Map(), paths = new Map();   // un camp de réserve ne garde rien pour lui quand une place manque de monde
       let here = this.menAt(s);
       for (const u of this.garrisonUnits(s).filter((x) => x.cls !== 'ship').sort((a, b) => (GARNISON[a.cls] ?? 1) - (GARNISON[b.cls] ?? 1))) {
         if (here - u.men < keep) continue;
         const lack = (g) => (this.wanted(g) || 0) - have.get(g.index);
-        const C = goals.filter((g) => g !== s && this.freeRoom(g, moving) >= this.roomOf(u) && (nu || (lack(g) > 0 && this.rankWeight(g) >= this.rankWeight(s))));
+        const C = goals.filter((g) => g !== s && this.freeRoom(g, moving) >= this.roomOf(u) && (nu || (lack(g) > 0 && (camp || this.rankWeight(g) >= this.rankWeight(s)))));
         // d'abord les places qui manquent de monde ; puis les camps de réserve ; sinon la plus proche
         C.sort((a, b) => (lack(b) > 0) - (lack(a) > 0) || !!b.depot - !!a.depot || d2(s, a) - d2(s, b));
         let dest = null, path = null;
@@ -197,7 +225,8 @@ export const places = {
       }
       for (const [dest, e] of by) {
         const f = this.createForce(pid, e.units, s.index);
-        f.name = this.forceName(f, 'renfort', dest.name); f.garde = dest.index; f.gardeMode = 'proche'; f.route = [...e.path]; f.mode = 'move';
+        f.name = this.forceName(f, 'renfort', dest.name); f.garde = dest.index; f.gardeMode = 'proche';
+        this.marcheForcee(f, e.path, dest);
         sent += e.units.length;
       }
     }

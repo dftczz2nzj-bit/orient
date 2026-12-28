@@ -232,3 +232,5 @@ html.app { min-height: calc(100% + env(safe-area-inset-top, 0px)); }
 #stratbar[hidden]{display:none}#stratbar .seg,#stratbar .leg{pointer-events:auto;background:var(--glass);border:1px solid var(--gold);border-radius:12px;padding:4px}
 #stratbar .seg button{min-height:36px;padding:4px 14px}#stratbar .leg{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 10px;font-size:12px}#stratbar .leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px}
 button.primary small,button.primary small.muted{color:#3a2a12}
+
+.btns button.on { background: var(--gold); color: #1b150d; font-weight: 700; } .btns button.on small { color: #3a2a12; }

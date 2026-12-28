@@ -82,3 +82,39 @@ console.log('rangs groupés : tout va bien');
   g.setRank(camp.index, 'nu', 'mu'); assert.ok(!g.sites[camp.index].depot);
   console.log('camps : tout va bien');
 }
+// marche forcée par arme, renforts comptés, commandants
+{
+  const g = new Game(); g.start(3, 'mu', 5);
+  const own = g.sites.filter((s) => s.owner === 'mu' && s.kind === 'ville' && !g.garrisonUnits(s).length);
+  const here = own[0], cit = own[5];
+  g.setRanks([cit.index], 'cit', 'mu'); g.setWanted(cit.index, 3000, 'mu');
+  const uids = []; for (const c of ['inf', 'inf', 'inf', 'cav', 'art']) uids.push(g.makeUnit('mu', c, here).id);
+  const f = g.createForce('mu', uids, here.index);
+  g.garde('dispositif', new Set([f.id]), 'mu');
+  const R = [...g.forces.values()].filter((x) => x.garde === cit.index);
+  assert.equal(R.length, 3, 'une colonne par arme'); assert.ok(R.every((x) => x.haste), 'marche forcée');
+  assert.equal(g.gardePlan('proche', null, 'mu').go.filter((e) => R.includes(e.f)).length, 0, 'les renforts en route ne sont pas détournés');
+  g.setRanks([cit.index], 'cit', 'mu');
+  const u = g.makeUnit('mu', 'inf', cit), x = g.idleOf('mu', 'war')[0] || g.mkPerson('mu', 'g', false, 'mu');
+  x.owner = 'mu'; x.status = 'hired'; x.rest = 0;
+  assert.ok(g.setCommander(cit.index, x.id, 'mu')); assert.ok(!g.isIdle(x)); assert.equal(g.postOf(x), 'commandant');
+  const xp = g.xpOf(u); g.commanderMonth([]); assert.ok(g.xpOf(u) > xp, 'entraînement');
+  g.setVie(cit.index, 'def', 'mu'); const b = g.fortBonus(cit); g.commanderMonth([]); g.commanderMonth([]); assert.ok(g.fortBonus(cit) > b, 'défense');
+  g.setVie(cit.index, 'work', 'mu'); const up = g.unitUpkeep(u), gold = g.siteEco(cit).gold; g.setCommander(cit.index, null, 'mu'); assert.ok(g.unitUpkeep(u) > up, 'entretien'); assert.ok(g.siteEco(cit).gold < gold, 'production');
+  assert.ok(g.isIdle(x) || x.rest > g.t);
+  g.fillCommanders('mu'); g.loadData(JSON.parse(JSON.stringify(g.saveData())));
+  await g.endTurn(() => 'auto'); await g.endTurn(() => 'auto');
+  console.log('commandants : tout va bien');
+}
+// renforts en route : mois restants
+{
+  const g = new Game(); g.start(3, 'mu', 5);
+  const own = g.sites.filter((s) => s.owner === 'mu' && s.kind === 'ville' && !g.garrisonUnits(s).length);
+  const here = own[0], cit = own[5];
+  g.setRanks([cit.index], 'cit', 'mu');
+  const uids = []; for (const c of ['inf', 'cav']) uids.push(g.makeUnit('mu', c, here).id);
+  g.garde('dispositif', new Set([g.createForce('mu', uids, here.index).id]), 'mu');
+  const R = g.renforts('mu'); assert.ok(R.L.length >= 2 && R.months >= 1); assert.equal(R.months, Math.max(...R.L.map((e) => e.m)));
+  const e = R.L.at(-1); await g.endTurn(() => 'auto'); if (g.forces.has(e.f.id) && g.isRenfort(e.f)) assert.ok(g.monthsLeft(e.f) <= e.m, 'le compte descend');
+  console.log('renforts : tout va bien', R.L.map((x) => x.m).join(' '));
+}

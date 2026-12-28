@@ -86,12 +86,12 @@ export const court = {
   promise(x) { if (x.pot == null) return ''; if (x.lvl >= x.pot) return 'A donné toute sa mesure'; if (x.seen == null || this.t - x.seen < 24) return 'Avenir encore incertain'; return x.pot >= 9 ? 'Promis à un destin exceptionnel' : x.pot >= 7 ? 'Promis à de grandes choses' : x.pot >= 5 ? 'Solide, sans génie' : 'Capacités modestes'; },
   /** Mort de vieillesse : un héritier de la même faction prend aussitôt la place, le poste et une part du savoir. */
   succeed(x, notes) {
-    const pid = x.owner, post = this.postOf(x), F = FACT[x.fam], keep = { force: x.force, region: x.region, at: x.at, job: x.job, ch: x.ch }, age = this.ageOf(x), female = F.s === 'f' || (F.s === 'x' && this.rand() < 0.5);
+    const pid = x.owner, post = this.postOf(x), F = FACT[x.fam], keep = { force: x.force, region: x.region, at: x.at, job: x.job, ch: x.ch, cdtAt: x.cdtAt }, age = this.ageOf(x), female = F.s === 'f' || (F.s === 'x' && this.rand() < 0.5);
     this.farewell(x, 'de vieillesse', notes); this.vacate(x); x.owner = null; x.status = 'dead'; this.natD = (this.natD || 0) + 1;
     const h = this.mkPerson(pid, x.pk || 'v', female, pid, x.fam); for (const k in SKILLS) h[k] = clamp(Math.round(h[k] + Math.max(0, x[k] - h[k]) * 0.4), 1, 9); h.lvl = clamp(Math.round(1 + x.lvl * 0.35), 1, 5); h.k = x.k; delete h.pot; h.born = null; this.life(h, x);
     const line = F.a === 'royale' || F.a === 'noblesse' || F.a === 'marchand'; h.trait = `${line ? (female ? 'Fille' : 'Fils') : 'Élève'} de ${x.name}`; h.loy = clamp(40 + x.loy * 0.35, 30, 80); h.seen = this.t;
-    if (keep.force) { const f = this.forces.get(keep.force); if (f && !f.general) { f.general = h.id; h.force = f.id; } } else if (keep.region != null) { this.regionCfg(pid, keep.region).gov = h.id; h.region = keep.region; } else if (keep.at && this.hasEmb(pid, keep.at)) { h.at = keep.at; h.job = keep.job; this._amb = null; } else if (keep.ch) { (this.polities[pid].ch ||= {})[keep.ch] = h.id; h.ch = keep.ch; }
-    if (h.force || h.region != null || h.at || h.ch) h.since = this.t; this.dirty = true;
+    if (keep.force) { const f = this.forces.get(keep.force); if (f && !f.general) { f.general = h.id; h.force = f.id; } } else if (keep.region != null) { this.regionCfg(pid, keep.region).gov = h.id; h.region = keep.region; } else if (keep.at && this.hasEmb(pid, keep.at)) { h.at = keep.at; h.job = keep.job; this._amb = null; } else if (keep.cdtAt != null) { this.sites[keep.cdtAt].cdt = h.id; h.cdtAt = keep.cdtAt; } else if (keep.ch) { (this.polities[pid].ch ||= {})[keep.ch] = h.id; h.ch = keep.ch; }
+    if (h.force || h.region != null || h.at || h.ch || h.cdtAt != null) h.since = this.t; this.dirty = true;
     if (pid === this.player && notes) notes.push({ type: 'gov', person: h.id, text: `${x.name} meurt à ${age} ans. ${h.name}, ${line ? (female ? 'sa fille' : 'son fils') : 'son élève'}, ${{ general: 'prend son armée', amiral: 'prend sa flotte', gouverneur: 'reprend sa province', ambassadeur: 'reprend son ambassade' }[post] && (h.force || h.region != null || h.at) ? { general: 'prend son armée', amiral: 'prend sa flotte', gouverneur: 'reprend sa province', ambassadeur: 'reprend son ambassade' }[post] : 'prend sa place à la cour'}` });
     return h;
   },
@@ -99,10 +99,10 @@ export const court = {
   // ---------- lectures ----------
   talent(x, d) { const L = TALENTS[d][1]; let n = 0; for (const k of L) n += x[k]; return n / L.length; },
   courtOf(pid) { const L = []; for (const x of this.gen.values()) if (x.owner === pid && x.status === 'hired') L.push(x); return L; },
-  isIdle(x) { return !!x && x.status === 'hired' && !!x.owner && !x.force && x.region == null && !x.at && !x.ch && !x.mar && !((x.rest || 0) > this.t); },
+  isIdle(x) { return !!x && x.status === 'hired' && !!x.owner && !x.force && x.region == null && !x.at && !x.ch && !x.mar && x.cdtAt == null && !((x.rest || 0) > this.t); },
   idleOf(pid, d = null) { const L = this.courtOf(pid).filter((x) => this.isIdle(x)); return d ? L.sort((a, b) => this.talent(b, d) - this.talent(a, d)) : L; },
   /** Poste occupé : general, amiral, gouverneur, ambassadeur, voyage ou cour. */
-  postOf(x) { if (x.mar) return 'marechal'; if (x.force) { const f = this.forces.get(x.force); return f && this.isFleet(f) ? 'amiral' : 'general'; } if (x.region != null) return 'gouverneur'; if (x.at) return 'ambassadeur'; if (x.ch) return 'charge'; return (x.rest || 0) > this.t ? 'voyage' : 'cour'; },
+  postOf(x) { if (x.mar) return 'marechal'; if (x.cdtAt != null) return 'commandant'; if (x.force) { const f = this.forces.get(x.force); return f && this.isFleet(f) ? 'amiral' : 'general'; } if (x.region != null) return 'gouverneur'; if (x.at) return 'ambassadeur'; if (x.ch) return 'charge'; return (x.rest || 0) > this.t ? 'voyage' : 'cour'; },
   generalsOf(pid) { return this.courtOf(pid).filter((x) => x.force || (this.isIdle(x) && this.talent(x, 'war') >= 3)).sort((a, b) => this.talent(b, 'war') - this.talent(a, 'war')); },
   governorsOf(pid) { return this.courtOf(pid).filter((x) => x.region != null || (this.isIdle(x) && this.talent(x, 'gov') >= 3)).sort((a, b) => this.talent(b, 'gov') - this.talent(a, 'gov')); },
   /** La cour s'agrandit peu à peu avec les revenus : 10 personnes au moins, 54 au plus. */
@@ -124,7 +124,7 @@ export const court = {
   /** 0 : rien de ce qu'elle veut ; 1 : un produit ; 2 : deux ou plus, elle prospère. */
   famJoy(pid, fam) { return Math.min(2, this.famHas(pid, fam).length); },
   /** Influence d'une personne : niveau, charisme et meilleur talent (donc son expérience), bien plus grande si elle tient un poste, et renforcée par ses années de service. */
-  influence(x) { const best = Math.max(...Object.keys(TALENTS).map((d) => this.talent(x, d))), years = x.since != null ? Math.min(10, (this.t - x.since) / 12) : 0; return (x.lvl + 0.5 * x.cha + 0.4 * best) * (x.force || x.region != null || x.at ? 1.3 + 0.03 * years : x.ch ? 1.8 + 0.03 * years : 0.7) * (0.5 + x.loy / 150); },
+  influence(x) { const best = Math.max(...Object.keys(TALENTS).map((d) => this.talent(x, d))), years = x.since != null ? Math.min(10, (this.t - x.since) / 12) : 0; return (x.lvl + 0.5 * x.cha + 0.4 * best) * (x.force || x.region != null || x.at || x.cdtAt != null ? 1.3 + 0.03 * years : x.ch ? 1.8 + 0.03 * years : 0.7) * (0.5 + x.loy / 150); },
   /** Pouvoir de chaque faction de la cour, de 0 à 1 : il monte vite au début puis de plus en plus lentement. */
   facPower(pid) { const n = {}; for (const x of this.courtOf(pid)) n[x.fam] = (n[x.fam] || 0) + this.influence(x); const S = this.streetOf(pid); for (const f in n) { const v = n[f] * (1 + 0.8 * (S[f] || 0)); n[f] = v / (v + 35); } return n; },
   /** Avantages apportés : pouvoir de la faction × satisfaction (60 % sans rien de ce qu'elle réclame, 80 % avec un produit, 100 % avec deux). */
@@ -160,7 +160,7 @@ export const court = {
   vacate(x, travel = 0) {
     if (x.force) { const f = this.forces.get(x.force); if (f && f.general === x.id) f.general = null; x.force = null; }
     if (x.region != null) { const c = this.polities[x.owner]?.gov[x.region]; if (c && c.gov === x.id) c.gov = null; x.region = null; }
-    if (x.at) { x.at = null; x.job = null; this._amb = null; } if (x.ch) { const C = this.polities[x.owner]?.ch; if (C && C[x.ch] === x.id) delete C[x.ch]; x.ch = null; } x.mar = null; x.since = null; if (travel) x.rest = this.t + travel;
+    if (x.at) { x.at = null; x.job = null; this._amb = null; } if (x.ch) { const C = this.polities[x.owner]?.ch; if (C && C[x.ch] === x.id) delete C[x.ch]; x.ch = null; } if (x.cdtAt != null) { const s = this.sites[x.cdtAt]; if (s && s.cdt === x.id) s.cdt = null; x.cdtAt = null; } x.mar = null; x.since = null; if (travel) x.rest = this.t + travel;
   },
   recall(id, pid = this.player) { const x = this.gen.get(id); if (!x || x.owner !== pid) return false; this.vacate(x, REST); this.recompute(); this.emit(false); return true; },
   /** Un souverain historique ne sert que son royaume ; il ne s'engage ailleurs que si ce royaume est tombé. */
@@ -210,6 +210,7 @@ export const court = {
         else if (post === 'amiral') { this.learn(x, 'sea', 0.12, notes); }
         else if (post === 'gouverneur') { const m = 1 + 0.4 * sch; this.learn(x, 'admin', 0.12 * m, notes); this.learn(x, 'build', 0.07 * m, notes); this.learn(x, 'order', 0.07 * m, notes); }
         else if (post === 'ambassadeur') { this.learn(x, 'dip', 0.12, notes); this.learn(x, 'intr', 0.05, notes); }
+        else if (post === 'commandant') { this.learn(x, 'tact', 0.08, notes); this.learn(x, 'admin', 0.05, notes); }
         else if (post === 'charge') { for (const k of { dip: ['dip'], gov: ['admin', 'build'], war: ['tact', 'march'], sea: ['sea'], intr: ['intr'] }[CHARGES[x.ch].t]) this.learn(x, k, 0.08, notes); }
         else if (post === 'cour') { this.learn(x, 'intr', 0.05, notes); }
         // loyauté : elle tend vers ce que la vie à la cour inspire à chacun
