@@ -23,3 +23,22 @@ console.log('places : tout va bien');
 const many = g.sites.filter((s) => s.owner === 'mu' && s.kind === 'ville').slice(0, 5).map((s) => s.index);
 assert.equal(g.setRanks(many, 'fort', 'mu'), 5); assert.equal(g.addWanted(many, 5000, 'mu'), 5); assert.ok(many.every((i) => g.wanted(g.sites[i]) === 15000));
 console.log('rangs groupés : tout va bien');
+// quotas, répartition, recrutement, ports
+{
+  const g = new Game(); g.start(3, 'mu', 5); g.polities.mu.gold = 1e6;
+  const own = g.sites.filter((s) => s.owner === 'mu' && s.kind === 'ville');
+  const port = own.find((s) => s.lv.port > 0), cit = own.find((s) => s !== port && (s.lv.urb >= 1 || s.lv.def >= 1));
+  g.setRanks([cit.index, port.index], 'cit', 'mu'); g.setWanted(cit.index, 7000, 'mu');
+  assert.equal(g.wanted(cit), 7000); assert.equal(g.sameRank(cit.index, 'mu'), 2); assert.equal(g.wanted(port), 7000);
+  assert.ok(g.garrisonCap(cit) * 300 >= 7000, 'la place peut loger son quota');
+  let Q = g.quotas('mu'); assert.equal(Q.rows.length, 2);
+  for (let i = 0; i < 4; i++) g.makeUnit('mu', 'ship', own.find((s) => s.lv.port > 0 && s !== port) || port);
+  const before = g.quotas('mu').lack; const n = g.share('mu'); Q = g.quotas('mu');
+  console.log('répartis', n, 'manque', before, '→', Q.lack, 'navires', Q.navLack);
+  const P = g.recruitPlan('mu'); if (Q.lack > Q.spare) assert.ok(P.L.length, 'on propose de recruter');
+  const r = g.recruitLack('mu'); console.log('levées', r.n, r.men, r.ships, 'manque', g.quotas('mu').lack);
+  g.pushSpare(null, 'mu');
+  for (let i = 0; i < 8; i++) await g.endTurn(() => 'auto');
+  const E = g.quotas('mu'); console.log('après 8 mois', E.rows.map((r) => `${r.s.name} ${r.here}/${r.want} nav ${r.navHere}/${r.navWant}`).join(' ; '));
+  assert.ok(E.rows.every((r) => r.here > 0));
+}

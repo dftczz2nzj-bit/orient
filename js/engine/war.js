@@ -242,7 +242,7 @@ export const war = {
     if (!f || f.at == null) return null;
     const r = this.route(f.at, to, f.owner, this.isFleet(f));
     if (!r) return null;
-    delete f.rally; f.grp = null; f.garde = null; f.route = r.path; f.mode = 'move'; f.task = null; f.taskN = 0; f.auto = null;
+    delete f.rally; delete f.port; f.grp = null; f.garde = null; f.route = r.path; f.mode = 'move'; f.task = null; f.taskN = 0; f.auto = null;
     f.eta = this.marchEta(f, r.path).m;
     this.emit(false);
     return r;

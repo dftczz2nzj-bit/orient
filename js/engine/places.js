@@ -1,11 +1,14 @@
 // Trois rangs de villes : sans défense, place forte, citadelle. Les troupes quittent les premières pour les autres.
 // Et après la paix, les armées étrangères rentrent chez elles.
+import { CLASSES } from '../data/troops.js';
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+/** Ordre des armes pour tenir une place : l'infanterie et les canons d'abord, la cavalerie reste pour la campagne. */
+const GARNISON = { inf: 0, art: 0, spe: 1, cav: 2 };
 
 export const RANGS = {
-  nu: { name: 'Sans défense', men: 0, text: 'ce qu’on y recrute part aussitôt vers les places voisines' },
-  fort: { name: 'Place forte', men: 10000, text: 'point de rassemblement, fortifiée avant les autres' },
-  cit: { name: 'Citadelle', men: 20000, text: 'le cœur de la défense, fortifiée en premier' },
+  nu: { name: 'Sans défense', men: 0, nav: 0, text: 'ce qu’on y recrute part aussitôt vers les places voisines' },
+  fort: { name: 'Place forte', men: 10000, nav: 2, text: 'point de rassemblement, fortifiée avant les autres' },
+  cit: { name: 'Citadelle', men: 20000, nav: 4, text: 'le cœur de la défense, fortifiée en premier' },
 };
 export const RANG_MAX = 100000;
 
@@ -18,7 +21,7 @@ export const places = {
   setRank(i, rang, pid = this.player) { return this.setRanks([i], rang, pid) > 0; },
   setRanks(list, rang, pid = this.player) {
     const L = this.rankable(list, pid); if (!L.length) return 0;
-    for (const s of L) { s.rang = RANGS[rang] ? rang : null; s.veut = null; }
+    for (const s of L) { s.rang = RANGS[rang] ? rang : null; s.veut = null; s.veutNav = null; }
     this.concentrate(pid); this.emit(false); return L.length;
   },
   setWanted(i, men, pid = this.player) { return this.addWanted([i], men - (this.wanted(this.sites[i]) ?? 0), pid) > 0; },
@@ -29,6 +32,131 @@ export const places = {
     this.concentrate(pid); this.emit(false); return L.length;
   },
   /** Hommes à terre dans une ville, et ceux qui sont en route vers elle. */
+  wantedNav(s) { return s.rang && s.rang !== 'nu' && s.lv.port > 0 ? s.veutNav ?? RANGS[s.rang].nav : 0; },
+  setWantedNav(list, n, pid = this.player) { for (const s of this.rankable(list, pid)) if (s.rang && s.rang !== 'nu' && s.lv.port) s.veutNav = Math.max(0, Math.min(20, n)); this.emit(false); },
+  /** Le seuil d'une ville devient celui de toutes les villes du même rang. */
+  sameRank(i, pid = this.player) {
+    const a = this.sites[i]; if (!a?.rang) return 0; const men = this.wanted(a), nav = a.lv.port ? this.wantedNav(a) : null;
+    const L = this.sites.filter((s) => s.owner === pid && s.rang === a.rang); for (const s of L) { s.veut = men; if (nav != null) s.veutNav = nav; }
+    this.concentrate(pid); this.emit(false); return L.length;
+  },
+  shipsIn(s) { return this.garrisonUnits(s).filter((u) => u.cls === 'ship').length; },
+  shipsTo(s) { let n = 0; for (const f of this.forces.values()) if (f.port === s.index && f.owner === s.owner) n += f.units.length; return n; },
+  /** Hommes et navires en cours de levée dans une ville. */
+  levying(s) { let men = 0, nav = 0; for (const q of s.queue) if (q.kind === 'recruit') { if (q.cls.startsWith('ship')) nav++; else men += q.men; } return { men, nav }; },
+  /** Le tableau des places : ce qu'on veut, ce qu'on a, ce qui manque. */
+  quotas(pid = this.player) {
+    const rows = this.sites.filter((s) => s.owner === pid && (s.rang === 'cit' || s.rang === 'fort')).map((s) => {
+      const q = this.levying(s), r = { s, want: this.wanted(s), here: this.menAt(s), way: this.menTo(s), levy: q.men, navWant: this.wantedNav(s), navHere: this.shipsIn(s), navWay: this.shipsTo(s), navLevy: q.nav };
+      r.lack = Math.max(0, r.want - r.here - r.way - r.levy); r.navLack = Math.max(0, r.navWant - r.navHere - r.navWay - r.navLevy); return r;
+    }).sort((a, b) => this.rankWeight(b.s) - this.rankWeight(a.s) || b.lack - a.lack);
+    const sum = (k) => rows.reduce((a, r) => a + r[k], 0), spare = this.spare(pid);
+    return { rows, lack: sum('lack'), navLack: sum('navLack'), want: sum('want'), have: sum('here') + sum('way'), spare: spare.men, ships: spare.ships };
+  },
+  /** Ce qui est disponible : au-delà des quotas, dans les autres villes (une unité reste sur place), et les armées ou flottes au repos chez nous. */
+  spare(pid = this.player) {
+    const L = [];
+    for (const s of this.sites) {
+      if (s.owner !== pid || s.siege || !s.garrison.length || s.kind === 'mer') continue;
+      const U = this.garrisonUnits(s), land = U.filter((u) => u.cls !== 'ship').sort((a, b) => (GARNISON[a.cls] ?? 1) - (GARNISON[b.cls] ?? 1) || b.men - a.men);
+      if (s.rang) { let kept = 0; const keep = this.wanted(s); for (const u of land) if (kept < keep) kept += u.men; else L.push({ u, s, f: null }); }
+      else if (s.content >= 40) { const stays = [...land].sort((a, b) => a.men - b.men)[0]; for (const u of land) if (u !== stays) L.push({ u, s, f: null }); }
+      if (s.rang) U.filter((u) => u.cls === 'ship').slice(this.wantedNav(s)).forEach((u) => L.push({ u, s, f: null }));
+      else U.filter((u) => u.cls === 'ship').forEach((u) => L.push({ u, s, f: null }));
+    }
+    for (const f of this.forces.values()) {
+      if (f.owner !== pid || f.at == null || f.route.length || f.auto || f.grp || f.task || f.garde != null || f.port != null || f.mode === 'siege') continue;
+      const s = this.sites[f.at]; if (s.owner !== pid) continue;
+      for (const u of this.forceUnits(f)) L.push({ u, s, f });
+    }
+    return { L, men: L.reduce((a, e) => a + (e.u.cls === 'ship' ? 0 : e.u.men), 0), ships: L.filter((e) => e.u.cls === 'ship').length };
+  },
+  /** Fait partir des unités, groupées par départ et par arrivée. Renvoie le nombre parti. */
+  dispatch(orders, pid) {
+    const by = new Map();
+    for (const o of orders) { const k = `${o.f ? o.f.id : 's' + o.s.index}|${o.u.cls === 'ship' ? 'n' : 't'}|${o.dest.index}`; (by.get(k) || by.set(k, { ...o, ids: [] }).get(k)).ids.push(o.u.id); }
+    let sent = 0;
+    for (const e of by.values()) {
+      const sea = e.u.cls === 'ship', there = e.s === e.dest; let f;
+      if (there && !e.f) continue;
+      if (e.f) { const cur = this.forces.get(e.f.id); if (!cur) continue; f = e.ids.length >= cur.units.length ? cur : this.splitForce(cur.id, e.ids); }
+      else f = this.createForce(pid, e.ids, e.s.index);
+      if (!f) continue;
+      if (there) { this.garrisonForce(f.id); sent += e.ids.length; continue; }
+      if (sea) { if (!this.seaOrder(f, e.dest.index)) { this.garrisonForce(f.id); continue; } f.port = e.dest.index; }
+      else { const r = this.wayHome(f.at, e.dest.index, pid); if (!r) { this.garrisonForce(f.id); continue; } f.garde = e.dest.index; f.gardeMode = 'proche'; f.route = r.path; f.mode = 'move'; }
+      if (!e.f) f.name = this.forceName(f, sea ? 'escadre' : 'renfort', e.dest.name);
+      sent += e.ids.length;
+    }
+    if (sent) this.recompute(); this.emit(false); return sent;
+  },
+  /** Répartir : chaque unité disponible va à la place la moins pourvue en proportion ; s'il y en a assez, les quotas sont remplis. */
+  share(pid = this.player) {
+    const { rows } = this.quotas(pid), { L } = this.spare(pid), orders = [], moving = new Set();
+    const room = new Map(rows.map((r) => [r.s.index, this.freeRoom(r.s, moving)]));
+    for (const sea of [false, true]) {
+      const pool = L.filter((e) => (e.u.cls === 'ship') === sea), want = sea ? 'navWant' : 'want';
+      const has = new Map(rows.map((r) => [r, sea ? r.navHere + r.navWay + r.navLevy : r.here + r.way + r.levy]));
+      for (;;) {
+        const open = rows.filter((r) => !r.s.siege && has.get(r) < r[want] && room.get(r.s.index) >= 1).sort((a, b) => has.get(a) / a[want] - has.get(b) / b[want] || this.rankWeight(b.s) - this.rankWeight(a.s));
+        let done = false;
+        for (const r of open) {
+          let best = -1, v = Infinity;
+          for (let k = 0; k < pool.length; k++) { const e = pool[k]; if (e.s === r.s && !e.f) continue; if (e.s.rang && e.s !== r.s && this.rankWeight(e.s) > this.rankWeight(r.s)) continue; const c = d2(e.s, r.s) + (GARNISON[e.u.cls] ?? 1) * 6; if (c < v) { v = c; best = k; } }
+          if (best < 0) continue;
+          const [e] = pool.splice(best, 1); orders.push({ ...e, dest: r.s }); has.set(r, has.get(r) + (sea ? 1 : e.u.men)); room.set(r.s.index, room.get(r.s.index) - this.roomOf(e.u)); done = true; break;
+        }
+        if (!done) break;
+      }
+    }
+    return this.dispatch(orders, pid);
+  },
+  /** Envoyer tout le surplus vers une citadelle choisie, ou vers les citadelles les plus proches. */
+  pushSpare(to = null, pid = this.player) {
+    const goals = this.sites.filter((s) => s.owner === pid && !s.siege && (to == null ? s.rang === 'cit' : s.index === to)); if (!goals.length) return 0;
+    const moving = new Set(), room = new Map(goals.map((s) => [s.index, this.freeRoom(s, moving)])), orders = [];
+    for (const e of this.spare(pid).L) {
+      const sea = e.u.cls === 'ship', dest = goals.filter((g) => room.get(g.index) >= this.roomOf(e.u) && (!sea || g.lv.port > 0)).sort((a, b) => d2(e.s, a) - d2(e.s, b))[0];
+      if (!dest || (dest === e.s && !e.f)) continue;
+      orders.push({ ...e, dest }); room.set(dest.index, room.get(dest.index) - this.roomOf(e.u));
+    }
+    return this.dispatch(orders, pid);
+  },
+  /** Les levées à lancer pour combler ce qui manque, au-delà de ce qui est disponible : trois régiments d'infanterie pour une batterie. */
+  recruitPlan(pid = this.player) {
+    const Q = this.quotas(pid), out = [], p = this.polities[pid], g0 = p.gold; p.gold = 1e9;
+    const pool = {}, slots = new Map(), towns = this.sites.filter((s) => s.owner === pid && s.kind !== 'pont' && s.kind !== 'mer' && !s.siege);
+    const free = (s) => slots.get(s.index) ?? this.levySlots(s) - s.queue.filter((q) => q.kind === 'recruit').length;
+    const take = (dest, cls) => {
+      const men = CLASSES[cls.split(':')[0]].men;
+      // dans la place elle-même, sinon dans une ville sans défense voisine (ses recrues la rejoindront)
+      for (const s of [dest, ...towns.filter((s) => s.rang === 'nu').sort((a, b) => d2(dest, a) - d2(dest, b)).slice(0, 8)]) {
+        if (free(s) <= 0 || this.recruitReq(s.index, cls, pid)) continue;
+        if (cls.startsWith('ship') && s !== dest) continue;
+        pool[s.region] ??= this.levyPool(pid, s.region); if (pool[s.region] < men) continue;
+        pool[s.region] -= men; slots.set(s.index, free(s) - 1); out.push({ i: s.index, cls, men, cost: this.recruitCost(pid, cls, s) }); return true;
+      }
+      return false;
+    };
+    let spare = Q.spare, ships = Q.ships, n = 0;
+    for (const r of Q.rows) {
+      let lack = r.lack; const used = Math.min(spare, lack); spare -= used; lack -= used;
+      while (lack > 0) { const art = n % 4 === 3, ok = (art && take(r.s, 'art')) || take(r.s, 'inf') || take(r.s, 'art'); if (!ok) break; lack -= out[out.length - 1].men; n++; }
+      let nl = r.navLack; const nu = Math.min(ships, nl); ships -= nu; nl -= nu;
+      while (nl > 0 && (take(r.s, 'ship:gue') || take(r.s, 'ship:leg'))) nl--;
+    }
+    p.gold = g0;
+    return { L: out, cost: out.reduce((a, e) => a + e.cost, 0), men: out.reduce((a, e) => a + (e.cls.startsWith('ship') ? 0 : e.men), 0), ships: out.filter((e) => e.cls.startsWith('ship')).length };
+  },
+  recruitLack(pid = this.player) {
+    const P = this.recruitPlan(pid); let n = 0, men = 0, ships = 0;
+    for (const e of P.L) if (this.recruit(e.i, e.cls, pid)) { n++; if (e.cls.startsWith('ship')) ships++; else men += e.men; }
+    return { n, men, ships, short: n < P.L.length };
+  },
+  /** Chaque mois : les escadres envoyées dans un port y entrent à l'arrivée. */
+  portMonth() {
+    for (const f of [...this.forces.values()]) if (f.port != null && !f.route.length && f.at != null) { if (f.at === f.port) this.garrisonForce(f.id); if (this.forces.has(f.id)) f.port = null; }
+  },
   menAt(s) { return this.garrisonUnits(s).reduce((a, u) => a + (u.cls === 'ship' ? 0 : u.men), 0); },
   menTo(s) { let n = 0; for (const f of this.forces.values()) if (f.garde === s.index && f.owner === s.owner) n += this.forceUnits(f).reduce((a, u) => a + (u.cls === 'ship' ? 0 : u.men), 0); return n; },
   /** Fait partir ce qui dépasse : tout ce qui est en trop dans les villes sans défense, et vers les places qui manquent de monde. */
@@ -42,7 +170,7 @@ export const places = {
       if (s.siege || !s.garrison.length) continue;
       const nu = s.rang === 'nu', keep = this.wanted(s), by = new Map(), paths = new Map();
       let here = this.menAt(s);
-      for (const u of this.garrisonUnits(s).filter((x) => x.cls !== 'ship')) {
+      for (const u of this.garrisonUnits(s).filter((x) => x.cls !== 'ship').sort((a, b) => (GARNISON[a.cls] ?? 1) - (GARNISON[b.cls] ?? 1))) {
         if (here - u.men < keep) continue;
         const lack = (g) => this.wanted(g) - have.get(g.index);
         const C = goals.filter((g) => g !== s && this.freeRoom(g, moving) >= this.roomOf(u) && (nu || (lack(g) > 0 && this.rankWeight(g) >= this.rankWeight(s))));

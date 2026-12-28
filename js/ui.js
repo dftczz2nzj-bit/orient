@@ -181,9 +181,10 @@ export class UI {
   }
   /** Le même rang pour toutes les villes cochées. */
   vRangs() {
-    const g = this.g, L = g.rankable(this.multi), R = L.filter((s) => s.rang), one = (k) => L.length && L.every((s) => (s.rang || '') === k), men = R.map((s) => g.wanted(s)), same = men.every((m) => m === men[0]);
+    const g = this.g, L = g.rankable(this.multi), R = L.filter((s) => s.rang), one = (k) => L.length && L.every((s) => (s.rang || '') === k);
     let b = `<p class="small">${L.map((s) => esc(s.name)).join(', ') || 'Touchez vos villes sur la carte.'}</p><div class="seg">${[['', 'Ordinaire'], ...Object.entries(RANGS).map(([k, v]) => [k, v.name])].map(([k, n]) => `<button data-act="rangs" data-v="${k}" class="${one(k) ? 'on' : ''}">${n}</button>`).join('')}</div>`;
-    if (R.length) b += `<div class="row"><span>Hommes à laisser dans chacune<br><small class="muted">${pl(R.length, 'ville')} classée${R.length > 1 ? 's' : ''}</small></span><span><button class="mini" data-act="veuts" data-d="-5000">−</button> <b>${same ? n0(men[0]) : 'variable'}</b> <button class="mini" data-act="veuts" data-d="5000">+</button></span></div>`;
+    const D = R.filter((s) => s.rang !== 'nu'), dm = D.map((s) => g.wanted(s));
+    if (D.length) b += `<div class="row"><span>Hommes à tenir dans chacune<br><small class="muted">${pl(D.length, 'place')}</small></span>${this.wheel('veuts', '', dm.every((m) => m === dm[0]) ? dm[0] : null, 100000, 1000)}</div><div class="btns"><button data-act="quotas">Tableau des quotas</button></div>`;
     return { title: pl(L.length, 'ville'), sub: '<button class="mini" data-act="multiOff">Terminer la sélection</button>', body: b };
   }
   renderSheet() {
@@ -191,7 +192,7 @@ export class UI {
     const v = this.view;
     if (!v) { sh.classList.remove('on'); return; }
     if (v === 'site' && this.g.selected == null) { this.view = null; sh.classList.remove('on', 'tall', 'full'); return; }
-    const R = { site: () => this.vSite(), royaume: () => this.vRoyaume(), armees: () => this.vArmees(), force: () => this.vForce(), route: () => this.vRoute(), flux: () => this.vFlux(), person: () => this.vPerson(), diplo: () => this.vDiplo(), alertes: () => this.vAlertes(), govs: () => this.vGovs(), rally: () => this.vRally(), voie: () => this.vVoie(), cour: () => this.vCour(), prov: () => this.vProv(), rang: () => this.vRang() }[v];
+    const R = { site: () => this.vSite(), royaume: () => this.vRoyaume(), armees: () => this.vArmees(), force: () => this.vForce(), route: () => this.vRoute(), flux: () => this.vFlux(), person: () => this.vPerson(), diplo: () => this.vDiplo(), alertes: () => this.vAlertes(), govs: () => this.vGovs(), rally: () => this.vRally(), voie: () => this.vVoie(), cour: () => this.vCour(), prov: () => this.vProv(), rang: () => this.vRang(), quotas: () => this.vQuotas() }[v];
     if (!R) return;
     const fx0 = this.fluxShow; this.fluxShow = null; const { title, body, sub } = R(); if (fx0 !== this.fluxShow) this.renderer.requestDraw();
     { const S = $('sheetSub'), T = [...S.querySelectorAll('.tabs')].map((x) => x.scrollLeft); $('sheetTitle').innerHTML = title; S.innerHTML = sub || ''; S.querySelectorAll('.tabs').forEach((x, i) => { if (T[i]) x.scrollLeft = T[i]; }); }
@@ -428,22 +429,27 @@ export class UI {
   tChantiers() {
     const g = this.g; const me = g.player; let b = '';
     const groups = [];
-    for (const cat of [...CAT_ORDER, 'wall']) {
+    // défenses et enceintes : un groupe par rang de ville, les citadelles en tête
+    const DEF = (c) => c === 'def' || c === 'wall', passes = [...['cit', 'fort', '', 'nu'].flatMap((r) => ['def', 'wall'].map((c) => [c, r])), ...CAT_ORDER.filter((c) => !DEF(c)).map((c) => [c, null])];
+    for (const [cat, rang] of passes) {
       for (let lv = 0; lv < (cat === 'wall' ? 3 : 5); lv++) {
         const items = [];
         for (const s of g.sites) {
-          if (s.owner !== me || (s.kind === 'pont' && cat !== 'def' && cat !== 'wall')) continue;
+          if (s.owner !== me || (s.kind === 'pont' && cat !== 'def' && cat !== 'wall') || (rang !== null && (s.rang || '') !== rang)) continue;
           const cur = cat === 'wall' ? s.wall : s.lv[cat];
           if (cur !== lv) continue;
           const c = g.canBuild(s.index, cat, lv + 1, me);
           if (c.ok) items.push({ s, c });
         }
-        if (items.length) groups.push({ cat, lv, items });
+        if (items.length) groups.push({ cat, lv, items, rang });
       }
     }
     if (!groups.length) b += '<p class="muted">Aucune amélioration possible pour le moment.</p>';
+    let last;
     for (const gr of groups) {
-      const key = `${gr.cat}${gr.lv}`;
+      const key = `${gr.cat}${gr.lv}${gr.rang === null ? '' : `@${gr.rang}`}`;
+      if (gr.rang !== null && gr.rang !== last) b += `<h4>Défenses · ${{ cit: 'citadelles', fort: 'places fortes', '': 'villes ordinaires', nu: 'villes sans défense' }[(last = gr.rang)]}</h4>`;
+      if (gr.rang === null && last !== null) { b += '<h4>Autres bâtiments</h4>'; last = null; }
       const n = cl(this.chSlider[key] ?? gr.items.length, 1, gr.items.length);
       const sorted = [...gr.items].sort((a, c) => a.s.tier - c.s.tier);
       const total = sorted.slice(0, n).reduce((a, x) => a + x.c.cost, 0);
@@ -461,15 +467,40 @@ export class UI {
     const U = g.mergeGroups().filter((L) => !g.isFleet(L[0])).map((L) => this.uniteBtn(L)).join('');
     const gather = land.length || g.sites.some((s) => s.owner === g.player && s.garrison.length) ? '<div class="btns"><button data-act="rallyOpen">Rassembler les troupes…</button><button data-act="provMap">Carte des provinces</button></div>' : '';
     const mc = g.mercIds(), merc = mc.length ? `<div class="btns"><button data-act="demob" data-merc="1">Démobiliser les mercenaires · −${n0(g.upkeepOf(mc))} or/mois</button></div>` : '';
-    return musterHtml(this) + formingAll(this) + gather + (land.length ? retourHtml(this) : '') + merc + groupsHtml(this) + this.massArmyHtml() + (U ? `<div class="btns col ords">${U}</div>` : '') + (land.length ? `<h4>Armées <small class="muted">${land.length}</small></h4>${land.map((f) => this.forceRow(f)).join('')}` : '<p class="muted">Aucune armée en campagne.</p>') + this.garsHtml();
+    return '<div class="btns"><button data-act="quotas">Places fortes et quotas</button></div>' + musterHtml(this) + formingAll(this) + gather + (land.length ? retourHtml(this) : '') + merc + groupsHtml(this) + this.massArmyHtml() + (U ? `<div class="btns col ords">${U}</div>` : '') + (land.length ? `<h4>Armées <small class="muted">${land.length}</small></h4>${land.map((f) => this.forceRow(f)).join('')}` : '<p class="muted">Aucune armée en campagne.</p>') + this.garsHtml();
   }
   /** Le rang d'une ville : ce qu'on y laisse, et qui passe en premier aux fortifications. */
   rangHtml(s) {
     const g = this.g, r = s.rang || '', want = g.wanted(s), B = [['', 'Ordinaire'], ...Object.entries(RANGS).map(([k, v]) => [k, v.name])];
     let b = `<div class="seg">${B.map(([k, n]) => `<button data-act="rang" data-i="${s.index}" data-v="${k}" class="${r === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
     b += `<p class="muted small">${r ? RANGS[r].text[0].toUpperCase() + RANGS[r].text.slice(1) + '.' : 'Les troupes y restent, sans priorité.'}</p>`;
-    if (r) b += `<div class="row"><span>Hommes à y laisser<br><small class="muted">présents ${n0(g.menAt(s))}${g.menTo(s) ? ` · en route ${n0(g.menTo(s))}` : ''}</small></span><span><button class="mini" data-act="veut" data-i="${s.index}" data-d="-5000">−</button> <b>${n0(want)}</b> <button class="mini" data-act="veut" data-i="${s.index}" data-d="5000">+</button></span></div>`;
+    if (r && r !== 'nu') b += `<div class="row"><span>Hommes à y tenir<br><small class="muted">présents ${n0(g.menAt(s))}${g.menTo(s) ? ` · en route ${n0(g.menTo(s))}` : ''}</small></span>${this.wheel('veut', s.index, want, 100000, 1000)}</div>`;
+    if (r && r !== 'nu' && s.lv.port) b += `<div class="row"><span>Navires à y tenir<br><small class="muted">au port ${g.shipsIn(s)}${g.shipsTo(s) ? ` · en route ${g.shipsTo(s)}` : ''}</small></span>${this.wheel('veutNav', s.index, g.wantedNav(s), 20, 1)}</div>`;
+    if (r && r !== 'nu') b += `<div class="btns"><button data-act="sameRank" data-i="${s.index}">Appliquer à toutes : ${RANGS[r].name.toLowerCase()}</button><button data-act="quotas">Tableau des quotas</button></div>`;
     return b;
+  }
+  /** Une roulette (sur iPhone) : une liste de nombres que l'on fait défiler. */
+  wheel(chg, i, v, max, step) {
+    let o = v == null ? '<option value="" selected>variable</option>' : '';
+    for (let n = 0; n <= max; n += step) o += `<option value="${n}" ${n === v ? 'selected' : ''}>${n0(n)}</option>`;
+    return `<select class="roue" data-chg="${chg}" data-i="${i}">${o}</select>`;
+  }
+  /** Le tableau des quotas : ce qui manque à chaque place, et les trois manières d'y remédier. */
+  vQuotas() {
+    const g = this.g, Q = g.quotas(), P = g.recruitPlan(), C = Q.rows.filter((r) => r.s.rang === 'cit');
+    if (!Q.rows.length) return { title: 'Places et quotas', sub: '', body: '<p class="muted">Aucune citadelle ni place forte. Passez la carte en vue stratégique et touchez une ville pour lui donner un rang.</p>' };
+    const row = (r) => `<div class="row link" data-act="rangOne" data-i="${r.s.index}"><span class="grow"><b>${esc(r.s.name)}</b> <small class="muted">${RANGS[r.s.rang].name.toLowerCase()}</small><br><small class="muted">${n0(r.here)} sur ${n0(r.want)} h${r.way ? ` · ${n0(r.way)} en route` : ''}${r.levy ? ` · ${n0(r.levy)} en levée` : ''}${r.navWant ? ` · navires ${r.navHere}/${r.navWant}${r.navWay + r.navLevy ? ` (+${r.navWay + r.navLevy})` : ''}` : ''}</small></span><span class="${r.lack || r.navLack ? 'neg' : 'pos'}">${r.lack || r.navLack ? `−${[r.lack ? n0(r.lack) + ' h' : '', r.navLack ? r.navLack + ' nav.' : ''].filter(Boolean).join(' · ')}` : '✓'}</span></div>`;
+    const some = Q.spare > 0 || Q.ships > 0, missing = Q.lack > 0 || Q.navLack > 0, enough = Q.spare >= Q.lack && Q.ships >= Q.navLack;
+    let b = `<div class="stats"><div><i>Voulus</i><b>${n0(Q.want)}</b></div><div><i>En place ou en route</i><b>${n0(Q.have)}</b></div><div><i>Manquent</i><b class="${Q.lack ? 'neg' : 'pos'}">${n0(Q.lack)}</b></div></div>`;
+    b += `<p class="small">Disponibles ailleurs : <b>${n0(Q.spare)}</b> hommes${Q.ships ? ` et <b>${pl(Q.ships, 'navire')}</b>` : ''}.</p>`;
+    if (missing && some) b += `<div class="btns col"><button class="primary" data-act="share">${enough ? 'Combler les quotas' : 'Répartir les troupes disponibles'}</button></div>`;
+    if (P.L.length) b += `<div class="btns col"><button class="${this.me().gold < P.cost ? '' : 'primary'}" data-act="recruitLack">Recruter ce qui manque<br><small>${n0(P.men)} hommes${P.ships ? ` · ${pl(P.ships, 'navire')}` : ''} · ${n0(P.cost)} or</small></button></div>`;
+    else if (missing && !some) b += '<p class="muted small">Impossible de recruter maintenant : plus d’hommes à lever ou bâtiments insuffisants.</p>';
+    if (some) {
+      const O = [...C, ...Q.rows.filter((r) => r.s.rang === 'fort')];
+      b += `<div class="row"><span>Envoyer le surplus vers</span><select id="surplusTo"><option value="">${C.length ? 'les citadelles' : 'choisir'}</option>${O.map((r) => `<option value="${r.s.index}">${esc(r.s.name)}</option>`).join('')}</select></div><div class="btns col"><button data-act="pushSpare">Envoyer le surplus</button></div>`;
+    }
+    return { title: 'Places et quotas', sub: '<button class="mini" data-act="back">‹ Armées</button>', body: b + '<h4>Vos places</h4>' + Q.rows.map(row).join('') };
   }
   /** La course : un seul ordre, depuis une flotte ou depuis des navires à quai. */
   corsHtml(src) {
@@ -1480,8 +1511,12 @@ export class UI {
       rangPlus() { this.multi.add(this.rangSite); this.multiMode = true; this.g.selected = null; this.closeSheet(); this.renderBulk(); this.renderer.requestDraw(); this.toast('Touchez vos autres villes, puis « Rang… »', 3000); },
       rangOpen() { this.rangMany = true; g.selected = null; this.open('rang'); },
       rangs(d) { const n = g.setRanks(this.multi, d.v); this.toast(`${pl(n, 'ville')} : ${d.v ? RANGS[d.v].name.toLowerCase() : 'rang ordinaire'}`); this.renderSheet(); this.renderer.requestDraw(); },
-      veuts(d) { g.addWanted(this.multi, Number(d.d)); this.renderSheet(); this.renderer.requestDraw(); },
-      veut(d) { const s = g.sites[Number(d.i)]; g.setWanted(s.index, g.wanted(s) + Number(d.d)); this.renderSheet(); this.renderer.requestDraw(); },
+      sameRank(d) { const n = g.sameRank(Number(d.i)); this.toast(`Appliqué à ${pl(n, 'ville')}`); this.renderSheet(); },
+      quotas() { g.selected = null; this.open('quotas'); },
+      rangOne(d) { this.rangMany = false; this.rangSite = Number(d.i); g.selected = null; this.open('rang'); },
+      share() { const n = g.share(); this.toast(n ? `${pl(n, 'unité')} en route` : 'Rien ne peut partir'); this.renderSheet(); this.renderer.requestDraw(); },
+      pushSpare() { const v = $('surplusTo')?.value; const n = g.pushSpare(v === '' || v == null ? null : Number(v)); this.toast(n ? `${pl(n, 'unité')} en route` : 'Choisissez une place'); this.renderSheet(); this.renderer.requestDraw(); },
+      recruitLack() { const P = g.recruitPlan(); if (!window.confirm(`Lever ${n0(P.men)} hommes${P.ships ? ` et ${P.ships} navires` : ''} pour ${n0(P.cost)} or ?`)) return; const r = g.recruitLack(); this.toast(r.n ? `${pl(r.n, 'levée')} lancée${r.n > 1 ? 's' : ''}${r.short ? ' (or insuffisant pour le reste)' : ''}` : 'Or insuffisant'); this.renderSheet(); },
       corsOpen(d) { this.corsPick = d.k || null; this.renderSheet(); },
       corsGo(d) { const [t, v] = d.k.split(':'), to = d.to || null; if (to && !g.atWar(g.player, to) && !window.confirm(`Vous êtes en paix avec ${g.polityName(to)} : c’est de la piraterie. Continuer ?`)) return; const r = g.corsairLaunch(t === 'f' ? { f: v } : { i: Number(v) }, to); this.corsPick = null; this.toast(r.ok ? 'Les corsaires prennent la mer' : r.reason, 2400); if (r.ok && t === 's') { this.selForce = r.force.id; g.selected = null; this.open('force'); } else this.renderSheet(); this.renderer.requestDraw(); },
       corsStop(d) { const r = g.corsairRecall(d.f); this.toast(r.ok ? 'La flotte rentre au port' : r.reason); this.renderSheet(); this.renderer.requestDraw(); },
@@ -1595,6 +1630,9 @@ export class UI {
       fgen(d, v) { const f = g.forces.get(this.selForce); if (!v) { if (f.general) g.recall(f.general); } else g.assignGeneral(f.id, v); },
       fstance(d, v) { g.forces.get(this.selForce).stance = v; },
       fsiege(d, v) { g.forces.get(this.selForce).siegeMode = v; },
+      veut(d, v) { g.setWanted(Number(d.i), Number(v)); this.renderSheet(); this.renderer.requestDraw(); },
+      veutNav(d, v) { g.setWantedNav([Number(d.i)], Number(v)); this.renderSheet(); },
+      veuts(d, v) { if (v === '') return; for (const s of g.rankable(this.multi)) if (s.rang && s.rang !== 'nu') s.veut = Number(v); g.concentrate(); g.emit(false); this.renderSheet(); },
       musterTo(d, v) { this.muster = Number(v); this.renderSheet(); },
       gMar(d, v) { if (v) g.setMarshal(d.g, v); const G = g.groupOf({ grp: d.g }); if (G) g.groupPlan(G, []); this.renderSheet(); },
       gPose(d, v) { g.setGroup(d.g, 'posture', v); this.renderSheet(); this.renderer.requestDraw(); },
@@ -1617,11 +1655,11 @@ export class UI {
 
   // ---------- chantiers groupés ----------
   chantierItems(key) {
-    const g = this.g; const cat = key.replace(/\d+$/, ''); const lv = Number(key.slice(cat.length));
+    const g = this.g; const [k, rang] = key.split('@'); const cat = k.replace(/\d+$/, ''); const lv = Number(k.slice(cat.length));
     const items = [];
     for (const s of g.sites) {
       if (s.owner !== g.player || (s.kind === 'pont' && cat !== 'def' && cat !== 'wall')) continue;
-      if ((cat === 'wall' ? s.wall : s.lv[cat]) !== lv) continue;
+      if ((cat === 'wall' ? s.wall : s.lv[cat]) !== lv || (rang !== undefined && (s.rang || '') !== rang)) continue;
       const c = g.canBuild(s.index, cat, lv + 1); if (c.ok) items.push({ s, c });
     }
     return { cat, items: items.sort((a, c) => a.s.tier - c.s.tier) };

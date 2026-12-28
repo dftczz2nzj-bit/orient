@@ -1,4 +1,5 @@
 // Carte simple et tactile : les provinces, leurs noms, et ce qu'on y choisit du doigt (cibles d'une mission, lieux exigés à la paix).
+import { POLITIES } from './data/polities.js';
 import { getLandMask, TW, TH } from './territory.js';
 import { WORLD_W } from './geo.js';
 
@@ -52,7 +53,34 @@ export function openCarte(g, o) {
   const img = document.createElement('canvas'); img.width = TW; img.height = TH; const ictx = img.getContext('2d'), data = ictx.createImageData(TW, TH);
   const view = { k: 1, x: 0, y: 0 }; let W = 0, H = 0, raf = 0;
 
+  // vue stratégique : la couleur de chaque nation, telle qu'elle serait après ce que l'on coche
+  function peindreNations() {
+    const d = data.data, P = o.strategic();
+    for (let i = 0, p = 0; i < TW * TH; i++, p += 4) {
+      const n = P.own[i]; let c;
+      if (n < 0) c = [157, 180, 189];
+      else {
+        c = n ? POLITIES[P.ids[n]].rgb : [232, 221, 192];
+        const a = i % TW < TW - 1 ? P.own[i + 1] : n, b = i + TW < TW * TH ? P.own[i + TW] : n;
+        if ((a >= 0 && a !== n) || (b >= 0 && b !== n)) c = [40, 26, 16];
+      }
+      d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2]; d[p + 3] = 255;
+    }
+    ictx.putImageData(data, 0, 0);
+  }
+  /** Routes et places à vous : de quoi juger si ce qu'on prend se défend. */
+  function reseau() {
+    const px = (s) => [view.x + s.x * K * view.k, view.y + s.y * K * view.k];
+    ctx.beginPath();
+    for (let i = 0; i < S.length; i++) for (const e of g.adj[i] || []) if (e.kind === 'land' && e.to > i && g.isKnown(i)) { const [x1, y1] = px(S[i]), [x2, y2] = px(S[e.to]); if (Math.max(x1, x2) < 0 || Math.min(x1, x2) > W || Math.max(y1, y2) < 0 || Math.min(y1, y2) > H) continue; ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); }
+    ctx.strokeStyle = 'rgba(60,38,20,.6)'; ctx.lineWidth = 1.3; ctx.stroke();
+    for (const s of S) {
+      if (s.owner !== g.player || (s.rang !== 'cit' && s.rang !== 'fort')) continue; const [x, y] = px(s), q = s.rang === 'cit' ? 9 : 7;
+      ctx.fillStyle = s.rang === 'cit' ? '#c8372d' : '#2f5d8c'; ctx.fillRect(x - q, y - q, 2 * q, 2 * q); ctx.strokeStyle = '#fff6dd'; ctx.lineWidth = 2; ctx.strokeRect(x - q, y - q, 2 * q, 2 * q);
+    }
+  }
   function peindre() {
+    if (o.strategic) return peindreNations();
     const d = data.data, col = new Map();
     const couleur = (n) => {
       let c = col.get(n); if (c) return c; const s = S[n], r = s.region;
@@ -78,6 +106,7 @@ export function openCarte(g, o) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#26343f'; ctx.fillRect(0, 0, W, H);
     ctx.imageSmoothingEnabled = view.k < 2.5;
     ctx.drawImage(img, view.x, view.y, TW * view.k, TH * view.k);
+    if (o.strategic) reseau();
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const prises = [], libre = (x, y, w, h) => !prises.some((q) => Math.abs(q[0] - x) < (q[2] + w) / 2 && Math.abs(q[1] - y) < (q[3] + h) / 2);
     const texte = (t, x, y, taille, couleur) => { ctx.font = `700 ${taille}px Georgia, serif`; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(20,14,8,.85)'; ctx.strokeText(t, x, y); ctx.fillStyle = couleur; ctx.fillText(t, x, y); };
@@ -92,7 +121,7 @@ export function openCarte(g, o) {
     }
     if (view.k * TW > W * 2.2) for (const [t, x, y, nom, on] of [...prix].sort((a, b) => (b[4] ? 1 : 0) - (a[4] ? 1 : 0))) { if (t !== null) continue; ctx.font = '700 11px Georgia, serif'; const w = ctx.measureText(nom).width + 4; const place = [[x, y], [x + w / 2 + 12, y - 17], [x - w / 2 - 12, y - 17]].find(([a, b]) => libre(a, b, w, 12)); if (place) { prises.push([...place, w, 12]); texte(nom, ...place, 11, '#f3ead2'); } }
     for (const [t, x, y, c] of prix) if (t !== null) texte(t, x, y, 11, c);
-    const ordre = [...centres].sort((a, b) => (o.sel?.(S[b.s]) ? 1 : 0) - (o.sel?.(S[a.s]) ? 1 : 0) || (o.can?.(S[b.s]) ? 1 : 0) - (o.can?.(S[a.s]) ? 1 : 0) || b.n - a.n);
+    const ordre = o.strategic ? [] : [...centres].sort((a, b) => (o.sel?.(S[b.s]) ? 1 : 0) - (o.sel?.(S[a.s]) ? 1 : 0) || (o.can?.(S[b.s]) ? 1 : 0) - (o.can?.(S[a.s]) ? 1 : 0) || b.n - a.n);
     for (const c of ordre) {
       const x = view.x + c.x * view.k, y = view.y + c.y * view.k; if (x < -40 || y < -20 || x > W + 40 || y > H + 20) continue;
       ctx.font = '700 12px Georgia, serif'; const w = ctx.measureText(c.name).width + 6;
