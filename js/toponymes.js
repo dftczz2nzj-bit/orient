@@ -104,7 +104,7 @@ export class Toponymes {
   }
   /** Avant les noms de villes : les puissances, étalées sur leurs terres. CAPITALES en couleur = régime ; italique = géographie ; romain = villes. */
   before() {
-    this.boxes = []; const s = this.r.cam.scale, big = []; if (s >= 55) return this.boxes;
+    this.boxes = []; const s = this.r.cam.scale, big = []; if (s >= 55 || this.r.sansPays) return this.boxes;
     for (const o of this.powers()) {
       if (o.n < (s < 9 ? 8 : 3)) continue; if (this.spread(o, big) || s >= 22) continue; const sz = clamp(7 + Math.sqrt(o.n) * (s < 9 ? 0.65 : 1), 10.5, 15), [x, y] = this.r.cam.toScreen(o.x, o.y), t = POLITIES[o.id].short.toUpperCase(), hw = t.length * sz * 0.42; if (big.some((q) => x - hw < q[2] && x + hw > q[0] && y - sz * 0.6 < q[3] && y + sz * 0.6 > q[1])) continue;
       if (this.flat(o.x, o.y, t, `700 ${sz}px ${F}`, sz, this.color(o.id), H, s < 9 ? 1 : 2)) big.push(this.boxes[this.boxes.length - 1]);

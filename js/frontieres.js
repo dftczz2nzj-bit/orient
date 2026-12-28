@@ -268,7 +268,7 @@ export function carteStrategique(ov, ctx) {
   screen();
   // noms des puissances : placés d'abord, pour qu'aucune ville ne les chasse
   const boxes = [], libre = (b) => !boxes.some((o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
-  const noms = nomsPuissances(ov, ctx, libre, boxes);
+  const noms = ov.r.sansPays ? [] : nomsPuissances(ov, ctx, libre, boxes);
   // villes : un point selon l'importance, une étoile pour les capitales
   const B = [];
   const ordre = g.sites.map((_, i) => i).sort((a, b) => (g.sites[a].rang ? 1 : 0) - (g.sites[b].rang ? 1 : 0));   // vos places par-dessus les autres points

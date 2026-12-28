@@ -164,6 +164,7 @@ const sprBtn = document.getElementById('spr');
 const setSpr = async () => { const on = await renderer.toggleSprites(); sprBtn.classList.toggle('on', on); sprBtn.textContent = on ? '🎨 Décor illustré : oui' : '🎨 Décor illustré : non'; try { localStorage.setItem('inde2_spr', on ? '1' : '0'); } catch (_) {} };
 sprBtn.onclick = setSpr;
 try { if (localStorage.getItem('inde2_spr') !== '0') setSpr(); } catch (_) { setSpr(); }
+try { if (localStorage.getItem('inde2_pays') === '0') { renderer.sansPays = true; document.getElementById('paysBtn').textContent = 'Noms des pays : non'; } } catch (_) {}
 { const sm = document.getElementById('ver'); if (sm) sm.textContent = `${VERSION} · ${BUILD_DATE}`; }
 { const v = document.createElement('div'); v.textContent = VERSION; v.style.cssText = 'position:fixed;left:8px;bottom:calc(74px + env(safe-area-inset-bottom) - var(--low));z-index:5;font:10px system-ui;color:#3d2c1c;opacity:.55;pointer-events:none;text-shadow:0 0 3px #f1e6c8'; document.body.appendChild(v); }
 // réglage de la taille des décors (curseurs)
