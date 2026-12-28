@@ -228,3 +228,6 @@ html.app { min-height: calc(100% + env(safe-area-inset-top, 0px)); }
 
 .dlg.sum .notes{max-height:none}.dlg.sum .notes.autres{opacity:.75}.dlg.sum h4.ailleurs{margin-top:14px;padding-top:10px;border-top:1px solid var(--gold)}label.chk.row{min-height:40px;gap:8px}
 .roue{min-height:44px;min-width:110px;font-size:17px;font-weight:700}
+#stratbar{position:fixed;left:8px;right:8px;top:calc(var(--safe-top, env(safe-area-inset-top)) + 82px);z-index:5;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none}
+#stratbar[hidden]{display:none}#stratbar .seg,#stratbar .leg{pointer-events:auto;background:var(--glass);border:1px solid var(--gold);border-radius:12px;padding:4px}
+#stratbar .seg button{min-height:36px;padding:4px 14px}#stratbar .leg{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 10px;font-size:12px}#stratbar .leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px}

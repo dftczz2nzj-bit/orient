@@ -1,6 +1,7 @@
 import { forceAt } from './trace.js';
 import { SAVOIR_DUREES } from './engine/savoir.js';
 import { RANGS } from './engine/places.js';
+import { STATUTS } from './frontieres.js';
 import { readSave } from './engine/sauvegarde.js';
 import { TYPES, typeOf } from './engine/effectifs.js';
 import { EXPED_COST, EXPED_MONTHS } from './engine/naval.js';
@@ -144,7 +145,8 @@ export class UI {
     sh.addEventListener('pointerup', (e) => { if (y0 === null) return; const d = e.clientY - y0; y0 = null; if (d < -24) sh.classList.add('full'); else if (d > 24) { if (sh.classList.contains('full')) sh.classList.remove('full'); else this.closeSheet(); } else if (tap) sh.classList.toggle('full'); });
     sh.addEventListener('pointercancel', () => { y0 = null; });
   }
-  closeSheet() { $('sheet').classList.remove('full'); this.view = null; this.moveMode = false; this.moveList = null; this.voieMode = false; this.voieShow = null; this.fluxShow = null; this.fluxSel = null; this.preview = null; $('sheet').classList.remove('on'); $('sheet').classList.remove('tall'); this.g.select(null); this.renderer.requestDraw(); this.updateNav(); }
+  closeSheet() {
+    queueMicrotask(() => this.stratBar()); $('sheet').classList.remove('full'); this.view = null; this.moveMode = false; this.moveList = null; this.voieMode = false; this.voieShow = null; this.fluxShow = null; this.fluxSel = null; this.preview = null; $('sheet').classList.remove('on'); $('sheet').classList.remove('tall'); this.g.select(null); this.renderer.requestDraw(); this.updateNav(); }
 
   update() {
     const g = this.g; if (!g.polities || !g.player) return;
@@ -188,6 +190,7 @@ export class UI {
     return { title: pl(L.length, 'ville'), sub: '<button class="mini" data-act="multiOff">Terminer la sélection</button>', body: b };
   }
   renderSheet() {
+    queueMicrotask(() => this.stratBar());
     const sh = $('sheet');
     const v = this.view;
     if (!v) { sh.classList.remove('on'); return; }
@@ -478,6 +481,15 @@ export class UI {
     if (r && r !== 'nu' && s.lv.port) b += `<div class="row"><span>Navires à y tenir<br><small class="muted">au port ${g.shipsIn(s)}${g.shipsTo(s) ? ` · en route ${g.shipsTo(s)}` : ''}</small></span>${this.wheel('veutNav', s.index, g.wantedNav(s), 20, 1)}</div>`;
     if (r && r !== 'nu') b += `<div class="btns"><button data-act="sameRank" data-i="${s.index}">Appliquer à toutes : ${RANGS[r].name.toLowerCase()}</button><button data-act="quotas">Tableau des quotas</button></div>`;
     return b;
+  }
+  /** Sur la carte stratégique : les couleurs des nations, ou l'état de nos relations. */
+  stratBar() {
+    let el = $('stratbar');
+    if (this.overlay?.layer !== 'strategique' || this.view) { if (el) el.hidden = true; return; }
+    if (!el) { el = document.createElement('div'); el.id = 'stratbar'; document.body.appendChild(el); }
+    el.hidden = false; const d = !!this.overlay.diplo, key = `${d}`;
+    if (el.dataset.k === key) return; el.dataset.k = key;
+    el.innerHTML = `<div class="seg"><button data-act="strat" data-v="" class="${d ? '' : 'on'}">Nations</button><button data-act="strat" data-v="1" class="${d ? 'on' : ''}">Diplomatie</button></div>` + (d ? `<div class="leg">${Object.values(STATUTS).map((x) => `<span><i style="background:rgb(${x.rgb})"></i>${x.name}</span>`).join('')}</div>` : '');
   }
   /** Une roulette (sur iPhone) : une liste de nombres que l'on fait défiler. */
   wheel(chg, i, v, max, step) {
@@ -1517,6 +1529,7 @@ export class UI {
       share() { const n = g.share(); this.toast(n ? `${pl(n, 'unité')} en route` : 'Rien ne peut partir'); this.renderSheet(); this.renderer.requestDraw(); },
       pushSpare() { const v = $('surplusTo')?.value; const n = g.pushSpare(v === '' || v == null ? null : Number(v)); this.toast(n ? `${pl(n, 'unité')} en route` : 'Choisissez une place'); this.renderSheet(); this.renderer.requestDraw(); },
       recruitLack() { const P = g.recruitPlan(); if (!window.confirm(`Lever ${n0(P.men)} hommes${P.ships ? ` et ${P.ships} navires` : ''} pour ${n0(P.cost)} or ?`)) return; const r = g.recruitLack(); this.toast(r.n ? `${pl(r.n, 'levée')} lancée${r.n > 1 ? 's' : ''}${r.short ? ' (or insuffisant pour le reste)' : ''}` : 'Or insuffisant'); this.renderSheet(); },
+      strat(d) { this.overlay.diplo = !!d.v; this.stratBar(); this.renderer.requestDraw(); },
       corsOpen(d) { this.corsPick = d.k || null; this.renderSheet(); },
       corsGo(d) { const [t, v] = d.k.split(':'), to = d.to || null; if (to && !g.atWar(g.player, to) && !window.confirm(`Vous êtes en paix avec ${g.polityName(to)} : c’est de la piraterie. Continuer ?`)) return; const r = g.corsairLaunch(t === 'f' ? { f: v } : { i: Number(v) }, to); this.corsPick = null; this.toast(r.ok ? 'Les corsaires prennent la mer' : r.reason, 2400); if (r.ok && t === 's') { this.selForce = r.force.id; g.selected = null; this.open('force'); } else this.renderSheet(); this.renderer.requestDraw(); },
       corsStop(d) { const r = g.corsairRecall(d.f); this.toast(r.ok ? 'La flotte rentre au port' : r.reason); this.renderSheet(); this.renderer.requestDraw(); },
@@ -1595,7 +1608,7 @@ export class UI {
         location.replace(location.pathname + '?v=' + Date.now());
       },
       layers() { const el = $('layerMenu'); el.hidden = !el.hidden; },
-      layer(d) { this.layerName = d.l; this.overlay.layer = d.l === 'fog' ? this.overlay.layer : d.l; if (d.l === 'fog') this.overlay.fogOn = !this.overlay.fogOn; $('layerMenu').hidden = true; this.renderer.requestDraw(); },
+      layer(d) { this.layerName = d.l; this.overlay.layer = d.l === 'fog' ? this.overlay.layer : d.l; if (d.l === 'fog') this.overlay.fogOn = !this.overlay.fogOn; $('layerMenu').hidden = true; this.stratBar(); this.renderer.requestDraw(); },
       ask(d) { const r = g.answerAsk(d.id, Number(d.c)); this.toast(r.ok ? r.text : r.reason, 2600); if (this._sum) this.showSummary(this._sum); else this.showAsks(); },
       askMode(d) { this.me().askMode = Number(d.v); if (this._sum) this.showSummary(this._sum); else this.showAsks(); },
       sumClose() { $('modal').hidden = true; },

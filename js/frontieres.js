@@ -4,56 +4,121 @@ import { getLandMask, TW, TH } from './territory.js';
 import { POLITIES } from './data/polities.js';
 import { WORLD_W, WORLD_H, project } from './geo.js';
 import { BBOX } from './data/land.js';
+import { RIVERS, MOUNTS } from './data/relief.js';
 
 const POIDS = [1, 1.25, 1.55, 1.9], PORTEE = 4.5;   // portée en degrés : au-delà, la terre n'est à personne
 const DEG = () => Math.abs(project(BBOX.latMin, BBOX.lonMin + 1)[0] - project(BBOX.latMin, BBOX.lonMin)[0]);
 
 export const poidsDe = (g, s) => (s.owner && g.polities[s.owner]?.capital === s.index ? 2.3 : POIDS[Math.max(1, Math.min(4, s.tier || 1)) - 1]);
 
-/** Maître de chaque case (0 : personne, -1 : mer). Sans dépendance au navigateur : se teste seul. */
+/** Ce que le terrain coûte à traverser, case par case : les fleuves surtout, puis les montagnes. */
+let T0 = null;
+export function terrain(W = TW, H = TH) {
+  if (T0 && T0.length === W * H) return T0;
+  const k = W / WORLD_W, T = new Float32Array(W * H).fill(1), set = (i, j, v) => { if (i >= 0 && j >= 0 && i < W && j < H && T[j * W + i] < v) T[j * W + i] = v; };
+  for (const [lon, lat, h] of MOUNTS) { if (h < 0.55) continue; const [x, y] = project(lat, lon), v = h > 0.8 ? 3 : 1.8, i = Math.floor(x * k), j = Math.floor(y * k); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) set(i + a, j + b, v); }
+  for (const r of RIVERS) {
+    const v = r.major ? 14 : 9, pts = r.pts.map(([lat, lon]) => project(lat, lon));
+    for (let n = 1; n < pts.length; n++) {
+      const [x1, y1] = pts[n - 1], [x2, y2] = pts[n], steps = Math.ceil(Math.hypot(x2 - x1, y2 - y1) * k * 2) || 1;
+      for (let t = 0; t <= steps; t++) { const i = Math.floor((x1 + (x2 - x1) * t / steps) * k), j = Math.floor((y1 + (y2 - y1) * t / steps) * k); set(i, j, v); set(i + 1, j, v); set(i, j + 1, v); }
+    }
+  }
+  return (T0 = T);
+}
+
+/** Maître de chaque case (0 : personne, -1 : mer). Chaque lieu tenu s'étend à partir de lui, à moindre coût en plaine,
+ *  difficilement à travers un fleuve ou une crête : la frontière vient s'y poser d'elle-même. Se teste sans navigateur. */
 export function partage(g, mask) {
-  const W = TW, H = TH, k = W / WORLD_W, ids = [null], num = {}, own = new Int16Array(W * H), cost = new Float32Array(W * H).fill(1e9), deg = DEG();
+  const W = TW, H = TH, k = W / WORLD_W, ids = [null], num = {}, own = new Int16Array(W * H), cost = new Float32Array(W * H).fill(1e9), len = new Float32Array(W * H), deg = DEG(), T = terrain(W, H);
   for (let i = 0; i < W * H; i++) if (!mask[i]) own[i] = -1;
+  // tas binaire : (coût, case)
+  const hc = [], hv = [];
+  const push = (c, v) => { let i = hc.length; while (i) { const u = (i - 1) >> 1; if (hc[u] <= c) break; hc[i] = hc[u]; hv[i] = hv[u]; i = u; } hc[i] = c; hv[i] = v; };
+  const pop = () => { const top = hv[0], c = hc.pop(), v = hv.pop(), n = hc.length; if (n) { let i = 0; for (;;) { let a = 2 * i + 1; if (a >= n) break; if (a + 1 < n && hc[a + 1] < hc[a]) a++; if (hc[a] >= c) break; hc[i] = hc[a]; hv[i] = hv[a]; i = a; } hc[i] = c; hv[i] = v; } return top; };
+  const lab = new Int16Array(W * H), poids = [0], portee = [0];
   for (const s of g.sites) {
     if (!s.owner || s.kind === 'mer') continue;
-    const n = num[s.owner] ||= ids.push(s.owner) - 1, w = poidsDe(g, s), x = s.x * k, y = s.y * k, R = PORTEE * deg * k * Math.sqrt(w), inv = 1 / (w * w);
-    for (let j = Math.max(0, Math.floor(y - R)); j <= Math.min(H - 1, Math.ceil(y + R)); j++) {
-      const dy = (j + 0.5 - y) ** 2;
-      for (let i = Math.max(0, Math.floor(x - R)); i <= Math.min(W - 1, Math.ceil(x + R)); i++) {
-        const c = j * W + i, d = (i + 0.5 - x) ** 2 + dy;
-        if (own[c] >= 0 && d <= R * R && d * inv < cost[c]) { cost[c] = d * inv; own[c] = n; }
-      }
+    const n = num[s.owner] ||= ids.push(s.owner) - 1, w = poidsDe(g, s), c = Math.min(H - 1, Math.max(0, Math.floor(s.y * k))) * W + Math.min(W - 1, Math.max(0, Math.floor(s.x * k)));
+    const start = 3 - w;   // au même endroit, la grande place l'emporte
+    if (start < cost[c]) { cost[c] = start; lab[c] = n; len[c] = 0; poids[c] = w; portee[c] = PORTEE * deg * k * Math.sqrt(w); push(start, c); }
+  }
+  const src = new Int32Array(W * H).fill(-1); for (let c = 0; c < W * H; c++) if (lab[c]) src[c] = c;
+  const done = new Uint8Array(W * H), D = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
+  while (hc.length) {
+    const c = pop(); if (done[c]) continue; done[c] = 1;
+    const x = c % W, y = (c / W) | 0, o = src[c], w = poids[o], R = portee[o];
+    for (const [dx, dy, d] of D) {
+      const i = x + dx, j = y + dy; if (i < 0 || j < 0 || i >= W || j >= H) continue;
+      const q = j * W + i; if (done[q] || !mask[q]) continue;
+      const l = len[c] + d; if (l > R) continue;
+      const v = cost[c] + (d * T[q]) / w;
+      if (v < cost[q]) { cost[q] = v; len[q] = l; lab[q] = lab[c]; src[q] = o; push(v, q); }
     }
+  }
+  for (let c = 0; c < W * H; c++) if (mask[c]) own[c] = lab[c];
+  // on déborde un peu sur la mer : la couleur va jusqu'au trait de côte, sans liseré vide
+  let front = []; for (let c = 0; c < W * H; c++) if (own[c] > 0) front.push(c);
+  for (let r = 0; r < 4; r++) {
+    const next = [];
+    for (const c of front) for (const q of [c - 1, c + 1, c - W, c + W]) if (q >= 0 && q < W * H && own[q] === -1) { own[q] = own[c]; next.push(q); }
+    front = next;
   }
   return { W, H, own, ids };
 }
 
-/** Lignes brisées entre deux maîtres, lissées : [{ a, b, pts }] en unités de carte. a < b ; 0 : terre libre. */
+/** Les limites entre maîtres, en arcs lissés d'un nœud à l'autre : [{ a, b, pts }] en unités de carte. a < b ; 0 : terre libre ou mer.
+ *  Les mêmes arcs servent à peindre et à tracer : couleur et trait coïncident. */
 export function lignes({ W, H, own }, voit = null) {
-  const L = new Map(), cs = WORLD_W / W;
-  const add = (c, d, x1, y1, x2, y2) => { const a = own[c], b = own[d]; if (a < 0 || b < 0 || a === b || (voit && !voit(c) && !voit(d))) return; const k = a < b ? a * 1000 + b : b * 1000 + a; (L.get(k) || L.set(k, []).get(k)).push([x1, y1, x2, y2]); };
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-    const c = j * W + i; if (own[c] < 0) continue;
-    if (i + 1 < W) add(c, c + 1, i + 1, j, i + 1, j + 1);
-    if (j + 1 < H) add(c, c + W, i, j + 1, i + 1, j + 1);
+  const cs = WORLD_W / W, V = W + 1, lab = (i, j) => (i < 0 || j < 0 || i >= W || j >= H ? 0 : Math.max(0, own[j * W + i]));
+  const E = [], adj = new Map(), join = (v, n) => (adj.get(v) || adj.set(v, []).get(v)).push(n);
+  const add = (a, b, v1, v2) => { if (a === b) return; const n = E.push([v1, v2, Math.min(a, b), Math.max(a, b)]) - 1; join(v1, n); join(v2, n); };
+  for (let j = 0; j <= H; j++) for (let i = 0; i <= W; i++) {
+    if (j < H) add(lab(i - 1, j), lab(i, j), j * V + i, (j + 1) * V + i);
+    if (i < W) add(lab(i, j - 1), lab(i, j), j * V + i, j * V + i + 1);
   }
-  const out = [], V = W + 1;
-  for (const [k, list] of L) {
-    const adj = new Map(), used = new Uint8Array(list.length), id = (x, y) => y * V + x;
-    list.forEach((e, n) => { for (const v of [id(e[0], e[1]), id(e[2], e[3])]) (adj.get(v) || adj.set(v, []).get(v)).push(n); });
-    for (let n0 = 0; n0 < list.length; n0++) {
-      if (used[n0]) continue; used[n0] = 1;
-      const fwd = [[list[n0][2], list[n0][3]]], back = [[list[n0][0], list[n0][1]]];
-      for (const side of [fwd, back]) for (;;) {
-        const end = side[side.length - 1], nx = (adj.get(id(end[0], end[1])) || []).find((m) => !used[m]); if (nx === undefined) break;
-        used[nx] = 1; const e = list[nx]; side.push(e[0] === end[0] && e[1] === end[1] ? [e[2], e[3]] : [e[0], e[1]]);
-      }
-      let q = back.reverse().concat(fwd);
-      // les marches d'escalier deviennent des courbes : moyenne glissante, puis deux coups de rabot
-      for (let it = 0; it < 3; it++) q = q.map((p, n) => (n && n < q.length - 1 ? [(q[n - 1][0] + 2 * p[0] + q[n + 1][0]) / 4, (q[n - 1][1] + 2 * p[1] + q[n + 1][1]) / 4] : p));
-      if (q.length > 2) q = q.filter((_, n) => n % 2 === 0 || n === q.length - 1);
-      out.push({ a: Math.floor(k / 1000), b: k % 1000, pts: q.map(([x, y]) => [x * cs, y * cs]) });
+  const used = new Uint8Array(E.length), out = [];
+  const suivre = (start, n) => {
+    const q = [start]; let v = start;
+    for (;;) {
+      used[n] = 1; v = E[n][0] === v ? E[n][1] : E[n][0]; q.push(v);
+      const L = adj.get(v); if (L.length !== 2 || v === start) break;
+      const next = L[0] === n ? L[1] : L[0]; if (used[next] || E[next][2] !== E[n][2] || E[next][3] !== E[n][3]) break; n = next;
     }
+    const e = E[n], loop = q[0] === q[q.length - 1] && adj.get(q[0]).length === 2;
+    let pts = q.map((x) => [x % V, (x / V) | 0]);
+    for (let it = 0; it < 4; it++) pts = pts.map((p, m) => {
+      if (!loop && (m === 0 || m === pts.length - 1)) return p;
+      const a = pts[m ? m - 1 : pts.length - 2], b = pts[m < pts.length - 1 ? m + 1 : 1];
+      return [(a[0] + 2 * p[0] + b[0]) / 4, (a[1] + 2 * p[1] + b[1]) / 4];
+    });
+    if (pts.length > 4) pts = pts.filter((_, m) => m % 2 === 0 || m === pts.length - 1);
+    out.push({ a: e[2], b: e[3], pts: pts.map(([x, y]) => [x * cs, y * cs]), v0: q[0], v1: q[q.length - 1] });
+  };
+  // d'abord depuis les nœuds (trois maîtres ou plus), puis les boucles seules
+  for (const [v, L] of adj) if (L.length !== 2) for (const n of L) if (!used[n]) suivre(v, n);
+  for (let n = 0; n < E.length; n++) if (!used[n]) suivre(E[n][0], n);
+  if (!voit) return out;
+  return out.filter((L) => L.pts.some(([x, y]) => { const i = Math.min(W - 1, Math.max(0, Math.floor(x / cs))), j = Math.min(H - 1, Math.max(0, Math.floor(y / cs))); return voit(j * W + i); }));
+}
+
+/** La surface de chaque maître, recousue à partir de ses arcs : n → liste de contours fermés. */
+export function aires(arcs) {
+  const par = new Map();
+  for (const L of arcs) for (const n of [L.a, L.b]) if (n) (par.get(n) || par.set(n, []).get(n)).push(L);
+  const out = new Map();
+  for (const [n, list] of par) {
+    const at = new Map(); list.forEach((L, i) => { for (const v of [L.v0, L.v1]) (at.get(v) || at.set(v, []).get(v)).push(i); });
+    const used = new Uint8Array(list.length), rings = [];
+    for (let i = 0; i < list.length; i++) {
+      if (used[i]) continue; used[i] = 1; const ring = [...list[i].pts]; let v = list[i].v1; const v0 = list[i].v0;
+      while (v !== v0) {
+        const m = at.get(v).find((x) => !used[x]); if (m === undefined) break; used[m] = 1; const L = list[m], fwd = L.v0 === v;
+        ring.push(...(fwd ? L.pts : [...L.pts].reverse()).slice(1)); v = fwd ? L.v1 : L.v0;
+      }
+      rings.push(ring);
+    }
+    out.set(n, rings);
   }
   return out;
 }
@@ -73,7 +138,9 @@ function traits(ov) {
   let voit = null;
   if (ov.fogOn) { const R = ov.regionGrid(), known = g.knownReg || new Set(); voit = (c) => known.has(R.reg[Math.min(R.H - 1, (c / p.W | 0) >> 1) * R.W + Math.min(R.W - 1, (c % p.W) >> 1)]); }
   p.major = new Path2D(); p.minor = new Path2D(); p.bord = new Map(); p.fk = fk;
-  for (const L of lignes(p, voit)) {
+  p.arcs ||= lignes(p);
+  if (!p.fill) { p.fill = new Map(); for (const [n, rings] of aires(p.arcs)) { const f = new Path2D(); for (const R of rings) { R.forEach(([x, y], m) => (m ? f.lineTo(x, y) : f.moveTo(x, y))); f.closePath(); } p.fill.set(n, f); } }
+  for (const L of (voit ? lignes(p, voit) : p.arcs)) {
     const path = new Path2D(); L.pts.forEach(([x, y], n) => (n ? path.lineTo(x, y) : path.moveTo(x, y)));
     if (L.a === 0) p.minor.addPath(path); else p.major.addPath(path);
     for (const n of [L.a, L.b]) if (n) (p.bord.get(n) || p.bord.set(n, new Path2D()).get(n)).addPath(path);
@@ -104,11 +171,35 @@ export const teinteCarte = (g) => teinte(g, false);
 export function tracerFrontieres(ov, ctx, fort = false) {
   const p = traits(ov), cam = ov.cam, s = cam.scale, dpr = ov.r.dpr || 1, [ox, oy] = cam.toScreen(0, 0), px = 1 / s;
   ctx.save(); ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (ov.r.landPath) ctx.clip(ov.r.landPath, 'evenodd');
   if (!fort) for (const [n, path] of p.bord) { const [h, sa, l] = POLITIES[p.ids[n]].hsl; ctx.strokeStyle = `hsla(${h} ${Math.min(85, sa + 10)}% ${Math.max(22, l - 12)}% / 0.35)`; ctx.lineWidth = 4 * px; ctx.stroke(path); }
   ctx.strokeStyle = 'rgba(30,20,12,0.45)'; ctx.lineWidth = 0.9 * px; ctx.stroke(p.minor);
   ctx.strokeStyle = 'rgba(255,246,220,0.75)'; ctx.lineWidth = (fort ? 3.6 : 3) * px; ctx.stroke(p.major);
   ctx.strokeStyle = 'rgba(26,16,10,0.92)'; ctx.lineWidth = (fort ? 1.8 : 1.5) * px; ctx.stroke(p.major);
   ctx.restore();
+}
+
+/** Où l'on en est avec un royaume, du point de vue du joueur. */
+export const STATUTS = {
+  moi: { name: 'Vous', rgb: [226, 178, 52] },
+  guerre: { name: 'En guerre', rgb: [190, 48, 40] },
+  allie: { name: 'Alliés', rgb: [46, 104, 178] },
+  vassal: { name: 'Vassaux, suzerain', rgb: [132, 92, 168] },
+  treve: { name: 'Trêve', rgb: [224, 128, 48] },
+  accord: { name: 'Accords', rgb: [78, 146, 104] },
+  autre: { name: 'Neutres', rgb: [200, 190, 168] },
+};
+export function statut(g, q) {
+  const me = g.player; if (q === me) return 'moi';
+  const p = g.pairs.get(me < q ? `${me}|${q}` : `${q}|${me}`) || [...g.pairs.values()].find((x) => (x.a === me && x.b === q) || (x.a === q && x.b === me));
+  if (!p) return 'autre';
+  return p.war ? 'guerre' : p.vassal || p.lord ? 'vassal' : p.alliance ? 'allie' : p.truce > 0 ? 'treve' : p.coop || p.passage || p.marriage ? 'accord' : 'autre';
+}
+let FL = null;
+function fleuves() {
+  if (FL) return FL; FL = { grands: new Path2D(), petits: new Path2D() };
+  for (const r of RIVERS) { const path = r.major ? FL.grands : FL.petits; r.pts.forEach(([lat, lon], n) => { const [x, y] = project(lat, lon); if (n) path.lineTo(x, y); else path.moveTo(x, y); }); }
+  return FL;
 }
 
 /** Carte stratégique : la mer, les couleurs des nations, les routes et les villes. Rien d'autre. */
@@ -118,7 +209,14 @@ export function carteStrategique(ov, ctx) {
   const vu = (i) => !ov.fogOn || g.isKnown(i);
   ctx.save(); screen(); ctx.fillStyle = '#2a2118'; ctx.fillRect(0, 0, cam.w, cam.h);
   world(); ctx.fillStyle = '#9db4bd'; ctx.fillRect(0, 0, WORLD_W, WORLD_H); ctx.fillStyle = '#e8ddc0'; ctx.fill(r.landPath, 'evenodd');
-  ctx.save(); ctx.clip(r.landPath, 'evenodd'); ctx.imageSmoothingEnabled = true; ctx.drawImage(teinte(g, true), 0, 0, WORLD_W, WORLD_H);
+  ctx.save(); ctx.clip(r.landPath, 'evenodd');
+  const e = traits(ov);
+  ctx.globalAlpha = 0.85;
+  for (const [n, path] of e.fill) { const id = e.ids[n], c = ov.diplo ? STATUTS[statut(g, id)].rgb : POLITIES[id].rgb; ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; ctx.fill(path, 'evenodd'); }
+  ctx.globalAlpha = 1;
+  // les fleuves, que les frontières suivent
+  const rv = fleuves(); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = '#3f7fa8';
+  ctx.lineWidth = Math.max(1.6, Math.min(3.5, s / 8)) * px; ctx.stroke(rv.grands); ctx.lineWidth = Math.max(0.9, Math.min(2.2, s / 14)) * px; ctx.stroke(rv.petits);
   if (ov.fogOn) { ctx.globalAlpha = 0.9; ctx.drawImage(ov.unknownMaskTint(), 0, 0, WORLD_W, WORLD_H); ctx.globalAlpha = 1; }
   ctx.restore();
   ctx.strokeStyle = 'rgba(40,52,60,0.6)'; ctx.lineWidth = px; ctx.stroke(r.landPath);
