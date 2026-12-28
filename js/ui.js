@@ -907,7 +907,7 @@ export class UI {
   }
   vArmees() {
     const g = this.g, n = g.warGroups().length, w = this.armTab === 'guerres', r = this.armTab === 'levees', m = this.armTab === 'marine', sub = `<div class="tabs grp">${[['forces', 'Armées'], ['marine', 'Marine'], ['levees', 'Recruter'], ['guerres', `Guerres${n ? ` (${n})` : ''}`]].map(([k, x]) => `<button data-act="armTab" data-t="${k}" class="${k === (this.armTab || 'forces') ? 'on' : ''}">${x}</button>`).join('')}</div>`;
-    return { title: w ? 'Guerres' : r ? 'Recruter' : m ? 'Marine' : 'Armées', sub, body: w ? this.warsHtml() : r ? this.levyHtml() : m ? this.tMarine() : this.tForces() + '<p class="muted small">Barre verte : moral. Barre orange : vivres. Touchez une force, puis « Déplacer » et un lieu sur la carte.</p>' };
+    return { title: w ? 'Guerres' : r ? 'Recruter' : m ? 'Marine' : 'Armées', sub, body: w ? this.peaceOffers() + this.warsHtml() : r ? this.levyHtml() : m ? this.tMarine() : this.tForces() + '<p class="muted small">Barre verte : moral. Barre orange : vivres. Touchez une force, puis « Déplacer » et un lieu sur la carte.</p>' };
   }
   /** Boutons pour réunir les forces au même endroit. */
   uniteBtn(L) { const g = this.g, f = L[0], w = g.isFleet(f), s = g.sites[f.at]; return `<button data-act="unite" data-f="${L.map((x) => x.id).join(',')}">Réunir ${L.length === 2 ? 'les deux' : `les ${L.length}`} ${w ? 'flottes' : 'armées'} ${s.kind === 'mer' ? `au large, ${esc(s.name)}` : esc(aLieu(s.name))}<br><small>${w ? `${pl(L.reduce((a, x) => a + g.shipsOf(x), 0), 'navire')} · ` : ''}${n0(L.reduce((a, x) => a + g.forceMen(x), 0))} hommes, sous le meilleur chef</small></button>`; }
@@ -1062,10 +1062,16 @@ export class UI {
   }
 
   // ---------- vue : diplomatie ----------
+  /** Une offre de paix en attente : rien n'est signé tant qu'on n'a pas répondu oui. */
+  peaceOffers() { return (this.g.demands || []).map((d, k) => (d.type === 'paix' ? this.peaceCard(d, k) : '')).join(''); }
+  peaceCard(d, k) {
+    const g = this.g;
+    return `<div class="card"><b>${esc(g.polityName(d.from))} propose la paix</b><p class="muted small">${esc(g.peaceTerms(d))}${d.group ? '' : ' Ce seul royaume se retire de la guerre.'} Sans réponse sous ${Math.max(1, 3 - (g.t - d.t))} mois, la guerre continue.</p><div class="btns"><button data-act="answer" data-k="${k}" data-y="1">Signer la paix</button><button data-act="answer" data-k="${k}" data-y="">Continuer la guerre</button></div></div>`;
+  }
   vDiplo() {
     const g = this.g; const me = g.player;
     if (this.diploTarget) return this.vDiploOne();
-    const dem = (g.demands || []).map((d, k) => `<div class="card"><b>${esc(g.polityName(d.from))} ${d.type === 'chauth' ? 'exige le chauth' : 'veut percevoir vos impôts'}</b><p class="muted small">${d.type === 'chauth' ? `Vous versez 15 % de vos revenus (${n0(0.15 * Math.max(0, this.me().income))} or par mois) et il ne vous attaque plus. Refuser lui donne un motif de guerre.` : `Il vous paie ${DIWANI_COST} or tout de suite, puis garde la moitié de l’or de la région ${esc(g.regions[d.opts.region].name)}.`}</p><div class="btns"><button data-act="answer" data-k="${k}" data-y="1">Accepter</button><button data-act="answer" data-k="${k}" data-y="">Refuser</button></div></div>`).join('');
+    const dem = (g.demands || []).map((d, k) => d.type === 'paix' ? this.peaceCard(d, k) : `<div class="card"><b>${esc(g.polityName(d.from))} ${d.type === 'chauth' ? 'exige le chauth' : 'veut percevoir vos impôts'}</b><p class="muted small">${d.type === 'chauth' ? `Vous versez 15 % de vos revenus (${n0(0.15 * Math.max(0, this.me().income))} or par mois) et il ne vous attaque plus. Refuser lui donne un motif de guerre.${g.atWar(g.player, d.from) ? ' <b>Accepter met fin à la guerre.</b>' : ''}` : `Il vous paie ${DIWANI_COST} or tout de suite, puis garde la moitié de l’or de la région ${esc(g.regions[d.opts.region].name)}.`}</p><div class="btns"><button data-act="answer" data-k="${k}" data-y="1">Accepter</button><button data-act="answer" data-k="${k}" data-y="">Refuser</button></div></div>`).join('');
     const known = Object.values(g.polities).filter((p) => p.alive && p.id !== me && this.knowsPolity(p.id));
     known.sort((a, c) => g.power(c.id) - g.power(a.id));
     const b = known.map((p) => {
@@ -1305,7 +1311,7 @@ export class UI {
       negotiate() { if (!g.negotiate(this.selForce)) this.toast('La place refuse de se rendre'); },
       backGens() { this.tab = 'gens'; this.open('cour'); },
       openPerson(d) { this.open('person', { pId: d.g }); },
-      answer(d) { g.answerDemand(Number(d.k), !!d.y); },
+      answer(d) { g.answerDemand(Number(d.k), !!d.y); if (!$('modal').hidden && this._sum) this.showSummary(this._sum); else this.renderSheet(); this.renderer.requestDraw(); },
       endPact(d) { g.endPact(d.k, g.player, this.diploTarget, d.r); },
       palTab() { this.tab = 'palais'; this.open('cour'); },
       goCap(d) { this.goSite(Number(d.i)); },
@@ -1648,6 +1654,7 @@ export class UI {
     const row = (n) => `<div class="row link note" data-act="sumGo" data-i="${n.site ?? ''}"${n.rt ? ` data-r="${n.rt.o}|${n.rt.a}|${n.rt.b}"` : ''}${n.rv != null ? ` data-v="${esc(String(n.rv))}"` : ''}>${icon[n.type] || ''}<span>${esc(n.text)}${n.rt || n.rv != null ? ' <small class="pos">voir la route ›</small>' : ''}</span></div>`;
     md.innerHTML = `<div class="dlg sum"><h3>${sum.month} ${sum.year}</h3><div class="stats"><div><i>Trésor</i><b>${n0(sum.gold)}</b></div><div><i>Variation</i><b class="${sum.delta >= 0 ? 'pos' : 'neg'}">${sgn(sum.delta)}</b></div><div><i>Lieux</i><b>${sum.sites ? sgn(sum.sites) : '='}</b></div></div>
       ${((E) => (E.length ? `<div class="evs">${E.map(([, u, n]) => `<figure data-act="sumGo" data-i="${n.site ?? ''}"${n.rt ? ` data-r="${n.rt.o}|${n.rt.a}|${n.rt.b}"` : ''}${n.rv != null ? ` data-v="${esc(String(n.rv))}"` : ''}><img src="${u}" alt=""><figcaption>${esc(n.text)}</figcaption></figure>`).join('')}</div>` : ''))(evPick(mine, this.g))}
+      ${this.peaceOffers()}
       <h4>Ce qui vous concerne <small class="muted">${mine.length}</small></h4>
       ${Object.entries(RUBRIQUES).map(([t, types]) => { const L = mine.filter((n) => (types.length ? types.includes(n.type) : !RUBRIQUE_TYPES.has(n.type))); return L.length ? `<h4><small>${t}</small></h4><div class="notes">${L.slice(0, 40).map(row).join('')}</div>` : ''; }).join('') || '<p class="muted">Rien de neuf chez vous.</p>'}
       ${this.asksHtml()}

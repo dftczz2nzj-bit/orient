@@ -200,8 +200,10 @@ export const ai = {
       if (this.countOwned(q) <= 3 && age >= 3 && q !== this.player && pid !== this.player) { this.makePeace(pid, q, 0, notes); continue; } // on n'achève pas un royaume réduit à presque rien
       if (age < 36) continue;
       // contre le joueur, le chef d'une coalition traite pour tous ; ses alliés peuvent seulement se retirer
-      const G = q === this.player ? this.warGroup(pid) : null, many = G && G.foes.length > 1, peace = (...a) => (G ? this.groupPeace(...a) : this.makePeace(...a));
-      if (many && G.lead !== pid) { if (p.weary > 16 && this.rand() < 0.2) this.makePeace(pid, q, 0, notes); continue; }
+      const G = q === this.player ? this.warGroup(pid) : null, many = G && G.foes.length > 1;
+      // avec le joueur, rien ne se signe sans lui : on lui envoie une offre
+      const peace = (a, b, tribute, ns, cede) => (q === this.player ? this.offerPeace(pid, a, tribute, cede, true, ns) : this.makePeace(a, b, tribute, ns, cede));
+      if (many && G.lead !== pid) { if (p.weary > 16 && this.rand() < 0.2) this.offerPeace(pid, pid, 0, 0, false, notes); continue; }
       const gap = many ? -G.gap : this.warGap(pid, q);
       if (this.t - Math.max(pr0.since ?? 0, pr0.act ?? 0) > 36 && this.rand() < 0.5) { peace(pid, q, 0, notes); continue; }
       if (gap >= 25 && this.rand() < 0.4) { peace(pid, q, Math.round(Math.min(this.polities[q].gold, gap * 12)), notes, Math.min(10, Math.floor(gap / 8))); continue; }
@@ -414,7 +416,7 @@ export const ai = {
     }
     this.asks = this.asks.filter((a) => this.askValid(a));   // une armée dissoute ou une personne partie n'a plus rien à demander
     for (const a of this.asks) add({ id: 'ask' + a.id, type: 'gov', prio: 2, ask: a.id, text: `Audience : ${this.askView(a).title} (encore ${Math.max(1, 4 - (this.t - a.t))} mois)` });
-    (this.demands || []).forEach((d, k) => add({ id: 'demand' + k, type: 'diplo', prio: 1, text: `${this.polityName(d.from)} ${d.type === 'chauth' ? 'exige le chauth' : 'veut percevoir vos impôts'} : répondez sous ${3 - (this.t - d.t)} mois`, view: 'diplo' }));
+    (this.demands || []).forEach((d, k) => add({ id: 'demand' + k, type: 'diplo', prio: 1, text: `${this.polityName(d.from)} ${d.type === 'paix' ? 'propose la paix' : d.type === 'chauth' ? 'exige le chauth' : 'veut percevoir vos impôts'} : répondez sous ${3 - (this.t - d.t)} mois`, view: 'diplo' }));
     for (const { enemy, c, p: pr } of this.pactCalls(me)) { const l = this.pactLeft(me, enemy, pr, c); if (l <= 6) add({ id: 'pact' + enemy, type: 'diplo', prio: l <= 2 ? 1 : 2, text: `${this.polityName(c.ally)} attend votre aide contre ${this.polityName(enemy)} (${l > 0 ? l + ' mois' : 'exclusion imminente'})`, view: 'diplo' }); }
     for (const f of this.forces.values()) {
       if (f.owner !== me) continue;

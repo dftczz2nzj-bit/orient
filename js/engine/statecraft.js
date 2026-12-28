@@ -59,8 +59,27 @@ export const statecraft = {
     else if (type === 'diwani') { this.polities[from].gold -= DIWANI_COST; this.polities[to].gold += DIWANI_COST; (p.diwani ||= []).push({ by: from, region: +opts.region, t: this.t }); notes.push({ type: 'diplo', p: [from, to], text: `${N(from)} perçoit désormais les impôts de ${N(to)} dans la région ${this.regions[opts.region].name}` }); }
     this.recompute(); this.emit(true);
   },
+  /** Une offre de paix faite au joueur. win : qui dicte les termes ; group : toute la coalition avec lui. */
+  offerPeace(from, win, tribute = 0, cede = 0, group = true, notes = this.pendingNotes || []) {
+    const me = this.player, p = this.pair(from, me); this.demands ||= [];
+    if (!p.war || this.t - (p.refPaix ?? -99) < 6 || this.demands.some((d) => d.from === from && d.type === 'paix')) return false;
+    this.demands.push({ type: 'paix', from, win, tribute: Math.max(0, Math.round(tribute || 0)), cede: cede || 0, group, t: this.t });
+    notes.push({ type: 'diplo', p: [from, me], text: `${this.polityName(from)} propose la paix : la réponse vous attend à l’onglet Diplomatie` });
+    return true;
+  },
+  /** Les termes d'une offre, en clair. */
+  peaceTerms(d) {
+    const L = []; if (d.tribute) L.push(`${d.tribute.toLocaleString('fr-FR')} or`); if (d.cede) L.push(`jusqu’à ${d.cede} lieu${d.cede > 1 ? 'x' : ''}`);   // tournures sans « il » ni « elle » : l’ennemi peut être une compagnie
+    return !L.length ? 'Paix blanche : chacun garde ce qu’il tient.' : d.win === this.player ? `Vous recevez ${L.join(' et ')}.` : `Vous devez céder ${L.join(' et ')}.`;
+  },
   answerDemand(k, yes) {
     const d = (this.demands || [])[k]; if (!d) return; this.demands.splice(k, 1);
+    if (d.type === 'paix') {
+      const me = this.player, p = this.pair(d.from, me);
+      if (yes && p.war) { const loser = d.win === me ? d.from : me; (d.group ? this.groupPeace : this.makePeace).call(this, d.win, loser, d.tribute, this.pendingNotes || [], d.cede); }
+      else if (!yes) p.refPaix = this.t;
+      this.recompute(); this.emit(false); return;
+    }
     const p = this.pair(d.from, this.player), still = !p.lord && !p.alliance && !p.chauth && this.polities[d.from]?.alive && (d.type !== 'diwani' || (!p.war && !this.diwaniAt(this.player, d.opts.region) && this.polities[d.from].gold >= DIWANI_COST));
     if (yes && still) this.signPact(d.type, d.from, this.player, d.opts); else this.refusePact(d.type, d.from, this.player);
     this.recompute(); this.emit(false);
@@ -174,7 +193,7 @@ export const statecraft = {
       }
       if (p.diwani) p.diwani = p.diwani.filter((d) => { const v = d.by === p.a ? p.b : p.a; if (!this.sites.some((s) => s.owner === v && s.region === d.region)) return false; if (v !== this.player && this.t - d.t > 60 && this.power(v) > this.power(d.by) * 1.5 && this.rand() < 0.03) { p.rel = clamp(p.rel - 15, -100, 100); (p.refus ||= {})[d.by] = this.t; notes.push({ type: 'diplo', p: [d.by, v], text: `${N(v)} reprend les impôts concédés à ${N(d.by)}` }); return false; } return true; });
     }
-    if (this.demands) { for (let k = this.demands.length - 1; k >= 0; k--) { const d = this.demands[k]; if (!this.polities[d.from]?.alive) this.demands.splice(k, 1); else if (this.t - d.t >= 3) this.answerDemand(k, false); } }
+    if (this.demands) { for (let k = this.demands.length - 1; k >= 0; k--) { const d = this.demands[k]; if (!this.polities[d.from]?.alive || (d.type === 'paix' && !this.atWar(d.from, this.player))) this.demands.splice(k, 1); else if (this.t - d.t >= 3) this.answerDemand(k, false); } }
   },
   aiStatecraft(pid, owned) {
     const p = this.polities[pid], t = this.t; if (t < 6) return;
