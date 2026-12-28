@@ -19,7 +19,7 @@ const n0 = g.garrisonUnits(s).length;
 for (let i = 0; i < 30; i++) { const x = g.transfer(s.index, { g: true }, { neuf: true }, { inf: 130 + i * 7 }); assert(x.ok, x.reason); assert(g.transfer(s.index, { f: x.b }, { g: true }, g.byType(g.forceUnits(g.forces.get(x.b)))).ok); }
 sane(); assert(total() === t0); assert(g.garrisonUnits(s).length <= n0 + 6, `miettes : ${n0} → ${g.garrisonUnits(s).length}`);
 assert(g.transferCheck(s.index, { g: true }, { neuf: true }, { inf: 1e6 }), 'trop');
-{ const x = g.transfer(s.index, { g: true }, { neuf: true }, { inf: 2000 }); s.lv.def = 1; assert(g.transferCheck(s.index, { f: x.b }, { g: true }, { inf: 2000 }) === 'Pas assez de place dans la garnison'); s.lv.def = 30; }
+{ const x = g.transfer(s.index, { g: true }, { neuf: true }, { inf: 2000 }); s.lv.def = 0; for (let i = 0; i < 12; i++) g.makeUnit(me, 'inf', s); assert(g.transferCheck(s.index, { f: x.b }, { g: true }, { inf: 2000 }) === 'Pas assez de place dans la garnison'); s.lv.def = 30; }
 const before = count(g.garrisonUnits(s), 'inf'); assert(g.transfer(s.index, { g: true }, { out: true }, { inf: 300 }).ok); sane(); assert(count(g.garrisonUnits(s), 'inf') === before - 300);
 for (let i = 0; i < 6; i++) await g.endTurn(() => 'def');
 sane(); console.log('tout va bien');

@@ -17,7 +17,7 @@ for (const mode of ['proche', 'agitees']) {
   const g = partie(), n = armees(g).length, avant = hommes(g), P = g.garde(mode);
   assert(P.go.length, 'des départs');
   assert.equal(hommes(g), avant, 'personne ne se perd');
-  for (let t = 0; t < 36 && armees(g).some((f) => f.garde != null); t++) { g.moveForces([]); g.gardeMonth([]); }
+  for (let t = 0; t < 120 && armees(g).some((f) => f.garde != null); t++) { g.t++; g.moveForces([]); g.gardeMonth([]); }
   for (const s of g.sites) if (s.owner === 'mu') for (const id of s.garrison) assert(g.units.get(id).site === s.index);
   console.log(mode, ':', n, 'armées →', P.towns, 'villes, au plus', P.months, 'mois ; en campagne ensuite :', armees(g).length, '; sans place', Math.round(P.over));
   assert.equal(armees(g).filter((f) => f.garde != null).length, 0, 'tout le monde est arrivé');

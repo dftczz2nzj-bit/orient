@@ -385,7 +385,7 @@ export const economy = {
     if (site) site.garrison.push(id);
     return u;
   },
-  garrisonCap(s) { return Math.max(2, 2 * s.lv.def); },
+  garrisonCap(s) { return 20 + 20 * s.lv.def; },   // de quoi loger une armée entière, même dans un bourg
   garrisonUnits(s) { return s.garrison.map((id) => this.units.get(id)).filter(Boolean); },
   disband(uid) { return this.demobilize([uid]); },
   /** Renvoie des unités chez elles. La moitié des hommes du pays retrouve son foyer ; les mercenaires, eux, repartent. */

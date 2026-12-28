@@ -8,6 +8,8 @@ export const retour = {
   roomOf(u) { return u.cls === 'ship' ? 1 : u.max / CLASSES[u.cls].men; },
   /** Places libres d'une ville, en comptant ceux qui sont déjà en route vers elle. */
   freeRoom(s, moving) { let used = this.garrisonLoad(s); for (const f of this.forces.values()) if (f.garde === s.index && !moving.has(f.id)) for (const u of this.forceUnits(f)) used += this.roomOf(u); return this.garrisonCap(s) - used; },
+  /** Chemin vers la ville ; si la neige ferme les cols, l'armée part quand même et attend le dégel au pied du passage. */
+  wayHome(a, b, pid) { return this.route(a, b, pid, false) || this.route(a, b, pid, false, null, true); },
   /** Qui va où. mode : 'proche' ou 'agitees'. Ne change rien. only : ces forces-là seulement. */
   gardePlan(mode, only = null, pid = this.player, skip = null) {
     const armies = [...this.forces.values()].filter((f) => f.owner === pid && !this.isFleet(f) && f.mode !== 'siege' && (!only || only.has(f.id)));
@@ -15,20 +17,26 @@ export const retour = {
     const moving = new Set(armies.map((f) => f.id)), from = (f) => f.at ?? f.edge.to;
     const towns = this.sites.filter((s) => s.owner === pid && s.kind !== 'pont' && s.kind !== 'mer' && !s.siege && s.index !== skip);
     const room = new Map(towns.map((s) => [s.index, this.freeRoom(s, moving)])), left = new Map(armies.map((f) => [f.id, this.forceUnits(f).sort((a, b) => this.roomOf(b) - this.roomOf(a))]));
-    const paths = new Map(), path = (f, s) => { const k = `${from(f)}|${s.index}`; if (!paths.has(k)) paths.set(k, from(f) === s.index ? { path: [] } : this.route(from(f), s.index, pid, false)); return paths.get(k); };
+    const paths = new Map(), path = (f, s) => { const k = `${from(f)}|${s.index}`; if (!paths.has(k)) paths.set(k, from(f) === s.index ? { path: [] } : this.wayHome(from(f), s.index, pid)); return paths.get(k); };
     const go = [], full = new Set();
-    const send = (f, s) => {
+    const send = (f, s, max = Infinity) => {
       const r = path(f, s); if (!r) return false;
       const L = left.get(f.id), take = [];
-      for (let i = 0; i < L.length;) { const w = this.roomOf(L[i]); if (w <= room.get(s.index) + 0.001) { room.set(s.index, room.get(s.index) - w); take.push(...L.splice(i, 1)); } else i++; }
+      for (let i = 0; i < L.length && take.length < max;) { const w = this.roomOf(L[i]); if (w <= room.get(s.index) + 0.001) { room.set(s.index, room.get(s.index) - w); take.push(...L.splice(i, 1)); } else i++; }
       if (!take.length) return false;
-      go.push({ f, s, units: take.map((u) => u.id), path: r.path }); return true;
+      const had = go.find((e) => e.f === f && e.s === s); if (had) had.units.push(...take.map((u) => u.id)); else go.push({ f, s, units: take.map((u) => u.id), path: r.path }); return true;
     };
     if (mode === 'agitees') {
-      for (const s of [...towns].sort((a, b) => a.content - b.content || this.weight(b) - this.weight(a))) {
+      // les villes les plus mécontentes d'abord, quelques unités chacune : une seule ne doit pas tout absorber
+      // deux villes par armée environ, choisies dans leurs parages : inutile de traverser l'empire
+      const near5 = new Set(); for (const f of armies) { const here = this.sites[from(f)]; [...towns].sort((a, b) => d2(here, a) - d2(here, b)).forEach((s, i) => { if (i < 8 || d2(here, s) <= 5) near5.add(s); }); }
+      const close = [...near5];
+      const sorted = close.sort((a, b) => a.content - b.content || this.weight(b) - this.weight(a)), total = [...left.values()].reduce((a, L) => a + L.length, 0);
+      const quota = Math.max(3, Math.ceil(total / Math.max(1, Math.min(sorted.length, Math.max(6, 2 * armies.length)))));
+      for (const max of [quota, Infinity]) for (const s of sorted) {
         const near = armies.filter((f) => left.get(f.id).length).sort((a, b) => d2(this.sites[from(a)], s) - d2(this.sites[from(b)], s));
         if (!near.length) break;
-        for (const f of near) { send(f, s); if (room.get(s.index) < 1) break; if (full.has(f.id)) break; }
+        for (let n = 0, k = 0; k < near.length && n < max; k++) { const before = left.get(near[k].id).length; send(near[k], s, max - n); n += before - left.get(near[k].id).length; }
       }
     } else {
       for (const f of armies) {
@@ -70,7 +78,7 @@ export const retour = {
     for (const f of [...this.forces.values()]) {
       if (f.garde == null || f.at == null || f.route.length || f.mode === 'siege' || !this.forces.has(f.id)) continue;
       const s = this.sites[f.garde], mode = f.gardeMode, owner = f.owner;
-      if (s.owner === owner && !s.siege && f.at !== s.index) { const r = this.route(f.at, s.index, owner, false); if (r) { f.route = r.path; f.mode = 'move'; continue; } }
+      if (s.owner === owner && !s.siege && f.at !== s.index) { const r = this.wayHome(f.at, s.index, owner); if (r) { f.route = r.path; f.mode = 'move'; continue; } }
       if (f.at === s.index && s.owner === owner) this.garrisonForce(f.id);
       if (!this.forces.has(f.id)) continue;
       f.garde = null;

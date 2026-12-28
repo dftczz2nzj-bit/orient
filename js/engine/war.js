@@ -216,7 +216,7 @@ export const war = {
     if (!L) C.set(d, L = (this._seaStops ||= [...this.coastIdx(), ...this.sites.filter((s) => s.kind === 'mer').map((s) => s.index)]).filter((v) => v !== u && d[v] < Infinity).map((v) => ({ to: v, kind: 'sea', km: d[v] })));
     return L;
   },
-  route(from, to, polity, sea = false, allow = null) {
+  route(from, to, polity, sea = false, allow = null, anySeason = false) {
     const n = this.sites.length;
     const dist = new Array(n).fill(Infinity); const prev = new Array(n).fill(-1); const H = new Heap();
     dist[from] = 0; H.push(0, from);
@@ -226,7 +226,7 @@ export const war = {
       if (u === to) break;
       for (const e of sea ? this.seaEdges(u, polity) : this.adj[u]) {
         if (sea ? e.kind !== 'sea' : e.kind !== 'land') continue;
-        if (!sea && edgeClosed(this.sites[u], this.sites[e.to], this.month)) continue; // col fermé par la neige
+        if (!sea && !anySeason && edgeClosed(this.sites[u], this.sites[e.to], this.month)) continue; // col fermé par la neige
         const t = this.sites[e.to];
         if (!sea && !this.canEnter(polity, t.owner) && t.owner !== allow) continue;   // la mer est à tous : on mouille au large de n'importe quel port
         const d = dist[u] + this.edgeKm(u, e.to, e);
