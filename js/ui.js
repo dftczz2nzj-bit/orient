@@ -182,7 +182,7 @@ export class UI {
   vRang() {
     if (this.rangMany) return this.vRangs();
     const s = this.g.sites[this.rangSite];
-    return { title: esc(s.name), sub: `<button class="mini" data-act="goSite" data-i="${s.index}">Ouvrir la ville ›</button><button class="mini" data-act="rangPlus">Plusieurs villes…</button>`, body: this.rangHtml(s) };
+    return { title: esc(s.name), sub: `<button class="mini" data-act="goSite" data-i="${s.index}">Ouvrir la ville ›</button><button class="mini" data-act="goArmy" data-i="${s.index}">Armée, recruter ›</button><button class="mini" data-act="rangPlus">Plusieurs villes…</button>`, body: this.rangHtml(s) };
   }
   /** Le même rang pour toutes les villes cochées. */
   vRangs() {
@@ -1418,6 +1418,7 @@ export class UI {
       cityTab(d) { this.cityTab = d.t; this.renderSheet(); $('sheetBody').scrollTop = 0; },
       siteStep(d) { const list = this.siteOrder(); const i = list.findIndex((s) => s.index === g.selected); const n = list[(i + Number(d.d) + list.length) % list.length]; this._stay = true; this.goSite(n.index); },
       goSite(d) { this.goSite(Number(d.i)); },
+      goArmy(d) { this.cityTab = 'arm'; this.goSite(Number(d.i)); },
       goBat(d) { this.cityTab = 'bat'; this.goSite(Number(d.i)); },
       goGar(d) { this.cityTab = 'arm'; this.goSite(Number(d.i)); },
       batAll(d) { this.batAll = d.k; this.renderSheet(); },
@@ -1770,7 +1771,7 @@ export class UI {
   }
 
   // ---------- interactions carte ----------
-  goSite(i) { this.focusOn(this.g.sites[i].x, this.g.sites[i].y, Math.max(this.cam.scale, 32)); this.reveal(i); this.g.select(i); this.renderer.requestDraw(); }
+  goSite(i) { this.view = 'site'; this.moveMode = false; this.focusOn(this.g.sites[i].x, this.g.sites[i].y, Math.max(this.cam.scale, 32)); this.reveal(i); this.g.select(i); this.renderSheet(); this.renderer.requestDraw(); }
   /** Garde le lieu dans la moitié haute de l'écran, au-dessus de la fiche. */
   revealPt(x, y) { const [sx, sy] = this.cam.toScreen(x, y); if (surPC()) { if (sx > this.cam.w - PANEL - 40 || sx < 40 || sy < 120 || sy > this.cam.h - 120) this.cam.panBy((this.cam.w - PANEL) / 2 - sx, this.cam.h / 2 - sy); return; } if (sy > this.cam.h * 0.42 || sy < 120 || sx < 30 || sx > this.cam.w - 30) { this.cam.panBy(this.cam.w / 2 - sx, this.cam.h * 0.28 - sy); } }
   reveal(i) { const s = this.g.sites[i]; if (surPC()) return this.revealPt(s.x, s.y); const [, sy] = this.cam.toScreen(s.x, s.y); const want = this.cam.h * 0.28; if (sy > this.cam.h * 0.42 || sy < 120) this.cam.panBy(0, want - sy); }
@@ -1791,7 +1792,7 @@ export class UI {
       const f = g.forces.get(this.selForce);
       if (this.preview && this.preview.to === site.index) return this.orderTo(site.index);
       const r = g.route(f.at, site.index, f.owner, g.isFleet(f));
-      if (!r) { this.toast('Aucun chemin vers ' + site.name); return; }
+      if (!r) { this.toast(g.route(f.at, site.index, f.owner, g.isFleet(f), null, true) ? `${site.name} : un col est fermé par la neige, attendez le dégel` : 'Aucun chemin vers ' + site.name, 3500); return; }
       this.preview = { to: site.index, path: r.path };
       const E = g.marchEta(f, r.path), W = g.pathRoads([f.at, ...r.path]).sort((x, y) => x.l - y.l)[0]; this.toast(`${site.name} : ${Math.round(E.km)} km, environ ${E.m} mois${W && !g.isFleet(f) ? `, par ${['des sentiers', 'des pistes', 'des chemins', 'de bonnes routes', 'une grande route'][W.l]}` : ''}. Touchez encore pour confirmer`, 3500);
       this.renderer.requestDraw(); return;
