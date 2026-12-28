@@ -7,6 +7,7 @@ import { BBOX } from './data/land.js';
 import { RIVERS, MOUNTS } from './data/relief.js';
 import { embouchures, tracerEmbouchure } from './embouchures.js';
 import { edgeClosed } from './climat.js';
+import { traceRoute, milieuRoute } from './traces.js';
 
 const POIDS = [1, 1.25, 1.55, 1.9], PORTEE = 4.5;   // portée en degrés : au-delà, la terre n'est à personne
 const DEG = () => Math.abs(project(BBOX.latMin, BBOX.lonMin + 1)[0] - project(BBOX.latMin, BBOX.lonMin)[0]);
@@ -258,12 +259,12 @@ export function carteStrategique(ov, ctx) {
   for (const m of embouchures()) tracerEmbouchure(ctx, m, (m.major ? grand : petit) * px, s, '#2476b8', '#34434d', px, 0.9);
   // routes terrestres
   world(); ctx.beginPath();
-  for (let i = 0; i < g.sites.length; i++) for (const e of g.adj[i] || []) if (e.kind === 'land' && e.to > i && (vu(i) || vu(e.to))) { ctx.moveTo(g.sites[i].x, g.sites[i].y); ctx.lineTo(g.sites[e.to].x, g.sites[e.to].y); }
+  const terre = g.roads.filter((t) => t.kind === 'land' && (vu(t.a) || vu(t.b)));
+  for (const t of terre) traceRoute(ctx, t, g.sites[t.a], g.sites[t.b]);
   ctx.strokeStyle = 'rgba(60,38,20,0.55)'; ctx.lineWidth = Math.min(2.2, 0.5 + s / 30) * px; ctx.stroke();
   // cols fermés par la neige ce mois-ci : la route en tirets blancs et rouges, un flocon au milieu
-  const fermes = [];
-  for (let i = 0; i < g.sites.length; i++) for (const e of g.adj[i] || []) if (e.kind === 'land' && e.to > i && (vu(i) || vu(e.to)) && edgeClosed(g.sites[i], g.sites[e.to], g.month)) fermes.push([g.sites[i], g.sites[e.to]]);
-  ctx.beginPath(); for (const [a, b] of fermes) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
+  const fermes = terre.filter((t) => edgeClosed(g.sites[t.a], g.sites[t.b], g.month));
+  ctx.beginPath(); for (const t of fermes) traceRoute(ctx, t, g.sites[t.a], g.sites[t.b]);
   ctx.lineCap = 'butt'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4 * px; ctx.stroke(); ctx.setLineDash([4 * px, 3 * px]); ctx.strokeStyle = '#c8372d'; ctx.lineWidth = 2.4 * px; ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = 'round';
   screen();
   // noms des puissances : placés d'abord, pour qu'aucune ville ne les chasse
@@ -293,8 +294,8 @@ export function carteStrategique(ov, ctx) {
     if (!libre(box)) continue; boxes.push(box); ctx.strokeStyle = 'rgba(250,242,218,0.9)'; ctx.lineWidth = 3; ctx.strokeText(b.t, b.x, b.y); ctx.fillStyle = '#1c120a'; ctx.fillText(b.t, b.x, b.y);
   }
   const R = Math.max(5, Math.min(9, 3 + s / 8));
-  for (const [a, b] of fermes) {
-    const [x, y] = cam.toScreen((a.x + b.x) / 2, (a.y + b.y) / 2); if (x < -20 || y < -20 || x > cam.w + 20 || y > cam.h + 20) continue;
+  for (const t of fermes) {
+    const [x, y] = cam.toScreen(...milieuRoute(t, g.sites[t.a], g.sites[t.b])); if (x < -20 || y < -20 || x > cam.w + 20 || y > cam.h + 20) continue;
     ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#c8372d'; ctx.lineWidth = 1.4; ctx.stroke();
     ctx.beginPath(); for (let k = 0; k < 3; k++) { const t = Math.PI / 2 + k * Math.PI / 3, dx = Math.cos(t) * R * 0.7, dy = Math.sin(t) * R * 0.7; ctx.moveTo(x - dx, y - dy); ctx.lineTo(x + dx, y + dy); }
     ctx.strokeStyle = '#1f5f9a'; ctx.lineWidth = 1.3; ctx.stroke();

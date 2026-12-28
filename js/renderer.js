@@ -1,5 +1,6 @@
 import { PLACED } from './data/placed.js';
 import { carteStrategique } from './frontieres.js';
+import { seaCurve, traceRoute } from './traces.js';
 import { embouchures, tracerEmbouchure } from './embouchures.js';
 import { DEV_SWAP } from './data/placement2.js';
 import { BORDS } from './data/bords.js';
@@ -80,16 +81,6 @@ function buildSimplePath(tol) {
 }
 
 const SEA_INKS = ['#8a2f1c', '#1d6b5a', '#7a4a9a', '#b0701a', '#1f5f86', '#9c2f5a', '#55701f', '#3d4a9a', '#c05a2c', '#0f7c86', '#6b3f22', '#46306e', '#a88414'], SEA_DASH = [[14, 5], [10, 4, 2, 4], [6, 4], [18, 4, 3, 4, 3, 4], [3, 4]];
-/** Trace une route maritime en lissant sa suite de points [lat, lon] (déjà calculée dans l'eau). */
-function seaCurve(p, path) {
-  const pts = path.map(([lat, lon]) => project(lat, lon));
-  p.moveTo(pts[0][0], pts[0][1]);
-  for (let i = 1; i < pts.length - 1; i++) {
-    p.quadraticCurveTo(pts[i][0], pts[i][1], (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2);
-  }
-  const l = pts[pts.length - 1];
-  p.lineTo(l[0], l[1]);
-}
 
 function smoothPath(points) {
   const p = new Path2D();
@@ -406,21 +397,7 @@ export class MapRenderer {
       const key = `${lvl}|${color}`;
       if (!groups.has(key)) groups.set(key, new Path2D());
       const p = groups.get(key);
-      if (r.path) { seaCurve(p, r.path); continue; } // tracé corrigé (reste sur la terre)
-      // route sinueuse : courbe de Bézier à deux points de contrôle décalés (toujours la même pour un tronçon)
-      const h = (Math.imul(r.a + 1, 73856093) ^ Math.imul(r.b + 1, 19349663)) >>> 0;
-      const r1 = ((h & 0xffff) / 65535 - 0.5) * 2;
-      const r2 = (((h >>> 16) & 0xffff) / 65535 - 0.5) * 2;
-      const dx = b.x - a.x, dy = b.y - a.y;
-      const len = Math.hypot(dx, dy) || 1;
-      const nx = -dy / len, ny = dx / len;
-      const bend = Math.min(len * 0.2, 0.55);
-      p.moveTo(a.x, a.y);
-      p.bezierCurveTo(
-        a.x + dx * 0.3 + nx * r1 * bend, a.y + dy * 0.3 + ny * r1 * bend,
-        a.x + dx * 0.7 + nx * r2 * bend, a.y + dy * 0.7 + ny * r2 * bend,
-        b.x, b.y,
-      );
+      traceRoute(p, r, a, b);
     }
     this.roadGroups = [...groups].map(([key, path]) => {
       const [lvl, color] = key.split('|');
