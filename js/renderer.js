@@ -297,6 +297,16 @@ export class MapRenderer {
     if (this.ltiles.size > 12) for (const [q] of [...this.ltiles].filter(([, t]) => t.f < f).sort((p, q) => p[1].f - q[1].f).slice(0, this.ltiles.size - 12)) this.ltiles.delete(q);   // mémoire : 12 tuiles de 10 Mo au plus
   }
 
+  /** La mer du fond illustré, pour la carte stratégique : mêmes dessins aux mêmes places. La terre, peinte ensuite, recouvre le reste. */
+  merIllustree(world, s) {
+    if (!this.baked || !this.useSprites || !this.layers.relief) return;
+    const { ctx } = this, lvl = s >= 36 ? 2 : s >= 22 ? 1 : 0;
+    ctx.save(); world(); ctx.globalAlpha = 0.8; ctx.imageSmoothingQuality = 'high';
+    if (lvl === 0) ctx.drawImage(this.baked, 0, 0, WORLD_W, WORLD_H); else this.drawLevel(lvl, s);
+    ctx.restore();
+    if (!this.fluide || window.__dev) { this.drawDevSprites(world, s); if (!this.fluide) this.drawDevScenes(world, s); }
+  }
+
   /** Vue courante pour les caches de tuiles. */
   tileView(s) { const c = this.cam; return { cx: c.cx, cy: c.cy, w: c.w, h: c.h, s, dpr: this.dpr }; }
 
