@@ -285,11 +285,11 @@ export function carteStrategique(ov, ctx) {
   const ordre = g.sites.map((_, i) => i).sort((a, b) => (g.sites[a].rang ? 1 : 0) - (g.sites[b].rang ? 1 : 0));   // vos places par-dessus les autres points
   for (const i of ordre) {
     const t = g.sites[i]; if (t.kind === 'mer' || !vu(i)) continue;
-    const pont = t.kind === 'pont';
+    const pont = t.kind === 'pont', libre = pont && g.claimable(t);
     const [x, y] = cam.toScreen(t.x, t.y); if (x < -20 || y < -20 || x > cam.w + 20 || y > cam.h + 20) continue;
     const cap = t.owner && g.polities[t.owner]?.capital === i, tier = t.tier || 1;
     const camp = t.owner === g.player && t.depot, rang = t.owner === g.player ? t.rang || (camp ? 'camp' : null) : null, mine = t.owner === g.player && s >= 5;
-    if (pont ? !rang && !mine && g.selected !== i && s < 9 : !cap && !rang && !mine && g.selected !== i && (s < 2.5 || (s < 5 && tier < 4) || (s < 9 && tier < 3) || (s < 14 && tier < 2))) continue;
+    if (pont ? !rang && !mine && !(libre && s >= 5) && g.selected !== i && s < 9 : !cap && !rang && !mine && g.selected !== i && (s < 2.5 || (s < 5 && tier < 4) || (s < 9 && tier < 3) || (s < 14 && tier < 2))) continue;
     const R = cap ? Math.min(7, 3 + s / 2) : Math.min(5, Math.min(1.6 + tier * 0.8, 1 + s / 5));
     ctx.beginPath();
     if (pont && !rang) { /* le pont seul suffit */ } else if (cap) for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, q = k % 2 ? R * 0.45 : R; ctx.lineTo(x + q * Math.cos(a), y + q * Math.sin(a)); } else ctx.arc(x, y, R, 0, 7);

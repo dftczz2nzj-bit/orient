@@ -247,7 +247,7 @@ export class UI {
       b += `<div class="res c${r.cat}">${resImg(s.res, 'big')}<b>${r.name}</b> <small>catégorie ${r.cat}</small><br><span class="muted">${s.lv.res ? 'Exploitée' : 'Non exploitée'} · avantage national : ${esc(r.text)}</span></div>`;
     }
     if (s.owner && g.polities[s.owner]?.capital === s.index) b += `<div class="muted">${ICON.crown} Capitale : si elle tombe, la moitié du trésor est perdue.</div>`;
-    if (own && s.kind !== 'mer') b += `<details class="eco" ${s.rang || this.overlay?.layer === 'strategique' ? 'open' : ''}><summary><b>Rang de défense</b> <small class="muted">${s.rang ? RANGS[s.rang].name : 'ordinaire'}</small></summary>${this.rangHtml(s)}</details>`;
+    if ((own || g.claimable(s)) && s.kind !== 'mer') b += `<details class="eco" ${s.rang || s.kind === 'pont' || this.overlay?.layer === 'strategique' ? 'open' : ''}><summary><b>Rang de défense</b> <small class="muted">${s.rang ? RANGS[s.rang].name : 'ordinaire'}</small></summary>${this.rangHtml(s)}</details>`;
     if (own && s.kind === 'ville' && s.lv.urb >= 2 && g.polities[me].capital !== s.index) { const c = g.canMove(s.index, me), to = g.polities[me].move?.to === s.index; b += `<div class="row"><small class="fx">${ICON.crown} ${to ? `La cour arrive dans ${g.polities[me].move.left} mois` : 'Déplacer la capitale ici : 6 mois, palais fermé pendant le voyage'}</small>${to ? '' : c.ok ? `<button class="mini" data-act="moveCap">${n0(c.cost)} or</button>` : `<small class="why">${esc(c.reason)}</small>`}</div>`; }
     if (own && g.polities[me].capital === s.index) b += '<div class="btns"><button data-act="palTab">Ouvrir le palais</button></div>';
     if (!own && s.monument) b += `<div class="muted">${ICON.star} ${esc(s.monument)}</div>`;
@@ -485,7 +485,8 @@ export class UI {
   /** Le rang d'une ville : ce qu'on y laisse, et qui passe en premier aux fortifications. */
   rangHtml(s) {
     const g = this.g, r = s.rang || '', want = g.wanted(s), B = [['', 'Ordinaire'], ...Object.entries(RANGS).map(([k, v]) => [k, v.name])];
-    let b = `<div class="seg">${B.map(([k, n]) => `<button data-act="rang" data-i="${s.index}" data-v="${k}" class="${r === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+    const libre = g.claimable(s);
+    let b = `${libre ? '<p class="small">Ce pont n’a pas de maître. Choisissez <b>Place forte</b> ou <b>Citadelle</b> pour l’occuper.</p>' : ''}<div class="seg">${B.map(([k, n]) => `<button data-act="rang" data-i="${s.index}" data-v="${k}" class="${r === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
     b += `<p class="muted small">${r ? RANGS[r].text[0].toUpperCase() + RANGS[r].text.slice(1) + '.' : 'Les troupes y restent, sans priorité.'}</p>`;
     if (r && r !== 'nu') b += `<div class="row"><span>Hommes à y tenir<br><small class="muted">présents ${n0(g.menAt(s))}${g.menTo(s) ? ` · en route ${n0(g.menTo(s))}` : ''}</small></span>${this.wheel('veut', s.index, want, 100000, 1000)}</div>`;
     if (r && r !== 'nu' && s.lv.port) b += `<div class="row"><span>Navires à y tenir<br><small class="muted">au port ${g.shipsIn(s)}${g.shipsTo(s) ? ` · en route ${g.shipsTo(s)}` : ''}</small></span>${this.wheel('veutNav', s.index, g.wantedNav(s), 20, 1)}</div>`;
@@ -1803,8 +1804,8 @@ export class UI {
       const E = g.marchEta(f, r.path), W = g.pathRoads([f.at, ...r.path]).sort((x, y) => x.l - y.l)[0]; this.toast(`${site.name} : ${Math.round(E.km)} km, environ ${E.m} mois${W && !g.isFleet(f) ? `, par ${['des sentiers', 'des pistes', 'des chemins', 'de bonnes routes', 'une grande route'][W.l]}` : ''}. Touchez encore pour confirmer`, 3500);
       this.renderer.requestDraw(); return;
     }
-    if (this.multiMode && site && site.owner === g.player) { this.multi.has(site.index) ? this.multi.delete(site.index) : this.multi.add(site.index); this.renderBulk(); this.renderer.requestDraw(); if (this.view === 'royaume' || this.view === 'rang') this.renderSheet(); return; }
-    if (ov?.layer === 'strategique' && site && site.owner === g.player && site.kind !== 'mer') { this.rangMany = false; this.rangSite = site.index; g.select(site.index); this.open('rang'); this.renderer.requestDraw(); return; }
+    if (this.multiMode && site && (site.owner === g.player || g.claimable(site))) { this.multi.has(site.index) ? this.multi.delete(site.index) : this.multi.add(site.index); this.renderBulk(); this.renderer.requestDraw(); if (this.view === 'royaume' || this.view === 'rang') this.renderSheet(); return; }
+    if (ov?.layer === 'strategique' && site && site.kind !== 'mer' && (site.owner === g.player || g.claimable(site))) { this.rangMany = false; this.rangSite = site.index; g.select(site.index); this.open('rang'); this.renderer.requestDraw(); return; }
     const f = ov && ov.pickForce(sx, sy);
     if (f && !site) { if (f.owner === g.player) { this.selForce = f.id; g.selected = null; this.open('force'); const [fx, fy] = forceAt(g, f); this.revealPt(fx, fy); } else this.toast(`${g.polityName(f.owner)} · ~${n0(Math.round(g.forceMen(f) / 100) * 100)} hommes`); this.renderer.requestDraw(); return; }
     if (!site && !this.multiMode) { const x = ov && ov.pickLine(sx, sy); if (x) { if (x.flux) { this.fluxSel = x.flux; this.renderSheet(); this.renderer.requestDraw(); } else { g.selected = null; this.voieCur = x.voie; this.fluxSel = null; this.open('route'); } return; } }

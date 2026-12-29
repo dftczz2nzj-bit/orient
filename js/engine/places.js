@@ -16,10 +16,19 @@ export const places = {
   /** Poids d'un lieu pour les fortifications : la citadelle d'abord, la ville sans défense en dernier. */
   rankWeight(s) { return s.rang === 'cit' ? 3 : s.rang === 'fort' ? 2 : s.rang === 'nu' ? 0 : 1; },
   wanted(s) { return s.rang ? s.veut ?? RANGS[s.rang].men : null; },
+  /** Un pont sans maître au bord de vos terres : il suffit de l'occuper. On remonte les ponts et gués libres qui se suivent. */
+  claimable(s, pid = this.player) {
+    if (!s || s.kind !== 'pont' || s.owner || s.siege || [...this.forces.values()].some((f) => f.at === s.index && f.owner !== pid)) return false;
+    const vus = new Set([s.index]), file = [s.index];
+    while (file.length) for (const e of this.adj[file.pop()]) { const n = this.sites[e.to]; if (e.kind !== 'land' || vus.has(e.to)) continue; if (n.owner === pid && n.kind !== 'pont') return true; vus.add(e.to); if (n.kind === 'pont' && (!n.owner || n.owner === pid)) file.push(e.to); }
+    return false;
+  },
+  occuper(list, pid = this.player) { for (const i of list) { const s = this.sites[i]; if (this.claimable(s, pid)) this.giveSite(s, pid, { calm: 0, mood: 60, how: 'min' }); } },
   /** Les villes d'une liste qui peuvent recevoir un rang. */
-  rankable(list, pid = this.player) { return [...list].map((i) => this.sites[i]).filter((s) => s && s.owner === pid && s.kind !== 'mer'); },   // les ponts aussi
+  rankable(list, pid = this.player) { return [...list].map((i) => this.sites[i]).filter((s) => s && s.kind !== 'mer' && (s.owner === pid || this.claimable(s, pid))); },   // les ponts aussi
   setRank(i, rang, pid = this.player) { return this.setRanks([i], rang, pid) > 0; },
   setRanks(list, rang, pid = this.player) {
+    list = [...list]; this.occuper(list, pid);
     const L = this.rankable(list, pid); if (!L.length) return 0;
     for (const s of L) { s.rang = RANGS[rang] ? rang : null; s.veut = null; s.veutNav = null; if (rang === 'nu') s.depot = false; }
     this.concentrate(pid); this.emit(false); return L.length;
@@ -42,6 +51,7 @@ export const places = {
   },
   /** Camp de réserve : là où les surplus se postent, prêts à compléter les places. */
   setDepot(list, on, pid = this.player) {
+    list = [...list]; if (on) this.occuper(list, pid);
     const L = this.rankable(list, pid); for (const s of L) { s.depot = !!on; if (on && s.rang === 'nu') { s.rang = null; s.veut = null; } }
     if (on) this.concentrate(pid); this.emit(false); return L.length;
   },
