@@ -33,7 +33,7 @@ export class Overlay {
       for (const i of this.ui.multi) { const s = g.sites[i]; const [x, y] = cam.toScreen(s.x, s.y); ctx.beginPath(); ctx.arc(x, y, 15, 0, 7); ctx.stroke(); }
       ctx.restore();
     }
-    if (!plan) { this.drawLanes(ctx); this.drawTrade(ctx); }
+    if (!plan) { this.drawCanaux(ctx); this.drawLanes(ctx); this.drawTrade(ctx); }
     this.drawWar(ctx);
     if (!plan) {
       if (this.layer === 'provinces') this.drawProvinces(ctx);
@@ -43,6 +43,16 @@ export class Overlay {
     if (this.layer === 'provinces') this.drawRegions(ctx);
     this.drawForces(ctx);
     this.drawPath(ctx);
+  }
+  /** Les canaux : bleus en service, en pointillés pendant les travaux. */
+  drawCanaux(ctx) {
+    const g = this.game, cam = this.cam; if (!g.canaux_?.length) return;
+    ctx.save(); ctx.lineCap = 'round';
+    for (const c of g.canaux_) {
+      const a = g.sites[c.a], b = g.sites[c.b]; ctx.beginPath(); ctx.moveTo(...cam.toScreen(a.x, a.y)); ctx.lineTo(...cam.toScreen(b.x, b.y));
+      ctx.setLineDash([]); ctx.strokeStyle = 'rgba(255,248,225,.8)'; ctx.lineWidth = 5.5; ctx.stroke(); ctx.setLineDash(c.reste > 0 ? [5, 6] : []); ctx.strokeStyle = c.reste > 0 ? '#6d7f8c' : '#2f86c9'; ctx.lineWidth = 3; ctx.stroke();
+    }
+    ctx.restore();
   }
   /** Routes marchandes du joueur (onglet Commerce, ou lieu choisi au départ ou à l'arrivée) : caravanes brunes, navires bleus, rouges si elles sont coupées. */
   drawTrade(ctx) {

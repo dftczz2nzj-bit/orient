@@ -13,6 +13,21 @@ const n0 = (v) => Math.round(v).toLocaleString('fr-FR');
 function rgb(p) { const [h, s, l] = POLITIES[p].hsl, a = (s / 100) * Math.min(l, 100 - l) / 100, f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); }; return [f(0), f(8), f(4)]; }
 
 export const CARTES = {
+  /** Choisir l'arrivée d'un canal parmi ses villes à portée. */
+  openCanal(i) {
+    const g = this.g, s = g.sites[i], me = g.player; let j = null;
+    const dest = g.sites.filter((x) => x.owner === me && x.index !== i && (() => { const p = g.canalPlan(i, x.index); return p.ok || p.cost; })());
+    if (!dest.length) return this.toast('Aucune de vos villes ne peut être reliée d’ici');
+    const ids = new Set(dest.map((x) => x.index));
+    openCarte(g, {
+      title: `Canal depuis ${s.name}`, hint: () => 'Touchez la ville d’arrivée.', focus: [s, ...dest], sel: () => false,
+      dots: () => [{ i, on: true, label: s.name }, ...dest.map((x) => ({ i: x.index, on: x.index === j, label: x.index === j ? x.name : '' }))],
+      tapSite: (k) => { if (ids.has(k)) j = k; },
+      panel: () => { if (j == null) return `<p class="small">${dest.length} villes à portée.</p>`; const p = g.canalPlan(i, j); return `<h3>${esc(s.name)} – ${esc(g.sites[j].name)}</h3><p class="small">${n0(p.km)} km · ${n0(p.cost)} or · ${p.months} mois</p>${p.ok ? '<div class="btns"><button class="primary" data-cact="ok">Creuser</button></div>' : `<p class="small neg">${esc(p.reason)}</p>`}`; },
+      act: (k) => { if (k === 'ok' && g.creuser(i, j).ok) { $('carte').remove(); this.toast('Les travaux commencent'); this.renderSheet(); } },
+    });
+  },
+
   /** La carte des provinces, pour apprendre à les reconnaître. */
   openProvinces(start = null) {
     const g = this.g, me = g.player; let r = start;

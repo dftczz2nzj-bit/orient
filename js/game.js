@@ -1,3 +1,4 @@
+import { canaux } from './engine/canaux.js';
 import { charges } from './engine/charges.js';
 import { agentes } from './engine/agentes.js';
 import { carrieres } from './engine/carrieres.js';
@@ -96,6 +97,7 @@ export class Game {
     this.demands = []; this.asks = []; this.askLast = {}; this.askNext = []; this.dry = {}; this.dryLast = {}; this.tolls = []; this._amb = null;
     this._ov = (this._ov || 0) + 1; this._bd = null; this._pts = null; this._tot = null; this._lc = null;   // caches (propriétaires, frontières, points)
     this.pairs = new Map(); this.lanes = new Map(); this.hot = new Map(); this._coast = null;
+    this.canaux_ = []; this._cnV = (this._cnV || 0) + 1; this._sn = this._sd = this._seaStops = null;
 
     const base = SITES.map((s, index) => { const [x, y] = project(s.lat, s.lon); return { ...s, index, x, y }; });
     const resMap = assignResources(base);
@@ -227,4 +229,4 @@ export class Game {
   recompute() { if (this.busy) return; this.economyPreview(); this.refreshFog(); this.buildAlerts(); }
 }
 
-Object.assign(Game.prototype, socle, charges, carrieres, agentes, routes, marches, sympathies, solidarite, guerres, coalition, batir, effectifs, gouverneurs, ralliement, retour, rappel, savoir, places, commandants, marechal, bilan, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, dettes, noms, terres, fleuves, transports, fog, events);
+Object.assign(Game.prototype, canaux, socle, charges, carrieres, agentes, routes, marches, sympathies, solidarite, guerres, coalition, batir, effectifs, gouverneurs, ralliement, retour, rappel, savoir, places, commandants, marechal, bilan, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, dettes, noms, terres, fleuves, transports, fog, events);

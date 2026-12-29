@@ -191,7 +191,7 @@ export const war = {
       const d = Math.hypot(this.sites[i].x - this.sites[j].x, this.sites[i].y - this.sites[j].y);
       if (d <= 4) { const km = d * KM * 1.25; adj[i].push({ to: j, ocean: false, km }); adj[j].push({ to: i, ocean: false, km }); has[i].add(j); has[j].add(i); }
     }
-    return (this._sn = adj);
+    return (this._sn = this.isthmesMer(adj));
   },
   /** Distances maritimes (km) depuis un port, selon que la haute mer est permise ou non. */
   seaDist(src, cap) {

@@ -1,5 +1,6 @@
 // Les fleuves navigables : les villes riveraines, leurs embarcadères et le voyage en barge d'un embarcadère à l'autre.
 import { RIVERS } from '../data/relief.js';
+import { CANAL } from './canaux.js';
 
 const NAVIGABLES = new Set(['Gange', 'Yamuna', 'Ghaghara', 'Brahmapoutre', 'Indus', 'Chenab', 'Sutlej', 'Jhelum', 'Irrawaddy', 'Chindwin', 'Chao Phraya', 'Mékong', 'Fleuve Rouge', 'Yangzi Jiang', 'Han', 'Xiang', 'Gan', 'Min', 'Xi Jiang', 'Xunjiang', 'Qianjiang', 'Huai', 'Fleuve Jaune', 'Amour', 'Soungari', 'Godavari', 'Krishna', 'Mahanadi', 'Narmada', 'Nil', 'Nil Blanc', 'Rosetta Branch', 'Damietta Branch', 'Tigre', 'Euphrate', 'Shatt al-Arab', 'Amou-Daria', 'Syr-Daria', 'Volga', 'Don', 'Dnieper', 'Danube', 'Dniester', 'Ural', 'Kapuas', 'Barito', 'Mahakam',
   'Ravi', 'Gomti', 'Rapti', 'Wei', 'Hai', 'Liu', 'Li', 'Nen', 'Musi', 'Kaladan', 'Surma', 'Tonlé Sap', 'Taedong', 'Yodo', 'Brantas', 'Karun', 'Saïgon', 'Pégou', 'Jin', 'Grand Canal', 'Tapti', 'Ping', 'Sittong', 'Yuan', 'Fuchun', 'Liao', 'Jialing', 'Zhu Jiang', 'Hun', 'Luo', 'Lemro', 'Rivière des Parfums']);
@@ -14,7 +15,7 @@ const PAS = 10, FUSION = 9, RIVE = 22;   // km
 const km = (a, b) => { const R = Math.PI / 180, x = (b[1] - a[1]) * R * Math.cos((a[0] + b[0]) * R / 2), y = (b[0] - a[0]) * R; return 6371 * Math.hypot(x, y); };
 const cache = new WeakMap();   // par liste de lieux : la géographie ne change pas pendant la partie
 
-function reseau(sites, rude) {
+function reseau(sites, rude, canaux) {
   const P = [], adj = [], noms = [], G = new Map(), cle = (p) => `${Math.floor(p[0] * 8)}|${Math.floor(p[1] * 8)}`;
   const proche = (p, d) => { let best = -1, v = d; const a = Math.floor(p[0] * 8), b = Math.floor(p[1] * 8); for (let i = a - 3; i <= a + 3; i++) for (let j = b - 3; j <= b + 3; j++) for (const n of G.get(`${i}|${j}`) || []) { const q = km(P[n], p); if (q < v) { v = q; best = n; } } return best; };
   const noeud = (p, nom) => { let n = proche(p, FUSION); if (n < 0) { n = P.push(p) - 1; adj.push(new Map()); noms.push(nom); const k = cle(p); (G.get(k) || G.set(k, []).get(k)).push(n); } return n; };
@@ -48,13 +49,21 @@ function reseau(sites, rude) {
     if (v > 150) { const sud = noms[out] === 'Volga' || noms[out] === 'Ural'; out = ends.reduce((a, n) => ((sud ? P[n][0] < P[a][0] : P[n][1] - P[n][0] < P[a][1] - P[a][0]) ? n : a), ends[0]); }
     for (const [n, d] of chemins(adj, out).dist) prof[n] = d;
   }
+  // les canaux creusés pendant la partie : pas de courant, on les compte à part
+  const cn = new Set(), bords = new Map();
+  for (const c of canaux) {
+    const bout = (s) => { let n = proche([s.lat, s.lon], RIVE); if (n < 0) n = noeud([s.lat, s.lon], c.nom); bords.set(s.index, n); return n; };
+    const x = bout(c.a), y = bout(c.b), a = P[x], b = P[y], k = Math.max(1, Math.ceil(km(a, b) / PAS));
+    let prev = x;
+    for (let i = 1; i <= k; i++) { const n = i === k ? y : noeud([a[0] + (b[0] - a[0]) * i / k, a[1] + (b[1] - a[1]) * i / k], c.nom); if (n !== prev && !adj[prev].has(n)) { lie(prev, n); cn.add(`${prev}|${n}`); cn.add(`${n}|${prev}`); } prev = n; }
+  }
   // les villes riveraines
   const at = new Map(), villes = new Map();
   for (const s of sites) {
-    if (s.kind === 'pont' || s.kind === 'mer' || (rude(s) && !PORTS_ESCARPES.has(s.id))) continue; const n = proche([s.lat, s.lon], RIVE);
+    if (s.kind === 'pont' || s.kind === 'mer' || (rude(s) && !PORTS_ESCARPES.has(s.id) && !bords.has(s.index))) continue; const n = bords.get(s.index) ?? proche([s.lat, s.lon], RIVE);
     if (n < 0) continue; at.set(s.index, n); (villes.get(n) || villes.set(n, []).get(n)).push(s.index);
   }
-  return { P, adj, noms, prof, at, villes, de: new Map() };
+  return { P, adj, noms, prof, at, villes, cn, de: new Map() };
 }
 function chemins(adj, src) {
   const dist = new Map([[src, 0]]), prev = new Map(), H = [[0, src]];
@@ -66,7 +75,7 @@ function chemins(adj, src) {
 }
 
 export const fleuves = {
-  riverNet() { let R = cache.get(this.sites); if (!R) { R = reseau(this.sites, (s) => this.isRough(s)); cache.set(this.sites, R); } return R; },
+  riverNet() { let R = cache.get(this.sites); const v = this._cnV || 0; if (!R || R.v !== v) { R = reseau(this.sites, (s) => this.isRough(s), this.canauxEau()); R.v = v; cache.set(this.sites, R); } return R; },
   /** Le fleuve qui baigne ce lieu, ou null. */
   riverOf(i) { const R = this.riverNet(), n = R.at.get(i); return n == null ? null : R.noms[n]; },
   /** On charge les barges à un embarcadère ; un port en tient lieu. */
@@ -79,9 +88,9 @@ export const fleuves = {
       const { dist, prev } = chemins(R.adj, a);
       for (const [n] of dist) for (const j of R.villes.get(n) || []) {
         if (j === i) continue; const line = [n]; while (line[0] !== a) line.unshift(prev.get(line[0]));
-        let aval = 0, amont = 0; const devant = [];
-        for (let k = 1; k < line.length; k++) { const l = R.adj[line[k - 1]].get(line[k]); if (R.prof[line[k]] < R.prof[line[k - 1]]) aval += l; else amont += l; if (k < line.length - 1) devant.push(...(R.villes.get(line[k]) || [])); }
-        L.set(j, { aval, amont, devant, line });
+        let aval = 0, amont = 0, can = 0; const devant = [];
+        for (let k = 1; k < line.length; k++) { const l = R.adj[line[k - 1]].get(line[k]); if (R.cn.has(`${line[k - 1]}|${line[k]}`)) can += l; else if (R.prof[line[k]] < R.prof[line[k - 1]]) aval += l; else amont += l; if (k < line.length - 1) devant.push(...(R.villes.get(line[k]) || [])); }
+        L.set(j, { aval, amont, can, devant, line });
       }
     }
     R.de.set(i, L); return L;
@@ -92,7 +101,7 @@ export const fleuves = {
     if (!this.hasQuai(i) || !this.hasQuai(j)) return null; const x = this.riverFrom(i).get(j); if (!x) return null;
     const barre = (k) => { const s = this.sites[k]; return s.owner && (s.lv.def > 0 || s.wall > 0) && this.atWar(pid, s.owner); };
     if (x.devant.some(barre) || barre(j) || !(marchand ? this.canTrade(pid, this.sites[j].owner) : this.canEnter(pid, this.sites[j].owner))) return null;
-    return { km: x.aval + x.amont, len: Math.max(1, x.aval / FLUVIAL.aval + x.amont / FLUVIAL.amont) };
+    return { km: x.aval + x.amont + x.can, len: Math.max(1, x.aval / FLUVIAL.aval + x.amont / FLUVIAL.amont + x.can / CANAL.vitesse) };
   },
   /** Les embarcadères que l'on peut atteindre d'ici en barge. */
   riverNbrs(pid, i, marchand = false) {
@@ -106,7 +115,7 @@ export const fleuves = {
     for (let k = 1; k < path.length; k++) {
       const u = path[k - 1], v = path[k]; if (u >= n || v >= n) continue;
       const x = this.hasQuai(u) && this.hasQuai(v) && this.riverFrom(u).get(v), e = this.adj[u].find((q) => q.to === v && q.kind === 'land');
-      if (x) { eau += x.aval + x.amont; tout += x.aval + x.amont; } else tout += e?.km || 0;
+      if (x) { const d = x.aval + x.amont + x.can; eau += d; tout += d; } else tout += e?.km || 0;
     }
     return tout ? VOLUME * eau / tout : 0;
   },

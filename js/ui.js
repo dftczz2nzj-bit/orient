@@ -49,6 +49,7 @@ import { concerns, rubrique, RUBRIQUES, sieges, batailles, territoires, groupes,
 import { MASS_BUILD, MASS_REC } from './engine/masse.js';
 import { ZONES } from './engine/ralliement.js';
 import { FLUVIAL } from './engine/fleuves.js';
+import { CANAL, ISTHMES } from './engine/canaux.js';
 import { LAWS, PROS, prosLv, SETTLE_MIN } from './engine/peuples.js';
 import { netBg, cityBg, galanteUrl, band } from './fonds.js';
 import { famOf } from './evenements.js';
@@ -313,11 +314,17 @@ export class UI {
       const n = s.relais || 0, nxt = n < 3 ? g.canBuild(s.index, 'relais', n + 1) : null, fois = (v) => String(RELAY_MUL[v]).replace('.', ',');
       b += `<div class="row"><span>Relais d’étape : ${n ? `niveau ${n}` : 'aucun'}${n ? ` <button class="mini bad" data-act="raze" data-cat="relais">Raser</button>` : ''}<br><small class="fx">${n ? `les armées qui partent d’ici vont ×${fois(n)}` : 'bœufs frais et magasins pour les armées en marche'}${n < 3 ? ` <span class="nx">↑ ×${fois(n + 1)}</span>` : ''}</small></span>${nxt ? (nxt.ok ? `<button class="mini" data-act="build" data-cat="relais">↑ ${n0(nxt.cost)} or</button>` : `<small class="why">${esc(nxt.reason)}</small>`) : ''}</div>`;
     }
-    { const fleuve = g.riverOf(s.index);
-      if (fleuve) {
+    { const eau = g.riverOf(s.index);
+      if (eau) {
         const c = g.canBuild(s.index, 'quai', 1), ok = g.hasQuai(s.index);
-        b += `<div class="row"><span>Embarcadère · ${esc(fleuve)}${ok ? (s.quai ? ` <button class="mini bad" data-act="raze" data-cat="quai">Raser</button>` : '') : ''}<br><small class="fx">${ok ? `les armées y prennent les barges : ×${FLUVIAL.amont} à la remonte, ×${FLUVIAL.aval} en descendant` : 'pour faire voyager les armées en barge'}${ok && !s.quai ? ' (le port en tient lieu)' : ''}</small></span>${ok ? '' : c.ok ? `<button class="mini" data-act="build" data-cat="quai">Bâtir · ${n0(c.cost)} or</button>` : `<small class="why">${esc(c.reason)}</small>`}</div>`;
+        b += `<div class="row"><span>Embarcadère · ${esc(eau)}${ok ? (s.quai ? ` <button class="mini bad" data-act="raze" data-cat="quai">Raser</button>` : '') : ''}<br><small class="fx">${ok ? `les armées y prennent les barges : ×${FLUVIAL.amont} à la remonte, ×${FLUVIAL.aval} en descendant` : 'pour faire voyager les armées en barge'}${ok && !s.quai ? ' (le port en tient lieu)' : ''}</small></span>${ok ? '' : c.ok ? `<button class="mini" data-act="build" data-cat="quai">Bâtir · ${n0(c.cost)} or</button>` : `<small class="why">${esc(c.reason)}</small>`}</div>`;
       } }
+    if (s.kind !== 'pont') {
+      const L = g.canauxDe(s.index), ici = own && (g.riverOf(s.index) || s.lv.port > 0);
+      for (const c of L) b += `<div class="row"><span>${esc(g.nomCanal(c))}<br><small class="fx">${c.reste > 0 ? `en travaux, encore ${c.reste} mois${g.sites[c.a].owner !== c.owner || g.sites[c.b].owner !== c.owner ? ' (arrêtés : il faut tenir les deux bouts)' : ''}` : 'en service'}</small></span>${c.reste > 0 && c.owner === me ? `<button class="mini bad" data-act="canalStop" data-a="${c.a}" data-b="${c.b}">Abandonner</button>` : ''}</div>`;
+      for (const [k, G] of Object.entries(ISTHMES)) if (own && (s.id === G.a || s.id === G.b) && !g.canaux_.some((c) => c.grand === k)) { const p = g.isthmePlan(k); b += `<div class="row"><span>${esc(G.nom)}<br><small class="fx nx">les navires passent d’une mer à l’autre · ${p.months} mois · ${n0(p.cost)} or</small></span>${p.ok ? `<button class="mini" data-act="percer" data-k="${k}">Percer</button>` : `<small class="why">${esc(p.reason)}</small>`}</div>`; }
+      if (ici) b += `<div class="row"><span>Canal de navigation<br><small class="fx">vers une de vos villes (${CANAL.max} km au plus) : barges ×${String(CANAL.vitesse).replace('.', ',')} et commerce</small></span><button class="mini" data-act="canal" data-i="${s.index}">Creuser…</button></div>`;
+    }
     { const mc = g.canMonument(s.index);
       if (s.monument) b += `<div class="row"><span>${bImg('b_mon_' + g.cultOf(s.owner)) || ICON.star} <b>${esc(s.monument)}</b><br><small class="fx">contentement +15 ici, +2 dans tout le royaume</small></span></div>`;
       else if (s.kind === 'ville' && s.lv.urb >= 4 && !s.queue.some((q) => q.kind === 'monument')) b += `<div class="row"><span>${ICON.star} ${esc(g.monumentName(s))}<br><small class="fx nx">contentement +15 ici, +2 partout · réputation +10 · 24 mois</small></span>${mc.ok ? `<button class="mini" data-act="monument">Bâtir · ${n0(mc.cost)} or</button>` : `<small class="why">${esc(mc.reason)}</small>`}</div>`; }
@@ -1669,6 +1676,9 @@ export class UI {
       quotas() { g.selected = null; this.open('quotas'); },
       ferry(d) { this.openFerry(d.f); },
       ferryOff(d) { g.setFerry(d.f, []); this.renderSheet(); },
+      canal(d) { this.openCanal(Number(d.i)); },
+      canalStop(d) { g.abandonner(Number(d.a), Number(d.b)); this.renderSheet(); },
+      percer(d) { const r = g.percer(d.k); if (!r.ok) return this.toast(r.reason); this.toast('Les travaux commencent'); this.renderSheet(); },
       pickSans() { this.pickSans = !this.pickSans; if (this.pickSans) for (const i of [...this.multi]) if (['cit', 'bast'].includes(g.sites[i].rang)) this.multi.delete(i); this.renderSheet(); this.renderBulk(); this.renderer.requestDraw(); },
       pickSet(d) { this.multi.clear(); for (const i of g.selection(d.v, g.player, this.pickSans)) this.multi.add(i); this.renderSheet(); this.renderBulk(); this.renderer.requestDraw(); },
       rangOne(d) { this.rangMany = false; this.rangSite = Number(d.i); g.selected = null; this.open('rang'); },
