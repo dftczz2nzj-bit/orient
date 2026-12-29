@@ -1,12 +1,15 @@
 // Les fleuves navigables : les villes riveraines, leurs embarcadères et le voyage en barge d'un embarcadère à l'autre.
 import { RIVERS } from '../data/relief.js';
 
-const NAVIGABLES = new Set(['Gange', 'Yamuna', 'Ghaghara', 'Brahmapoutre', 'Indus', 'Chenab', 'Sutlej', 'Jhelum', 'Irrawaddy', 'Chindwin', 'Chao Phraya', 'Mékong', 'Fleuve Rouge', 'Yangzi Jiang', 'Han', 'Xiang', 'Gan', 'Min', 'Xi Jiang', 'Xunjiang', 'Qianjiang', 'Huai', 'Fleuve Jaune', 'Amour', 'Soungari', 'Godavari', 'Krishna', 'Mahanadi', 'Narmada', 'Nil', 'Nil Blanc', 'Rosetta Branch', 'Damietta Branch', 'Tigre', 'Euphrate', 'Shatt al-Arab', 'Amou-Daria', 'Syr-Daria', 'Volga', 'Don', 'Dnieper', 'Danube', 'Dniester', 'Ural', 'Kapuas', 'Barito', 'Mahakam']);
+const NAVIGABLES = new Set(['Gange', 'Yamuna', 'Ghaghara', 'Brahmapoutre', 'Indus', 'Chenab', 'Sutlej', 'Jhelum', 'Irrawaddy', 'Chindwin', 'Chao Phraya', 'Mékong', 'Fleuve Rouge', 'Yangzi Jiang', 'Han', 'Xiang', 'Gan', 'Min', 'Xi Jiang', 'Xunjiang', 'Qianjiang', 'Huai', 'Fleuve Jaune', 'Amour', 'Soungari', 'Godavari', 'Krishna', 'Mahanadi', 'Narmada', 'Nil', 'Nil Blanc', 'Rosetta Branch', 'Damietta Branch', 'Tigre', 'Euphrate', 'Shatt al-Arab', 'Amou-Daria', 'Syr-Daria', 'Volga', 'Don', 'Dnieper', 'Danube', 'Dniester', 'Ural', 'Kapuas', 'Barito', 'Mahakam',
+  'Ravi', 'Gomti', 'Rapti', 'Wei', 'Hai', 'Liu', 'Li', 'Nen', 'Musi', 'Kaladan', 'Surma', 'Tonlé Sap', 'Taedong', 'Yodo', 'Brantas', 'Karun', 'Saïgon', 'Pégou', 'Jin', 'Grand Canal', 'Tapti', 'Ping', 'Sittong', 'Yuan', 'Fuchun', 'Liao', 'Jialing', 'Zhu Jiang', 'Hun', 'Luo', 'Lemro', 'Rivière des Parfums']);
 /** En barge, l'armée va tant de fois plus vite qu'à pied : à la remonte, puis au fil du courant. */
 export const FLUVIAL = { amont: 4, aval: 6 };
 export const QUAI = { cost: 100, months: 2 };
 /** Marchands : ce que pèse un kilomètre de fleuve face à un kilomètre de route, et le surcroît de volume d'une route tout en barges. */
 const FRET = 0.35, VOLUME = 0.4;
+// villes de montagne ou de collines qui ont pourtant leur port fluvial
+const PORTS_ESCARPES = new Set(['khodjent', 'srinagar', 'baramulla', 'gauhati', 'chang_an', 'luoyang', 'tchongking', 'wanzhou', 'guilin', 'luang_prabang', 'champassak', 'ankang', 'hanzhong', 'dera_ghazi_khan', 'guangyuan', 'baoji']);
 const PAS = 10, FUSION = 9, RIVE = 22;   // km
 const km = (a, b) => { const R = Math.PI / 180, x = (b[1] - a[1]) * R * Math.cos((a[0] + b[0]) * R / 2), y = (b[0] - a[0]) * R; return 6371 * Math.hypot(x, y); };
 const cache = new WeakMap();   // par liste de lieux : la géographie ne change pas pendant la partie
@@ -48,7 +51,7 @@ function reseau(sites, rude) {
   // les villes riveraines
   const at = new Map(), villes = new Map();
   for (const s of sites) {
-    if (s.kind === 'pont' || s.kind === 'mer' || rude(s)) continue; const n = proche([s.lat, s.lon], RIVE);
+    if (s.kind === 'pont' || s.kind === 'mer' || (rude(s) && !PORTS_ESCARPES.has(s.id))) continue; const n = proche([s.lat, s.lon], RIVE);
     if (n < 0) continue; at.set(s.index, n); (villes.get(n) || villes.set(n, []).get(n)).push(s.index);
   }
   return { P, adj, noms, prof, at, villes, de: new Map() };
