@@ -164,7 +164,7 @@ export const canaux = {
   /** Les travaux avancent tant que le bâtisseur tient les deux bouts et qu'aucun n'est assiégé. */
   canauxMois(notes) {
     for (const c of this.canaux_ || []) {
-      if (!(c.reste > 0)) continue;
+      if (!(c.reste > 0) || !this.gcFeu(c, c.reste)) continue;
       if (c.brins) {
         const m = this.sites[c.mere]; if (m.owner !== c.owner || m.siege || --c.reste > 0) continue;
         this.eauxChangees(); if (c.owner === this.player) notes.push({ type: 'build', site: c.mere, text: `${this.nomCanal(c)} est ouvert` });

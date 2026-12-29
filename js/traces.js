@@ -35,3 +35,11 @@ export function milieuRoute(r, a, b) {
   }
   const [x1, y1, x2, y2] = courbe(r, a, b); return [(a.x + 3 * x1 + 3 * x2 + b.x) / 8, (a.y + 3 * y1 + 3 * y2 + b.y) / 8];
 }
+
+/** La route en une suite de points : de quoi mesurer à quelle distance un doigt en est tombé. */
+export function pointsRoute(r, a, b) {
+  if (r.path) return r.path.map(([lat, lon]) => project(lat, lon));
+  const [x1, y1, x2, y2] = courbe(r, a, b), L = [];
+  for (let k = 0; k <= 8; k++) { const t = k / 8, u = 1 - t; L.push([u * u * u * a.x + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * b.x, u * u * u * a.y + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * b.y]); }
+  return L;
+}

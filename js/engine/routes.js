@@ -104,6 +104,7 @@ export const routes = {
     for (const i of [r.a, r.b]) { const o = this.sites[i].owner; if (this.sites[i].siege) return 'Un siège empêche les travaux'; if (o && o !== pid) { const w = this.voieAccord(pid, o); if (w) return `${this.polityName(o)} : ${w}`; } } return null;
   },
   canRoad(a, b, pid = this.player) { const r = this.roadAt(a, b), S = this.sites; if (r && S[a].owner !== pid && S[b].owner !== pid) return 'Aucun bout de cette route n’est à vous'; const w = this.roadWhy(r, pid); return w || (this.polities[pid].gold < this.roadCost(r) ? `Or insuffisant (${this.roadCost(r)})` : null); },
+  roadMonths(r) { return ROAD[r.l + 1]?.m || 1; },
   startRoad(r, by) { const k = key(r.a, r.b), u = (this.roadUp[k] ||= { n: 0 }); u.left = ROAD[r.l + 1].m; u.by = by; },
   buildRoad(a, b, pid = this.player) { const w = this.canRoad(a, b, pid); if (w) return { ok: false, reason: w }; const r = this.roadAt(a, b); this.polities[pid].gold -= this.roadCost(r); this.startRoad(r, pid); this.recompute(); this.emit(false); return { ok: true, left: ROAD[r.l + 1].m }; },
   /** Confrérie qui tient au moins la moitié des comptoirs du trajet (deux au minimum). */
@@ -146,7 +147,7 @@ export const routes = {
   // ---------- mois ----------
   roadsMonth(notes) {
     const S = this.sites, me = this.player; let dirty = false; const done = {};
-    for (const k in this.roadUp) { const u = this.roadUp[k]; if (!u.left || --u.left > 0) continue; const r = this._re.get(+k); u.n++; u.left = 0; dirty = true; this.roadN = (this.roadN || 0) + 1; if (S[r.a].owner === me || S[r.b].owner === me) (done[u.by] ||= []).push(r); }
+    for (const k in this.roadUp) { const u = this.roadUp[k]; if (!u.left || !this.gcFeu(u, u.left) || --u.left > 0) continue; delete u.gc; const r = this._re.get(+k); u.n++; u.left = 0; dirty = true; this.roadN = (this.roadN || 0) + 1; if (S[r.a].owner === me || S[r.b].owner === me) (done[u.by] ||= []).push(r); }
     if (dirty) this.roadSync();
     for (const by in done) { const L = done[by], r = L[0], who = by === me ? '' : `, payée par ${this.polities[by] ? this.polityName(by) : this.netName(by)}`; notes.push({ type: 'build', site: r.a, text: L.length === 1 ? `Route ${S[r.a].name} – ${S[r.b].name} refaite : ${ROAD[r.l].name.toLowerCase()}${who}` : `${L.length} tronçons de route refaits${who}` }); }
     // une fois l'an : confréries et royaumes élargissent ce qui les gêne

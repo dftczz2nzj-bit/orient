@@ -13,7 +13,7 @@
   <link rel="manifest" href="manifest.webmanifest?v=2">
   <link rel="apple-touch-icon" href="icons/icon-180.png?v=2">
   <link rel="stylesheet" href="css/fonts.css">
-  <link rel="stylesheet" href="css/style.css?v=2.498">
+  <link rel="stylesheet" href="css/style.css?v=2.499">
 </head>
 <body>
   <canvas id="map"></canvas>
@@ -21,6 +21,7 @@
   <header id="hud">
     <div class="row1">
       <i id="dot" class="dot"></i><b id="who"></b>
+      <button id="reglBtn" data-act="reglages" aria-label="Réglages">⚙</button>
       <span class="date"><span id="date"></span><small id="turnno"></small></span>
     </div>
     <div class="row2">
@@ -33,8 +34,7 @@
   </header>
 
   <div id="layerMenu" style="max-height:calc(100vh - 190px);overflow-y:auto" hidden>
-    <small id="ver"></small>
-    <button data-act="refresh" id="refresh" class="large">↻ Forcer la dernière version</button>
+    <button data-act="atlas" class="large primary">🗺 Carte des décisions</button>
     <h5>Cartes</h5>
     <button data-act="layer" data-l="politique">Politique</button>
     <button data-act="layer" data-l="strategique">Stratégique</button>
@@ -50,7 +50,12 @@
     <button id="spr">🎨 Décor illustré on/off</button>
     <button id="cfg">⚙ Taille du décor</button>
     <button data-act="multiMode">Choisir des lieux</button>
-    <h5>Application</h5>
+  </div>
+
+  <div id="reglMenu" hidden>
+    <h5>Réglages</h5>
+    <small id="ver"></small>
+    <button data-act="refresh" id="refresh" class="large">↻ Forcer la dernière version</button>
     <button data-act="exportNow" class="large">⇪ Exporter la partie (JSON)</button>
     <button data-act="wipe">🧹 Vider le cache</button>
     <button id="mesPortraits">Mes portraits…</button>
@@ -69,9 +74,10 @@
 
   <nav id="nav">
     <button data-act="view" data-view="royaume"><span class="ni" id="n1"></span>Royaume</button>
+    <button data-act="view" data-view="travaux"><span class="ni" id="n6"></span>Travaux</button>
     <button data-act="view" data-view="armees"><span class="ni" id="n2"></span>Armées</button>
     <button id="endTurn" data-act="endTurn"><span class="ni" id="n3"></span>Fin de tour</button>
-    <button data-act="view" data-view="diplo"><span class="ni" id="n4"></span>Diplomatie</button>
+    <button data-act="view" data-view="monde"><span class="ni" id="n4"></span>Monde</button>
     <button data-act="view" data-view="cour"><span class="ni" id="n5"></span>Cour</button>
   </nav>
 

@@ -1,10 +1,10 @@
 // Carte simple et tactile : les provinces, leurs noms, et ce qu'on y choisit du doigt (cibles d'une mission, lieux exigés à la paix).
-import { dessinerDetail } from './carte_detail.js';
+import { scene, dessinerScene, sousLeDoigt } from './carte_detail.js';
 import { POLITIES } from './data/polities.js';
 import { getLandMask, TW, TH } from './territory.js';
 import { WORLD_W } from './geo.js';
 
-const K = TW / WORLD_W;
+const K = TW / WORLD_W, PAPIER = '#fbf4de';
 const CACHE = new WeakMap();
 /** Pour chaque case de la grille, le lieu le plus proche : la province d'un pays est celle de ce lieu. */
 function cells(g) {
@@ -41,45 +41,39 @@ export function calqueProvinces(g) {
 export function provinceEn(g, x, y) { const gx = Math.floor(x * K), gy = Math.floor(y * K); if (gx < 0 || gy < 0 || gx >= TW || gy >= TH) return null; const i = gy * TW + gx, n = cells(g).near[i]; return n < 0 || !getLandMask()[i] ? null : g.sites[n].region; }
 
 /**
+ * La carte des décisions, plein écran. On glisse, on pince, on zoome autant qu'on veut.
  * o : { title, hint(), sel(site), can(site), owner(site) → [r,g,b] | null, dots() → [{i,label,on,ok}], focus: [lieux],
- *       detail: fond détaillé (fleuves) et zoom fort, trait() → [[x, y], [x, y]] | null,
- *       tapRegion(r), tapSite(i), tapPoint(x, y), pin() → [x, y] | null, panel() → html, act(k, el) }.  Renvoie { redraw, close }.
+ *       detail: villes, routes et fleuves dessinés (sinon les provinces), trait() → points | [points…] | null,
+ *       choix() → objets choisis, tapObjet(objets, point) : villes, routes et fleuves se touchent ; tete : boutons de l'en-tête,
+ *       tapRegion(r), tapSite(i), tapPoint(x, y), pin() → [x, y] | null, panel() → html, act(k, el) }.  Renvoie { redraw, close, vers }.
  */
 export function openCarte(g, o) {
   document.getElementById('carte')?.remove();
   const el = document.createElement('div'); el.id = 'carte';
-  el.innerHTML = `<div class="c-head"><div class="grow"><b></b><small></small></div><button data-cact="zin">＋</button><button data-cact="zout">－</button><button data-cact="close">✕</button></div><canvas></canvas><div class="c-foot"></div>`;
+  el.innerHTML = `<div class="c-head"><div class="grow"><b></b><small></small></div><span class="c-tete"></span><button data-cact="close" aria-label="Fermer">✕</button></div><div class="c-vue"><canvas></canvas><div class="c-zoom"><button data-cact="zin" aria-label="Rapprocher">＋</button><button data-cact="zout" aria-label="Éloigner">－</button><button data-cact="zall" aria-label="Tout voir">⤢</button></div><div class="c-foot"></div></div>`;
   document.body.appendChild(el);
   const cv = el.querySelector('canvas'), ctx = cv.getContext('2d'), foot = el.querySelector('.c-foot');
   const { near, centres } = cells(g), land = getLandMask(), S = g.sites;
   const img = document.createElement('canvas'); img.width = TW; img.height = TH; const ictx = img.getContext('2d'), data = ictx.createImageData(TW, TH);
-  const view = { k: 1, x: 0, y: 0 }; let W = 0, H = 0, raf = 0;
+  const view = { k: 1, x: 0, y: 0 }; let W = 0, H = 0, raf = 0, C = scene(g);
+  // pendant le geste, on déplace la dernière image ; la carte nette revient dès que le doigt s'arrête
+  const photo = document.createElement('canvas'), pctx = photo.getContext('2d'); let pv = null, repos = 0, dernier = 0;
+  const ZMAX = 9000 / K, ZMIN = () => Math.min(W / TW, H / TH) * 0.9;
 
   // vue stratégique : la couleur de chaque nation, telle qu'elle serait après ce que l'on coche
   function peindreNations() {
     const d = data.data, P = o.strategic();
     for (let i = 0, p = 0; i < TW * TH; i++, p += 4) {
       const n = P.own[i]; let c;
-      if (n < 0) c = [157, 180, 189];
+      if (n < 0) { d[p + 3] = 0; continue; }
       else {
         c = n ? o.nation?.(P.ids[n]) || POLITIES[P.ids[n]].rgb : [232, 221, 192];
         const a = i % TW < TW - 1 ? P.own[i + 1] : n, b = i + TW < TW * TH ? P.own[i + TW] : n;
         if ((a >= 0 && a !== n) || (b >= 0 && b !== n)) c = [40, 26, 16];
       }
-      d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2]; d[p + 3] = 255;
+      d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2]; d[p + 3] = 225;
     }
     ictx.putImageData(data, 0, 0);
-  }
-  /** Routes et places à vous : de quoi juger si ce qu'on prend se défend. */
-  function reseau() {
-    const px = (s) => [view.x + s.x * K * view.k, view.y + s.y * K * view.k];
-    ctx.beginPath();
-    for (let i = 0; i < S.length; i++) for (const e of g.adj[i] || []) if (e.kind === 'land' && e.to > i && g.isKnown(i)) { const [x1, y1] = px(S[i]), [x2, y2] = px(S[e.to]); if (Math.max(x1, x2) < 0 || Math.min(x1, x2) > W || Math.max(y1, y2) < 0 || Math.min(y1, y2) > H) continue; ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); }
-    ctx.strokeStyle = 'rgba(60,38,20,.6)'; ctx.lineWidth = 1.3; ctx.stroke();
-    for (const s of S) {
-      if (s.owner !== g.player || !s.rang || s.rang === 'nu') continue; const [x, y] = px(s), q = s.rang === 'cit' ? 9 : 7;
-      ctx.fillStyle = s.rang === 'cit' ? '#c8372d' : s.rang === 'bast' ? '#178a86' : '#2f5d8c'; ctx.fillRect(x - q, y - q, 2 * q, 2 * q); ctx.strokeStyle = '#fff6dd'; ctx.lineWidth = 2; ctx.strokeRect(x - q, y - q, 2 * q, 2 * q);
-    }
   }
   function peindre() {
     if (o.strategic) return peindreNations();
@@ -92,53 +86,60 @@ export function openCarte(g, o) {
     };
     for (let i = 0, p = 0; i < TW * TH; i++, p += 4) {
       const n = near[i]; let c;
-      if (!land[i] || n < 0) c = [38, 52, 66];
-      else {
+      if (!land[i] || n < 0) { d[p + 3] = 0; continue; }
+      {
         c = couleur(n);
         const a = i % TW < TW - 1 ? near[i + 1] : n, b = i + TW < TW * TH ? near[i + TW] : n;
         if (a >= 0 && b >= 0 && (S[a].region !== S[n].region || S[b].region !== S[n].region)) c = [45, 33, 20];
         else if (o.owner && a >= 0 && b >= 0 && (S[a].owner !== S[n].owner || S[b].owner !== S[n].owner)) c = [c[0] * 0.55, c[1] * 0.55, c[2] * 0.55];
       }
-      d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2]; d[p + 3] = 255;
+      d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2]; d[p + 3] = 225;
     }
     ictx.putImageData(data, 0, 0);
   }
   function dessiner() {
-    raf = 0; const dpr = cv.width / W;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#26343f'; ctx.fillRect(0, 0, W, H);
-    ctx.imageSmoothingEnabled = view.k < 2.5;
-    if (o.detail) dessinerDetail(ctx, g, K, view, W, H, dpr, o.navig); else ctx.drawImage(img, view.x, view.y, TW * view.k, TH * view.k);
+    raf = 0; clearTimeout(repos); dernier = performance.now(); const dpr = cv.width / W, e = view.k * K, pris = [];
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = 1; ctx.fillStyle = '#a3bcc3'; ctx.fillRect(0, 0, W, H);
+    const dots = o.dots ? o.dots() : [], fond = o.detail ? null : (c) => { c.imageSmoothingEnabled = true; c.drawImage(img, 0, 0, TW / K, TH / K); };
+    if (!o.detail) for (const q of dots) if (!q.small) { const s = S[q.i]; pris.push([view.x + s.x * e, view.y + s.y * e, 14, 14]); }
+    dessinerScene(ctx, g, C, { x: view.x, y: view.y, e }, { W, H, dpr, pris, fond, sobre: !o.detail && !(o.strategic && !o.nu), sel: o.choix?.() || [], force: o.detail ? new Set(dots.filter((q) => q.on).map((q) => q.i)) : null, redraw: () => draw() });
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const trait = o.trait?.();
-    if (trait) { ctx.beginPath(); for (const L of (Array.isArray(trait[0]?.[0]) ? trait : [trait])) L.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](view.x + x * K * view.k, view.y + y * K * view.k)); ctx.setLineDash([8, 5]); ctx.lineWidth = 4; ctx.strokeStyle = '#e0483a'; ctx.stroke(); ctx.setLineDash([]); }
-    if (o.strategic && !o.nu) reseau();
+    if (trait) { ctx.beginPath(); for (const L of (Array.isArray(trait[0]?.[0]) ? trait : [trait])) L.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](view.x + x * e, view.y + y * e)); ctx.lineCap = ctx.lineJoin = 'round'; ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(251,244,222,.95)'; ctx.stroke(); ctx.setLineDash([9, 8]); ctx.lineWidth = 4.5; ctx.strokeStyle = '#e0483a'; ctx.stroke(); ctx.setLineDash([]); }
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const prises = [], libre = (x, y, w, h) => !prises.some((q) => Math.abs(q[0] - x) < (q[2] + w) / 2 && Math.abs(q[1] - y) < (q[3] + h) / 2);
+    const libre = (x, y, w, h) => !pris.some((q) => Math.abs(q[0] - x) < (q[2] + w) / 2 && Math.abs(q[1] - y) < (q[3] + h) / 2);
     const texte = (t, x, y, taille, couleur) => { ctx.font = `700 ${taille}px Georgia, serif`; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(20,14,8,.85)'; ctx.strokeText(t, x, y); ctx.fillStyle = couleur; ctx.fillText(t, x, y); };
     // les points d'abord, puis les prix (jamais masqués), enfin les noms là où il reste de la place
     const prix = [];
-    for (const q of o.dots ? o.dots() : []) {
-      const s = S[q.i], x = view.x + s.x * K * view.k, y = view.y + s.y * K * view.k; if (x < -30 || y < -30 || x > W + 30 || y > H + 30) continue;
-      ctx.beginPath(); ctx.arc(x, y, q.small ? 2.5 : q.on ? 10 : q.ok ? 8 : 4, 0, 7); ctx.fillStyle = q.on ? '#f4c542' : q.ok || q.small ? '#f3ead2' : '#4a3d2c'; ctx.fill(); ctx.lineWidth = q.small ? 1 : 2; ctx.strokeStyle = '#1b150d'; ctx.stroke();
-      if (!q.small) prises.push([x, y, 14, 14]);
-      if (q.label && (q.ok || q.on)) { prix.push([q.label, x, y - 17, q.on ? '#ffe08a' : '#fff']); prises.push([x, y - 17, 18, 12]); }
-      prix.push([null, x, y + 17, s.name, q.on]);
+    for (const q of dots) {
+      const s = S[q.i], x = view.x + s.x * e, y = view.y + s.y * e; if (x < -30 || y < -30 || x > W + 30 || y > H + 30 || (q.small && o.detail)) continue;
+      ctx.beginPath(); ctx.arc(x, y, q.small ? 2.5 : q.on ? 10 : q.ok ? 9 : o.detail ? 7 : 4, 0, 7); if (o.detail && !q.on) { ctx.strokeStyle = PAPIER; ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = '#1f7a4d'; ctx.lineWidth = 3; ctx.stroke(); } else { ctx.fillStyle = q.on ? '#f4c542' : q.ok || q.small ? '#f3ead2' : '#4a3d2c'; ctx.fill(); ctx.lineWidth = q.small ? 1 : 2; ctx.strokeStyle = '#1b150d'; ctx.stroke(); }
+      if (q.label && (q.ok || q.on)) { prix.push([q.label, x, y - 17, q.on ? '#ffe08a' : '#fff']); pris.push([x, y - 17, 18, 12]); }
+      if (!o.detail) prix.push([null, x, y + 17, s.name, q.on]);
     }
-    if (view.k * TW > W * 2.2) for (const [t, x, y, nom, on] of [...prix].sort((a, b) => (b[4] ? 1 : 0) - (a[4] ? 1 : 0))) { if (t !== null) continue; ctx.font = '700 11px Georgia, serif'; const w = ctx.measureText(nom).width + 4; const place = [[x, y], [x + w / 2 + 12, y - 17], [x - w / 2 - 12, y - 17]].find(([a, b]) => libre(a, b, w, 12)); if (place) { prises.push([...place, w, 12]); texte(nom, ...place, 11, '#f3ead2'); } }
+    if (view.k * TW > W * 2.2) for (const [t, x, y, nom, on] of [...prix].sort((a, b) => (b[4] ? 1 : 0) - (a[4] ? 1 : 0))) { if (t !== null) continue; ctx.font = '700 11px Georgia, serif'; const w = ctx.measureText(nom).width + 4; const place = [[x, y], [x + w / 2 + 12, y - 17], [x - w / 2 - 12, y - 17]].find(([a, b]) => libre(a, b, w, 12)); if (place) { pris.push([...place, w, 12]); texte(nom, ...place, 11, '#f3ead2'); } void on; }
     for (const [t, x, y, c] of prix) if (t !== null) texte(t, x, y, 11, c);
     const pin = o.pin?.();
-    if (pin) { const x = view.x + pin[0] * K * view.k, y = view.y + pin[1] * K * view.k; ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.fillStyle = '#e0483a'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#fff6dd'; ctx.stroke(); }
+    if (pin) { const x = view.x + pin[0] * e, y = view.y + pin[1] * e; ctx.beginPath(); ctx.moveTo(x, y); ctx.bezierCurveTo(x - 4, y - 10, x - 13, y - 14, x - 13, y - 25); ctx.arc(x, y - 25, 13, Math.PI, 0); ctx.bezierCurveTo(x + 13, y - 14, x + 4, y - 10, x, y); ctx.fillStyle = '#e0483a'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = PAPIER; ctx.stroke(); ctx.beginPath(); ctx.arc(x, y - 25, 4.5, 0, 7); ctx.fillStyle = PAPIER; ctx.fill(); }
     const ordre = o.strategic || o.detail ? [] : [...centres].sort((a, b) => (o.sel?.(S[b.s]) ? 1 : 0) - (o.sel?.(S[a.s]) ? 1 : 0) || (o.can?.(S[b.s]) ? 1 : 0) - (o.can?.(S[a.s]) ? 1 : 0) || b.n - a.n);
     for (const c of ordre) {
       const x = view.x + c.x * view.k, y = view.y + c.y * view.k; if (x < -40 || y < -20 || x > W + 40 || y > H + 20) continue;
-      ctx.font = '700 12px Georgia, serif'; const w = ctx.measureText(c.name).width + 6;
-      if (!libre(x, y, w, 15)) continue; prises.push([x, y, w, 15]);
-      texte(c.name, x, y, 12, o.can && !o.can(S[c.s]) ? '#bdb29c' : '#fff6dd');
+      ctx.font = '700 13px Georgia, serif'; const w = ctx.measureText(c.name).width + 6;
+      if (!libre(x, y, w, 15)) continue; pris.push([x, y, w, 15]);
+      texte(c.name, x, y, 13, o.can && !o.can(S[c.s]) ? '#bdb29c' : '#fff6dd');
     }
+    photo.width = cv.width; photo.height = cv.height; pctx.drawImage(cv, 0, 0); pv = { ...view };
   }
-  const draw = () => { if (!raf) raf = requestAnimationFrame(dessiner); };
-  const panneau = () => { el.querySelector('.c-head b').textContent = o.title; el.querySelector('.c-head small').textContent = o.hint ? o.hint() : ''; foot.innerHTML = o.panel ? o.panel() : ''; };
-  const redraw = () => { panneau(); taille(); if (!o.detail) peindre(); draw(); };
-  const close = () => { el.remove(); removeEventListener('resize', onSize); o.onClose?.(); };
+  function glisser() {
+    raf = 0; if (!pv || performance.now() - dernier > 420) return dessiner();
+    const dpr = cv.width / W, r = view.k / pv.k; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.fillStyle = '#a3bcc3'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(photo, (view.x - pv.x * r) * dpr, (view.y - pv.y * r) * dpr, cv.width * r, cv.height * r);
+    clearTimeout(repos); repos = setTimeout(draw, 90);
+  }
+  const draw = () => { if (raf) cancelAnimationFrame(raf); raf = requestAnimationFrame(dessiner); }, geste = () => { if (!raf) raf = requestAnimationFrame(glisser); };
+  const panneau = () => { el.querySelector('.c-head b').textContent = o.title; el.querySelector('.c-head small').textContent = o.hint ? o.hint() : ''; el.querySelector('.c-tete').innerHTML = o.tete ? o.tete() : ''; const y = foot.scrollTop; foot.innerHTML = o.panel ? o.panel() : ''; foot.scrollTop = y; foot.hidden = !foot.innerHTML; el.style.setProperty('--foot', `${foot.offsetHeight}px`); };
+  const redraw = (neuf = false) => { if (neuf) C = scene(g); panneau(); taille(); if (!o.detail) peindre(); draw(); };
+  const close = () => { el.remove(); clearTimeout(repos); removeEventListener('resize', onSize); o.onClose?.(); };
   function taille() {
     const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h || (w === W && h === H)) return;
     if (W) { view.x += (w - W) / 2; view.y += (h - H) / 2; }
@@ -146,42 +147,52 @@ export function openCarte(g, o) {
   }
   const onSize = () => { taille(); draw(); }; addEventListener('resize', onSize);
 
-  function cadrer() {
-    const L = (o.focus && o.focus.length ? o.focus : S.filter((s) => s.owner === g.player)).filter(Boolean);
+  /** Cadre la carte sur des points, au-dessus du panneau. */
+  function cadrer(L, max = o.detail ? 60 / K : 5) {
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const s of L.length ? L : S) { x0 = Math.min(x0, s.x * K); x1 = Math.max(x1, s.x * K); y0 = Math.min(y0, s.y * K); y1 = Math.max(y1, s.y * K); }
-    view.k = Math.max(W / TW, Math.min(o.detail ? 120 / K : 5, Math.min(W / (x1 - x0 + 70), H / (y1 - y0 + 70))));
-    view.x = W / 2 - (x0 + x1) / 2 * view.k; view.y = H / 2 - (y0 + y1) / 2 * view.k;
+    const bas = Math.min(foot.offsetHeight, H * 0.45), h = H - bas;
+    view.k = Math.max(ZMIN(), Math.min(max, Math.min(W / (x1 - x0 + 30), h / (y1 - y0 + 30))));
+    view.x = W / 2 - (x0 + x1) / 2 * view.k; view.y = h / 2 - (y0 + y1) / 2 * view.k;
   }
-  const zoom = (f, cx = W / 2, cy = H / 2) => { const k = Math.max(Math.min(W / TW, H / TH), Math.min(o.detail ? 500 / K : 9, view.k * f)), r = k / view.k; view.x = cx - (cx - view.x) * r; view.y = cy - (cy - view.y) * r; view.k = k; draw(); };
+  /** Va voir des points (lieux, bout de route…), sans trop zoomer. */
+  const vers = (L, max) => { if (L.length) { cadrer(L, max ? max / K : Math.max(view.k, 40 / K)); draw(); } };
+  const zoom = (f, cx = W / 2, cy = H / 2, doux = false) => { const k = Math.max(ZMIN(), Math.min(ZMAX, view.k * f)), r = k / view.k; view.x = cx - (cx - view.x) * r; view.y = cy - (cy - view.y) * r; view.k = k; (doux ? geste : draw)(); };
   function toucher(x, y) {
+    const X = (x - view.x) / view.k / K, Y = (y - view.y) / view.k / K;
     if (o.tapSite && o.dots) {
-      let best = null, bd = 26;
+      let best = null, bd = 30;
       for (const q of o.dots()) { const d = Math.hypot(view.x + S[q.i].x * K * view.k - x, view.y + S[q.i].y * K * view.k - y) - (q.ok || q.on ? 6 : 0); if (d < bd) { bd = d; best = q; } }
       if (best) { o.tapSite(best.i); redraw(); return; }
-      if (!o.tapRegion && !o.tapPoint) return;
+      if (!o.tapRegion && !o.tapPoint && !o.tapObjet) return;
     }
     const gx = Math.floor((x - view.x) / view.k), gy = Math.floor((y - view.y) / view.k); if (gx < 0 || gy < 0 || gx >= TW || gy >= TH) return;
     const i = gy * TW + gx, n = near[i];
-    if (o.tapPoint) { o.tapPoint((x - view.x) / view.k / K, (y - view.y) / view.k / K); redraw(); return; }
+    if (o.tapObjet) { o.tapObjet(sousLeDoigt(g, C, X, Y, view.k * K), { x: X, y: Y, terre: !!land[i] }); redraw(); return; }
+    if (o.tapPoint) { o.tapPoint(X, Y); redraw(); return; }
     if (n < 0 || !land[i]) return;
     o.tapRegion?.(S[n].region, n); redraw();
   }
-  const P = new Map(); let bouge = 0, ecart = 0;
+  const P = new Map(); let bouge = 0, ecart = 0, taptap = 0, elan = null;
   const pos = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture?.(e.pointerId); P.set(e.pointerId, pos(e)); if (P.size === 1) bouge = 0; else bouge = 99; ecart = 0; });
+  cv.addEventListener('pointerdown', (e) => { cancelAnimationFrame(elan); elan = null; cv.setPointerCapture?.(e.pointerId); P.set(e.pointerId, [...pos(e), e.timeStamp, 0, 0]); if (P.size === 1) bouge = 0; else bouge = 99; ecart = 0; });
   cv.addEventListener('pointermove', (e) => {
-    const a = P.get(e.pointerId); if (!a) return; const b = pos(e); P.set(e.pointerId, b);
-    if (P.size === 1) { view.x += b[0] - a[0]; view.y += b[1] - a[1]; bouge += Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]); draw(); }
-    else { const [p, q] = [...P.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (ecart) zoom(d / ecart, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2); ecart = d; }
+    const a = P.get(e.pointerId); if (!a) return; const b = pos(e), dt = Math.max(1, e.timeStamp - a[2]); P.set(e.pointerId, [b[0], b[1], e.timeStamp, (b[0] - a[0]) / dt, (b[1] - a[1]) / dt]);
+    if (P.size === 1) { bouge += Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]); view.x += b[0] - a[0]; view.y += b[1] - a[1]; geste(); }
+    else { const [p, q] = [...P.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (ecart) { view.x += (b[0] - a[0]) / 2; view.y += (b[1] - a[1]) / 2; zoom(d / ecart, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, true); } ecart = d; }
   });
-  const fin = (e) => { const a = P.get(e.pointerId); P.delete(e.pointerId); ecart = 0; if (a && e.type === 'pointerup' && !P.size && bouge < 10) toucher(...pos(e)); };
+  const fin = (e) => {
+    const a = P.get(e.pointerId); P.delete(e.pointerId); ecart = 0; if (!a || e.type !== 'pointerup' || P.size) return;
+    if (bouge < 10) { const p = pos(e), t = performance.now(); if (t - taptap < 280) { taptap = 0; return zoom(2.2, ...p); } taptap = t; return toucher(...p); }
+    let [, , t, vx, vy] = a; if (bouge > 90 || e.timeStamp - t > 60) { if (bouge === 99) return; } if (Math.hypot(vx, vy) < 0.25 || e.timeStamp - t > 60) return;
+    const suite = () => { view.x += vx * 16; view.y += vy * 16; vx *= 0.93; vy *= 0.93; glisser(); elan = Math.hypot(vx, vy) > 0.03 && el.isConnected ? requestAnimationFrame(suite) : null; }; suite();
+  };
   cv.addEventListener('pointerup', fin); cv.addEventListener('pointercancel', fin);
-  cv.addEventListener('wheel', (e) => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.2 : 1 / 1.2, ...pos(e)); }, { passive: false });
+  cv.addEventListener('wheel', (e) => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.2 : 1 / 1.2, ...pos(e), true); }, { passive: false });
   el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-cact]'); if (!b) return; e.stopPropagation(); const k = b.dataset.cact;
-    if (k === 'close') close(); else if (k === 'zin') zoom(1.5); else if (k === 'zout') zoom(1 / 1.5); else { o.act?.(k, b); if (el.isConnected) redraw(); }
+    if (k === 'close') close(); else if (k === 'zin') zoom(1.8); else if (k === 'zout') zoom(1 / 1.8); else if (k === 'zall') { cadrer(S.filter((s) => s.owner === g.player)); draw(); } else { o.act?.(k, b); if (el.isConnected) redraw(); }
   });
-  panneau(); taille(); cadrer(); peindre(); draw();
-  return { redraw, close };
+  panneau(); taille(); { const L = (o.focus && o.focus.length ? o.focus : S.filter((s) => s.owner === g.player)).filter(Boolean); cadrer(L); } if (!o.detail) peindre(); draw();
+  return { redraw, close, vers };
 }

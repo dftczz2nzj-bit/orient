@@ -122,7 +122,7 @@ export const implantations = {
       if (s.owner === this.player) notes.push({ type: 'build', site: s.index, text: `Nouvelles terres mises en culture autour de ${s.name}` });
     }
     for (const f of [...(this.fondations || [])]) {
-      const m = this.sites[f.mere]; if (m.owner !== f.owner || m.siege || --f.reste > 0) continue;
+      const m = this.sites[f.mere]; if (m.owner !== f.owner || m.siege || !this.gcFeu(f, f.reste) || --f.reste > 0) continue;
       this.fondations.splice(this.fondations.indexOf(f), 1); const s = this.naissance(f);
       if (f.owner === this.player) notes.push({ type: 'build', site: s.index, text: `La ville de ${s.name} est fondée` });
     }
@@ -161,7 +161,7 @@ export const implantations = {
   /** Les travaux avancent tant que le bâtisseur tient les deux bouts et qu'aucun n'est assiégé. */
   liensMois(notes) {
     for (const l of this.liens || []) {
-      if (!(l.reste > 0)) continue; const a = this.sites[l.a], b = this.sites[l.b];
+      if (!(l.reste > 0) || !this.gcFeu(l, l.reste)) continue; const a = this.sites[l.a], b = this.sites[l.b];
       if (a.owner !== l.owner || b.owner !== l.owner || a.siege || b.siege || --l.reste > 0) continue;
       this.ajouterRoute(l.a, l.b);
       if (l.owner === this.player) notes.push({ type: 'build', site: l.a, text: `La route ${a.name} – ${b.name} est ouverte` });

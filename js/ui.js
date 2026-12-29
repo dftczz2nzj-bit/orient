@@ -49,20 +49,29 @@ import { concerns, rubrique, RUBRIQUES, sieges, batailles, territoires, groupes,
 import { MASS_BUILD, MASS_REC } from './engine/masse.js';
 import { ZONES } from './engine/ralliement.js';
 import { FLUVIAL } from './engine/fleuves.js';
-import { CANAL, ISTHMES, LIT } from './engine/canaux.js';
-import { DEFR, VILLE, CITE, LIEN } from './engine/implantations.js';
+import { ISTHMES } from './engine/canaux.js';
+import { DEFR } from './engine/implantations.js';
+import { FAUBOURG } from './engine/chantiers.js';
 import { LAWS, PROS, prosLv, SETTLE_MIN } from './engine/peuples.js';
 import { netBg, cityBg, galanteUrl, band } from './fonds.js';
 import { famOf } from './evenements.js';
 import { GRADES } from './engine/elites.js';
 import { ULT } from './engine/canonniere.js';
 import { CARTES } from './ui_cartes.js';
+import { CHANTIERS_UI, actsChantiers, inpChantiers } from './ui_chantiers.js';
 import { PANEL, surPC } from './pc.js';
 import { provinceEn } from './carte.js';
 /** Onglets : méthode qui les écrit, et bannière à défaut de la leur. */
-const TABF = { apercu: 'tApercu', stats: 'tStats', lieux: 'tLieux', libres: 'tLibres', chantiers: 'tChantiers', forces: 'tForces', gens: 'tGens', factions: 'tFactions', savoir: 'tSavoir', intrigue: 'tIntrigue', peuples: 'tPeuples', palais: 'tPalais', regions: 'tRegions', commerce: 'tCommerce', monde: 'tMonde', voies: 'tVoies', confreries: 'tConfreries', vivres: 'tVivres', mer: 'tMer', tresor: 'tTresor', eco: 'tEco' };
-const PARENT = { intrigue: 'gens', factions: 'gens', savoir: 'gens', peuples: 'gens', monde: 'commerce', voies: 'commerce', confreries: 'commerce', vivres: 'commerce', mer: 'commerce', apercu: 'regions' };
-const COURT = [['gens', 'Personnes'], ['factions', 'Factions'], ['savoir', 'Formation'], ['intrigue', 'Intrigues'], ['peuples', 'Peuples'], ['palais', 'Palais']], INCOURT = new Set(COURT.map((x) => x[0]));
+const TABF = { apercu: 'tApercu', stats: 'tStats', lieux: 'tLieux', libres: 'tLibres', chantiers: 'tChantiers', forces: 'tForces', gens: 'tGens', factions: 'tFactions', savoir: 'tSavoir', intrigue: 'tIntrigue', peuples: 'tPeuples', palais: 'tPalais', regions: 'tRegions', commerce: 'tCommerce', monde: 'tMonde', voies: 'tVoies', confreries: 'tConfreries', vivres: 'tVivres', mer: 'tMer', tresor: 'tTresor', eco: 'tEco', encours: 'tEncours', fonder: 'tFonder', dettes: 'tDettes', techno: 'tTechno', royaumes: 'tRoyaumes', guerres: 'tGuerres', achats: 'tAchats', grandes: 'tGrandes' };
+const PARENT = { intrigue: 'gens', factions: 'gens', savoir: 'gens', peuples: 'gens', monde: 'commerce', grandes: 'commerce', achats: 'commerce', confreries: 'commerce', vivres: 'commerce', voies: 'commerce', apercu: 'regions', dettes: 'tresor', techno: 'eco', encours: 'chantiers', fonder: 'chantiers' };
+/** Le rangement des écrans : écran → rubriques [clé, nom, icône, onglets [[clé, nom]…]]. */
+const ARBRE = {
+  royaume: [['apercu', 'Aperçu', 'apercu', [['apercu', 'À régler'], ['stats', 'Statistiques']]], ['prov', 'Provinces', 'provinces', [['regions', 'Provinces'], ['lieux', 'Lieux']]], ['peuples', 'Peuples', 'royaume', [['peuples', 'Peuples']]], ['or', 'Finances', 'finances', [['tresor', 'Trésor'], ['dettes', 'Emprunts'], ['eco', 'Comptes'], ['vivres', 'Vivres'], ['techno', 'Savoir']]]],
+  travaux: [['encours', 'En cours', '', [['encours', 'En cours']]], ['batir', 'À bâtir', '', [['libres', 'Nouveaux'], ['chantiers', 'Améliorer']]], ['voies', 'Routes', '', [['voies', 'Routes']]], ['fonder', 'Fonder', '', [['fonder', 'Fonder']]]],
+  monde: [['royaumes', 'Royaumes', '', [['royaumes', 'Royaumes']]], ['guerres', 'Guerres', '', [['guerres', 'Guerres']]], ['com', 'Commerce', '', [['commerce', 'Marchands'], ['achats', 'Achats'], ['monde', 'Au loin'], ['grandes', 'Grandes routes']]], ['confreries', 'Confréries', '', [['confreries', 'Confréries']]]],
+  cour: [['gens', 'Personnes', '', [['gens', 'Personnes']]], ['factions', 'Factions', '', [['factions', 'Factions']]], ['savoir', 'Écoles', '', [['savoir', 'Écoles']]], ['intrigue', 'Intrigues', '', [['intrigue', 'Intrigues']]], ['palais', 'Palais', '', [['palais', 'Palais']]]],
+};
+const VUE = Object.fromEntries(Object.entries(ARBRE).flatMap(([v, G]) => G.flatMap((x) => x[3].map(([t]) => [t, v]))));
 const FLAG_PATS = [['solid', 'Uni'], ['bord', 'Bordure'], ['h2', '2 bandes'], ['h3', '3 bandes'], ['v2', '2 pals'], ['v3', '3 pals'], ['cross', 'Croix'], ['saltire', 'Sautoir']];
 const FLAG_EMB = [['', 'Aucun'], ['star', 'Étoile'], ['sun', 'Soleil'], ['disc', 'Disque'], ['crescent', 'Croissant'], ['lotus', 'Lotus'], ['wheel', 'Roue'], ['dragon', 'Dragon'], ['mountain', 'Montagne'], ['yinyang', 'Yin-yang'], ['stripes', 'Griffes']];
 const FLAG_N = { solid: 1, bord: 2, h2: 2, h3: 3, v2: 2, v3: 3, cross: 2, saltire: 2 };
@@ -136,8 +145,15 @@ export class UI {
   // ---------- fenêtres ----------
   touched(el) { (this.rS ||= new Reste($('sheetBody'))).touch(el); (this.rM ||= new Reste($('modal'))).touch(el); }
   /** Page affichée : la même après une action, une autre quand on navigue. */
-  pageId() { const v = this.view, g = this.g; return [v, { site: `${g.selected}|${this.cityTab}`, royaume: this.tab, cour: this.tab, person: this.pId, force: this.selForce, armees: this.armTab || '', diplo: this.diploTarget || '', prov: this.provCur, route: this.voieCur }[v] ?? ''].join('|'); }
-  open(view, extra = {}) { this.view = view; Object.assign(this, extra); this.moveMode = false; this.moveList = null; this.renderSheet(); if (view === 'diplo' && this.diploTarget) this.showCapital(this.diploTarget); }
+  pageId() { const v = this.view, g = this.g; return [v, { site: `${g.selected}|${this.cityTab}`, royaume: this.tab, travaux: this.tab, monde: this.tab, cour: this.tab, person: this.pId, force: this.selForce, armees: `${this.armTab || ''}|${this.armSub || ''}`, diplo: this.diploTarget || '', prov: this.provCur, route: this.voieCur }[v] ?? ''].join('|'); }
+  open(view, extra = {}) {
+    Object.assign(this, extra);
+    if (view === 'diplo' && !this.diploTarget) { view = 'monde'; this.tab = 'royaumes'; }
+    if (view === 'armees' && this.armTab === 'guerres') { view = 'monde'; this.tab = 'guerres'; this.armTab = 'forces'; }
+    if (view === 'cits' || view === 'quotas') { this.armTab = 'places'; this.armSub = view; view = 'armees'; }
+    if (ARBRE[view] && VUE[this.tab] !== view) this.tab = (this._lastV ||= {})[view] || ARBRE[view][0][0];
+    this.view = view; this.moveMode = false; this.moveList = null; this.renderSheet(); if (view === 'diplo') this.showCapital(this.diploTarget);
+  }
   /** À l'ouverture de la fiche d'un royaume, la carte se centre sur sa capitale ; si elle est en terre inconnue, sur son lieu connu le plus proche d'elle. */
   showCapital(t) {
     const g = this.g, c = g.sites[g.polities[t]?.capital], d = (x) => (c ? Math.hypot(x.x - c.x, x.y - c.y) : 0), s = g.sites.filter((x) => x.owner === t && x.kind !== 'pont' && g.isKnown(x.index)).sort((a, b) => d(a) - d(b))[0];
@@ -182,7 +198,7 @@ export class UI {
   }
   updateNav() {
     if (this._nvp !== this.g.player) { this._nvp = this.g.player; this.navIcons?.(); }
-    document.querySelectorAll('#nav [data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === (({ force: 'armees', person: 'cour', prov: 'royaume', route: 'royaume', voie: 'royaume' })[this.view] || this.view)));
+    document.querySelectorAll('#nav [data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === (({ force: 'armees', person: 'cour', prov: 'royaume', govs: 'royaume', route: 'monde', voie: 'monde', flux: 'monde', diplo: 'monde', rally: 'armees' })[this.view] || this.view)));
   }
 
   vRang() {
@@ -213,12 +229,12 @@ export class UI {
     const v = this.view;
     if (!v) { sh.classList.remove('on'); return; }
     if (v === 'site' && this.g.selected == null) { this.view = null; sh.classList.remove('on', 'tall', 'full'); return; }
-    const R = { site: () => this.vSite(), royaume: () => this.vRoyaume(), armees: () => this.vArmees(), force: () => this.vForce(), route: () => this.vRoute(), flux: () => this.vFlux(), person: () => this.vPerson(), diplo: () => this.vDiplo(), alertes: () => this.vAlertes(), govs: () => this.vGovs(), rally: () => this.vRally(), voie: () => this.vVoie(), cour: () => this.vCour(), prov: () => this.vProv(), rang: () => this.vRang(), quotas: () => this.vQuotas(), cits: () => this.vCits() }[v];
+    const R = { site: () => this.vSite(), royaume: () => this.vArbre('royaume'), travaux: () => this.vArbre('travaux'), monde: () => this.vArbre('monde'), armees: () => this.vArmees(), force: () => this.vForce(), route: () => this.vRoute(), flux: () => this.vFlux(), person: () => this.vPerson(), diplo: () => this.vDiplo(), alertes: () => this.vAlertes(), govs: () => this.vGovs(), rally: () => this.vRally(), voie: () => this.vVoie(), cour: () => this.vArbre('cour'), prov: () => this.vProv(), rang: () => this.vRang(), quotas: () => this.vQuotas(), cits: () => this.vCits() }[v];
     if (!R) return;
     const fx0 = this.fluxShow; this.fluxShow = null; const { title, body, sub } = R(); if (fx0 !== this.fluxShow) this.renderer.requestDraw();
     { const S = $('sheetSub'), T = [...S.querySelectorAll('.tabs')].map((x) => x.scrollLeft); $('sheetTitle').innerHTML = title; S.innerHTML = sub || ''; S.querySelectorAll('.tabs').forEach((x, i) => { if (T[i]) x.scrollLeft = T[i]; }); }
-    { const id = this.pageId(), vid = v === 'site' ? `site|${this.cityTab}` : v === 'person' || v === 'force' ? v : id; (this.rS ||= new Reste($('sheetBody'))).write(id, vid, body, { back: ['cits', 'royaume', 'cour', 'diplo', 'armees', 'prov', 'alertes', 'govs', 'rally'].includes(v), stay: this._stay }); this._stay = false; }
-    sh.classList.add('on'); sh.classList.toggle('tall', v === 'cits' || v === 'govs' || v === 'rally' || v === 'royaume' || v === 'cour' || v === 'person' || (v === 'diplo' && !this.diploTarget) || v === 'route' || v === 'prov' || (v === 'armees' && this.armTab === 'levees') || (v === 'armees' && this.armTab === 'guerres')); sh.classList.toggle('city', v === 'site');
+    { const id = this.pageId(), vid = v === 'site' ? `site|${this.cityTab}` : v === 'person' || v === 'force' ? v : id; (this.rS ||= new Reste($('sheetBody'))).write(id, vid, body, { back: ['cits', 'royaume', 'travaux', 'monde', 'cour', 'diplo', 'armees', 'prov', 'alertes', 'govs', 'rally'].includes(v), stay: this._stay }); this._stay = false; }
+    sh.classList.add('on'); sh.classList.toggle('tall', ['govs', 'rally', 'royaume', 'travaux', 'monde', 'armees', 'cour', 'person', 'route', 'prov', 'alertes'].includes(v)); sh.classList.toggle('city', v === 'site');
     this.updateNav();
   }
   renderBulk() {
@@ -260,7 +276,9 @@ export class UI {
       b += `<div class="res c${r.cat}">${resImg(s.res, 'big')}<b>${r.name}</b> <small>catégorie ${r.cat}</small><br><span class="muted">${s.lv.res ? 'Exploitée' : 'Non exploitée'} · avantage national : ${esc(r.text)}</span></div>`;
     }
     if (s.owner && g.polities[s.owner]?.capital === s.index) b += `<div class="muted">${ICON.crown} Capitale : si elle tombe, la moitié du trésor est perdue.</div>`;
+    if (own) b += '<!--arm-->';
     if ((own || g.claimable(s)) && s.kind !== 'mer') b += `<details class="eco" ${s.rang || s.kind === 'pont' || this.overlay?.layer === 'strategique' ? 'open' : ''}><summary><b>Rang de défense</b> <small class="muted">${s.rang ? RANGS[s.rang].name : 'ordinaire'}</small></summary>${this.rangHtml(s)}</details>`;
+    if (own) b += '<!--vue-->';
     if (own && s.kind === 'ville' && s.lv.urb >= 2 && g.polities[me].capital !== s.index) { const c = g.canMove(s.index, me), to = g.polities[me].move?.to === s.index; b += `<div class="row"><small class="fx">${ICON.crown} ${to ? `La cour arrive dans ${g.polities[me].move.left} mois` : 'Déplacer la capitale ici : 6 mois, palais fermé pendant le voyage'}</small>${to ? '' : c.ok ? `<button class="mini" data-act="moveCap">${n0(c.cost)} or</button>` : `<small class="why">${esc(c.reason)}</small>`}</div>`; }
     if (own && g.polities[me].capital === s.index) b += '<div class="btns"><button data-act="palTab">Ouvrir le palais</button></div>';
     if (!own && s.monument) b += `<div class="muted">${ICON.star} ${esc(s.monument)}</div>`;
@@ -327,28 +345,17 @@ export class UI {
         const c = g.canBuild(s.index, 'quai', 1), ok = g.hasQuai(s.index);
         b += `<div class="row"><span>Embarcadère · ${esc(eau)}${ok ? (s.quai ? ` <button class="mini bad" data-act="raze" data-cat="quai">Raser</button>` : '') : ''}<br><small class="fx">${ok ? `les armées y prennent les barges : ×${FLUVIAL.amont} à la remonte, ×${FLUVIAL.aval} en descendant` : 'pour faire voyager les armées en barge'}${ok && !s.quai ? ' (le port en tient lieu)' : ''}</small></span>${ok ? '' : c.ok ? `<button class="mini" data-act="build" data-cat="quai">Bâtir · ${n0(c.cost)} or</button>` : `<small class="why">${esc(c.reason)}</small>`}</div>`;
       } }
-    if (s.kind !== 'pont') {
-      const L = g.canauxDe(s.index), ici = own && (g.riverOf(s.index) || s.lv.port > 0);
-      for (const c of L) if (c.brins) b += `<div class="row"><span>${esc(g.nomCanal(c))}<br><small class="fx">${c.reste > 0 ? `en travaux, encore ${c.reste} mois${g.sites[c.mere].owner !== c.owner || g.sites[c.mere].siege ? ' (arrêtés : tenez cette ville, sans siège)' : ''}` : 'en service'}</small></span>${c.reste > 0 && c.owner === me ? `<button class="mini bad" data-act="fleuveStop" data-k="${esc(c.lit)}">Abandonner</button>` : ''}</div>`;
-      else b += `<div class="row"><span>${esc(g.nomCanal(c))}<br><small class="fx">${c.reste > 0 ? `en travaux, encore ${c.reste} mois${g.sites[c.a].owner !== c.owner || g.sites[c.b].owner !== c.owner ? ' (arrêtés : il faut tenir les deux bouts)' : ''}` : 'en service'}</small></span>${c.reste > 0 && c.owner === me ? `<button class="mini bad" data-act="canalStop" data-a="${c.a}" data-b="${c.b}">Abandonner</button>` : ''}</div>`;
-      for (const [k, G] of Object.entries(ISTHMES)) if (own && (s.id === G.a || s.id === G.b) && !g.canaux_.some((c) => c.grand === k)) { const p = g.isthmePlan(k); b += `<div class="row"><span>${esc(G.nom)}<br><small class="fx nx">les navires passent d’une mer à l’autre · ${p.months} mois · ${n0(p.cost)} or</small></span>${p.ok ? `<button class="mini" data-act="percer" data-k="${k}">Percer</button>` : `<small class="why">${esc(p.reason)}</small>`}</div>`; }
-      if (ici) b += `<div class="row"><span>Canal de navigation<br><small class="fx">vers une de vos villes (${CANAL.max} km au plus) : barges ×${String(CANAL.vitesse).replace('.', ',')} et commerce</small></span><button class="mini" data-act="canal" data-i="${s.index}">Creuser…</button></div>`;
-    }
     if (own && s.kind === 'ville') {
-      const P = g.defrPlan(s.index), n = s.defr || 0, eau = g.arrose(s);
-      b += `<div class="row"><span>Terres défrichées : ${n}/${DEFR.max}<br><small class="fx">${n ? `+${g.defrVivres(s)} vivres, +${n0(g.defrPlace(s))} habitants possibles` : `+${DEFR.vivres * (eau ? 2 : 1)} vivres et +${n0(DEFR.place * (eau ? 1.5 : 1))} habitants par niveau`}${eau ? ' (terres arrosées)' : ' (le double de vivres au bord de l’eau)'}${P.colons && !(s.defrR > 0) ? ` · ${P.colons} colons, ${P.months} mois` : ''}</small></span>${P.ok ? `<button class="mini" data-act="defr" data-i="${s.index}">Défricher · ${n0(P.cost)} or</button>` : `<small class="why">${esc(P.reason)}</small>`}</div>`;
+      const P = g.defrPlan(s.index), n = s.defr || 0, eau = g.arrose(s), ligne = (t, sub, btn) => `<div class="row"><span class="grow">${t}<br><small class="fx">${sub}</small></span>${btn}</div>`, fin = (k, q, p, t) => (p.ok || p.cost ? this.finBtn(k, q, `${t} · ${n0(p.cost)} or`) : `<small class="why">${esc(p.reason)}</small>`);
+      b += `<h4>Agrandir et peupler</h4>` + ligne(`Terres défrichées : ${n}/${DEFR.max}`, `${n ? `+${g.defrVivres(s)} vivres, +${n0(g.defrPlace(s))} habitants possibles` : `+${DEFR.vivres * (eau ? 2 : 1)} vivres et +${n0(DEFR.place * (eau ? 1.5 : 1))} habitants par niveau`}${eau ? ' (terres arrosées)' : ' (le double de vivres au bord de l’eau)'}${P.colons && !(s.defrR > 0) ? ` · ${P.colons} colons, ${P.months} mois` : ''}`, P.ok ? `<button class="mini" data-act="defr" data-i="${s.index}">Défricher · ${n0(P.cost)} or</button>` : `<small class="why">${esc(P.reason)}</small>`);
+      b += ligne(`Quartiers neufs : ${s.faub || 0}/${FAUBOURG.max}`, `${s.slots < 4 ? '+1 emplacement et ' : ''}+${n0(FAUBOURG.place)} habitants possibles`, fin('faubourg', { i: s.index }, g.faubourgPlan(s.index), 'Bâtir'));
+      { const mc = g.canMonument(s.index); if (s.monument) b += `<div class="row"><span>${bImg('b_mon_' + g.cultOf(s.owner)) || ICON.star} <b>${esc(s.monument)}</b><br><small class="fx">contentement +15 ici, +2 dans tout le royaume</small></span></div>`; else if (s.lv.urb >= 4 && !s.queue.some((q) => q.kind === 'monument')) b += ligne(`${ICON.star} ${esc(g.monumentName(s))}`, 'contentement +15 ici, +2 partout · réputation +10 · 24 mois', fin('monument', { i: s.index }, mc, 'Bâtir')); }
       if (s.foundee) b += `<div class="row"><span>Ville que vous avez fondée</span><button class="mini" data-act="villeNom" data-i="${s.index}">Renommer</button></div>`;
-      for (const f of g.fondations.filter((f) => f.mere === s.index)) b += `<div class="row"><span>${ICON.flag} ${esc(f.nom)}<br><small class="fx">ville en construction, encore ${f.reste} mois</small></span></div>`;
-      b += `<div class="row"><span>Fonder une ville<br><small class="fx">à ${VILLE.loin} km au plus d’ici · ${VILLE.colons} colons, ${n0(VILLE.or)} or, ${VILLE.mois} mois</small></span><button class="mini" data-act="fonder" data-i="${s.index}">Choisir…</button></div>`;
-      b += `<div class="row"><span>Cité fluviale<br><small class="fx">sans colons · ${n0(CITE.or)} or, ${CITE.mois} mois · embarcadère compris</small></span><button class="mini" data-act="cite" data-i="${s.index}">Choisir…</button></div>`;
-      b += `<div class="row"><span>Relier par une route<br><small class="fx">vers une de vos villes (${LIEN.max} km au plus)</small></span><button class="mini" data-act="lien" data-i="${s.index}">Choisir…</button></div>`;
-      for (const l of (g.liens || []).filter((l) => l.reste > 0 && (l.a === s.index || l.b === s.index))) b += `<div class="row"><span>Route vers ${esc(g.sites[l.a === s.index ? l.b : l.a].name)}<br><small class="fx">en travaux, encore ${l.reste} mois</small></span><button class="mini bad" data-act="lienStop" data-a="${l.a}" data-b="${l.b}">Abandonner</button></div>`;
-      b += `<div class="row"><span>Rendre un fleuve navigable<br><small class="fx">tout le fleuve, ou jusqu’à une ville · à ${LIT.loin} km au plus d’une de vos villes</small></span><button class="mini" data-act="fleuve" data-i="${s.index}">Choisir…</button></div>`;
-      { const C = g.coursDe(s.index); if (C.length) b += `<div class="row"><span>Aménager un fleuve<br><small class="fx">${esc(C.join(', '))} : les barges iront jusqu’à une autre de vos villes du même cours</small></span><button class="mini" data-act="lit" data-i="${s.index}">Choisir…</button></div>`; }
+      const T = g.enTravaux().filter((o) => ['eau', 'route', 'ville'].includes(o.sorte) && (o.site === s.index || o.stop?.d.b === s.index)), W = g.canauxDe(s.index).filter((c) => !(c.reste > 0));
+      b += `<h4>Routes et eaux</h4>` + T.map((o) => `<div class="row"><span class="grow">${esc(o.nom)}<br><small class="fx">${o.arret ? 'arrêté : il faut tenir les deux bouts, sans siège' : `en travaux, encore ${o.reste} mois`}</small></span>${o.gc ? '<button class="mini" data-act="tab" data-t="encours">Voir ›</button>' : o.stop ? `<button class="mini bad" data-act="${o.stop.k}" ${Object.entries(o.stop.d).map(([a, v]) => `data-${a}="${esc(v)}"`).join(' ')}>Abandonner</button>` : ''}</div>`).join('') + (W.length ? `<p class="small muted">En service : ${W.map((c) => esc(g.nomCanal(c))).join(', ')}.</p>` : '');
+      for (const [k, G] of Object.entries(ISTHMES)) if ((s.id === G.a || s.id === G.b) && !g.canaux_.some((c) => c.grand === k)) b += ligne(esc(G.nom), `les navires passent d’une mer à l’autre · ${G.mois} mois`, fin('isthme', { k }, g.isthmePlan(k), 'Percer'));
+      b += `<div class="btns col"><button data-act="atlas" data-i="${s.index}">🗺 Choisir sur la carte<br><small>relier par une route ou un canal, aménager un fleuve, fonder une ville ou une cité fluviale</small></button></div>`;
     }
-    { const mc = g.canMonument(s.index);
-      if (s.monument) b += `<div class="row"><span>${bImg('b_mon_' + g.cultOf(s.owner)) || ICON.star} <b>${esc(s.monument)}</b><br><small class="fx">contentement +15 ici, +2 dans tout le royaume</small></span></div>`;
-      else if (s.kind === 'ville' && s.lv.urb >= 4 && !s.queue.some((q) => q.kind === 'monument')) b += `<div class="row"><span>${ICON.star} ${esc(g.monumentName(s))}<br><small class="fx nx">contentement +15 ici, +2 partout · réputation +10 · 24 mois</small></span>${mc.ok ? `<button class="mini" data-act="monument">Bâtir · ${n0(mc.cost)} or</button>` : `<small class="why">${esc(mc.reason)}</small>`}</div>`; }
     if (s.colony) b += `<div class="row"><span>${ICON.flag} <b>Colonie militaire</b><br><small class="fx">+1 emplacement · +5 vivres · garnison presque gratuite · 15 or par mois</small></span></div>`;
     else if (g.harsh(s) && s.slots < 4) { const cc = g.canColony(s.index); b += `<div class="row"><span>${ICON.flag} Colonie militaire<br><small class="fx nx">terre hostile : 200 volontaires ou 2 unités s’installent, +1 emplacement, 15 or par mois ; perdue après 6 mois sans solde</small></span>${cc.ok ? `<button class="mini" data-act="colony">Fonder · ${n0(cc.cost)} or</button>` : `<small class="why">${esc(cc.reason)}</small>`}</div>`; }
     if (g.ransomed(s)) b += `<div class="warn">Région rançonnée : +${n0(g.ransomGold(s))} or par mois, la population fuit.</div>`;
@@ -364,7 +371,7 @@ export class UI {
     if (s.coastal) b += `</div><p class="muted small">${Object.values(NAVS).map((n) => `<b>${n.name}</b> : ${n.text}`).join('. ')}. Tous vont plus vite quand la technologie progresse.</p><div class="btns">`;
     b += `</div><small class="muted">Mercenaires : prêts tout de suite, deux fois plus chers</small><div class="btns">${['inf', 'cav', 'art', ...(s.coastal ? ['ship:leg', 'ship:gue', 'ship:tra'] : [])].map((cls) => { const why = g.mercReq(s.index, cls); return `<button data-act="merc" data-cls="${cls}" class="${why ? 'dis' : ''}" ${why ? `data-why="${esc(why)}"` : ''}>${esc(NAVS[cls.split(':')[1]]?.name || CLASS_NAMES[cls])} · ${g.recruitCost(me, cls, s, true)} or</button>`; }).join('')}</div>`;
     const q = s.queue.map((x, k) => ({ x, k }));
-    b += '<!--file-->'; if (q.length) b += `<h4>En cours</h4>` + q.map(({ x, k }) => `<div class="row"><span>${x.kind === 'monument' ? esc(g.monumentName(s)) : x.kind === 'build' ? (x.cat === 'wall' ? 'Enceinte' : esc(g.slotLabel(s, x.cat))) : esc(NAVS[x.cls.split(':')[1]]?.name || CLASS_NAMES[x.cls])} · ${x.left} mois</span><button class="mini" data-act="cancelQ" data-k="${k}">Annuler</button></div>`).join('');
+    b += '<!--file-->'; if (q.length) b += `<h4>En cours</h4>` + q.map(({ x, k }) => `<div class="row"><span>${x.kind === 'monument' || x.kind === 'faubourg' ? esc(g.travailNom(s, x)) : x.kind === 'build' ? (x.cat === 'wall' ? 'Enceinte' : esc(g.slotLabel(s, x.cat))) : esc(NAVS[x.cls.split(':')[1]]?.name || CLASS_NAMES[x.cls])} · ${x.left} mois${x.gc ? ' (grand chantier)' : ''}</span><button class="mini" data-act="cancelQ" data-k="${k}">Annuler</button></div>`).join('');
     // garnison et forces
     b += '<!--arm-->';
     const gar = g.garrisonUnits(s);
@@ -440,22 +447,20 @@ export class UI {
     return b + `<details class="eco"><summary><b>Nommer un ambassadeur</b></summary>${L.map((x) => { const c = g.canPost(x, t); return this.pCard(x, c.ok ? `<button class="mini" data-act="envPost" data-id="${x.id}" data-q="${t}">Envoyer</button>` : `<small class="why">${esc(c.reason)}</small>`, style(x)); }).join('') || '<p class="muted small">Personne n’est libre à la cour.</p>'}<div class="btns"><button data-act="courTab" data-by="dip">Engager quelqu’un</button></div></details>`;
   }
 
-  // ---------- vue : cour ----------
-  vCour() {
-    const g = this.g, me = g.player; if (!INCOURT.has(this.tab)) this.tab = this._lastC || 'gens'; if (this.tab === 'intrigue' && !window.__dev) this.tab = 'gens'; this._lastC = this.tab; const par = PARENT[this.tab], fam = famOf(me);
-    const sub = `<div class="tabs grp">${COURT.filter(([k]) => k !== 'intrigue' || window.__dev).map(([k, n]) => `<button data-act="tab" data-t="${k}" class="${this.tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>`, B = this.tab === 'gens' ? '' : band([`t_${this.tab}_${fam}`, `t_${this.tab}`, ...(par ? [`t_${par}_${fam}`, `t_${par}`] : [])]);
-    return { title: `Cour · ${esc(POLITIES[me].short)}`, sub, body: B + this[TABF[this.tab]]() };
+  // ---------- royaume, travaux, monde, cour : même construction ----------
+  vArbre(v) {
+    const g = this.g, me = g.player, G = ARBRE[v].filter((x) => x[0] !== 'intrigue' || window.__dev); let cur = G.find((x) => x[3].some(([t]) => t === this.tab)); if (!cur) { cur = G[0]; this.tab = cur[0] === 'com' ? 'commerce' : cur[3][0][0]; }
+    const last = (this._last ||= {}); last[cur[0]] = this.tab; (this._lastV ||= {})[v] = this.tab;
+    const n = { guerres: v === 'monde' ? g.warGroups().length : 0, encours: v === 'travaux' ? (g.gcs || []).length : 0, royaumes: (g.demands || []).length };
+    const sub = `<div class="tabs grp">${G.map(([k, nom, ic, T]) => `<button data-act="tab" data-t="${last[k] || T[0][0]}" class="${k === cur[0] ? 'on' : ''}">${ic ? uiIcon(ic) : ''}${nom}${n[k] ? ` <i class="nb">${n[k]}</i>` : ''}</button>`).join('')}</div>${cur[3].length > 1 ? `<div class="tabs sub">${cur[3].map(([k, nom]) => `<button data-act="tab" data-t="${k}" class="${this.tab === k ? 'on' : ''}">${nom}</button>`).join('')}</div>` : ''}`;
+    const t = this.tab, par = PARENT[t], fam = famOf(me), nu = ['apercu', 'gens', 'royaumes', 'guerres', 'encours', 'fonder'].includes(t);
+    return { title: { royaume: esc(POLITIES[me].name), travaux: 'Travaux', monde: 'Le monde', cour: `Cour · ${esc(POLITIES[me].short)}` }[v], sub, body: (nu ? '' : band([`t_${t}_${fam}`, `t_${t}`, ...(par ? [`t_${par}_${fam}`, `t_${par}`] : [])])) + this[TABF[t]]() };
   }
-  // ---------- vue : royaume ----------
-  vRoyaume() {
-    const g = this.g; const me = g.player; const p = this.me();
-    const G = { apercu: ['Aperçu', [['apercu', 'Aperçu'], ['stats', 'Statistiques']]], prov: ['Provinces', [['regions', 'Provinces'], ['lieux', 'Lieux'], ['libres', 'À bâtir'], ['chantiers', 'Chantiers']]], com: ['Commerce', [['commerce', 'Marchands'], ['monde', 'Au loin'], ['voies', 'Routes'], ['confreries', 'Confréries'], ['vivres', 'Vivres'], ['mer', 'Mer']]], or: ['Finances', [['tresor', 'Trésor'], ['eco', 'Comptes']]], arm: ['', [['forces', 'Forces']]] };
-    const cur = Object.keys(G).find((k) => G[k][1].some(([x]) => x === this.tab)) || 'apercu', T = G[cur][1], last = (this._last ||= {}); last[cur] = this.tab;
-    const sub = `<div class="tabs grp">${Object.entries(G).filter(([, x]) => x[0]).map(([k, [n, L]]) => `<button data-act="tab" data-t="${last[k] || L[0][0]}" class="${k === cur ? 'on' : ''}">${uiIcon({ apercu: 'apercu', prov: 'provinces', com: 'commerce', or: 'finances' }[k])}${n}</button>`).join('')}</div>${T.length > 1 ? `<div class="tabs sub">${T.map(([k, n]) => `<button data-act="tab" data-t="${k}" class="${this.tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>` : ''}`;
-    const F = TABF, par = PARENT[this.tab];
-    const body = this[F[this.tab] || 'tApercu'](), B = this.tab === 'apercu' ? '' : band([`t_${this.tab}_${famOf(me)}`, `t_${this.tab}`, ...(par ? [`t_${par}_${famOf(me)}`, `t_${par}`] : [])]);
-    return { title: `${esc(POLITIES[me].name)}`, sub, body: B + body };
-  }
+  tRoyaumes() { return this.vDiplo().body; }
+  tGuerres() { return this.peaceOffers() + this.warsHtml(); }
+  tDettes() { const c = this.g.concPay(); return this.loansHtml() + (c >= 0.5 ? `<div class="row link" data-act="tab" data-t="encours"><span>Concessions<br><small class="muted">part de vos gains marchands laissée aux confréries qui ont bâti pour vous</small></span><b class="neg">−${n0(c)} ›</b></div>` : ''); }
+  tTechno() { return this.savoirHtml(); }
+  tGrandes() { this.g.refreshNat(); return this.voiesHtml(); }
   /** Se comparer aux autres puissances. */
   tStats() {
     const g = this.g, me = g.player, K = { revenu: ['Revenu', 'or par mois'], commerce: ['Commerce', 'or par mois : routes, péages, comptoirs'], habitants: ['Habitants', 'population'], soldats: ['Militaires', 'soldats'], navires: ['Flotte', 'navires'], lieux: ['Lieux', 'villes et places'] };
@@ -527,7 +532,7 @@ export class UI {
     const U = g.mergeGroups().filter((L) => !g.isFleet(L[0]) && !L.some((f) => g.isRenfort(f))).map((L) => this.uniteBtn(L)).join('');
     const gather = land.length || g.sites.some((s) => s.owner === g.player && s.garrison.length) ? '<div class="btns"><button data-act="rallyOpen">Rassembler les troupes…</button><button data-act="provMap">Carte des provinces</button></div>' : '';
     const mc = g.mercIds(), merc = mc.length ? `<div class="btns"><button data-act="demob" data-merc="1">Démobiliser les mercenaires · −${n0(g.upkeepOf(mc))} or/mois</button></div>` : '';
-    return '<div class="btns"><button data-act="cits">Citadelles</button><button data-act="quotas">Places et quotas</button></div>' + musterHtml(this) + formingAll(this) + gather + (land.length ? retourHtml(this) : '') + merc + groupsHtml(this) + this.massArmyHtml() + (U ? `<div class="btns col ords">${U}</div>` : '') + (land.length ? `<h4>Armées <small class="muted">${land.length}</small></h4>${this.genAllBtn()}${land.map((f) => this.forceRow(f)).join('')}` : '<p class="muted">Aucune armée en campagne.</p>') + this.renfortsHtml() + this.rearmAllHtml() + this.garsHtml();
+    return musterHtml(this) + formingAll(this) + gather + (land.length ? retourHtml(this) : '') + merc + groupsHtml(this) + this.massArmyHtml() + (U ? `<div class="btns col ords">${U}</div>` : '') + (land.length ? `<h4>Armées <small class="muted">${land.length}</small></h4>${this.genAllBtn()}${land.map((f) => this.forceRow(f)).join('')}` : '<p class="muted">Aucune armée en campagne.</p>') + this.renfortsHtml();
   }
   genAllBtn() {
     const g = this.g, L = g.headless(); if (!L.length) return '';
@@ -721,7 +726,7 @@ export class UI {
     return `<details class="eco" ${this.subjOpen ? 'open' : ''}><summary data-act="subjTog"><b>Cultures conquises</b> <small class="muted">${pl(Object.keys(S).length, 'peuple')}</small></summary><p class="muted small">Un peuple accepte mieux votre règne quand les siens y tiennent des postes : gouverneurs surtout chez eux, puis généraux, amiraux et ambassadeurs. Mais un parti étranger trop puissant devient indocile, et vos propres nobles s’en offusquent.</p>${Object.entries(S).sort((a, b) => b[1].n - a[1].n).map(([c, e]) => { const a = g.accept(me, c), t = g.eliteAim(me, c), P = g.courtOf(me).filter((x) => g.cultOfPerson(x) === c), inv = L.find((x) => x.c === c); return `<div class="card"><div class="row"><b>${esc(g.cultName(c))}</b><small>${pl(e.n, 'ville')}</small></div><span class="vbar big"><i style="width:${Math.round(a)}%"></i></span><small>Acceptation <b>${Math.round(a)} %</b>, ${t > a + 2 ? '<span class="pos">en hausse</span>' : t < a - 2 ? '<span class="neg">en baisse</span>' : 'stable'} (vers ${Math.round(t)} %) · contentement ${sgn(-15 + 0.17 * a)}</small><br><small class="muted">${P.length ? `À votre service : ${P.map((x) => `${esc(x.name)} (${this.postTxt(x) || 'cour'})`).join(', ')}` : 'Aucun des leurs à votre service'}</small>${inv ? `<details class="eco"><summary><small>Inviter une faction</small></summary><div class="btns col ords">${inv.facs.map((f) => { const w = g.canInviteFact(me, f); return `<button data-act="inviteFac" data-f="${f}" class="${w ? 'dis' : ''}" ${w ? `data-why="${esc(w)}"` : ''}>${esc(FACT[f].name)} · ${n0(g.inviteFactCost(me, f))} or<br><small>${esc(FACT[f].text)}</small></button>`; }).join('')}</div></details>` : '<br><small class="muted">Dès trois villes, vous pourrez inviter leurs factions.</small>'}</div>`; }).join('')}</details>`;
   }
   /** Confréries présentes chez nous et leur statut, à côté des peuples. */
-  netsMini() { const g = this.g, me = g.player; g.netSizes(); const L = Object.keys(NETS).filter((k) => g.netIn(k, me)); return L.length ? `<details class="eco"><summary><b>Confréries chez vous</b> <small class="muted">${L.length}</small></summary>${L.map((k) => `<div class="row link" data-act="tab" data-t="confreries"><span>${esc(NETS[k].full)} <small class="muted">${NETPOL[g.netPol(k, me)][0].toLowerCase()}</small></span><small>${sgn(Math.round(g.netOp(k, me)))} ›</small></div>`).join('')}<p class="muted small">Statut, prêts et expulsion se règlent dans Commerce, Confréries.</p></details>` : ''; }
+  netsMini() { const g = this.g, me = g.player; g.netSizes(); const L = Object.keys(NETS).filter((k) => g.netIn(k, me)); return L.length ? `<details class="eco"><summary><b>Confréries chez vous</b> <small class="muted">${L.length}</small></summary>${L.map((k) => `<div class="row link" data-act="tab" data-t="confreries"><span>${esc(NETS[k].full)} <small class="muted">${NETPOL[g.netPol(k, me)][0].toLowerCase()}</small></span><small>${sgn(Math.round(g.netOp(k, me)))} ›</small></div>`).join('')}<p class="muted small">Statut, prêts et expulsion se règlent dans Le monde, Confréries.</p></details>` : ''; }
   /** Rivalités entre factions, à trancher ou à laisser couver. */
   feudHtml() {
     const g = this.g, p = this.me(), F = g.feuds(g.player), c = p.favor && g.t - p.favor.t < FAVOR ? p.favor : null; if (!F.length && !c) return '';
@@ -757,7 +762,7 @@ export class UI {
     return Object.entries(n).sort((a, b) => b[1].length - a[1].length).map(([f, L]) => {
       const F = FACT[f], j = g.famJoy(me, f), c = j < 2 ? g.famClaim(me, f) : null, fav = Math.round(L.reduce((a, x) => a + x.loy, 0) / L.length);
       return `<div class="card"><b>${esc(F.name)}</b> <small class="muted">${{ m: 'hommes', f: 'femmes', x: 'mixte' }[F.s]} · ${L.length} à la cour · loyauté ${fav}</small><br><small class="fx">${esc(F.text)}</small>${F.notice ? `<details class="eco"><summary><small>L’histoire</small></summary><p class="small">${esc(F.notice)}</p>${F.lire ? `<p class="muted small">À lire : ${esc(F.lire)}</p>` : ''}</details>` : ''}<div class="row"><small>Réclame : ${F.needs.map((r) => `<span class="${have.has(r) ? 'pos' : 'muted'}">${have.has(r) ? '✓ ' : ''}${RESOURCES[r].name.toLowerCase()}</span>`).join(', ')}</small></div><small>${j === 2 ? '<span class="pos">Elle prospère</span>' : j ? 'À moitié satisfaite' : '<span class="neg">Mécontente</span>'} · influence ${Math.round(100 * W[f])} %${g.streetOf(me)[f] >= 0.01 ? ` · suivie par ${Math.round(100 * g.streetOf(me)[f])} % des villes` : ''}</small><br><small class="fx">Apporte ${natText(Object.fromEntries(Object.entries(F.gift).map(([q, v]) => [q, v * W[f] * (0.6 + 0.2 * j)])))}</small><br><small>Budget mensuel : <b>${n0(BL[f]?.pay || 0)} or</b>, elle en réclame ${n0(BL[f]?.ask || 0)}</small><div class="seg">${BUDGETS.map(([n2], i) => `<button data-act="bud" data-f="${f}" data-v="${i}" class="${g.budgetOf(me, f) === i ? 'on' : ''}">${n2}</button>`).join('')}</div>${(() => { const h = g.facHead(me, f); return `<div class="row link" data-act="openPerson" data-g="${h.id}"><small>Chef : <b>${esc(h.name)}</b> · charisme ${h.cha}</small><small>›</small></div><button data-act="dlg" data-f="${f}" class="mini ${this.me().dlg?.[f] ? 'on' : ''}">${this.me().dlg?.[f] ? '✓ Il gère la carrière des siens' : 'Lui confier la carrière des siens'}</button>`; })()}${c && c.from ? `<div class="btns"><button data-act="import" data-r="${c.res}">Importer ${RESOURCES[c.res].name.toLowerCase()} (${esc(POLITIES[c.from].short)}) · ${c.cost} or par mois</button></div>` : c ? `<br><small class="muted">${RESOURCES[c.res].name} : aucun vendeur joignable. Exploitez-en, ou ouvrez une ambassade chez un producteur.</small>` : ''}</div>`;
-    }).join('') + ((P.imports || []).length ? '<h4>Vos achats à l’étranger</h4>' + P.imports.map((x) => `<div class="row">${resImg(x.res)}<span class="grow">${RESOURCES[x.res].name} <small class="muted">de ${esc(g.sites[x.site].name)} · ${g.importCost(me, g.sites[x.site], x.km)} or par mois</small></span><button class="mini bad" data-act="noImport" data-r="${x.res}">Arrêter</button></div>`).join('') : '');
+    }).join('');
   }
   tFactions() { const g = this.g, me = g.player; return `<div class="stats"><div><i>Budgets</i><b class="neg">−${n0(g.courtCost(me))}</b></div><div><i>Réclamé</i><b>${n0(g.courtDemand(me))}</b></div><div><i>Éclat</i><b>${Math.round(100 * g.courtForce(me))} %</b></div></div>` + this.chargesHtml() + `<h4>Factions</h4><p class="muted small">Chacune veut de l’or, des postes et des produits. Plus le royaume grandit, plus elles réclament. Une partie du peuple suit chacune d’elles : choyée, elle apaise la rue ; à bout, elle la soulève.</p>` + this.factHtml() + this.feudHtml(); }
   tIntrigue() {
@@ -876,7 +881,7 @@ export class UI {
   tradeIdeasNow() { const g = this.g, k = `${g.t}|${g.routesOf(g.player).length}|${(g._pv || 0)}|${g._ov}`; if (!this._ti || this._ti.k !== k) this._ti = { k, L: g.tradeIdeas(g.player, 6, 10) }; return this._ti.L; }
   /** Un tronçon : état, charge, chantier possible. */
   roadRow(r, from = null) {
-    const g = this.g, S = g.sites, me = g.player, x = g.roadUse(r), u = g.roadUp[Math.min(r.a, r.b) * 4096 + Math.max(r.a, r.b)], o = from == null ? null : S[from === r.a ? r.b : r.a], mine = S[r.a].owner === me || S[r.b].owner === me, w = mine && !u?.left && r.l < g.roadMax(r) ? g.canRoad(r.a, r.b) : null, up = mine && !u?.left && r.l < g.roadMax(r);
+    const g = this.g, S = g.sites, me = g.player, x = g.roadUse(r), u = g.roadUp[Math.min(r.a, r.b) * 4096 + Math.max(r.a, r.b)], o = from == null ? null : S[from === r.a ? r.b : r.a], mine = S[r.a].owner === me || S[r.b].owner === me, w = mine && !u?.left && r.l < g.roadMax(r) ? g.roadWhy(r, me) : null, up = mine && !u?.left && r.l < g.roadMax(r);
     return `<div class="row"><span class="grow"><b>${o ? esc(o.name) : `${esc(S[r.a].name)} – ${esc(S[r.b].name)}`}</b> <small>${ROAD[r.l].name.toLowerCase()} · ${n0(r.km)} km${r.rough ? ' de montagne' : ''}</small><small class="${x.u > 1 ? 'neg' : 'muted'}">charge ${n0(x.l)} / ${n0(x.cap)}${x.u > 1 ? ' : encombrée' : ''}${u?.left ? ` · travaux ${u.left} mois` : ''}</small></span>${up ? `<button class="mini ${w ? 'dis' : ''}" ${w ? `data-why="${esc(w)}"` : ''} data-act="roadUp" data-a="${r.a}" data-b="${r.b}">${ROAD[r.l + 1].name} · ${n0(g.roadCost(r))} or</button>` : ''}</div>`;
   }
   /** Bouton pour relever tout un trajet d'un cran. */
@@ -932,7 +937,7 @@ export class UI {
       return `<details class="eco netd"><summary style="${netBg(k)}"><b>${esc(N.full)}</b> <small class="${o < 0 ? 'neg' : 'pos'}">${o > 0 ? '+' : ''}${o}</small> <small class="muted">${ban ? `expulsés, encore ${n.ban[me] - g.t} mois` : z ? NETPOL[pol][0].toLowerCase() : 'absents de chez vous'}</small></summary><p class="small">${esc(N.text)}<br><small class="muted">Produits : ${N.res.map((r) => RESOURCES[r].name.toLowerCase()).join(', ')}</small></p><p class="small">Présents dans ${Object.keys(n.com).length} villes, dont ${Object.keys(n.com).filter((i) => g.sites[i].owner === me).length} à vous${H.length ? `. Tiennent le quartier de ${H.slice(0, 8).map((i) => esc(g.sites[i].name)).join(', ')}${H.length > 8 ? '…' : ''}` : ''}.</p>
         <div class="seg">${pb('charte')}${pb('tol')}${pb('taxe')}</div><p class="muted small">Protégés (charte) : culte libre, quartier protégé, droits réduits. Routes +12 %, achats −30 %, nouvelles de leurs villes, prêts. Surtaxés : plus d’or tout de suite, mais la confiance tombe et ils s’en vont.</p>
         ${((c, w) => (c ? `<div class="btns"><button class="${w ? 'dis' : 'primary'}" ${w ? `data-why="${esc(w)}"` : ''} data-act="netForce" data-k="${k}">Installer à ${esc(c.name)} · ${n0(g.forceCost(k, c.index))} or</button></div>` : `<p class="muted small">${esc(w || '')}</p>`))(g.forceCity(k), g.canForce(k))}
-        <div class="btns">${n.loan ? `<button data-act="netDrop" data-k="${k}" class="danger">Ne plus rembourser · ${ban ? 'suspendu, ' : ''}${n.loan.pay} or, encore ${n.loan.left} mois</button>` : `<button data-act="tab" data-t="tresor">Emprunter (Trésor)</button>`}${z ? `<button class="danger" data-act="netExpel" data-k="${k}">Expulser · ${n0(g.seizeGold(k, me))} or saisis</button>` : ''}</div>
+        <div class="btns">${n.loan ? `<button data-act="netDrop" data-k="${k}" class="danger">Ne plus rembourser · ${ban ? 'suspendu, ' : ''}${n.loan.pay} or, encore ${n.loan.left} mois</button>` : `<button data-act="tab" data-t="dettes">Emprunter</button>`}${z ? `<button class="danger" data-act="netExpel" data-k="${k}">Expulser · ${n0(g.seizeGold(k, me))} or saisis</button>` : ''}</div>
         <details class="eco"><summary><small>L’histoire</small></summary><p class="small">${esc(N.notice)}</p><p class="muted small">À lire : ${esc(N.lire)}</p></details></details>`;
     }).join('');
   }
@@ -977,13 +982,18 @@ export class UI {
     }
     return b ? '<h4>Quartier marchand</h4>' + b : '';
   }
+  /** Ce que l'on fait venir de l'étranger : contrats en cours, puis ce que réclament les factions. */
+  tAchats() {
+    const g = this.g, me = g.player, P = this.me(), F = [...new Set(g.courtOf(me).map((x) => x.fam))].map((f) => [f, g.famJoy(me, f) < 2 ? g.famClaim(me, f) : null]).filter(([, c]) => c);
+    return '<p class="muted small">Un produit que vous ne tirez pas de vos terres peut s’acheter à un royaume joignable. Les factions en réclament ; il compte aussi pour vos avantages.</p><h4>Vos achats</h4>' + ((P.imports || []).length ? P.imports.map((x) => `<div class="row">${resImg(x.res)}<span class="grow">${RESOURCES[x.res].name} <small class="muted">de ${esc(g.sites[x.site].name)} · ${g.importCost(me, g.sites[x.site], x.km)} or par mois</small></span><button class="mini bad" data-act="noImport" data-r="${x.res}">Arrêter</button></div>`).join('') : '<p class="muted small">Aucun contrat pour l’instant.</p>')
+      + (F.length ? '<h4>Réclamés à la cour</h4>' + F.map(([f, c]) => `<div class="row">${resImg(c.res)}<span class="grow">${RESOURCES[c.res].name} <small class="muted">${esc(FACT[f].name)}</small></span>${c.from ? `<button class="mini" data-act="import" data-r="${c.res}">De ${esc(POLITIES[c.from].short)} · ${c.cost} or</button>` : '<small class="muted">aucun vendeur joignable</small>'}</div>`).join('') : '');
+  }
   tCommerce() { this.g.refreshNat(); return this.tradeHtml(); }
   /** Chantiers groupés : tout le royaume, un niveau précis, ou un itinéraire. */
   bulkRoads(k) { const g = this.g; if (k === 'path') return this.itiA != null && this.itiB != null ? g.landPath(+this.itiA, +this.itiB) : []; const L = g.myRoads(); return k === 'all' ? L : L.filter((r) => r.l === +k); }
   bulkBtn(k, label) {
     const x = this.g.bulkPlan(this.bulkRoads(k)); if (!x.open.length) return '';
-    const n = x.L.length, part = n < x.open.length;
-    return `<div class="btns"><button data-act="roadBulk" data-k="${k}" class="${n ? '' : 'dis'}" ${n ? '' : 'data-why="Or insuffisant"'}>${label} · ${n0(n ? x.cost : x.full)} or<br><small>${part && n ? `${n} tronçons sur ${x.open.length} (selon votre or ; tout : ${n0(x.full)})` : pl(x.open.length, 'tronçon')}${n ? ` · entretien +${n0(x.keep)} or/mois` : ''}</small></button></div>`;
+    return `<div class="btns"><button data-act="roadBulk" data-k="${k}">${label}<br><small>${pl(x.open.length, 'tronçon')} · ${n0(x.full)} or</small></button></div>`;
   }
   bulkRoadsHtml() {
     const g = this.g, S = g.sites, mine = S.filter((s) => s.owner === g.player && s.kind !== 'mer').sort((a, b) => a.name.localeCompare(b.name, 'fr'));
@@ -995,7 +1005,7 @@ export class UI {
     if (this.itiA != null && this.itiB != null && this.itiA !== this.itiB) { const L = this.bulkRoads('path'); b += !L.length ? '<p class="small muted">Aucun trajet par terre.</p>' : `<p class="small muted">${pl(L.length, 'tronçon')}, ${n0(L.reduce((a, r) => a + r.km, 0))} km : ${[0, 1, 2, 3, 4].map((l) => [l, L.filter((r) => r.l === l).length]).filter((x) => x[1]).map(([l, n]) => `${n} ${ROAD[l].name.toLowerCase()}`).join(', ')}.</p>` + (this.bulkBtn('path', 'Améliorer l’itinéraire') || '<p class="small muted">Déjà au mieux, en travaux ou bloqué.</p>'); }
     return b;
   }
-  tVoies() { this.g.refreshNat(); return this.roadsHtml() + this.bulkRoadsHtml() + this.voiesHtml(); }
+  tVoies() { this.g.refreshNat(); return `<div class="btns col"><button class="primary" data-act="atlas">🗺 Choisir les routes sur la carte<br><small>une route, plusieurs, ou tout un itinéraire</small></button></div>` + this.roadsHtml() + this.bulkRoadsHtml(); }
   tConfreries() { return this.netsHtml(); }
   tVivres() {
     const g = this.g, me = g.player, P = this.me(); let b = '';
@@ -1019,9 +1029,9 @@ export class UI {
   }
   /** Aperçu : les grands chiffres, d'où ils viennent, et ce qui attend. */
   tApercu() {
-    const g = this.g, me = g.player, P = this.me(), W = g.realmWhy(me), R = g.ecoReport(me), G = R.gold, F = R.food, net = P.net + g.metroSub(me), T = g.todo(me), pct = Math.round(100 * g.points(me) / Math.max(1, g.totalPoints())), tile = (n, v, cls, parts, end = '', txt = '') => `<details class="eco kpi"><summary><span>${n}</span><b class="${cls}">${v}</b></summary>${txt ? `<p class="muted small">${txt}</p>` : ''}${parts.slice(0, 9).map(([a, x]) => `<div class="row"><small>${esc(a)}</small><small class="${x < 0 ? 'neg' : 'pos'}">${sg1(x)}</small></div>`).join('')}${end}</details>`, tone = (v) => (v < 40 ? 'neg' : v > 60 ? 'pos' : '');
+    const g = this.g, me = g.player, P = this.me(), W = g.realmWhy(me), R = g.ecoReport(me), G = R.gold, F = R.food, net = P.net + g.metroSub(me), pct = Math.round(100 * g.points(me) / Math.max(1, g.totalPoints())), tile = (n, v, cls, parts, end = '', txt = '') => `<details class="eco kpi"><summary><span>${n}</span><b class="${cls}">${v}</b></summary>${txt ? `<p class="muted small">${txt}</p>` : ''}${parts.slice(0, 9).map(([a, x]) => `<div class="row"><small>${esc(a)}</small><small class="${x < 0 ? 'neg' : 'pos'}">${sg1(x)}</small></div>`).join('')}${end}</details>`, tone = (v) => (v < 40 ? 'neg' : v > 60 ? 'pos' : '');
     const gold = [['Villes et campagnes', G.taxCity + G.taxRural + G.craft], ['Ports', G.port], ['Exploitations', G.resGold + G.resBase], ['Routes marchandes', G.trade], ['Péages, tributs et dons', G.toll + G.dipIn + G.tribIn + G.grant + G.dom + g.metroSub(me)], ['Armées', -G.units], ['Ouvrages, cultes et routes', -G.up - G.relCost - G.road], ['Administration', -G.admin], ['Cour : salaires et budgets', -G.gens - G.court], ['Achats, ambassades, métropole et tributs', -G.imp - G.emb - G.metro - G.dipOut - G.tribOut - G.grainOut + G.grainIn]].filter(([, v]) => Math.abs(v) >= 0.5).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
-    return `<h4>À régler</h4>` + (T.slice(0, 8).map((x) => `<div class="row link" data-act="${x.act}" ${Object.entries(x.d).map(([k, v]) => `data-${k}="${v}"`).join(' ')}><span class="grow"><b class="${x.bad ? 'neg' : ''}">${esc(x.t)}</b>${x.s ? `<small class="muted">${esc(x.s)}</small>` : ''}</span><span>›</span></div>`).join('') || '<p class="small pos">Rien ne presse. Bon règne !</p>')
+    return this.aReglerHtml(6)
       + `<h4>Le royaume en chiffres</h4><p class="muted small">Touchez un chiffre pour voir d’où il vient.</p>`
       + tile('Or par mois', sgn(net), net < 0 ? 'neg' : 'pos', gold, '<div class="btns"><button class="mini" data-act="tab" data-t="eco">Tous les comptes</button></div>')
       + tile('Vivres par mois', sgn(F.net), F.net < 0 ? 'neg' : 'pos', [['Cultures et élevages', F.farm], ['Arrière-pays des villes', F.base], ['Population', -F.need], ['Cultes', -F.relFood]].filter(([, v]) => Math.abs(v) >= 0.5), `<div class="row"><small>Réserve d’État</small><small>${n0(F.granary)} / ${n0(F.cap)}</small></div>`)
@@ -1037,7 +1047,7 @@ export class UI {
     const plus = (v) => '+' + n0(v), minus = (v) => '−' + n0(v);
     const CN = { inf: 'Infanterie', cav: 'Cavalerie', art: 'Artillerie', spe: 'Spécialistes', ship: 'Navires' };
     const inc = [['Impôts des villes', G.taxCity, 'population × taux d’impôt × contentement'], ['Impôts des campagnes', G.taxRural, 'lieux sans bâtiment urbain'], ['Ateliers et marchés', G.craft, 'selon le niveau urbain'], ['Ports', G.port, 'droits de quai'], ['Ressources locales', G.resGold, 'exploitations à ressource de valeur'], ['Revenu de base des exploitations', G.resBase, 'niveau × (1 + 5 % par niveau de techno)'], ['Comptoirs', G.comptoir, ''], ['Rançons', G.ransom, 'régions rançonnées'], ['Péages des marchands', G.toll, 'marchandises étrangères de passage'], ['Tributs et péages maritimes', G.dipIn, 'chauth, diwani, cartaz, détroits, régiments loués'], ['Dons et petit commerce', G.grant, 'petits royaumes (8 lieux ou moins)'], ['Domaine du souverain', G.dom, 'perdu si la capitale tombe'], ['Excédents de vivres vendus', G.grainIn, 'embarqués sur les routes marchandes'], ['Routes marchandes', G.trade, 'vos produits vendus au loin'], ['Tributs reçus', G.tribIn, 'vos vassaux'], ['Subside de la métropole', g.metroSub(pid), 'petits royaumes européens (18 lieux ou moins)'], ['Autres', G.other, 'écarts et arrondis']].filter((x) => Math.abs(x[1]) >= 0.5);
-    const out = [['Défenses, enceintes, ports, ponts', G.up, 'les grandes places coûtent très cher'], ['Cultes', G.relCost, '2 par niveau'], ['Administration', G.admin, 'croît avec le nombre de lieux'], ['Entretien des routes', G.road, 'niveaux ajoutés aux routes d’origine'], ['Armées', G.units, `${n0(R.men)} hommes${g.warring?.has(pid) ? '' : ' · demi-tarif en paix'}`], ['Salaires de la cour', G.gens, `${G.ng} personnes`], ['Tributs et péages versés', G.dipOut, 'chauth, diwani, cartaz, régiments engagés'], ['Achats à l’étranger', G.imp, 'produits importés'], ['Vivres achetés', G.grainOut, 'disette ou réserve à remplir'], ['Ambassades', G.emb, `${g.embList(pid).length} ambassades`], ['Contribution à la métropole', G.metro, ''], ['Budgets des factions', G.court, 'suivent vos revenus et votre or ; écoles et élèves compris'], ['Tribut versé', G.tribOut, 'à votre suzerain'], ['Remboursement des emprunts', G.debt, 'voir Trésor']].filter((x) => x[1] >= 0.5);
+    const out = [['Défenses, enceintes, ports, ponts', G.up, 'les grandes places coûtent très cher'], ['Cultes', G.relCost, '2 par niveau'], ['Administration', G.admin, 'croît avec le nombre de lieux'], ['Entretien des routes', G.road, 'niveaux ajoutés aux routes d’origine'], ['Armées', G.units, `${n0(R.men)} hommes${g.warring?.has(pid) ? '' : ' · demi-tarif en paix'}`], ['Salaires de la cour', G.gens, `${G.ng} personnes`], ['Tributs et péages versés', G.dipOut, 'chauth, diwani, cartaz, régiments engagés'], ['Achats à l’étranger', G.imp, 'produits importés'], ['Vivres achetés', G.grainOut, 'disette ou réserve à remplir'], ['Ambassades', G.emb, `${g.embList(pid).length} ambassades`], ['Contribution à la métropole', G.metro, ''], ['Budgets des factions', G.court, 'suivent vos revenus et votre or ; écoles et élèves compris'], ['Tribut versé', G.tribOut, 'à votre suzerain'], ['Emprunts et concessions', G.debt, 'voir Emprunts']].filter((x) => x[1] >= 0.5);
     const totIn = inc.reduce((a, x) => a + x[1], 0), totOut = out.reduce((a, x) => a + x[1], 0);
     const sec = (title, inner, open = false) => `<details class="eco" ${open ? 'open' : ''}><summary><b>${title}</b></summary>${inner}</details>`;
     let b = `<div class="stats"><div><i>Or / mois</i><b class="${G.net + g.metroSub(pid) >= 0 ? 'pos' : 'neg'}">${sgn(G.net + g.metroSub(pid))}</b></div><div><i>Vivres / mois</i><b class="${F.net >= 0 ? 'pos' : 'neg'}">${sgn(F.net)}</b></div><div><i>Population</i><b>${n0(P.total)}</b></div><div><i>Techno. royaume</i><b>${R.natTech}</b></div></div>`;
@@ -1073,7 +1083,7 @@ export class UI {
     const g = this.g, me = g.player, L = g.lenders(me), D = g.debtsOf(me), ans = this.pretAns || 20, ok = L.filter((x) => !x.why), from = ok.some((x) => x.from === this.pretDe) ? this.pretDe : ok[0]?.from;
     let b = `<h4>Emprunts <small class="muted">encore ${n0(g.debtRoom(me))} or possibles</small></h4>`;
     b += D.map((d, i) => { const c = g.payoffCost(d); return `<div class="row"><span class="grow"><b>${esc(d.from === 'metro' ? 'La métropole' : NETS[d.from].full)}</b><br><small class="muted">${g.debtFrozen(d.from, me) ? `suspendu (expulsés) · ${n0(d.reste)} or à rendre à leur retour` : `−${n0(d.pay)} or par mois · encore ${Math.ceil(d.reste / d.pay)} mois`}</small></span><button class="mini ${this.me().gold < c ? 'dis' : ''}" ${this.me().gold < c ? 'data-why="Or insuffisant"' : ''} data-act="payoff" data-i="${i}">Solder · ${n0(c)}</button></div>`; }).join('');
-    if (!L.length) return b + '<p class="muted small">Personne pour vous prêter : il faut une confrérie installée chez vous (onglet Commerce).</p>';
+    if (!L.length) return b + '<p class="muted small">Personne pour vous prêter : il faut une confrérie installée chez vous (Le monde, Confréries).</p>';
     b += `<div class="chips">${L.map((x) => `<button data-act="pretDe" data-k="${x.from}" class="${x.from === from ? 'on' : ''} ${x.why ? 'dis' : ''}" ${x.why ? `data-why="${esc(x.why)}"` : ''}>${esc(x.from === 'metro' ? 'Métropole' : NETS[x.from].name)}</button>`).join('')}</div>`;
     if (!from) return b + `<p class="muted small">${esc(L[0].why)}.</p>`;
     b += `<div class="seg">${PRET_ANS.map((n) => `<button data-act="pretAns" data-v="${n}" class="${n === ans ? 'on' : ''}">${n} ans</button>`).join('')}</div>`;
@@ -1130,8 +1140,7 @@ export class UI {
     return `<div class="stats"><div><i>Trésor</i><b>${n0(p.gold)}</b></div><div><i>Revenus</i><b class="pos">${sgn(p.income)}</b></div><div><i>Commerce</i><b class="pos">${sgn(p.trade || 0)}</b></div><div><i>Entretien</i><b class="neg">−${n0(p.upkeep)}</b></div><div><i>dont administration</i><b>−${n0(p.admin || 0)}</b></div><div><i>Solde / mois</i><b class="${p.net + g.metroSub(g.player) >= 0 ? 'pos' : 'neg'}">${sgn(p.net + g.metroSub(g.player))}</b></div>${g.metroSub(g.player) > 0.5 ? `<div><i>dont métropole</i><b class="pos">${sgn(g.metroSub(g.player))}</b></div>` : ''}</div>
       <h4>Impôts</h4><div class="seg">${['Légers', 'Normaux', 'Lourds'].map((n, i) => `<button data-act="tax" data-v="${i}" class="${p.tax === i ? 'on' : ''}">${n}</button>`).join('')}</div>
       <p class="muted small">Impôts lourds : +25 % d’or mais contentement en baisse. Légers : −20 % d’or, contentement en hausse.</p>
-      ${this.loansHtml()}
-      ${this.savoirHtml()}
+      <div class="row link" data-act="tab" data-t="dettes"><span>Emprunts<br><small class="muted">encore ${n0(g.debtRoom(g.player))} or possibles</small></span><b class="${g.debtPay(g.player) ? 'neg' : ''}">−${n0(g.debtPay(g.player))} ›</b></div>
       ${this.metroHtml()}
       ${this.courtHtml()}
       <p class="muted small">Réputation ${Math.round(p.rep)}/100 · Lassitude de guerre ${Math.round(p.weary)}</p>`;
@@ -1153,8 +1162,10 @@ export class UI {
     return `<p class="muted small">Les recrues rejoignent la garnison de leur ville. Les lieux les plus importants passent d’abord. Chaque province met ses hommes en commun ; la même réserve sert à tous les types.</p>` + (rows || '<p class="muted">Aucune levée possible ce mois-ci : réserves d’hommes vides, contentement trop bas ou capacité atteinte.</p>');
   }
   vArmees() {
-    const g = this.g, n = g.warGroups().length, w = this.armTab === 'guerres', r = this.armTab === 'levees', m = this.armTab === 'marine', sub = `<div class="tabs grp">${[['forces', 'Armées'], ['marine', 'Marine'], ['levees', 'Recruter'], ['guerres', `Guerres${n ? ` (${n})` : ''}`]].map(([k, x]) => `<button data-act="armTab" data-t="${k}" class="${k === (this.armTab || 'forces') ? 'on' : ''}">${x}</button>`).join('')}</div>`;
-    return { title: w ? 'Guerres' : r ? 'Recruter' : m ? 'Marine' : 'Armées', sub, body: w ? this.peaceOffers() + this.warsHtml() : r ? this.levyHtml() : m ? this.tMarine() : this.tForces() + '<p class="muted small">Barre verte : moral. Barre orange : vivres. Touchez une force, puis « Déplacer » et un lieu sur la carte.</p>' };
+    const t = ['forces', 'places', 'marine', 'levees'].includes(this.armTab) ? this.armTab : 'forces', ss = ['quotas', 'cits', 'gars'].includes(this.armSub) ? this.armSub : 'quotas', tab = (act, L, on) => L.map(([k, x]) => `<button data-act="${act}" data-t="${k}" class="${k === on ? 'on' : ''}">${x}</button>`).join('');
+    const sub = `<div class="tabs grp">${tab('armTab', [['forces', 'En campagne'], ['places', 'Places fortes'], ['marine', 'Marine'], ['levees', 'Recruter']], t)}</div>${t === 'places' ? `<div class="tabs sub">${tab('armSub', [['quotas', 'Places et quotas'], ['cits', 'Citadelles'], ['gars', 'Garnisons']], ss)}</div>` : ''}`;
+    const body = t === 'places' ? (ss === 'cits' ? this.vCits().body : ss === 'gars' ? this.rearmAllHtml() + this.garsHtml() : this.vQuotas().body) : t === 'levees' ? this.levyHtml() : t === 'marine' ? this.tMarine() + this.tMer() : this.tForces() + '<p class="muted small">Barre verte : moral. Barre orange : vivres. Touchez une force, puis « Déplacer » et un lieu sur la carte.</p>';
+    return { title: 'Armées', sub, body };
   }
   /** Boutons pour réunir les forces au même endroit. */
   uniteBtn(L) { const g = this.g, f = L[0], w = g.isFleet(f), s = g.sites[f.at]; return `<button data-act="unite" data-f="${L.map((x) => x.id).join(',')}">Réunir ${L.length === 2 ? 'les deux' : `les ${L.length}`} ${w ? 'flottes' : 'armées'} ${s.kind === 'mer' ? `au large, ${esc(s.name)}` : esc(aLieu(s.name))}<br><small>${w ? `${pl(L.reduce((a, x) => a + g.shipsOf(x), 0), 'navire')} · ` : ''}${n0(L.reduce((a, x) => a + g.forceMen(x), 0))} hommes, sous le meilleur chef</small></button>`; }
@@ -1230,9 +1241,9 @@ export class UI {
   }
   /** Fiche d'une grande route : son tableau, son état, ses étapes et ses courants. */
   vRoute() {
-    const g = this.g, v = g.voies[this.voieCur]; if (!v) { this.view = 'royaume'; return this.vRoyaume(); } const S = g.sites, m = S[v.et[Math.floor(v.et.length / 2)]]; this.voieShow = v;
+    const g = this.g, v = g.voies[this.voieCur]; if (!v) { this.view = 'monde'; this.tab = 'grandes'; return this.vArbre('monde'); } const S = g.sites, m = S[v.et[Math.floor(v.et.length / 2)]]; this.voieShow = v;
     const b = band([`v_${v.id}`, v.h ? '' : v.sea ? 'v_mer' : 'v_terre'], `<span class="tagc gold">${esc(voieState(v))}</span><span class="tagc">${pl(v.et.length, 'étape')}</span>`, cityBg(m, g.date.month, g.regions[m.region]?.name)) + `<span class="vbar big"><i style="width:${v.off || v.left ? 0 : Math.round(v.pros)}%"></i></span>` + this.voieBody(v) + this.fluxHtml({ kind: 'voie', id: v.id });
-    return { title: esc(v.nom), sub: '<button class="mini" data-act="voieBack">‹ Commerce</button>', body: b };
+    return { title: esc(v.nom), sub: '<button class="mini" data-act="voieBack">‹ Grandes routes</button>', body: b };
   }
   /** Ligne par type de troupe : nombre de soldats (ou de navires), sans détail de régiments. */
   troopRows(us, speed) {
@@ -1330,7 +1341,7 @@ export class UI {
   }
   vDiplo() {
     const g = this.g; const me = g.player;
-    if (this.diploTarget) return this.vDiploOne();
+    if (this.diploTarget && this.view === 'diplo') return this.vDiploOne();
     const dem = (g.demands || []).map((d, k) => d.type === 'paix' ? this.peaceCard(d, k) : ACCORDS[d.type] ? this.treatyCard(d, k) : `<div class="card"><b>${esc(g.polityName(d.from))} ${d.type === 'chauth' ? 'exige le chauth' : 'veut percevoir vos impôts'}</b><p class="muted small">${d.type === 'chauth' ? `Vous versez 15 % de vos revenus (${n0(0.15 * Math.max(0, this.me().income))} or par mois) et il ne vous attaque plus. Refuser lui donne un motif de guerre.${g.atWar(g.player, d.from) ? ' <b>Accepter met fin à la guerre.</b>' : ''}` : `Il vous paie ${DIWANI_COST} or tout de suite, puis garde la moitié de l’or de la région ${esc(g.regions[d.opts.region].name)}.`}</p><div class="btns"><button data-act="answer" data-k="${k}" data-y="1">Accepter</button><button data-act="answer" data-k="${k}" data-y="">Refuser</button></div></div>`).join('');
     const known = Object.values(g.polities).filter((p) => p.alive && p.id !== me && this.knowsPolity(p.id));
     known.sort((a, c) => g.power(c.id) - g.power(a.id));
@@ -1374,7 +1385,7 @@ export class UI {
       if (cancels.length) b += `<h4>Accords</h4><div class="btns">${cancels.map(([k, n]) => `<button data-act="cancelTreaty" data-k="${k}">${n}</button>`).join('')}</div>`;
     }
     b += this.agentsAt(t) + this.lureHtml(t) + this.agentsIn(t);   // les intrigues en dernier
-    return { title: esc(POLITIES[t].name), sub: `<button class="mini" data-act="back">‹ Diplomatie</button>`, body: b };
+    return { title: esc(POLITIES[t].name), sub: `<button class="mini" data-act="back">‹ Le monde</button>`, body: b };
   }
 
   /** Qui gouverne vraiment là-bas, qui est écarté, et ce que votre ambassadeur peut en tirer. */
@@ -1410,7 +1421,7 @@ export class UI {
     const free = [...g.gen.values()].filter((x) => x.status === 'free' && !g.isCrown(x, me)).sort((a, b) => g.talent(b, 'gov') - g.talent(a, 'gov')).slice(0, 8);
     let b = `<div class="stats"><div><i>Sans gouverneur</i><b class="${none.length ? 'neg' : 'pos'}">${none.length} / ${P.length}</b></div><div><i>Libres à la cour</i><b>${idle.length}</b></div><div><i>Candidats</i><b>${[...g.gen.values()].filter((x) => x.status === 'free' && !g.isCrown(x, me)).length}</b></div></div>`;
     b += `<div class="btns">${none.length && idle.length ? '<button class="primary" data-act="govBest">Nommer les meilleurs partout</button>' : ''}<button data-act="govAll">${this.govShowAll ? 'Seulement les provinces vides' : 'Voir toutes les provinces'}</button></div><p class="muted small">L’effet affiché est celui du mois prochain. Un nouveau gouverneur reçoit 20 % des revenus de sa province pour bâtir ; vous pouvez changer.</p>`;
-    return { title: 'Gouverneurs', sub: '', body: b + (L.slice(0, 15).map((e) => this.govCard(e, idle, free)).join('') || '<p class="muted">Toutes vos provinces ont un gouverneur.</p>') + (L.length > 15 ? `<p class="muted small">Encore ${L.length - 15} provinces : elles apparaissent à mesure que vous nommez.</p>` : '') };
+    return { title: 'Gouverneurs', sub: '<button class="mini" data-act="provBack">‹ Provinces</button>', body: b + (L.slice(0, 15).map((e) => this.govCard(e, idle, free)).join('') || '<p class="muted">Toutes vos provinces ont un gouverneur.</p>') + (L.length > 15 ? `<p class="muted small">Encore ${L.length - 15} provinces : elles apparaissent à mesure que vous nommez.</p>` : '') };
   }
 
   /** Destinations d'une force : les lieux du royaume qu'elle peut atteindre, la capitale puis les plus proches. */
@@ -1444,14 +1455,18 @@ export class UI {
       if (P.busy) b += `<p class="muted small">${P.busy} déjà en route ou pris dans un siège : non concerné${P.busy > 1 ? 's' : ''}.</p>`;
       if (P.go.length) b += `<div class="btns"><button class="primary" data-act="rallyGo">Rassembler</button></div><p class="muted small">Ils se réunissent en ${o.fleet ? 'une seule flotte' : 'une seule armée'} en arrivant.</p>`;
     }
-    return { title: 'Rassembler', sub: '', body: b };
+    return { title: 'Rassembler', sub: '<button class="mini" data-act="back">‹ Armées</button>', body: b };
   }
 
   // ---------- vue : alertes ----------
-  vAlertes() {
-    const g = this.g;
-    const b = g.alerts.map((a) => `<div class="row link alert p${a.prio}" data-act="alert" data-id="${a.id}"><span>${esc(a.text)}</span><span>›</span></div>`).join('') || '<p class="muted">Rien à signaler. Bon règne !</p>';
-    return { title: 'À traiter', sub: '', body: band('alertes') + b };
+  vAlertes() { return { title: 'À régler', sub: '', body: this.aReglerHtml() }; }
+  /** Tout ce qui attend une décision : la même liste derrière la cloche et dans l'Aperçu. */
+  aReglerHtml(max = 99) {
+    const g = this.g, A = g.alerts.filter((a) => !['unrest', 'food'].includes(a.type) && a.id !== 'gold'), T = g.todo(g.player), li = (act, d, t, s, bad) => `<div class="row link ${bad ? 'alert p1' : ''}" data-act="${act}" ${Object.entries(d).map(([k, v]) => `data-${k}="${v}"`).join(' ')}><span class="grow"><b class="${bad ? 'neg' : ''}">${esc(t)}</b>${s ? `<small class="muted">${esc(s)}</small>` : ''}</span><span>›</span></div>`;
+    for (const c of g.gcs || []) if (g.gcReste(c) == null) T.unshift({ t: `${c.nom} : à l’arrêt`, s: 'plus personne n’y travaille', act: 'tab', d: { t: 'encours' }, bad: 1 });
+    const U = [...A.map((a) => li('alert', { id: a.id }, a.text, '', a.prio <= 2)), ...T.filter((x) => x.bad).map((x) => li(x.act, x.d, x.t, x.s, 1))], L = T.filter((x) => !x.bad).map((x) => li(x.act, x.d, x.t, x.s, 0));
+    if (!U.length && !L.length) return '<p class="small pos">Rien ne presse. Bon règne !</p>';
+    return (U.length ? `<h4>Urgent</h4>${U.slice(0, max).join('')}${U.length > max ? `<div class="btns"><button data-act="alertes">Voir les ${U.length - max} autres</button></div>` : ''}` : '') + (L.length ? `<h4>Quand vous voudrez</h4>${L.join('')}` : '');
   }
 
   // ---------- grandes routes ----------
@@ -1486,7 +1501,7 @@ export class UI {
       if (X.realms?.length) b += '<h4>Accord des royaumes traversés</h4>' + X.realms.map((q) => { const w = X.need.find((n) => n[0] === q); return `<div class="row"><small>${esc(g.polityName(q))}</small>${w ? `<span><small class="neg">${esc(w[1])}</small> <button class="mini" data-act="voieDiplo" data-q="${q}">Diplomatie</button></span>` : '<small class="pos">d’accord</small>'}</div>`; }).join('');
       b += pick + `<p class="muted small">Elle sera commune à tous. Fondateur, vous y gagnez +3 de réputation, +5 de relation avec chaque royaume traversé, et vos étapes rapportent 10 % de plus. Sans marchands, elle s’éteindra.</p>`;
     }
-    b = band('v_nouvelle') + b; return { title: 'Nouvelle route', sub: '<button class="mini" data-act="voieBack">‹ Commerce</button>', body: b };
+    b = band('v_nouvelle') + b; return { title: 'Nouvelle route', sub: '<button class="mini" data-act="voieBack">‹ Grandes routes</button>', body: b };
   }
   // ---------- actions ----------
   withTurn(fn) { fn(); this.g.recompute(); this.g.emit(false); }
@@ -1494,9 +1509,10 @@ export class UI {
   get acts() {
     const g = this.g;
     return {
-      view(d) { const v = d.view; this.dropMulti(); if (this.view === v) return this.closeSheet(); this.g.selected = null; if (v === 'royaume' && INCOURT.has(this.tab)) this.tab = this._lastR || 'apercu'; this.open(v); },
+      ...actsChantiers(g),
+      view(d) { const v = d.view; this.dropMulti(); if (this.view === v) return this.closeSheet(); this.g.selected = null; if (v === 'diplo') this.diploTarget = null; this.open(v); },
       close() { this.dropMulti(); this.closeSheet(); },
-      tab(d) { this.tab = d.t; const v = INCOURT.has(d.t) ? 'cour' : 'royaume'; if (v === 'royaume') this._lastR = d.t; if (this.view !== v) this.open(v); this.renderSheet(); $('sheetBody').scrollTop = 0; { const o = document.querySelector('.tabs.sub .on'); if (o) o.parentNode.scrollLeft = o.offsetLeft - 90; } this.renderer.requestDraw(); },
+      tab(d) { if (d.t === 'mer') return this.acts.armTab.call(this, { t: 'marine' }); if (d.t === 'forces') return this.acts.armTab.call(this, { t: 'forces' }); this.tab = d.t; const v = VUE[d.t] || 'royaume'; if (this.view !== v) { g.selected = null; this.open(v); } else this.renderSheet(); $('sheetBody').scrollTop = 0; { const o = document.querySelector('.tabs.sub .on'); if (o) o.parentNode.scrollLeft = o.offsetLeft - 90; } this.renderer.requestDraw(); },
       endTurn() { this.doEndTurn(); },
       pleaYes(d) { const r = g.fundWar(d.k, g.player); this.toast(r.ok ? `Guerre déclarée, ${r.gold} or reçus` : r.reason); this.renderSheet(); },
       pleaNo(d) { g.refusePlea(d.k); this.toast('Offre refusée'); this.renderSheet(); },
@@ -1532,11 +1548,11 @@ export class UI {
       goBat(d) { this.cityTab = 'bat'; this.goSite(Number(d.i)); },
       goGar(d) { this.cityTab = 'arm'; this.goSite(Number(d.i)); },
       batAll(d) { this.batAll = d.k; this.renderSheet(); },
-      build(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const i = d.i != null ? Number(d.i) : g.selected; if (!g.build(i, d.cat)) this.toast('Impossible (or insuffisant ?)'); },
+      build(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const i = d.i != null ? Number(d.i) : g.selected, c = g.canBuild(i, d.cat, g.lvOf(g.sites[i], d.cat) + 1); if (!c.ok) return this.toast(c.reason); if (c.cost >= 1500 || this.me().gold < c.cost) return this.openFin('lot', { L: [[i, d.cat]] }); g.build(i, d.cat); },
       raze(d) { if (d.k) { if (confirm(`Raser : ${PALACE[d.k].name} ?`)) g.razePalace(d.k); return; } const s = g.sites[g.selected]; const what = d.cat === 'wall' ? 'l’enceinte' : g.slotLabel(s, d.cat); if (!window.confirm(`Raser ${what} à ${s.name} ? Aucun remboursement.`)) return; if (g.demolish(s.index, d.cat)) this.toast('Rasé : emplacement libéré'); },
       recruit(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const s = g.sites[g.selected], c = s.qs?.length ? (this.recC && g.quarter(s, this.recC) ? this.recC : g.quarter(s, s.culture) ? s.culture : s.qs[0].c) : null; g.recruit(g.selected, d.cls, g.player, false, c); },
       cancelQ(d) { g.cancelQueue(g.selected, Number(d.k)); },
-      monument(d) { if (!g.buildMonument(d.i != null ? Number(d.i) : g.selected)) this.toast('Or insuffisant'); },
+      monument(d) { this.openFin('monument', { i: d.i != null ? Number(d.i) : g.selected }); },
       occupy(d) { const i = Number(d.i); if (!g.prendreLibre(i)) return this.toast('Il faut une armée arrêtée sur ce lieu libre'); this.toast(`${g.sites[i].name} est à vous`); this.renderSheet(); this.renderer.requestDraw(); },
       claim(d) { if (!g.claim(Number(d.i))) this.toast('Revendication impossible'); },
       concession(d) { const r = g.concession(g.player, Number(d.i)); if (r) this.toast(r); else { this.toast('Concession obtenue'); this.renderSheet(); } },
@@ -1553,7 +1569,7 @@ export class UI {
         this.toast('Troupes transférées'); this.renderSheet(); this.renderer.requestDraw();
       },
       openForce(d) { this.selForce = d.f; const f = g.forces.get(d.f); g.selected = null; this.open('force'); if (f) { const [x, y] = forceAt(g, f); this.revealPt(x, y); } this.renderer.requestDraw(); },
-      back() { if (this.view === 'diplo') { this.diploTarget = null; this.renderSheet(); } else { this.selForce = null; this.preview = null; this.open('armees'); this.renderer.requestDraw(); } },
+      back() { if (this.view === 'diplo') { this.diploTarget = null; this.open('monde', { tab: 'royaumes' }); } else { this.selForce = null; this.preview = null; this.open('armees'); this.renderer.requestDraw(); } },
       moveMode() { this.moveList = this.selForce; this.moveAll = false; this.moveMode = true; this.view = 'force'; this.renderSheet(); $('sheetBody').scrollTop = 0; },
       moveMap() { this.moveList = null; this.moveMode = true; this.view = 'force'; $('sheet').classList.remove('on'); this.toast('Touchez la destination sur la carte', 3500); },
       moveBack() { this.moveList = null; this.moveMode = false; this.preview = null; this.renderSheet(); this.renderer.requestDraw(); },
@@ -1581,9 +1597,10 @@ export class UI {
       centerForce() { const f = g.forces.get(this.selForce); const [x, y] = forceAt(g, f); this.cam.focus(x, y, 50); $('sheet').classList.remove('on'); this.renderer.requestDraw(); setTimeout(() => { this.view = 'force'; this.renderSheet(); }, 900); },
       embark(d) { if (g.embark(this.selForce, d.o)) { this.selForce = d.o; this.renderSheet(); } else { const a = g.forces.get(this.selForce), F = g.forces.get(d.o); this.toast(a && F && g.forceMen(a) > g.holdOf(F) ? `Trop de monde : il reste ${n0(Math.max(0, g.holdOf(F)))} places. Ajoutez des transports` : 'Embarquement impossible', 3000); } },
       unite(d) { const L = d.f.split(','), f = g.unite(L); if (!f) return this.toast('Elles ne sont plus au même endroit'); const c = g.generalOf(f); g.recompute(); if (this.view === 'force') this.selForce = f.id; this.toast(`${f.name} : ${n0(g.forceMen(f))} hommes${c ? `, sous ${c.name}` : ''}`, 3200); this.renderSheet(); this.renderer.requestDraw(); },
-      armTab(d) { this.armTab = d.t; this.renderSheet(); $('sheetBody').scrollTop = 0; },
+      armSub(d) { this.armSub = d.t; this.renderSheet(); $('sheetBody').scrollTop = 0; },
+      armTab(d) { this.armTab = d.t; if (this.view !== 'armees') { g.selected = null; this.open('armees'); } else this.renderSheet(); $('sheetBody').scrollTop = 0; },
       warAll(d) { this.warAll = d.p; this.renderSheet(); },
-      openWars() { this.armTab = 'guerres'; this.open('armees'); },
+      openWars() { this.open('monde', { tab: 'guerres' }); },
       negotiate() { if (!g.negotiate(this.selForce)) this.toast('La place refuse de se rendre'); },
       backGens() { this.tab = 'gens'; this.open('cour'); },
       openPerson(d) { this.open('person', { pId: d.g }); },
@@ -1613,7 +1630,7 @@ export class UI {
       dismiss(d) { if (confirm('Congédier cette personne ?')) { g.dismiss(d.g); this.acts.backGens.call(this); } },
       reward(d) { const r = g.reward(d.g); this.toast(r.ok ? 'Loyauté +18' : r.reason); this.renderSheet(); },
       toForce(d) { if (!g.assignGeneral(d.f, d.g)) this.toast('Impossible'); },
-      toRegion(d) { const c = g.regionCfg(g.player, Number(d.r)); g.setGovernor(g.player, Number(d.r), d.g); if (!c.pct) this.toast('En poste. Réglez son budget dans Régions'); },
+      toRegion(d) { const c = g.regionCfg(g.player, Number(d.r)); g.setGovernor(g.player, Number(d.r), d.g); if (!c.pct) this.toast('En poste. Réglez son budget dans Provinces'); },
       netPol(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const r = g.setNetPol(d.k, d.p); this.toast(r.ok ? NETPOL[d.p][0] : r.reason); this.renderSheet(); },
       pretDe(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); this.pretDe = d.k; this.renderSheet(); },
       pretAns(d) { this.pretAns = Number(d.v); this.renderSheet(); },
@@ -1677,9 +1694,9 @@ export class UI {
       fluxPick(d) { const k = `${d.p}|${d.a}`; this.fluxSel = this.fluxSel === k ? null : k; this.renderSheet(); this.renderer.requestDraw(); },
       ult(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const f = g.forces.get(this.selForce), q = g.ultPort(f)?.owner; if (!window.confirm(`${ULT[d.k].name} à ${g.polityName(q)} ?`)) return; const r = g.ultimatum(this.selForce, d.k); this.toast(!r.ok ? r.reason : r.win ? 'Il cède !' : 'Il refuse. Vos canons peuvent parler', 3000); this.renderSheet(); },
       shell(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); if (!window.confirm('Ouvrir le feu sur la ville ? Réputation −6 hors d’une guerre.')) return; const r = g.shell(this.selForce); this.toast(!r.ok ? r.reason : r.war ? 'Il vous déclare la guerre' : 'La ville est frappée : il écoutera mieux', 3000); this.renderSheet(); },
-      roadUp(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const r = g.buildRoad(+d.a, +d.b); this.toast(r.ok ? `Travaux lancés : ${r.left} mois` : r.reason); this.renderSheet(); },
+      roadUp(d) { this.openFin('route', { L: [[+d.a, +d.b]] }); },
       roadPath(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const p = d.k === 'v' ? g.voies[d.id]?.path : g.routesOf(g.player)[+d.id]?.path; if (!p) return; const r = g.buildPath(p); this.toast(r.ok ? `Travaux lancés : ${r.left} mois` : r.reason); this.renderSheet(); },
-      roadBulk(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const n = g.buildBulk(this.bulkRoads(d.k)); this.toast(n ? `${n} chantiers ouverts` : 'Impossible'); this.renderSheet(); },
+roadBulk(d) { this.openFin('route', { L: this.bulkRoads(d.k).map((r) => [r.a, r.b]) }); },
       roadJams() { const n = g.buildJams(); this.toast(n ? `${n} chantiers ouverts` : 'Impossible'); this.renderSheet(); },
       voieEquip(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const r = g.equip(d.id, Number(d.i)); this.toast(r.ok ? 'Travaux lancés : 6 mois' : r.reason); },
       voieMap(d) { const v = g.voies[d.id], L = g.fluxAt({ kind: 'voie', id: v.id }); this.closeSheet(); this.voieShow = v; this.fluxShow = L; this.voieFit(); this.toast(v.nom, 2500); this.renderer.requestDraw(); },
@@ -1691,7 +1708,7 @@ export class UI {
       voieAdd(d) { this.voiePts.push(Number(d.i)); this.renderSheet(); },
       voieDel(d) { this.voiePts.splice(Number(d.k), 1); this.renderSheet(); },
       voiePick() { this.voieMode = true; this.view = 'voie'; $('sheet').classList.remove('on'); this.toast(this.voiePts.length ? 'Touchez la prochaine ville du voyage' : 'Touchez une ville à vous : le départ', 3500); },
-      voieBack() { this.voieShow = null; this.tab = 'commerce'; this.open('royaume'); this.renderer.requestDraw(); },
+      voieBack() { this.voieShow = null; this.open('monde', { tab: 'grandes' }); this.renderer.requestDraw(); },
       voieDiplo(d) { this.voieShow = null; this.diploTarget = d.q; this.open('diplo'); },
       voieFound(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const r = g.found(this.voiePts, g.player, this.voieN); if (!r.ok) return this.toast(r.reason); this.toast(`Travaux lancés : ouverture dans ${r.left} mois`); this.voiePts = []; this.voieShow = null; this.voieCur = r.id; this.tab = 'commerce'; this.open('royaume'); this.voieScroll(r.id); },
       toll(d) { g.setToll(g.player, Number(d.v)); },
@@ -1705,18 +1722,11 @@ export class UI {
       quotas() { g.selected = null; this.open('quotas'); },
       ferry(d) { this.openFerry(d.f); },
       ferryOff(d) { g.setFerry(d.f, []); this.renderSheet(); },
-      canal(d) { this.openCanal(Number(d.i)); },
-      fonder(d) { this.openFondation(Number(d.i)); },
-      cite(d) { this.openCite(Number(d.i)); },
-      lit(d) { this.openLit(Number(d.i)); },
-      fleuve(d) { this.openFleuve(Number(d.i)); },
       fleuveStop(d) { g.abandonnerFleuve(d.k); this.renderSheet(); },
-      lien(d) { this.openLien(Number(d.i)); },
       lienStop(d) { g.abandonnerLien(Number(d.a), Number(d.b)); this.renderSheet(); },
       villeNom(d) { const n = prompt('Nom de la ville', g.sites[+d.i].name); if (n && g.renommerVille(+d.i, n)) { this.renderSheet(); this.renderer.requestDraw(); } },
       defr(d) { const r = g.defricher(Number(d.i)); if (!r.ok) return this.toast(r.reason); this.toast('Les colons partent défricher'); this.renderSheet(); },
       canalStop(d) { g.abandonner(Number(d.a), Number(d.b)); this.renderSheet(); },
-      percer(d) { const r = g.percer(d.k); if (!r.ok) return this.toast(r.reason); this.toast('Les travaux commencent'); this.renderSheet(); },
       pickSans() { this.pickSans = !this.pickSans; if (this.pickSans) for (const i of [...this.multi]) if (['cit', 'bast'].includes(g.sites[i].rang)) this.multi.delete(i); this.renderSheet(); this.renderBulk(); this.renderer.requestDraw(); },
       pickSet(d) { this.multi.clear(); for (const i of g.selection(d.v, g.player, this.pickSans)) this.multi.add(i); this.renderSheet(); this.renderBulk(); this.renderer.requestDraw(); },
       rangOne(d) { this.rangMany = false; this.rangSite = Number(d.i); g.selected = null; this.open('rang'); },
@@ -1789,7 +1799,7 @@ export class UI {
       batchBuild(d) { this.batchBuild(d.cat); },
       batchRecruit(d) { let n = 0, c = 0; for (const i of this.multi) if (g.recruit(i, d.cls)) { n++; c += g.recruitCost(g.player, d.cls, g.sites[i]); } this.toast(n ? `${n} recrutements lancés` : 'Aucun recrutement possible'); },
       upAll(d) { this.upAll(d.k); },
-      alert(d) { const a = g.alerts.find((x) => x.id === d.id); if (!a) return; if (a.ask) return this.showAsks(); if (a.person) return this.open('person', { pId: a.person }); if (a.view === 'diplo') return this.open('diplo'); if (a.view) { this.tab = ['chantiers', 'libres'].includes(a.view) ? a.view : 'tresor'; return this.open('royaume'); } if (a.force) return this.acts.openForce.call(this, { f: a.force }); if (a.site != null) this.goSite(a.site); },
+      alert(d) { const a = g.alerts.find((x) => x.id === d.id); if (!a) return; if (a.ask) return this.showAsks(); if (a.person) return this.open('person', { pId: a.person }); if (a.view === 'diplo') { this.diploTarget = null; return this.open('monde', { tab: 'royaumes' }); } if (a.view) return this.acts.tab.call(this, { t: VUE[a.view] ? a.view : 'tresor' }); if (a.force) return this.acts.openForce.call(this, { f: a.force }); if (a.site != null) this.goSite(a.site); },
       alertes() { this.open('alertes'); },
       diploWith(d) { this.diploTarget = d.p; this.g.selected = null; this.open('diplo'); },
       propose(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const opts = d.opts ? JSON.parse(d.opts.replace(/&quot;/g, '"')) : {}; const r = g.propose(d.type, g.player, this.diploTarget, opts); this.toast(r.ok ? 'Accepté' : r.reason); },
@@ -1804,7 +1814,7 @@ export class UI {
       },
       async wipe() {
         if (!confirm('Vider le cache ?\n\nEffacé : tous vos portraits et images importés, et les fichiers du jeu gardés par le navigateur.\nGardé : votre partie et vos réglages.\n\nLe jeu se rechargera ensuite.')) return;
-        this._vide = true; $('layerMenu').hidden = true; this.toast('Cache en cours de vidage…', 6000); const ok = await dropAll(); try { sessionStorage.setItem('orient_vide', ok ? '1' : '0'); } catch (e) {}
+        this._vide = true; $('reglMenu').hidden = true; this.toast('Cache en cours de vidage…', 6000); const ok = await dropAll(); try { sessionStorage.setItem('orient_vide', ok ? '1' : '0'); } catch (e) {}
         return this.acts.refresh.call(this);
       },
       async exportSave() {
@@ -1816,7 +1826,7 @@ export class UI {
         } catch (_) { this.toast('Export impossible'); }
       },
       async exportNow() {
-        $('layerMenu').hidden = true;
+        $('reglMenu').hidden = true;
         try {
           const f = new File([JSON.stringify(g.saveData())], 'orient-partie.json', { type: 'application/json' });
           if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f] }).catch(() => {}); return; }
@@ -1824,7 +1834,7 @@ export class UI {
         } catch (_) { this.toast('Export impossible'); }
       },
       async refresh() {
-        $('layerMenu').hidden = true; this.toast('Mise à jour…');
+        $('reglMenu').hidden = true; this.toast('Mise à jour…');
         try { if (g.live) g.save(); } catch (e) {}   // sur l'écran d'accueil, la partie affichée n'est qu'un décor
         try { if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); } catch (e) {}
         try { if (window.caches) for (const k of await caches.keys()) if (k !== 'orient-images' || this._vide) await caches.delete(k); } catch (e) {}   // les images restent, sauf « vider le cache »
@@ -1835,7 +1845,8 @@ export class UI {
         } catch (e) {}
         location.replace(location.pathname + '?v=' + Date.now());
       },
-      layers() { const el = $('layerMenu'); el.hidden = !el.hidden; for (const b of el.querySelectorAll('[data-act=layer]')) b.classList.toggle('actif', b.dataset.l !== 'fog' && b.dataset.l === this.overlay.layer); },
+      reglages() { const el = $('reglMenu'); $('layerMenu').hidden = true; el.hidden = !el.hidden; },
+      layers() { const el = $('layerMenu'); $('reglMenu').hidden = true; el.hidden = !el.hidden; for (const b of el.querySelectorAll('[data-act=layer]')) b.classList.toggle('actif', b.dataset.l !== 'fog' && b.dataset.l === this.overlay.layer); },
       fluide() { const R = this.renderer; R.fluide = !R.fluide; try { localStorage.setItem('inde2_fluide', R.fluide ? '1' : '0'); } catch (_) {} $('fluideBtn').textContent = `Affichage fluide : ${R.fluide ? 'oui' : 'non'}`; R.resize(); },
       pays() { this.renderer.sansPays = !this.renderer.sansPays; try { localStorage.setItem('inde2_pays', this.renderer.sansPays ? '0' : '1'); } catch (_) {} $('paysBtn').textContent = `Noms des pays : ${this.renderer.sansPays ? 'non' : 'oui'}`; $('layerMenu').hidden = true; this.renderer.requestDraw(); },
       layer(d) { this.dropMulti(); this.layerName = d.l; this.overlay.layer = d.l === 'fog' ? this.overlay.layer : d.l; if (d.l === 'fog') this.overlay.fogOn = !this.overlay.fogOn; $('layerMenu').hidden = true; this.stratBar(); this.renderer.requestDraw(); },
@@ -1896,6 +1907,7 @@ export class UI {
   get inp() {
     const g = this.g;
     return {
+      ...inpChantiers(),
       xq(d, v, el) { const x = this.xf; if (!x) return; const k = d.k, max = Number(el.max); let n = Number(v); if (!k.startsWith('ship')) { n = n <= 25 ? 0 : n >= max - 25 ? max : Math.round(n / 50) * 50; } x.d[k] = n - (x.b[k] || 0); $('modal').querySelector(`[data-l="${k}"]`).textContent = n0(max - n); $('modal').querySelector(`[data-r="${k}"]`).textContent = n0(n); $('xwhy').textContent = this.xferWhy(); },
       lq(d, v) { (this.levyN ||= {})[d.c] = Number(v); $('sheetBody').querySelector(`[data-lq="${d.c}"]`).innerHTML = this.levyText(d.c, Number(v)); },
       chs(d, v, el) { this.chSlider[d.k] = Number(v); el.nextElementSibling.textContent = this.chantierText(d.k, Number(v)); const { cat, items } = this.chantierItems(d.k); el.closest('.chant').querySelector('.gain').textContent = this.gainText(items.slice(0, Number(v)), cat, Number(d.k.slice(cat.length))); },
@@ -1920,10 +1932,7 @@ export class UI {
   upAll(key) {
     const g = this.g; const { cat, items } = this.chantierItems(key);
     const n = cl(this.chSlider[key] ?? items.length, 1, items.length || 1);
-    let done = 0, cost = 0;
-    for (const it of items.slice(0, n)) { const c = g.canBuild(it.s.index, cat, g.lvOf(it.s, cat) + 1); if (c.ok && g.build(it.s.index, cat)) { done++; cost += c.cost; } else if (g.polities[g.player].gold < c.cost) break; }
-    delete this.chSlider[key];
-    this.toast(done ? `${done} chantiers lancés · ${n0(cost)} or` : 'Or insuffisant');
+delete this.chSlider[key]; this.openFin('lot', { L: items.slice(0, n).map((it) => [it.s.index, cat]) });
   }
   batchBuild(cat) {
     const g = this.g; let n = 0, cost = 0, skipped = 0;
@@ -1970,7 +1979,7 @@ export class UI {
     if (site) this.reveal(site.index);
     else if (ov?.layer === 'provinces') { const r = provinceEn(g, ...this.renderer.cam.toWorld(sx, sy)); if (r != null) this.toast(g.regions[r].name); }
     g.select(site ? site.index : null);
-    if (!site && this.view !== 'royaume' && this.view !== 'diplo') { this.closeSheet(); }
+    if (!site && !ARBRE[this.view] && this.view !== 'diplo') { this.closeSheet(); }
   }
 
   // ---------- fin de tour ----------
@@ -2078,4 +2087,4 @@ export class UI {
   }
 }
 function lv0(lv, name) { return lv === 0 ? `${name} : nouveaux (niveau 1)` : `${name} niveau ${lv}`; }
-Object.assign(UI.prototype, CARTES);
+Object.assign(UI.prototype, CARTES, CHANTIERS_UI);

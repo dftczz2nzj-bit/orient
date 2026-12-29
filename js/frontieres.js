@@ -13,7 +13,9 @@ import { drawFlag } from './flags.js';
 const POIDS = [1, 1.25, 1.55, 1.9], PORTEE = 4.5;   // portée en degrés : au-delà, la terre n'est à personne
 const DEG = () => Math.abs(project(BBOX.latMin, BBOX.lonMin + 1)[0] - project(BBOX.latMin, BBOX.lonMin)[0]);
 
-export const poidsDe = (g, s) => (s.owner && g.polities[s.owner]?.capital === s.index ? 2.3 : POIDS[Math.max(1, Math.min(4, s.tier || 1)) - 1]);
+/** L'importance d'un lieu, de 1 (hameau, ferme) à 4 (grande ville) : dans les données, le rang 1 est le plus haut. */
+export const importance = (s) => (s.kind === 'pont' ? 1 : 5 - Math.max(1, Math.min(4, s.tier || 4)));
+export const poidsDe = (g, s) => (s.owner && g.polities[s.owner]?.capital === s.index ? 2.3 : POIDS[importance(s) - 1]);
 
 /** Ce que le terrain coûte à traverser, case par case : les fleuves surtout, puis les montagnes. */
 let T0 = null;
@@ -309,7 +311,7 @@ export function carteStrategique(ov, ctx) {
     const t = g.sites[i]; if (t.kind === 'mer' || !vu(i)) continue;
     const pont = t.kind === 'pont', libre = pont && g.claimable(t);
     const [x, y] = cam.toScreen(t.x, t.y); if (x < -20 || y < -20 || x > cam.w + 20 || y > cam.h + 20) continue;
-    const cap = t.owner && g.polities[t.owner]?.capital === i, tier = t.tier || 1;
+    const cap = t.owner && g.polities[t.owner]?.capital === i, tier = importance(t);
     const simple = t.owner && !pont && !cap && !(t.owner === g.player && (t.rang || t.depot));   // le drapeau suffit, sans point
     const camp = t.owner === g.player && t.depot, rang = t.owner === g.player ? t.rang || (camp ? 'camp' : null) : null, mine = t.owner === g.player && s >= 5;
     if (!t.owner) LIBRES.push({ x, y, R: Math.max(4, Math.min(8, (pont ? 2.5 : 3.5) + s / 5)), i });

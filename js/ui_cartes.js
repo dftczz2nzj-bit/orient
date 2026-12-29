@@ -1,8 +1,5 @@
 // Ce qui se choisit sur la carte des provinces : découvrir les provinces, viser plusieurs cibles, exiger des lieux à la paix ; et la démobilisation.
 import { openCarte } from './carte.js';
-import { VILLE, CITE, LIEN } from './engine/implantations.js';
-import { project, unproject } from './geo.js';
-import { KM } from './engine/util.js';
 import { MONTHS } from './engine/util.js';
 import { partage } from './frontieres.js';
 import { getLandMask } from './territory.js';
@@ -16,110 +13,6 @@ const n0 = (v) => Math.round(v).toLocaleString('fr-FR');
 function rgb(p) { const [h, s, l] = POLITIES[p].hsl, a = (s / 100) * Math.min(l, 100 - l) / 100, f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); }; return [f(0), f(8), f(4)]; }
 
 export const CARTES = {
-  /** Toucher la carte pour placer une ville nouvelle, près de celle d'où partent les colons. */
-  openFondation(i) {
-    const g = this.g, s = g.sites[i]; let ici = null;
-    const autour = g.sites.filter((x) => x.kind !== 'mer' && Math.hypot(x.x - s.x, x.y - s.y) * KM < VILLE.loin * 1.4);
-    openCarte(g, {
-      title: 'Fonder une ville', hint: () => 'Touchez l’emplacement. Pincez pour zoomer.', detail: true, focus: autour, sel: () => false,
-      dots: () => autour.map((x) => ({ i: x.index, small: true })),
-      tapPoint: (x, y) => { ici = [x, y]; }, pin: () => ici,
-      panel: () => {
-        if (!ici) return `<p class="small">À ${VILLE.pres} km au moins d’un autre lieu, ${VILLE.loin} km au plus d’une de vos villes. Au bord de la mer elle aura un port, près d’un fleuve ses barges.</p>`;
-        const p = g.fondPlan(...unproject(...ici));
-        return `${p.ok ? `<h3>${esc(g.nomVille(p.lat, p.lon, p.cote))}</h3>` : ''}<p class="small">${n0(p.cost)} or · ${p.colons} colons · ${p.months} mois${p.cote ? ' · sur la côte' : ''}</p>${p.ok ? '<div class="btns"><button class="primary" data-cact="ok">Fonder ici</button></div>' : `<p class="small neg">${esc(p.reason)}</p>`}`;
-      },
-      act: (k) => { if (k !== 'ok') return; const r = g.fonder(...unproject(...ici)); if (!r.ok) return this.toast(r.reason); $('carte').remove(); this.toast(`Les colons partent fonder ${r.nom}`); this.renderSheet(); this.renderer.requestDraw(); },
-    });
-  },
-
-  /** Poser une cité fluviale sur un fleuve navigable. */
-  openCite(i) {
-    const g = this.g, s = g.sites[i]; let ici = null, P = null;
-    const autour = g.sites.filter((x) => x.kind !== 'mer' && Math.hypot(x.x - s.x, x.y - s.y) * KM < CITE.loin);
-    openCarte(g, {
-      title: 'Cité fluviale', hint: () => 'Touchez un fleuve en bleu foncé. Pincez pour zoomer.', detail: true, navig: true, focus: autour, sel: () => false,
-      dots: () => autour.map((x) => ({ i: x.index, small: true })),
-      tapPoint: (x, y) => { P = g.citePlan(...unproject(x, y)); ici = P.fleuve ? project(P.lat, P.lon) : [x, y]; }, pin: () => ici,
-      panel: () => {
-        if (!P) return `<p class="small">Sans colons. ${n0(CITE.or)} or, ${CITE.mois} mois, embarcadère compris. À ${CITE.loin} km au plus d’une de vos villes.</p>`;
-        return `${P.ok ? `<h3>${esc(g.nomVille(P.lat, P.lon, P.cote))}</h3>` : ''}<p class="small">${P.fleuve ? `${esc(P.fleuve)} · ` : ''}${n0(P.cost)} or · ${P.months} mois · embarcadère compris</p>${P.ok ? '<div class="btns"><button class="primary" data-cact="ok">Fonder ici</button></div>' : `<p class="small neg">${esc(P.reason)}</p>`}`;
-      },
-      act: (k) => { if (k !== 'ok') return; const r = g.fonderCite(P.lat, P.lon); if (!r.ok) return this.toast(r.reason); $('carte').remove(); this.toast(`Les bateliers bâtissent ${r.nom}`); this.renderSheet(); this.renderer.requestDraw(); },
-    });
-  },
-
-  /** Choisir l'arrivée d'un canal parmi ses villes à portée. */
-  openCanal(i) {
-    const g = this.g, s = g.sites[i], me = g.player; let j = null;
-    const dest = g.sites.filter((x) => x.owner === me && x.index !== i && (() => { const p = g.canalPlan(i, x.index); return p.ok || p.cost; })());
-    if (!dest.length) return this.toast('Aucune de vos villes ne peut être reliée d’ici');
-    const ids = new Set(dest.map((x) => x.index));
-    openCarte(g, {
-      title: `Canal depuis ${s.name}`, hint: () => 'Touchez la ville d’arrivée. Pincez pour zoomer.', detail: true, focus: [s, ...dest], sel: () => false,
-      trait: () => (j == null ? null : [[s.x, s.y], [g.sites[j].x, g.sites[j].y]]),
-      dots: () => [{ i, on: true, label: s.name }, ...dest.map((x) => ({ i: x.index, on: x.index === j, label: x.index === j ? x.name : '' }))],
-      tapSite: (k) => { if (ids.has(k)) j = k; },
-      panel: () => { if (j == null) return `<p class="small">${dest.length} villes à portée.</p>`; const p = g.canalPlan(i, j); return `<h3>${esc(s.name)} – ${esc(g.sites[j].name)}</h3><p class="small">${n0(p.km)} km · ${n0(p.cost)} or · ${p.months} mois</p>${p.ok ? '<div class="btns"><button class="primary" data-cact="ok">Creuser</button></div>' : `<p class="small neg">${esc(p.reason)}</p>`}`; },
-      act: (k) => { if (k === 'ok' && g.creuser(i, j).ok) { $('carte').remove(); this.toast('Les travaux commencent'); this.renderSheet(); } },
-    });
-  },
-
-  /** Relier deux de ses villes par une route neuve. */
-  openLien(i) {
-    const g = this.g, s = g.sites[i], me = g.player; let j = null;
-    const dest = g.sites.filter((x) => x.owner === me && x.index !== i && Math.hypot(x.x - s.x, x.y - s.y) * KM < LIEN.max * 1.1 && (() => { const p = g.lienPlan(i, x.index); return p.ok || p.cost; })());
-    if (!dest.length) return this.toast('Aucune de vos villes ne peut être reliée d’ici');
-    const ids = new Set(dest.map((x) => x.index));
-    openCarte(g, {
-      title: `Route depuis ${s.name}`, hint: () => 'Touchez la ville d’arrivée. Pincez pour zoomer.', detail: true, focus: [s, ...dest], sel: () => false,
-      trait: () => (j == null ? null : [[s.x, s.y], [g.sites[j].x, g.sites[j].y]]),
-      dots: () => [{ i, on: true, label: s.name }, ...dest.map((x) => ({ i: x.index, on: x.index === j, label: x.index === j ? x.name : '', small: x.index !== j }))],
-      tapSite: (k) => { if (ids.has(k)) j = k; },
-      panel: () => { if (j == null) return `<p class="small">${dest.length} villes à portée.</p>`; const p = g.lienPlan(i, j); return `<h3>${esc(s.name)} – ${esc(g.sites[j].name)}</h3><p class="small">${n0(p.km)} km · ${n0(p.cost)} or · ${p.months} mois${p.rude ? ' · en montagne, deux fois plus cher' : ''}</p>${p.ok ? '<div class="btns"><button class="primary" data-cact="ok">Construire la route</button></div>' : `<p class="small neg">${esc(p.reason)}</p>`}`; },
-      act: (k) => { if (k === 'ok' && g.relier(i, j).ok) { $('carte').remove(); this.toast('Les travaux commencent'); this.renderSheet(); } },
-    });
-  },
-
-  /** Rendre navigable un fleuve choisi sur la carte : entier, ou jusqu'à une ville. */
-  openFleuve(i) {
-    const g = this.g, s = g.sites[i]; let F = null, vers = null;
-    const autour = g.sites.filter((x) => x.kind === 'ville' && Math.hypot(x.x - s.x, x.y - s.y) * KM < 700);
-    const plan = () => (F && !F.deja ? g.fleuvePlan(F.nom, vers) : null);
-    openCarte(g, {
-      title: 'Rendre un fleuve navigable', hint: () => 'Touchez le fleuve. Pincez pour zoomer.', detail: true, focus: autour, sel: () => false,
-      trait: () => { const p = plan(); return p?.brins ? g.tracesCanal({ brins: p.brins }) : null; },
-      dots: () => (F && !F.deja ? g.arretsDe(F.nom).map((k) => ({ i: k, on: k === vers, label: g.sites[k].name })) : []),
-      tapPoint: (x, y) => { const f = g.fleuveA(...unproject(x, y)); if (f) { F = f; vers = null; } },
-      panel: () => {
-        if (!F) return '<p class="small">Choisissez un fleuve qui n’est pas encore navigable.</p>';
-        if (F.deja) return `<h3>${esc(F.nom)}</h3><p class="small">Déjà navigable.</p>`;
-        const p = plan(), L = g.arretsDe(F.nom);
-        return `<h3>${esc(F.nom)}</h3>${L.length ? `<div class="seg" style="flex-wrap:wrap">${[[null, 'Tout le fleuve'], ...L.map((k) => [k, `Jusqu’à ${g.sites[k].name}`])].map(([k, t]) => `<button class="mini${k === vers ? ' on' : ''}" data-cact="v:${k ?? ''}">${esc(t)}</button>`).join('')}</div>` : ''}${p.km ? `<p class="small">${n0(p.km)} km · ${n0(p.cost)} or · ${p.months} mois${p.rude ? ' · double prix en montagne' : ''}</p>` : ''}${p.ok ? '<div class="btns"><button class="primary" data-cact="ok">Aménager</button></div>' : `<p class="small neg">${esc(p.reason)}</p>`}`;
-      },
-      act: (k) => {
-        if (k.startsWith('v:')) vers = k === 'v:' ? null : Number(k.slice(2));
-        else if (k === 'ok' && g.amenagerFleuve(F.nom, vers).ok) { $('carte').remove(); this.toast('Les travaux commencent'); this.renderSheet(); this.renderer.requestDraw(); }
-      },
-    });
-  },
-
-  /** Rendre un cours d'eau navigable jusqu'à une autre de ses villes. */
-  openLit(i) {
-    const g = this.g, s = g.sites[i], me = g.player, C = g.coursDe(i); let j = null, P = null;
-    const dest = g.sites.filter((x) => x.owner === me && x.index !== i && g.coursDe(x.index).some((n) => C.includes(n)) && (() => { const p = g.litPlan(i, x.index); return p.ok || p.cost; })());
-    if (!dest.length) return this.toast('Aucune de vos villes à relier sur ce cours d’eau');
-    const ids = new Set(dest.map((x) => x.index));
-    openCarte(g, {
-      title: `Aménager depuis ${s.name}`, hint: () => 'Touchez la ville d’arrivée. Pincez pour zoomer.', detail: true, navig: true, focus: [s, ...dest], sel: () => false,
-      trait: () => (P ? g.traceCanal({ a: i, b: j, pts: P.pts }) : null),
-      dots: () => [{ i, on: true, label: s.name }, ...dest.map((x) => ({ i: x.index, on: x.index === j, label: x.index === j ? x.name : '' }))],
-      tapSite: (k) => { if (ids.has(k)) { j = k; P = g.litPlan(i, j); } },
-      panel: () => (P ? `<h3>${esc(P.nom)} : ${esc(s.name)} – ${esc(g.sites[j].name)}</h3><p class="small">${n0(P.km)} km · ${n0(P.cost)} or · ${P.months} mois${P.rude ? ' · en montagne, deux fois plus cher' : ''}</p>${P.ok ? '<div class="btns"><button class="primary" data-cact="ok">Aménager</button></div>' : `<p class="small neg">${esc(P.reason)}</p>`}` : `<p class="small">${dest.length} ville${dest.length > 1 ? 's' : ''} à relier.</p>`),
-      act: (k) => { if (k === 'ok' && g.amenager(i, j).ok) { $('carte').remove(); this.toast('Les travaux commencent'); this.renderSheet(); } },
-    });
-  },
-
   /** La carte des provinces, pour apprendre à les reconnaître. */
   openProvinces(start = null) {
     const g = this.g, me = g.player; let r = start;

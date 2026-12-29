@@ -69,7 +69,7 @@ function centerOnPlayer() {
   renderer.requestDraw();
 }
 ui = new UI(game, renderer, camera, restart);
-ui.overlay = new Overlay(game, renderer, camera, ui); ui.overlay.tradeOn = () => ui.view === 'royaume' && ['commerce', 'monde', 'voies'].includes(ui.tab);
+ui.overlay = new Overlay(game, renderer, camera, ui); ui.overlay.tradeOn = () => (ui.view === 'monde' && ['commerce', 'monde', 'grandes'].includes(ui.tab)) || (ui.view === 'travaux' && ui.tab === 'voies');
 
 game.onChange((structural) => {
   if (structural) refreshTerritory();
@@ -79,7 +79,7 @@ game.onChange((structural) => {
 
 // barre du bas et bandeau : dessins gravés, remplacés par des images peintes dès qu'elles existent
 const PAL = { zh: 'ea', ja: 'ea', ko: 'ea', bu: 'ea', no: 'ea', eu: 'eu' };
-const navIcons = () => { const c = game.player && game.polities?.[game.player] ? game.cultOf(game.player) : 'pe', e = PAL[c] || 'in'; for (const [id, k] of [['n1', `palais_${e}`], ['n2', c === 'eu' ? 'armees_eu' : 'armees'], ['n3', 'tour'], ['n4', 'diplo'], ['n5', 'cour'], ['bell', 'bell'], ['layIc', 'layers'], ['icG', 'gold'], ['icF', 'food'], ['icP', 'crown']]) { const el = document.getElementById(id); if (el) el.innerHTML = uiIcon(k); } };
+const navIcons = () => { const c = game.player && game.polities?.[game.player] ? game.cultOf(game.player) : 'pe', e = PAL[c] || 'in'; for (const [id, k] of [['n1', `palais_${e}`], ['n2', c === 'eu' ? 'armees_eu' : 'armees'], ['n3', 'tour'], ['n4', 'diplo'], ['n5', 'cour'], ['n6', 'wall'], ['bell', 'bell'], ['layIc', 'layers'], ['icG', 'gold'], ['icF', 'food'], ['icP', 'crown']]) { const el = document.getElementById(id); if (el) el.innerHTML = uiIcon(k); } };
 navIcons(); ui.navIcons = navIcons; { const cr = document.getElementById('credits'); if (cr) cr.textContent = ICONES_CREDIT; }
 
 function startUp() {
@@ -275,7 +275,7 @@ try { if (localStorage.getItem('inde2_pays') === '0') { renderer.sansPays = true
     let rt = 0; mineReady(() => { clearTimeout(rt); rt = setTimeout(() => { if (ui.view) ui.renderSheet(); }, 80); });
     const perso = bloc('Mes images d’intrigues', 'i_ar_1_1.jpg', { count: persoCount, text: (n) => `${n} image${s1(n)} sur cet appareil. Elles n’en sortent pas.`, imp: persoImport, clear: persoClear, load: persoLoad }); perso.style.display = dv ? 'block' : 'none'; row.after(perso);
     const mine = bloc('Mes portraits de factions', 'l_ar_beys_1.jpg', { count: mineCount, text: (n) => { const S = mineStats(); return `${n} portrait${s1(n)} sur cet appareil, pour ${S.fams} groupes sur ${S.of}. Ils remplacent ceux du jeu dans ces groupes. Gardez vos zips : Safari peut effacer ces images si le jeu reste longtemps fermé.`; }, imp: mineImport, clear: mineClear, load: mineLoad }); row.after(mine);
-    { const b = document.getElementById('mesPortraits'); if (b) b.onclick = () => { document.getElementById('layerMenu').hidden = true; box.style.display = 'block'; mine.scrollIntoView({ block: 'center' }); }; }
+    { const b = document.getElementById('mesPortraits'); if (b) b.onclick = () => { document.getElementById('reglMenu').hidden = true; box.style.display = 'block'; mine.scrollIntoView({ block: 'center' }); }; }
   }
   { // taille des décors de bord de route
     let rd = 1; try { const v = localStorage.getItem('inde2_roaddeco'); if (v !== null) rd = +v; } catch (_) {}

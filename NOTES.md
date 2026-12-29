@@ -140,3 +140,8 @@ Icônes peintes `u_<nom>_1` : liste `HAVE` et doublures `SAME` dans `data/icones
 
 ## 18. Population, recrutement par province
 Population de départ et plafonds doublés, croissance x3 ; or par habitant divisé par deux (voir `pop / 200`). La réserve d’hommes est commune à la province (`levyPool`). Anciennes parties : population doublée une fois (`pop2`). Armées > Recruter ; bouton « Acheter maintenant » dans Vivres.
+
+## 19. Grands chantiers, carte des décisions, rangement (v2.499)
+- `js/engine/chantiers.js` (essai `tools/test_chantiers.mjs`) : `ouvragePlan` / `financer` pour tout ouvrage (canal, isthme, lit, fleuve, lien, ville, cite, monument, faubourg, lot, route). Non soldé, l'ouvrage porte `gc` et n'avance que si `gcFeu` le permet ; `gcs` est sauvegardé. Soldats au travail : `u.site` nul, rendus par `rendreBras`. Taux dans `GC`.
+- `js/carte_detail.js` : scène vectorielle, `sousLeDoigt` ; `js/carte.js` : zoom libre, image déplacée pendant le geste ; `js/ui_chantiers.js` : financement, onglets Travaux, `openAtlas`.
+- `ARBRE` (ui.js) range les écrans : royaume, travaux, monde, cour ; `importance()` (frontieres.js) : dans les données, le rang 1 est la plus grande ville.

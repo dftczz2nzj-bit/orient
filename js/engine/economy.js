@@ -226,7 +226,7 @@ export const economy = {
       this.polities[pr.vassal].upkeep += tribute; this.polities[pr.lord].trade += tribute;
     }
     this.roadUpkeep(); this.pactFlows(); this.tradeFlows(); this.importFlows(); this.embFlows(); this.envCheck();
-    for (const p of Object.values(this.polities)) { p.court = p.alive ? this.courtCost(p.id) : 0; p.metroC = p.alive ? this.metroCost(p.id) : 0; p.debtC = p.debts?.length ? this.debtPay(p.id) : 0; p.net = p.income + p.trade + p.dipIn - p.dipOut - p.upkeep - p.court - p.metroC - p.embC - p.impC - p.debtC; }
+    for (const p of Object.values(this.polities)) { p.court = p.alive ? this.courtCost(p.id) : 0; p.metroC = p.alive ? this.metroCost(p.id) : 0; p.debtC = p.debts?.length || p.conc?.length ? this.debtPay(p.id) + this.concPay(p.id) : 0; p.net = p.income + p.trade + p.dipIn - p.dipOut - p.upkeep - p.court - p.metroC - p.embC - p.impC - p.debtC; }
   },
   /** Un royaume commence toujours avec un budget qui tient : le domaine du souverain comble l'écart, des unités partent si cela ne suffit pas. */
   fairStart() {
@@ -457,7 +457,7 @@ export const economy = {
       // chantiers
       for (let k = s.queue.length - 1; k >= 0; k--) {
         const q = s.queue[k];
-        if (--q.left > 0) continue;
+        if ((q.gc && !this.gcFeu(q, q.left)) || --q.left > 0) continue;
         s.queue.splice(k, 1);
         if (q.kind === 'build') {
           if (q.cat === 'wall') s.wall = q.lv; else if (q.cat === 'relais') s.relais = q.lv; else if (q.cat === 'quai') s.quai = true; else s.lv[q.cat] = q.lv;
@@ -465,6 +465,7 @@ export const economy = {
           s.building = displayBuilding(s);
           if (owner === this.player) notes.push({ type: 'build', site: s.index, fait: q.cat, text: `${s.name} : ${this.slotLabel(s, q.cat)} terminé` });
         } else if (q.kind === 'monument') { this.finishMonument(s, notes);
+        } else if (q.kind === 'faubourg') { this.finirFaubourg(s, notes);
         } else if (q.kind === 'recruit') {
           const vet = s.vets >= q.men ? 1 : 0; if (vet) s.vets -= q.men;
           const u = this.makeUnit(owner, q.cls, s, { vet, cult: q.cult }); if (!vet && q.xp) this.addXp(u, q.xp);
@@ -505,7 +506,7 @@ export const economy = {
     if (s.kind === 'pont') return;
     const pop0 = s.pop; s.popCap = false;
     const nat = s.owner ? this.nv(s.owner, 'popGrowth') : 0;
-    const fed = this.fedOf(s), popMax = (s.kind === 'ville' ? 1 + 0.15 * fed : 1) * (s.kind === 'ville' ? Math.max(POP_MAX[s.lv.urb], [6400, 3000, 1200, 500][clamp(s.tier, 1, 4) - 1]) : 300 + 300 * s.lv.res) + this.defrPlace(s);
+    const fed = this.fedOf(s), popMax = (s.kind === 'ville' ? 1 + 0.15 * fed : 1) * (s.kind === 'ville' ? Math.max(POP_MAX[s.lv.urb], [6400, 3000, 1200, 500][clamp(s.tier, 1, 4) - 1]) : 300 + 300 * s.lv.res) + this.defrPlace(s) + (s.faub || 0) * 2500;
     if (s.food < 0) { s.pop = Math.round(s.pop * 0.985); s.content = Math.max(0, s.content - 1.5); s.food = Math.max(s.food, -s.pop / 20); }
     else if (s.pop > popMax) s.popCap = true; // plafond atteint : elle ne grandit plus mais ne se vide pas
     else if (s.content >= 40) { s.pop = Math.round(s.pop * (1 + 0.0027 * (1 + nat / 100) * (1 + fed) * (s.content > 70 ? 1.5 : 1))); if (s.pop < popMax * 0.5) s.pop += Math.max(4, Math.round(s.pop * 0.005)); } // un lieu vidé se repeuple
