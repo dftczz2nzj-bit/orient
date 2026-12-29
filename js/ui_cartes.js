@@ -43,6 +43,32 @@ export const CARTES = {
     });
   },
 
+  /** Les théâtres d'un maréchal : les provinces à défendre ou à prendre, touchées sur la carte. */
+  openTheatres(gid, k) {
+    const g = this.g, G = (g.armyGroups || []).find((q) => q.id === gid); if (!G) return;
+    const att = () => k === 'att', ids = () => new Set(g.groupRegions(G, att()).map(([r]) => r)), lieu = (s) => s.kind !== 'pont' && s.kind !== 'mer';
+    const mien = (s) => (att() ? !!s.owner && g.atWar(g.player, s.owner) : s.owner === g.player);
+    let T = ids();
+    openCarte(g, {
+      get title() { return att() ? 'Provinces à attaquer' : 'Provinces à défendre'; }, hint: () => 'Touchez pour cocher ou décocher.',
+      focus: g.sites.filter((s) => lieu(s) && (T.has(s.region) && (mien(s) || s.owner === g.player))),
+      can: (s) => T.has(s.region), sel: (s) => T.has(s.region) && G[k].includes(s.region),
+      owner: (s) => (att() && s.owner && g.atWar(g.player, s.owner) ? rgb(s.owner) : null),
+      tapRegion: (r) => { if (!T.has(r)) return this.toast(att() ? 'Aucune place ennemie connue ici' : 'Aucune ville à vous ici'); g.setGroup(G.id, k, r); },
+      dots: () => g.groupArmies(G).map((f) => ({ i: g.forceSite(f).index, on: true, label: f.name })),
+      panel: () => {
+        const noms = G[k].filter((r) => T.has(r)).map((r) => esc(g.regions[r].name));
+        return `<p class="small">${noms.length ? noms.join(', ') : att() ? (T.size ? 'Rien de coché : aucune conquête.' : 'Vous n’êtes en guerre avec personne.') : 'Rien de coché : il défend tout le royaume.'}</p><div class="btns"><button data-cact="swap">${att() ? 'Défendre…' : 'Attaquer…'}</button><button data-cact="all">Tout cocher</button><button data-cact="none">Effacer</button><button class="primary" data-cact="ok">Valider</button></div>`;
+      },
+      act: (a) => {
+        if (a === 'ok') { $('carte').remove(); this.renderSheet(); this.renderer.requestDraw(); }
+        else if (a === 'swap') { k = att() ? 'def' : 'att'; T = ids(); }
+        else for (const r of T) if (G[k].includes(r) === (a === 'none')) g.setGroup(G.id, k, r);
+      },
+      onClose: () => { this.renderSheet(); this.renderer.requestDraw(); },
+    });
+  },
+
   /** Les cibles que l'on est en train de cocher pour la force choisie. */
   autoPick(f, k) {
     if (!this.pick || this.pick.f !== f.id || this.pick.k !== k) this.pick = { f: f.id, k, set: new Set(f.auto?.k === k ? (f.auto.list || [f.auto.to]).map(String) : []) };

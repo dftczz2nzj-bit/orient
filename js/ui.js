@@ -1435,6 +1435,7 @@ export class UI {
       homeAsk() { this.homeAsk = !this.homeAsk; this.renderSheet(); },
       homeGo(d) { const P = g.garde(d.k); this.homeAsk = false; this.toast(P.go.length ? (P.months ? `En route : tous en ville dans ${P.months} mois au plus` : 'Les armées sont en garnison') : 'Aucune place libre', 2600); this.renderSheet(); this.renderer.requestDraw(); },
       gNew() { const x = g.marshalPool()[0], G = x && g.newGroup(x.id); if (G) this.gOpen = G.id; this.renderSheet(); this.renderer.requestDraw(); },
+      gMap(d) { this.openTheatres(d.g, d.k); },
       gOpen(d) { this.gOpen = this.gOpen === d.g ? null : d.g; this.renderSheet(); },
       gDrop(d) { g.dissolveGroup(d.g); this.renderSheet(); },
       fleave() { const f = g.forces.get(this.selForce), G = f && g.groupOf(f); if (G) g.groupArmy(G.id, f.id, false); this.renderSheet(); this.renderer.requestDraw(); },
