@@ -34,6 +34,7 @@ import { palace } from './engine/palace.js';
 import { networks } from './engine/networks.js';
 import { dettes } from './engine/dettes.js';
 import { noms } from './engine/noms.js';
+import { terres } from './engine/terres.js';
 import { society } from './engine/society.js';
 import { embassy } from './engine/embassy.js';
 import { court } from './engine/court.js';
@@ -87,7 +88,7 @@ export class Game {
     this.t = 0; this.endless = false;
     this.startYear = ERAS[era - 1].start;
     this.selected = null; this.multi = new Set();
-    this.alerts = []; this.reports = []; this.history = [];
+    this.alerts = []; this.reports = []; this.history = []; this.terres = null; this._terresNow = null;
     this.over = null; this.chron = []; this.nextId = 1; this.evDone = new Set();
     this.units = new Map(); this.forces = new Map();
     this.demands = []; this.asks = []; this.askLast = {}; this.askNext = []; this.dry = {}; this.dryLast = {}; this.tolls = []; this._amb = null;
@@ -224,4 +225,4 @@ export class Game {
   recompute() { if (this.busy) return; this.economyPreview(); this.refreshFog(); this.buildAlerts(); }
 }
 
-Object.assign(Game.prototype, socle, charges, carrieres, agentes, routes, marches, sympathies, solidarite, guerres, coalition, batir, effectifs, gouverneurs, ralliement, retour, rappel, savoir, places, commandants, marechal, bilan, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, dettes, noms, fog, events);
+Object.assign(Game.prototype, socle, charges, carrieres, agentes, routes, marches, sympathies, solidarite, guerres, coalition, batir, effectifs, gouverneurs, ralliement, retour, rappel, savoir, places, commandants, marechal, bilan, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, dettes, noms, terres, fog, events);

@@ -242,3 +242,5 @@ button.primary small,button.primary small.muted{color:#3a2a12}
 
 .btns button.on { background: var(--gold); color: #1b150d; font-weight: 700; } .btns button.on small { color: #3a2a12; }
 .card.war p{margin:8px 0 0}.card.war .row{gap:8px;align-items:flex-start;justify-content:space-between}.card.war .row .grow{flex:1}.card.war .row small{display:block}.card.war a{text-decoration:underline;cursor:pointer}.tag{flex:none;min-width:64px;text-align:center;font-style:normal;border-radius:6px;padding:0 6px;font-size:12px;line-height:20px}.tag.ok{background:#2f5a34;color:#d6f2d3}.tag.ko{background:#6e2a24;color:#ffd9d4}
+.stat-l{margin:6px 0}.stat-l .row{min-height:0;border:0;padding:0;justify-content:space-between;gap:8px}.stat-l.moi .row{font-weight:700;color:var(--gold)}.stat-b{height:8px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}.stat-b i{display:block;height:100%}.film-p{display:inline-block;margin-right:8px}.film-p i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
+#stratbar .btns button{pointer-events:auto;background:var(--glass);border:1px solid var(--gold);min-height:36px}

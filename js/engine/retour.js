@@ -28,7 +28,7 @@ export const retour = {
       if (!take.length) return false;
       const had = go.find((e) => e.f === f && e.s === s); if (had) had.units.push(...take.map((u) => u.id)); else go.push({ f, s, units: take.map((u) => u.id), path: r.path }); return true;
     };
-    const places = towns.filter((s) => s.rang === 'cit' || s.rang === 'fort').sort((a, b) => this.rankWeight(b) - this.rankWeight(a));
+    const places = towns.filter((s) => s.rang && s.rang !== 'nu').sort((a, b) => this.rankWeight(b) - this.rankWeight(a));
     const camps = towns.filter((s) => s.depot);
     if (mode === 'dispositif' || (mode === 'proche' && (places.length || camps.length))) {
       // d'abord compléter les quotas (citadelles en tête, depuis les armées voisines), puis le reste au camp de réserve le plus proche, ou à défaut dans la ville la plus proche

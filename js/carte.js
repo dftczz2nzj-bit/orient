@@ -60,7 +60,7 @@ export function openCarte(g, o) {
       const n = P.own[i]; let c;
       if (n < 0) c = [157, 180, 189];
       else {
-        c = n ? POLITIES[P.ids[n]].rgb : [232, 221, 192];
+        c = n ? o.nation?.(P.ids[n]) || POLITIES[P.ids[n]].rgb : [232, 221, 192];
         const a = i % TW < TW - 1 ? P.own[i + 1] : n, b = i + TW < TW * TH ? P.own[i + TW] : n;
         if ((a >= 0 && a !== n) || (b >= 0 && b !== n)) c = [40, 26, 16];
       }
@@ -75,8 +75,8 @@ export function openCarte(g, o) {
     for (let i = 0; i < S.length; i++) for (const e of g.adj[i] || []) if (e.kind === 'land' && e.to > i && g.isKnown(i)) { const [x1, y1] = px(S[i]), [x2, y2] = px(S[e.to]); if (Math.max(x1, x2) < 0 || Math.min(x1, x2) > W || Math.max(y1, y2) < 0 || Math.min(y1, y2) > H) continue; ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); }
     ctx.strokeStyle = 'rgba(60,38,20,.6)'; ctx.lineWidth = 1.3; ctx.stroke();
     for (const s of S) {
-      if (s.owner !== g.player || (s.rang !== 'cit' && s.rang !== 'fort')) continue; const [x, y] = px(s), q = s.rang === 'cit' ? 9 : 7;
-      ctx.fillStyle = s.rang === 'cit' ? '#c8372d' : '#2f5d8c'; ctx.fillRect(x - q, y - q, 2 * q, 2 * q); ctx.strokeStyle = '#fff6dd'; ctx.lineWidth = 2; ctx.strokeRect(x - q, y - q, 2 * q, 2 * q);
+      if (s.owner !== g.player || !s.rang || s.rang === 'nu') continue; const [x, y] = px(s), q = s.rang === 'cit' ? 9 : 7;
+      ctx.fillStyle = s.rang === 'cit' ? '#c8372d' : s.rang === 'bast' ? '#178a86' : '#2f5d8c'; ctx.fillRect(x - q, y - q, 2 * q, 2 * q); ctx.strokeStyle = '#fff6dd'; ctx.lineWidth = 2; ctx.strokeRect(x - q, y - q, 2 * q, 2 * q);
     }
   }
   function peindre() {
@@ -106,7 +106,7 @@ export function openCarte(g, o) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#26343f'; ctx.fillRect(0, 0, W, H);
     ctx.imageSmoothingEnabled = view.k < 2.5;
     ctx.drawImage(img, view.x, view.y, TW * view.k, TH * view.k);
-    if (o.strategic) reseau();
+    if (o.strategic && !o.nu) reseau();
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const prises = [], libre = (x, y, w, h) => !prises.some((q) => Math.abs(q[0] - x) < (q[2] + w) / 2 && Math.abs(q[1] - y) < (q[3] + h) / 2);
     const texte = (t, x, y, taille, couleur) => { ctx.font = `700 ${taille}px Georgia, serif`; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(20,14,8,.85)'; ctx.strokeText(t, x, y); ctx.fillStyle = couleur; ctx.fillText(t, x, y); };

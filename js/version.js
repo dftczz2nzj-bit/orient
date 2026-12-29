@@ -1,3 +1,3 @@
-export const VERSION = 'v2.470';
-export const BUILD_DATE = '2026-12-29T11:34Z';
+export const VERSION = 'v2.471';
+export const BUILD_DATE = '2026-12-29T12:20Z';
 export const publiee = () => new Date(BUILD_DATE).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(/[, ]+/, ' à ');

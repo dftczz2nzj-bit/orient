@@ -1,5 +1,6 @@
 // Ce qui se choisit sur la carte des provinces : découvrir les provinces, viser plusieurs cibles, exiger des lieux à la paix ; et la démobilisation.
 import { openCarte } from './carte.js';
+import { MONTHS } from './engine/util.js';
 import { partage } from './frontieres.js';
 import { getLandMask } from './territory.js';
 import { AUTO, autoDef } from './engine/orders.js';
@@ -98,6 +99,39 @@ export const CARTES = {
       panel: () => `<p class="small">${set.size ? [...set].map((x) => esc(T.get(x) || '')).filter(Boolean).join(', ') : 'Rien de coché.'}</p><div class="btns"><button data-cact="all">Tout cocher</button><button data-cact="none">Effacer</button><button class="primary" data-cact="go">Lancer (${set.size})</button></div>`,
       act: (a) => { if (a === 'all') for (const x of T.keys()) set.add(x); else if (a === 'none') set.clear(); else if (a === 'go') this.autoStart(); },
       onClose: () => this.renderSheet(),
+    });
+  },
+
+  /** L'accéléré des frontières : les mois où quelque chose a bougé défilent sur la carte. who : la puissance mise en avant ('' : toutes). */
+  openFilm(who = '') {
+    const g = this.g; g.noteTerres(); const D = g.terresDates(); let k = 0, timer = null, own = g.ownersAt(D[0]), vue = null; const images = new Map();   // une image par date, calculée une fois (le glissement de la carte la redemande sans cesse)
+    const stop = () => { clearTimeout(timer); timer = null; }, go = (i) => { k = Math.max(0, Math.min(D.length - 1, i)); own = g.ownersAt(D[k]); };
+    const tenus = () => { const L = new Set(); for (let i = 2; i < g.terres.d.length; i += 3) if (g.terres.d[i] === who) L.add(g.terres.d[i - 1]); g.terres.base.forEach((o, i) => { if (o === who) L.add(i); }); return [...L].map((i) => g.sites[i]); };
+    const date = (t) => `${MONTHS[t % 12]} ${g.startYear + Math.floor(t / 12)}`;
+    vue = openCarte(g, {
+      title: who ? `L’extension : ${POLITIES[who].short}` : 'L’extension des puissances', hint: () => date(D[k]), nu: true,
+      focus: who ? tenus() : g.sites.filter((s) => s.owner && s.kind !== 'mer'),
+      strategic: () => {
+        let P = images.get(k);
+        if (!P) { P = partage({ polities: g.polities, sites: g.sites.map((s, i) => ({ index: i, x: s.x, y: s.y, tier: s.tier, kind: s.kind, owner: own[i] || null })) }, getLandMask()); if (images.size >= 6) images.delete(images.keys().next().value); images.set(k, P); }
+        return P;
+      },
+      nation: who ? (q) => (q === who ? rgb(q) : [168, 156, 130]) : null,
+      sel: () => false,
+      panel: () => {
+        const n = (q) => own.reduce((a, o, i) => a + (o === q && g.sites[i].kind !== 'pont' && g.sites[i].kind !== 'mer' ? 1 : 0), 0);
+        const lignes = who ? `<b>${esc(g.polityName(who))}</b> : ${n(who)} lieux` : Object.keys(g.polities).map((q) => [q, n(q)]).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([q, v]) => `<span class="film-p"><i style="background:rgb(${rgb(q)})"></i>${esc(POLITIES[q].short)} ${v}</span>`).join(' ');
+        return `<p class="small">${lignes}</p><p class="small muted">${D.length > 2 ? `${date(D[0])} → ${date(g.t)}` : 'La mémoire des frontières commence maintenant : revenez après quelques tours.'}</p><div class="btns"><button data-cact="debut">⏮</button><button data-cact="prec">◀</button><button class="primary" data-cact="play">${timer ? '❚❚ Pause' : '▶ Lire'}</button><button data-cact="suiv">▶</button><button data-cact="fin">⏭</button></div>`;
+      },
+      act: (a) => {
+        if (a === 'play') {
+          if (timer) return stop(); if (k >= D.length - 1) go(0);
+          const pas = Math.max(1, Math.round(D.length / 120));   // un film d'une demi-minute au plus
+          const image = () => { if (!document.getElementById('carte')) return stop(); go(k + pas); timer = k >= D.length - 1 ? null : setTimeout(image, 250); vue.redraw(); };   // l'image suivante attend que la précédente soit peinte
+          timer = setTimeout(image, 250);
+        } else { stop(); go(a === 'debut' ? 0 : a === 'fin' ? D.length - 1 : a === 'prec' ? k - 1 : k + 1); }
+      },
+      onClose: stop,
     });
   },
 

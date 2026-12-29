@@ -1,4 +1,4 @@
-// Trois rangs de villes : sans défense, place forte, citadelle. Les troupes quittent les premières pour les autres.
+// Les rangs de villes : sans défense, place forte, bastion naval (sur la côte), citadelle. Les troupes quittent les premières pour les autres.
 // Et après la paix, les armées étrangères rentrent chez elles.
 import { CLASSES } from '../data/troops.js';
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -8,13 +8,16 @@ const GARNISON = { inf: 0, art: 0, spe: 1, cav: 2 };
 export const RANGS = {
   nu: { name: 'Sans défense', men: 0, nav: 0, text: 'ce qu’on y recrute part aussitôt vers les places voisines' },
   fort: { name: 'Place forte', men: 10000, nav: 2, text: 'point de rassemblement, fortifiée avant les autres' },
+  bast: { name: 'Bastion naval', men: 5000, nav: 6, text: 'garde la côte : une escadre au port et de quoi repousser un débarquement' },
   cit: { name: 'Citadelle', men: 20000, nav: 4, text: 'le cœur de la défense, fortifiée en premier' },
 };
+/** Une place à tenir : citadelle, place forte ou bastion naval. */
+export const tenue = (s) => !!s.rang && s.rang !== 'nu';
 export const RANG_MAX = 100000;
 
 export const places = {
   /** Poids d'un lieu pour les fortifications : la citadelle d'abord, la ville sans défense en dernier. */
-  rankWeight(s) { return s.rang === 'cit' ? 3 : s.rang === 'fort' ? 2 : s.rang === 'nu' ? 0 : 1; },
+  rankWeight(s) { return s.rang === 'cit' ? 3 : s.rang === 'fort' || s.rang === 'bast' ? 2 : s.rang === 'nu' ? 0 : 1; },
   wanted(s) { return s.rang ? s.veut ?? RANGS[s.rang].men : null; },
   /** Un pont sans maître au bord de vos terres : il suffit de l'occuper. On remonte les ponts et gués libres qui se suivent. */
   claimable(s, pid = this.player) {
@@ -29,7 +32,7 @@ export const places = {
   setRank(i, rang, pid = this.player) { return this.setRanks([i], rang, pid) > 0; },
   setRanks(list, rang, pid = this.player) {
     list = [...list]; this.occuper(list, pid);
-    const L = this.rankable(list, pid); if (!L.length) return 0;
+    const L = this.rankable(list, pid).filter((s) => rang !== 'bast' || s.coastal); if (!L.length) return 0;   // un bastion naval ne se fonde que sur la côte
     for (const s of L) { s.rang = RANGS[rang] ? rang : null; s.veut = null; s.veutNav = null; if (rang === 'nu') s.depot = false; }
     this.concentrate(pid); this.emit(false); return L.length;
   },
@@ -48,6 +51,23 @@ export const places = {
     const a = this.sites[i]; if (!a?.rang) return 0; const men = this.wanted(a), nav = a.lv.port ? this.wantedNav(a) : null;
     const L = this.sites.filter((s) => s.owner === pid && s.rang === a.rang); for (const s of L) { s.veut = men; if (nav != null) s.veutNav = nav; }
     this.concentrate(pid); this.emit(false); return L.length;
+  },
+  /** Raccourcis de sélection : 'arriere' (aucun voisin ennemi), 'cotes' (débarquement possible), 'frontiere' (voisin étranger). */
+  selection(quoi, pid = this.player) {
+    const S = this.sites, mine = S.filter((s) => s.owner === pid && s.kind !== 'pont' && s.kind !== 'mer');
+    if (quoi === 'cotes') return mine.filter((s) => s.coastal).map((s) => s.index);
+    // les voisins par la route ; les ponts libres ou à nous se traversent
+    const touche = (s, gene) => {
+      const vus = new Set([s.index]), todo = [s.index];
+      while (todo.length) for (const e of this.adj[todo.pop()]) {
+        const n = S[e.to]; if (e.kind !== 'land' || vus.has(e.to)) continue; vus.add(e.to);
+        if (n.owner && n.owner !== pid && gene(n.owner)) return true;
+        if (n.kind === 'pont' && (!n.owner || n.owner === pid)) todo.push(e.to);
+      }
+      return false;
+    };
+    const etranger = (o) => this.polities[o]?.lord !== pid;   // un vassal n’est pas un étranger
+    return mine.filter((s) => (quoi === 'arriere' ? !touche(s, (o) => this.atWar(pid, o)) : touche(s, etranger))).map((s) => s.index);
   },
   /** Camp de réserve : là où les surplus se postent, prêts à compléter les places. */
   setDepot(list, on, pid = this.player) {
@@ -75,7 +95,7 @@ export const places = {
   levying(s) { let men = 0, nav = 0; for (const q of s.queue) if (q.kind === 'recruit') { if (q.cls.startsWith('ship')) nav++; else men += q.men; } return { men, nav }; },
   /** Le tableau des places : ce qu'on veut, ce qu'on a, ce qui manque. */
   quotas(pid = this.player) {
-    const rows = this.sites.filter((s) => s.owner === pid && (s.rang === 'cit' || s.rang === 'fort')).map((s) => {
+    const rows = this.sites.filter((s) => s.owner === pid && tenue(s)).map((s) => {
       const q = this.levying(s), r = { s, want: this.wanted(s), here: this.menAt(s), way: this.menTo(s), levy: q.men, navWant: this.wantedNav(s), navHere: this.shipsIn(s), navWay: this.shipsTo(s), navLevy: q.nav };
       r.lack = Math.max(0, r.want - r.here - r.way - r.levy); r.navLack = Math.max(0, r.navWant - r.navHere - r.navWay - r.navLevy); return r;
     }).sort((a, b) => this.rankWeight(b.s) - this.rankWeight(a.s) || b.lack - a.lack);

@@ -22,7 +22,7 @@ export const batir = {
     // vos places : la défense et l'enceinte des citadelles d'abord, puis des places fortes
     R.forts = [];
     for (const s of this.sites) {
-      if (s.owner !== pid || (s.rang !== 'cit' && s.rang !== 'fort')) continue;
+      if (s.owner !== pid || !s.rang || s.rang === 'nu') continue;
       const O = []; if (s.lv.def < 5) { const o = one(s, 'def'); if (o.ok) O.push(o); } if (s.lv.def && s.wall < 3) { const o = one(s, 'wall'); if (o.ok) O.push(o); }
       if (O.length) R.forts.push({ s, O });
     }
