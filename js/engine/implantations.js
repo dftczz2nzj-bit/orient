@@ -8,7 +8,42 @@ export const VILLE = { or: 5000, colons: 200, mois: 24, pres: 25, loin: 150, hab
 const km = (a, b) => { const R = Math.PI / 180, x = (b.lon - a.lon) * R * Math.cos((a.lat + b.lat) * R / 2), y = (b.lat - a.lat) * R; return 6371 * Math.hypot(x, y); };
 const terre = (a, b) => [0.2, 0.35, 0.5, 0.65, 0.8].every((t) => isLandAt(a.lat + (b.lat - a.lat) * t, a.lon + (b.lon - a.lon) * t));
 
+// Noms des villes nouvelles : [débuts], [fins], à la mode du peuple fondateur ; « cote » remplace les fins au bord de la mer.
+const NOMS = {
+  mu: [['Fateh', 'Shah', 'Alam', 'Nur', 'Aziz', 'Daulat', 'Akbar', 'Sultan', 'Murad', 'Salim'], ['abad', 'pur', 'ganj', 'nagar']],
+  hi: [['Vijaya', 'Raja', 'Rama', 'Jaya', 'Deva', 'Indra', 'Surya', 'Lakshmi', 'Krishna', 'Shiva'], ['pur', 'nagar', 'garh', 'gram'], ['patnam', 'pattinam']],
+  sk: [['Guru ', 'Fateh ', 'Anand ', 'Amrit ', 'Har '], ['garh', 'pur', 'sar', 'kot']],
+  pe: [['Nur', 'Shah', 'Aliya', 'Farah', 'Sultan', 'Mehr', 'Khosrow'], ['abad', 'shahr', ' Kala'], ['Bandar Nur', 'Bandar Shah', 'Bandar Mehr', 'Bandar Farah']],
+  tr: [['Yeni ', 'Ak ', 'Kara ', 'Altın ', 'Kızıl ', 'Ulu '], ['şehir', 'kent', 'saray', 'hisar']],
+  ar: [['Madinat al-', 'Qasr al-', 'Dar al-'], ['Nasr', 'Salam', 'Amal', 'Nur', 'Fath', 'Rahma'], ['Mina al-']],
+  af: [['Addis ', 'Debre ', 'Dar '], ['Selam', 'Berhan', 'Alem', 'Sina']],
+  zh: [['Xin', 'An', 'Yong', 'Tai', 'Fu', 'Chang', 'Guang', 'He'], ['an', 'ning', 'le', 'ping', 'feng', 'cheng', 'yang'], ['Haian', 'Haiping', 'Haining', 'Haifeng']],
+  ja: [['Shin', 'Ima', 'Taka', 'Matsu', 'Fuji', 'Yoshi', 'Naga'], ['mura', 'gawa', 'machi', 'da', 'shiro'], ['hama', 'zaki', 'minato']],
+  ko: [['Sin', 'Yeong', 'Gwang', 'Chang', 'An', 'Dong'], ['ju', 'seong', 'cheon', 'won'], ['po', 'jin']],
+  bu: [['Aung', 'Shwe', 'Thiri', 'Mingala', 'Yadana'], ['myo', ' Daung', 'bon']],
+  ma: [['Kota ', 'Kampung ', 'Tanjung '], ['Jaya', 'Raya', 'Baharu', 'Sentosa', 'Indah', 'Makmur'], ['Bandar ', 'Kuala ']],
+  no: [['Khara ', 'Kuku ', 'Sain ', 'Bayan '], ['Balgas', 'Khoto', 'Khüree', 'Uul']],
+  eu: [['Saint-Louis', 'Saint-Georges', 'Fort-Royal', 'Nova Goa', 'Sainte-Marie', 'Santa Cruz', 'Nieuw Haarlem', 'Georgetown', 'Port-Louis', 'San Felipe'], [''], ['']],
+};
+
 export const implantations = {
+  /** Le nom que recevra la ville : toujours le même pour un même emplacement, jamais un nom déjà pris. */
+  nomVille(lat, lon, cote, pid = this.player) {
+    const N = NOMS[this.cultOf(pid)] || NOMS.mu, A = N[0], B = N[1], pris = new Set([...this.sites.map((s) => s.name), ...(this.fondations || []).map((f) => f.nom)]);
+    let h = Math.abs(Math.round(lat * 1000) * 31 + Math.round(lon * 1000) * 17);
+    for (let k = 0; k < 400; k++, h += 13) {
+      const a = A[h % A.length], fins = cote && N[2] ? N[2] : B, b = fins[Math.floor(h / A.length) % fins.length];
+      // au bord de la mer, certaines langues mettent le port en tête (« Bandar », « Mina al- »)
+      const port = cote && N[2], nom = port && this.cultOf(pid) === 'pe' ? N[2][h % N[2].length] : port && /[ -]$/.test(N[2][0]) ? N[2][h % N[2].length] + B[Math.floor(h / 7) % B.length] : a + b;
+      if (!pris.has(nom)) return nom;
+    }
+    return `Ville neuve ${(this.fondees || []).length + 1}`;
+  },
+  renommerVille(i, nom) {
+    const s = this.sites[i], n = String(nom || '').replace(/[<>&"]/g, '').trim().slice(0, 30), d = this.fondees?.find((q) => q.id === s?.id);
+    if (!n || !d || s.owner !== this.player) return false; s.name = d.name = n; this.emit(); return true;
+  },
+
   // ---------- défrichements ----------
   /** Terres arrosées : au bord d'un fleuve ou d'un canal, les défrichements rendent bien plus. */
   arrose(s) { return !!(s.canal || this.riverOf(s.index)); },
@@ -46,9 +81,9 @@ export const implantations = {
   },
   fonder(lat, lon, nom, pid = this.player) {
     const P = this.fondPlan(lat, lon, pid); if (!P.ok) return P;
-    const n = String(nom || '').replace(/[<>&"]/g, '').trim().slice(0, 30); if (!n) return { ...P, ok: false, reason: 'Il faut un nom' };
+    const n = String(nom || '').replace(/[<>&"]/g, '').trim().slice(0, 30) || this.nomVille(lat, lon, P.cote, pid);
     const p = this.polities[pid]; p.gold -= P.cost; p.col -= P.colons;
-    (this.fondations ||= []).push({ lat, lon, nom: n, owner: pid, mere: P.mere, cote: P.cote, reste: P.months }); this.emit(); return P;
+    (this.fondations ||= []).push({ lat, lon, nom: n, owner: pid, mere: P.mere, cote: P.cote, reste: P.months }); this.emit(); return { ...P, nom: n };
   },
   /** Les travaux avancent tant que la ville d'origine reste à vous et n'est pas assiégée. */
   implantMois(notes) {

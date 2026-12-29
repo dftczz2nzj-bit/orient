@@ -27,9 +27,9 @@ export const CARTES = {
       panel: () => {
         if (!ici) return `<p class="small">À ${VILLE.pres} km au moins d’un autre lieu, ${VILLE.loin} km au plus d’une de vos villes. Au bord de la mer elle aura un port, près d’un fleuve ses barges.</p>`;
         const p = g.fondPlan(...unproject(...ici));
-        return `<p class="small">${n0(p.cost)} or · ${p.colons} colons · ${p.months} mois${p.cote ? ' · sur la côte' : ''}</p>${p.ok ? '<div class="btns"><button class="primary" data-cact="ok">Fonder ici</button></div>' : `<p class="small neg">${esc(p.reason)}</p>`}`;
+        return `${p.ok ? `<h3>${esc(g.nomVille(p.lat, p.lon, p.cote))}</h3>` : ''}<p class="small">${n0(p.cost)} or · ${p.colons} colons · ${p.months} mois${p.cote ? ' · sur la côte' : ''}</p>${p.ok ? '<div class="btns"><button class="primary" data-cact="ok">Fonder ici</button></div>' : `<p class="small neg">${esc(p.reason)}</p>`}`;
       },
-      act: (k) => { if (k !== 'ok') return; const nom = prompt('Nom de la ville'); if (!nom || !nom.trim()) return; const r = g.fonder(...unproject(...ici), nom); if (!r.ok) return this.toast(r.reason); $('carte').remove(); this.toast('Les colons partent'); this.renderSheet(); this.renderer.requestDraw(); },
+      act: (k) => { if (k !== 'ok') return; const r = g.fonder(...unproject(...ici)); if (!r.ok) return this.toast(r.reason); $('carte').remove(); this.toast(`Les colons partent fonder ${r.nom}`); this.renderSheet(); this.renderer.requestDraw(); },
     });
   },
 

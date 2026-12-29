@@ -20,6 +20,7 @@ export const masse = {
   massOne(k, i, pid) {
     const [t, a, b] = k.split('|'), s = this.sites[i]; if (!s || s.owner !== pid) return null;
     if (t === 'b') { const c = this.canBuild(i, a, this.lvOf(s, a) + 1, pid); return c.ok && (b !== 'up' || a === 'wall' || this.lvOf(s, a) > 0) ? { cost: c.cost, go: () => this.build(i, a, pid) } : null; }
+    if (t === 'd') { const c = this.defrPlan(i, pid); return c.ok || /^(Il faut \d|Or insuffisant)/.test(c.reason) ? { cost: c.cost, colons: c.colons, go: () => this.defricher(i, pid).ok } : null; }
     if (t === 'r') { const p = this.polities[pid], g0 = p.gold; p.gold = 1e9; const w = s.kind === 'pont' ? 'non' : this.recruitReq(i, a, pid); p.gold = g0; return w ? null : { cost: this.recruitCost(pid, a, s), go: () => this.recruit(i, a, pid) }; }
     if (t === 'e') { const us = this.garrisonUnits(s), c = us.length ? this.equipCost(us, s) : 0; return c >= 1 && (s.lv.urb || s.lv.def) ? { cost: c, go: () => this.rearm(us, s, pid).ok } : null; }
     if (t === 'l') return s.qs && this.shareOf(s, a) > 0 && !this.canLaw(a, b, pid, i) ? { cost: 0, go: () => this.setLaw(a, b, pid, i).ok } : null;
@@ -27,8 +28,8 @@ export const masse = {
   },
   /** Combien de lieux peuvent suivre l'ordre, et pour quel prix. */
   massPlan(k, ids, pid = this.player) {
-    let n = 0, cost = 0; const [t, a] = k.split('|'), pool = {}, men = t === 'r' ? CLASSES[a.split(':')[0]].men : 0;
-    for (const i of this.massOrder(ids)) { const o = this.massOne(k, i, pid); if (!o) continue; if (men) { const r = this.sites[i].region; pool[r] ??= this.levyPool(pid, r); if (pool[r] < men) continue; pool[r] -= men; } n++; cost += o.cost; }
+    let n = 0, cost = 0, colons = this.polities[pid].col || 0; const [t, a] = k.split('|'), pool = {}, men = t === 'r' ? CLASSES[a.split(':')[0]].men : 0;
+    for (const i of this.massOrder(ids)) { const o = this.massOne(k, i, pid); if (!o) continue; if (o.colons) { if (o.colons > colons) continue; colons -= o.colons; } if (men) { const r = this.sites[i].region; pool[r] ??= this.levyPool(pid, r); if (pool[r] < men) continue; pool[r] -= men; } n++; cost += o.cost; }
     return { n, cost: Math.round(cost) };
   },
   massOrder(ids) { return [...ids].sort((a, b) => this.sites[a].tier - this.sites[b].tier || this.sites[b].pop - this.sites[a].pop); },
