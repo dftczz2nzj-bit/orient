@@ -17,7 +17,7 @@ export const places = {
   rankWeight(s) { return s.rang === 'cit' ? 3 : s.rang === 'fort' ? 2 : s.rang === 'nu' ? 0 : 1; },
   wanted(s) { return s.rang ? s.veut ?? RANGS[s.rang].men : null; },
   /** Les villes d'une liste qui peuvent recevoir un rang. */
-  rankable(list, pid = this.player) { return [...list].map((i) => this.sites[i]).filter((s) => s && s.owner === pid && s.kind !== 'pont' && s.kind !== 'mer'); },
+  rankable(list, pid = this.player) { return [...list].map((i) => this.sites[i]).filter((s) => s && s.owner === pid && s.kind !== 'mer'); },   // les ponts aussi
   setRank(i, rang, pid = this.player) { return this.setRanks([i], rang, pid) > 0; },
   setRanks(list, rang, pid = this.player) {
     const L = this.rankable(list, pid); if (!L.length) return 0;
@@ -216,7 +216,7 @@ export const places = {
   /** Seul départ automatique : les troupes des villes « sans défense » filent vers les places. Tout le reste attend un ordre. */
   concentrate(pid = this.player, notes = null) {
     if (this.polities[pid]?.noAuto) return 0;
-    const mine = this.sites.filter((s) => s.owner === pid && (s.rang || s.depot) && s.kind !== 'pont' && s.kind !== 'mer');
+    const mine = this.sites.filter((s) => s.owner === pid && (s.rang || s.depot) && s.kind !== 'mer');
     const goals = mine.filter((s) => s.rang !== 'nu' && !s.siege);
     if (!goals.length) return 0;
     const have = new Map(goals.map((s) => [s.index, this.menAt(s) + this.menTo(s) + this.levying(s).men])), moving = new Set();
