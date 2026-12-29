@@ -1694,6 +1694,7 @@ export class UI {
       pickEra(d) { this.startEra = Number(d.e); this.onRestart(Number(d.e)); },
       begin(d) { $('modal').hidden = true; this.onRestart(this.startEra, d.p, true); },
       continueSave() { this.onRestart('load'); },
+      importSave() { $('importFile').click(); },
       stance(d) { this._stanceRes && this._stanceRes(d.s); $('modal').hidden = true; },
     };
   }
@@ -1882,8 +1883,15 @@ export class UI {
     md.innerHTML = `<div class="dlg start">${band('titre')}<h1>Orient</h1><p class="muted">De Suez au Japon · 1498–1914<br><small>Version ${VERSION} · publiée le ${publiee()}</small></p>
       ${canContinue ? '<div class="btns"><button class="primary" data-act="continueSave">▶ Reprendre la partie</button></div>' : ''}
       <h3>${canContinue ? 'Ou nouvelle partie' : 'Choisissez une époque'}</h3><div class="eras">${ERAS.map((e) => `<button data-act="pickEra" data-e="${e.id}"><b>${e.name}</b><small>${e.span}</small></button>`).join('')}</div>
+      <div class="btns"><button data-act="importSave">⇩ Reprendre depuis un fichier JSON</button></div><input type="file" id="importFile" accept=".json,application/json,text/plain" hidden>
       <div class="btns"><button data-act="refresh">↻ Forcer la dernière version</button></div>
       ${canContinue ? '<div class="btns"><button data-act="exportSave">⇪ Exporter la partie (JSON)</button></div>' : ''}</div>`;
+    $('importFile').onchange = async (e) => {
+      const f = e.target.files[0]; if (!f) return; e.target.value = '';
+      let d; try { d = await readSave((await f.text()).trim()); if (!d?.sites || !d.polities || !d.player) throw 0; } catch (_) { return this.toast('Ce fichier n’est pas une partie d’Orient', 4000); }
+      if (canContinue && !window.confirm('Remplacer la partie enregistrée par celle du fichier ?')) return;
+      this.onRestart('import', d);
+    };
   }
   showPolities(era) {
     const g = this.g; const md = $('modal'); md.hidden = false;

@@ -40,6 +40,10 @@ function restart(arg, player, begin) {
     readSave(localStorage.getItem('inde2_save')).then((d) => { game.loadData(d); document.getElementById('modal').hidden = true; game.live = true; centerOnPlayer(); prepareImages(); }).catch(() => { ui.toast('Sauvegarde illisible'); ui.showStart(false); });
     return;
   }
+  if (arg === 'import') {   // player porte ici les données lues dans le fichier ; rien n'est écrasé si elles ne se chargent pas
+    try { game.live = false; game.loadData(player); } catch (e) { ui.toast('Ce fichier n’a pas pu être chargé', 4000); return ui.showStart(hasSave()); }
+    document.getElementById('modal').hidden = true; ui.multi.clear(); ui.selForce = null; ui.view = null; game.live = true; game.save(); centerOnPlayer(); prepareImages(); ui.update(); return;
+  }
   if (arg === undefined) { ui.multi.clear(); return ui.showStart(hasSave()); }
   if (!begin) { game.live = false; game.start(arg, firstPolity(arg), 1); ui.showPolities(arg); return; }
   game.start(arg, player, (Date.now() % 9973) + 1);
