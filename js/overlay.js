@@ -33,7 +33,8 @@ export class Overlay {
       for (const i of this.ui.multi) { const s = g.sites[i]; const [x, y] = cam.toScreen(s.x, s.y); ctx.beginPath(); ctx.arc(x, y, 15, 0, 7); ctx.stroke(); }
       ctx.restore();
     }
-    if (!plan) { this.drawCanaux(ctx); this.drawLanes(ctx); this.drawTrade(ctx); }
+    this.drawCanaux(ctx);   // sur les deux cartes
+    if (!plan) { this.drawLanes(ctx); this.drawTrade(ctx); }
     this.drawWar(ctx);
     if (!plan) {
       if (this.layer === 'provinces') this.drawProvinces(ctx);
