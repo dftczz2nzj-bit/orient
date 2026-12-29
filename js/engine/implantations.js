@@ -1,0 +1,114 @@
+// Peupler le pays : défricher de nouvelles terres autour d'une ville, ou fonder une ville de toutes pièces.
+import { project } from '../geo.js';
+import { isLandAt } from '../terrain.js';
+import { KM } from './util.js';
+
+export const DEFR = { max: 3, or: [300, 600, 1200], colons: [100, 200, 300], mois: [6, 9, 12], vivres: 4, place: 1500 };
+export const VILLE = { or: 5000, colons: 200, mois: 24, pres: 25, loin: 150, hab: 600, routes: 200 };
+const km = (a, b) => { const R = Math.PI / 180, x = (b.lon - a.lon) * R * Math.cos((a.lat + b.lat) * R / 2), y = (b.lat - a.lat) * R; return 6371 * Math.hypot(x, y); };
+const terre = (a, b) => [0.2, 0.35, 0.5, 0.65, 0.8].every((t) => isLandAt(a.lat + (b.lat - a.lat) * t, a.lon + (b.lon - a.lon) * t));
+
+export const implantations = {
+  // ---------- défrichements ----------
+  /** Terres arrosées : au bord d'un fleuve ou d'un canal, les défrichements rendent bien plus. */
+  arrose(s) { return !!(s.canal || this.riverOf(s.index)); },
+  defrVivres(s) { return (s.defr || 0) * DEFR.vivres * (this.arrose(s) ? 2 : 1); },
+  defrPlace(s) { return (s.defr || 0) * DEFR.place * (this.arrose(s) ? 1.5 : 1); },
+  defrPlan(i, pid = this.player) {
+    const s = this.sites[i], n = s?.defr || 0, p = this.polities[pid];
+    if (!s || s.owner !== pid || s.kind !== 'ville') return { ok: false, reason: 'Il faut une ville à vous' };
+    if (n >= DEFR.max) return { ok: false, reason: 'Toutes les terres sont mises en valeur' };
+    const P = { niveau: n + 1, cost: DEFR.or[n], colons: DEFR.colons[n], months: DEFR.mois[n] }, no = (reason) => ({ ...P, ok: false, reason });
+    if (s.defrR > 0) return no(`Travaux en cours : ${s.defrR} mois`);
+    if (s.siege) return no('Ville assiégée');
+    if ((p.col || 0) < P.colons) return no(`Il faut ${P.colons} colons (${Math.floor(p.col || 0)} volontaires pour l’instant)`);
+    if (p.gold < P.cost) return no(`Or insuffisant (${P.cost})`);
+    return { ...P, ok: true };
+  },
+  defricher(i, pid = this.player) {
+    const P = this.defrPlan(i, pid); if (!P.ok) return P;
+    const p = this.polities[pid], s = this.sites[i]; p.gold -= P.cost; p.col -= P.colons; s.defrR = P.months; this.emit(); return P;
+  },
+
+  // ---------- fondations ----------
+  fondPlan(lat, lon, pid = this.player) {
+    const ici = { lat, lon }, p = this.polities[pid], P = { lat, lon, cost: VILLE.or, colons: VILLE.colons, months: VILLE.mois }, no = (reason) => ({ ...P, ok: false, reason });
+    if (!isLandAt(lat, lon)) return no('C’est la mer');
+    const L = this.sites.filter((s) => s.kind !== 'mer').map((s) => [km(ici, s), s]).sort((a, b) => a[0] - b[0]);
+    if (L[0][0] < VILLE.pres || (this.fondations || []).some((f) => km(ici, f) < VILLE.pres)) return no(`Trop près d’un autre lieu (${VILLE.pres} km au moins)`);
+    if (L[0][1].owner && L[0][1].owner !== pid) return no('Vous n’êtes pas chez vous ici');
+    const mere = L.find(([d, s]) => d <= VILLE.loin && s.owner === pid && s.kind === 'ville'); if (!mere) return no(`Aucune ville à vous à moins de ${VILLE.loin} km`);
+    P.mere = mere[1].index;
+    P.cote = Array.from({ length: 8 }, (_, k) => k * Math.PI / 4).some((a) => !isLandAt(lat + 0.11 * Math.sin(a), lon + 0.11 * Math.cos(a)));
+    if ((p.col || 0) < P.colons) return no(`Il faut ${P.colons} colons (${Math.floor(p.col || 0)} volontaires pour l’instant)`);
+    if (p.gold < P.cost) return no(`Or insuffisant (${P.cost})`);
+    return { ...P, ok: true };
+  },
+  fonder(lat, lon, nom, pid = this.player) {
+    const P = this.fondPlan(lat, lon, pid); if (!P.ok) return P;
+    const n = String(nom || '').replace(/[<>&"]/g, '').trim().slice(0, 30); if (!n) return { ...P, ok: false, reason: 'Il faut un nom' };
+    const p = this.polities[pid]; p.gold -= P.cost; p.col -= P.colons;
+    (this.fondations ||= []).push({ lat, lon, nom: n, owner: pid, mere: P.mere, cote: P.cote, reste: P.months }); this.emit(); return P;
+  },
+  /** Les travaux avancent tant que la ville d'origine reste à vous et n'est pas assiégée. */
+  implantMois(notes) {
+    for (const s of this.sites) {
+      if (!(s.defrR > 0) || !s.owner || s.siege || --s.defrR > 0) continue;
+      const n = s.defr = (s.defr || 0) + 1; this.addPeople(s, this.cultOf(s.owner), DEFR.colons[n - 1]);
+      if (s.owner === this.player) notes.push({ type: 'build', site: s.index, text: `Nouvelles terres mises en culture autour de ${s.name}` });
+    }
+    for (const f of [...(this.fondations || [])]) {
+      const m = this.sites[f.mere]; if (m.owner !== f.owner || m.siege || --f.reste > 0) continue;
+      this.fondations.splice(this.fondations.indexOf(f), 1); const s = this.naissance(f);
+      if (f.owner === this.player) notes.push({ type: 'build', site: s.index, text: `La ville de ${s.name} est fondée` });
+    }
+  },
+  /** La ville sort de terre : un hameau relié aux chemins voisins. */
+  naissance(f) {
+    const ici = { lat: f.lat, lon: f.lon }, mere = this.sites[f.mere];
+    const V = this.sites.filter((s) => s.kind !== 'mer' && s.index !== f.mere && km(ici, s) <= VILLE.routes && terre(ici, s)).sort((a, b) => km(ici, a) - km(ici, b)).slice(0, 2);
+    const d = { id: `f${(this.fondees || []).length + 1}`, name: f.nom, lat: Math.round(f.lat * 1000) / 1000, lon: Math.round(f.lon * 1000) / 1000, coastal: !!f.cote, voisins: [f.mere, ...V.map((s) => s.index)] };
+    const s = this.ajouterLieu(d), c = this.cultOf(f.owner);
+    s.owner = f.owner; s.pop = VILLE.hab; s.content = 65; s.lv.urb = 1; s.reserve = Math.round(s.pop * 0.15); s.tech = mere.tech;
+    s.qs = [{ c, n: VILLE.colons / VILLE.hab, p: 55, m: 65, t: this.t }, { c: s.culture, n: 1 - VILLE.colons / VILLE.hab, p: 50, m: 55, t: this.t }];
+    if (s.qs[1].c === c) s.qs = [{ c, n: 1, p: 55, m: 65, t: this.t }];
+    this.recompute(); return s;
+  },
+  /** Ajoute un lieu à la carte en cours de partie (fondation, ou relecture d'une sauvegarde). */
+  ajouterLieu(d) {
+    const avant = this.sites.length, i = avant, [x, y] = project(d.lat, d.lon);
+    const pres = this.sites.filter((s) => s.kind !== 'mer' && s.kind !== 'pont').reduce((a, s) => (km(d, s) < km(d, a) ? s : a));
+    const s = {
+      id: d.id, name: d.name, lat: d.lat, lon: d.lon, kind: 'ville', coastal: d.coastal, port: false, spec: null, polity: null, building: 'village', tier: 4, index: i, x, y, foundee: 1,
+      owner: null, culture: pres.culture, resource: null, res: null, slots: 2, lv: { res: 0, urb: 0, def: 0, rel: 0, port: 0 }, wall: 0,
+      pop: 0, content: 60, food: 0, reserve: 0, vets: 0, tech: pres.tech, techPts: 0, queue: [], garrison: [], region: pres.region, conquered: 0, comptoir: null, siege: null, gold: 0, foodNet: 0, order: 0, seenBy: null,
+    };
+    (this.fondees ||= []).push(d);
+    this.sites = [...this.sites, s]; this.byId.set(s.id, s); this.adj = [...this.adj, []];
+    const roads = [...this.roads];
+    for (const v of d.voisins) {
+      const a = this.sites[v], len = Math.hypot(a.x - x, a.y - y), r = { a: v, b: i, kind: 'land', len, km: len * KM, path: [[a.lat, a.lon], [s.lat, s.lon]] };
+      roads.push(r); this.adj[v].push({ to: i, kind: 'land', len, km: r.km }); this.adj[i].push({ to: v, kind: 'land', len, km: r.km });
+    }
+    this.roads = roads; this._re = null; this.initRoads();
+    if (this.vis) { const v = new Uint8Array(i + 1); v.set(this.vis); v[i] = 1; this.vis = v; }
+    if (this.known) this.known.push(null);
+    if (this.terres) { this.terres.base.push(0); this._terresNow = null; }
+    this.recalerTrajets(avant, i + 1);
+    this._near = {}; this.vE = null; this._ov = (this._ov || 0) + 1; this._bd = this._pts = this._tot = this._lc = this._coast = null; this.eauxChangees();
+    return s;
+  },
+  /** Dans les trajets, « lieu + nombre de lieux » désigne la mer : on décale quand la carte s'agrandit. */
+  recalerTrajets(avant, apres) {
+    const vus = new Set();
+    const voir = (o) => {
+      if (!o || typeof o !== 'object' || vus.has(o)) return; vus.add(o);
+      if (o instanceof Map) { for (const v of o.values()) voir(v); return; }
+      for (const k in o) {
+        const v = o[k];
+        if (k === 'path' && Array.isArray(v) && typeof v[0] === 'number') { if (!vus.has(v)) { vus.add(v); for (let j = 0; j < v.length; j++) if (v[j] >= avant) v[j] += apres - avant; } } else voir(v);
+      }
+    };
+    for (const o of [this.polities, this.voies, this.forces, this.netInv, this.demands]) voir(o);
+  },
+};

@@ -454,7 +454,7 @@ export const ai = {
     this.monthEconomy(notes);
     this.metropoleMonth(notes);
     this.palaceMonth(notes); this.chargesMonth(); this.careersMonth(notes); this.furyMonth(notes); this.elitesMonth(notes); this.peuplesMonth(notes);
-    this.canauxMois(notes); this.roadsMonth(notes); this.tradeMonth(notes); this.netMonth(notes);
+    this.canauxMois(notes); this.implantMois(notes); this.roadsMonth(notes); this.tradeMonth(notes); this.netMonth(notes);
     this.payMonth(notes);
     this.debtMonth(notes); this.nameMonth(notes);
     this.diploMonth(notes);
@@ -524,13 +524,13 @@ export const ai = {
 
   // ---------- sauvegarde ----------
   saveData() {
-    const SF = ['owner', 'lv', 'wall', 'pop', 'content', 'food', 'reserve', 'vets', 'tech', 'techPts', 'queue', 'garrison', 'conquered', 'comptoir', 'siege', 'building', 'pillaged', 'monument', 'fort', 'slots', 'colony', 'scorch', 'course', 'redoutes', 'relais', 'quai', 'rang', 'veut', 'veutNav', 'depot', 'cdt', 'vie', 'prep', 'ouvrage', 'horsDef', 'freed', 'foodIn', 'canal', 'culture', 'qs', 'qm', 'law', 'lawT', 'relC', 'cm', 'col', 'colC'];
+    const SF = ['owner', 'lv', 'wall', 'pop', 'content', 'food', 'reserve', 'vets', 'tech', 'techPts', 'queue', 'garrison', 'conquered', 'comptoir', 'siege', 'building', 'pillaged', 'monument', 'fort', 'slots', 'colony', 'scorch', 'course', 'redoutes', 'relais', 'quai', 'rang', 'veut', 'veutNav', 'depot', 'cdt', 'vie', 'prep', 'ouvrage', 'horsDef', 'freed', 'foodIn', 'canal', 'defr', 'defrR', 'culture', 'qs', 'qm', 'law', 'lawT', 'relC', 'cm', 'col', 'colC'];
     return {
       v: 2, era: this.era, player: this.player, seed: this.seed, t: this.t, nextId: this.nextId, noCore: this.noCore || 0, endless: !!this.endless, hadCore: this.hadCore, evDone: [...(this.evDone || [])], knownReg: [...(this.knownReg || [])],
       sites: this.sites.map((s) => { const o = {}; for (const k of SF) o[k] = s[k]; return o; }),
       asks: this.asks, askLast: this.askLast, askNext: this.askNext || [], dry: this.dry, dryLast: this.dryLast, demands: this.demands || [], armyGroups: this.armyGroups || [], polities: this.polities, units: [...this.units.values()], forces: [...this.forces.values()],
       gen: [...this.gen.values()], pairs: [...this.pairs.values()],
-      vis: this.vis ? [...this.vis] : null, known: this.known, history: this.history, terres: this.terres, canaux: this.canaux_, reports: this.reports.slice(0, 10), chron: this.chron || [], nets: this.nets, netHold: this.netHold, netInv: this.netInv, quarts: this.quarts, noms: this.noms, roadUp: this.roadUp, voies: this.voies, over: this.over, embV: this.embV || 0, straitHold: this.straitHold || {}, fn: 1, warsPast: this.warsPast || [], pop2: 1,
+      vis: this.vis ? [...this.vis] : null, known: this.known, history: this.history, terres: this.terres, canaux: this.canaux_, fondees: this.fondees, fondations: this.fondations, reports: this.reports.slice(0, 10), chron: this.chron || [], nets: this.nets, netHold: this.netHold, netInv: this.netInv, quarts: this.quarts, noms: this.noms, roadUp: this.roadUp, voies: this.voies, over: this.over, embV: this.embV || 0, straitHold: this.straitHold || {}, fn: 1, warsPast: this.warsPast || [], pop2: 1,
     };
   },
   save() {
@@ -547,6 +547,8 @@ export const ai = {
   loadData(d) {
     if ((d.v || 1) < 2 && d.sites.length === 1505) d = migrate1(d);
     this.start(d.era, d.player, d.seed);
+    for (const f of d.fondees || []) this.ajouterLieu(f);
+    this.fondations = d.fondations || [];
     d.sites.forEach((o, i) => { for (const k in o) if (o[k] !== undefined) this.sites[i][k] = o[k]; }); this._ov++; this._lc = null;
     if (!d.pop2) for (const s of this.sites) { s.pop *= 2; s.food *= 2; s.reserve = Math.round(s.pop * 0.15); }
     this.asks = d.asks || []; this.askLast = d.askLast || {}; this.askNext = d.askNext || []; this.dry = d.dry || {}; this.dryLast = d.dryLast || {}; this.demands = d.demands || []; this.polities = d.polities; this.nextId = d.nextId; this.noCore = d.noCore; this.endless = !!d.endless; this.hadCore = d.hadCore; this.t = d.t; this.evDone = new Set(d.evDone || []); this.knownReg = new Set(d.knownReg || []); this.fogVer = (this.fogVer || 0) + 1;

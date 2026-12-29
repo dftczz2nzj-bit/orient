@@ -41,7 +41,7 @@ export function provinceEn(g, x, y) { const gx = Math.floor(x * K), gy = Math.fl
 
 /**
  * o : { title, hint(), sel(site), can(site), owner(site) → [r,g,b] | null, dots() → [{i,label,on,ok}], focus: [lieux],
- *       tapRegion(r), tapSite(i), panel() → html, act(k, el) }.  Renvoie { redraw, close }.
+ *       tapRegion(r), tapSite(i), tapPoint(x, y), pin() → [x, y] | null, panel() → html, act(k, el) }.  Renvoie { redraw, close }.
  */
 export function openCarte(g, o) {
   document.getElementById('carte')?.remove();
@@ -121,6 +121,8 @@ export function openCarte(g, o) {
     }
     if (view.k * TW > W * 2.2) for (const [t, x, y, nom, on] of [...prix].sort((a, b) => (b[4] ? 1 : 0) - (a[4] ? 1 : 0))) { if (t !== null) continue; ctx.font = '700 11px Georgia, serif'; const w = ctx.measureText(nom).width + 4; const place = [[x, y], [x + w / 2 + 12, y - 17], [x - w / 2 - 12, y - 17]].find(([a, b]) => libre(a, b, w, 12)); if (place) { prises.push([...place, w, 12]); texte(nom, ...place, 11, '#f3ead2'); } }
     for (const [t, x, y, c] of prix) if (t !== null) texte(t, x, y, 11, c);
+    const pin = o.pin?.();
+    if (pin) { const x = view.x + pin[0] * K * view.k, y = view.y + pin[1] * K * view.k; ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.fillStyle = '#e0483a'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#fff6dd'; ctx.stroke(); }
     const ordre = o.strategic ? [] : [...centres].sort((a, b) => (o.sel?.(S[b.s]) ? 1 : 0) - (o.sel?.(S[a.s]) ? 1 : 0) || (o.can?.(S[b.s]) ? 1 : 0) - (o.can?.(S[a.s]) ? 1 : 0) || b.n - a.n);
     for (const c of ordre) {
       const x = view.x + c.x * view.k, y = view.y + c.y * view.k; if (x < -40 || y < -20 || x > W + 40 || y > H + 20) continue;
@@ -153,10 +155,12 @@ export function openCarte(g, o) {
       let best = null, bd = 26;
       for (const q of o.dots()) { const d = Math.hypot(view.x + S[q.i].x * K * view.k - x, view.y + S[q.i].y * K * view.k - y) - (q.ok || q.on ? 6 : 0); if (d < bd) { bd = d; best = q; } }
       if (best) { o.tapSite(best.i); redraw(); return; }
-      if (!o.tapRegion) return;
+      if (!o.tapRegion && !o.tapPoint) return;
     }
     const gx = Math.floor((x - view.x) / view.k), gy = Math.floor((y - view.y) / view.k); if (gx < 0 || gy < 0 || gx >= TW || gy >= TH) return;
-    const i = gy * TW + gx, n = near[i]; if (n < 0 || !land[i]) return;
+    const i = gy * TW + gx, n = near[i];
+    if (o.tapPoint) { o.tapPoint((x - view.x) / view.k / K, (y - view.y) / view.k / K); redraw(); return; }
+    if (n < 0 || !land[i]) return;
     o.tapRegion?.(S[n].region, n); redraw();
   }
   const P = new Map(); let bouge = 0, ecart = 0;

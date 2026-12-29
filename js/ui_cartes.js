@@ -1,5 +1,8 @@
 // Ce qui se choisit sur la carte des provinces : découvrir les provinces, viser plusieurs cibles, exiger des lieux à la paix ; et la démobilisation.
 import { openCarte } from './carte.js';
+import { VILLE } from './engine/implantations.js';
+import { unproject } from './geo.js';
+import { KM } from './engine/util.js';
 import { MONTHS } from './engine/util.js';
 import { partage } from './frontieres.js';
 import { getLandMask } from './territory.js';
@@ -13,6 +16,23 @@ const n0 = (v) => Math.round(v).toLocaleString('fr-FR');
 function rgb(p) { const [h, s, l] = POLITIES[p].hsl, a = (s / 100) * Math.min(l, 100 - l) / 100, f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); }; return [f(0), f(8), f(4)]; }
 
 export const CARTES = {
+  /** Toucher la carte pour placer une ville nouvelle, près de celle d'où partent les colons. */
+  openFondation(i) {
+    const g = this.g, s = g.sites[i]; let ici = null;
+    const autour = g.sites.filter((x) => x.kind !== 'mer' && Math.hypot(x.x - s.x, x.y - s.y) * KM < VILLE.loin * 1.4);
+    openCarte(g, {
+      title: 'Fonder une ville', hint: () => 'Touchez l’emplacement. Pincez pour zoomer.', focus: autour, sel: () => false,
+      dots: () => autour.map((x) => ({ i: x.index, small: true })),
+      tapPoint: (x, y) => { ici = [x, y]; }, pin: () => ici,
+      panel: () => {
+        if (!ici) return `<p class="small">À ${VILLE.pres} km au moins d’un autre lieu, ${VILLE.loin} km au plus d’une de vos villes. Au bord de la mer elle aura un port, près d’un fleuve ses barges.</p>`;
+        const p = g.fondPlan(...unproject(...ici));
+        return `<p class="small">${n0(p.cost)} or · ${p.colons} colons · ${p.months} mois${p.cote ? ' · sur la côte' : ''}</p>${p.ok ? '<div class="btns"><button class="primary" data-cact="ok">Fonder ici</button></div>' : `<p class="small neg">${esc(p.reason)}</p>`}`;
+      },
+      act: (k) => { if (k !== 'ok') return; const nom = prompt('Nom de la ville'); if (!nom || !nom.trim()) return; const r = g.fonder(...unproject(...ici), nom); if (!r.ok) return this.toast(r.reason); $('carte').remove(); this.toast('Les colons partent'); this.renderSheet(); this.renderer.requestDraw(); },
+    });
+  },
+
   /** Choisir l'arrivée d'un canal parmi ses villes à portée. */
   openCanal(i) {
     const g = this.g, s = g.sites[i], me = g.player; let j = null;

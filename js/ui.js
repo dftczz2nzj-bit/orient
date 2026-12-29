@@ -50,6 +50,7 @@ import { MASS_BUILD, MASS_REC } from './engine/masse.js';
 import { ZONES } from './engine/ralliement.js';
 import { FLUVIAL } from './engine/fleuves.js';
 import { CANAL, ISTHMES } from './engine/canaux.js';
+import { DEFR, VILLE } from './engine/implantations.js';
 import { LAWS, PROS, prosLv, SETTLE_MIN } from './engine/peuples.js';
 import { netBg, cityBg, galanteUrl, band } from './fonds.js';
 import { famOf } from './evenements.js';
@@ -324,6 +325,12 @@ export class UI {
       for (const c of L) b += `<div class="row"><span>${esc(g.nomCanal(c))}<br><small class="fx">${c.reste > 0 ? `en travaux, encore ${c.reste} mois${g.sites[c.a].owner !== c.owner || g.sites[c.b].owner !== c.owner ? ' (arrêtés : il faut tenir les deux bouts)' : ''}` : 'en service'}</small></span>${c.reste > 0 && c.owner === me ? `<button class="mini bad" data-act="canalStop" data-a="${c.a}" data-b="${c.b}">Abandonner</button>` : ''}</div>`;
       for (const [k, G] of Object.entries(ISTHMES)) if (own && (s.id === G.a || s.id === G.b) && !g.canaux_.some((c) => c.grand === k)) { const p = g.isthmePlan(k); b += `<div class="row"><span>${esc(G.nom)}<br><small class="fx nx">les navires passent d’une mer à l’autre · ${p.months} mois · ${n0(p.cost)} or</small></span>${p.ok ? `<button class="mini" data-act="percer" data-k="${k}">Percer</button>` : `<small class="why">${esc(p.reason)}</small>`}</div>`; }
       if (ici) b += `<div class="row"><span>Canal de navigation<br><small class="fx">vers une de vos villes (${CANAL.max} km au plus) : barges ×${String(CANAL.vitesse).replace('.', ',')} et commerce</small></span><button class="mini" data-act="canal" data-i="${s.index}">Creuser…</button></div>`;
+    }
+    if (own && s.kind === 'ville') {
+      const P = g.defrPlan(s.index), n = s.defr || 0, eau = g.arrose(s);
+      b += `<div class="row"><span>Terres défrichées : ${n}/${DEFR.max}<br><small class="fx">${n ? `+${g.defrVivres(s)} vivres, +${n0(g.defrPlace(s))} habitants possibles` : `+${DEFR.vivres * (eau ? 2 : 1)} vivres et +${n0(DEFR.place * (eau ? 1.5 : 1))} habitants par niveau`}${eau ? ' (terres arrosées)' : ' (le double de vivres au bord de l’eau)'}${P.colons && !(s.defrR > 0) ? ` · ${P.colons} colons, ${P.months} mois` : ''}</small></span>${P.ok ? `<button class="mini" data-act="defr" data-i="${s.index}">Défricher · ${n0(P.cost)} or</button>` : `<small class="why">${esc(P.reason)}</small>`}</div>`;
+      for (const f of g.fondations.filter((f) => f.mere === s.index)) b += `<div class="row"><span>${ICON.flag} ${esc(f.nom)}<br><small class="fx">ville en construction, encore ${f.reste} mois</small></span></div>`;
+      b += `<div class="row"><span>Fonder une ville<br><small class="fx">à ${VILLE.loin} km au plus d’ici · ${VILLE.colons} colons, ${n0(VILLE.or)} or, ${VILLE.mois} mois</small></span><button class="mini" data-act="fonder" data-i="${s.index}">Choisir…</button></div>`;
     }
     { const mc = g.canMonument(s.index);
       if (s.monument) b += `<div class="row"><span>${bImg('b_mon_' + g.cultOf(s.owner)) || ICON.star} <b>${esc(s.monument)}</b><br><small class="fx">contentement +15 ici, +2 dans tout le royaume</small></span></div>`;
@@ -1677,6 +1684,8 @@ export class UI {
       ferry(d) { this.openFerry(d.f); },
       ferryOff(d) { g.setFerry(d.f, []); this.renderSheet(); },
       canal(d) { this.openCanal(Number(d.i)); },
+      fonder(d) { this.openFondation(Number(d.i)); },
+      defr(d) { const r = g.defricher(Number(d.i)); if (!r.ok) return this.toast(r.reason); this.toast('Les colons partent défricher'); this.renderSheet(); },
       canalStop(d) { g.abandonner(Number(d.a), Number(d.b)); this.renderSheet(); },
       percer(d) { const r = g.percer(d.k); if (!r.ok) return this.toast(r.reason); this.toast('Les travaux commencent'); this.renderSheet(); },
       pickSans() { this.pickSans = !this.pickSans; if (this.pickSans) for (const i of [...this.multi]) if (['cit', 'bast'].includes(g.sites[i].rang)) this.multi.delete(i); this.renderSheet(); this.renderBulk(); this.renderer.requestDraw(); },

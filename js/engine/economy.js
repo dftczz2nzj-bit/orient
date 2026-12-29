@@ -92,7 +92,7 @@ export const economy = {
     const nat = (k) => (owner ? this.nv(owner, k) : 0);
     const adm = owner ? 1 + 0.02 * this.govBonus(owner, s.region, 'admin') : 1, travail = s.cdt ? 1 + this.workProd(s) : 1;
     P.need = s.pop / 130;   // vivres : en proportion ; l'or par habitant vaut la moitié depuis le doublement de la population
-    P.base = 0.85 * s.pop / 100 * this.dryMul(s) + (s.canal ? 6 : 0);
+    P.base = 0.85 * s.pop / 100 * this.dryMul(s) + (s.canal ? 6 : 0) + this.defrVivres(s);
     if (s.lv.urb > 0) P.taxCity = 1.1 * (s.pop / 200) * taxF * cf * (1 + nat('cityGold') / 100) * (cult === 'eu' ? 1.1 : 1) * adm * this.prosMul(s); else P.taxRural = (s.pop / 200) * 0.1 * taxF;
     if (s.lv.urb > 0) P.craft = CRAFT * s.lv.urb * cf * adm * (1 + nat('cityGold') / 100);   // ateliers et marchés : chaque niveau urbain rapporte
     if (s.lv.port > 0) P.port = PORT_GOLD[s.lv.port] * (1 + (nat('portGold') + nat('trade')) / 100) * (cult === 'eu' ? 1.15 : 1) * adm;
@@ -505,7 +505,7 @@ export const economy = {
     if (s.kind === 'pont') return;
     const pop0 = s.pop; s.popCap = false;
     const nat = s.owner ? this.nv(s.owner, 'popGrowth') : 0;
-    const fed = this.fedOf(s), popMax = (s.kind === 'ville' ? 1 + 0.15 * fed : 1) * (s.kind === 'ville' ? Math.max(POP_MAX[s.lv.urb], [6400, 3000, 1200, 500][clamp(s.tier, 1, 4) - 1]) : 300 + 300 * s.lv.res);
+    const fed = this.fedOf(s), popMax = (s.kind === 'ville' ? 1 + 0.15 * fed : 1) * (s.kind === 'ville' ? Math.max(POP_MAX[s.lv.urb], [6400, 3000, 1200, 500][clamp(s.tier, 1, 4) - 1]) : 300 + 300 * s.lv.res) + this.defrPlace(s);
     if (s.food < 0) { s.pop = Math.round(s.pop * 0.985); s.content = Math.max(0, s.content - 1.5); s.food = Math.max(s.food, -s.pop / 20); }
     else if (s.pop > popMax) s.popCap = true; // plafond atteint : elle ne grandit plus mais ne se vide pas
     else if (s.content >= 40) { s.pop = Math.round(s.pop * (1 + 0.0027 * (1 + nat / 100) * (1 + fed) * (s.content > 70 ? 1.5 : 1))); if (s.pop < popMax * 0.5) s.pop += Math.max(4, Math.round(s.pop * 0.005)); } // un lieu vidé se repeuple
