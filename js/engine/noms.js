@@ -1,7 +1,10 @@
 // Noms uniques des personnages inventés, et surnoms pour ceux qui se distinguent.
 import { NOMS, SURNOMS, SURNOM_NIV, FAMILLE_DABORD, groupeNoms } from '../data/noms.js';
+import { GENERALS, GOVERNORS } from '../data/people.js';
 import { POLITIES } from '../data/polities.js';
 
+// les noms des personnages historiques ne sont jamais donnés à un inventé
+const HISTORIQUES = new Set([...GENERALS, ...GOVERNORS].map((x) => x.name));
 const REPRISE = 720;   // mois avant qu'un nom puisse revenir, avec « le Jeune »
 const L = new Map(), listes = (g) => { if (!L.has(g)) L.set(g, NOMS[g].map((s) => s.split(','))); return L.get(g); };
 
@@ -11,6 +14,7 @@ export const noms = {
     this.noms ||= {}; const jeune = female ? 'la Jeune' : 'le Jeune'; let name = '';
     for (let k = 0; k < 60; k++) {
       const p = pick(P), f = pick(N); name = FAMILLE_DABORD.has(g) ? `${f} ${p}` : `${p} ${f}`;
+      if (HISTORIQUES.has(name)) continue;
       if (!(name in this.noms)) break;
       const bis = `${name} ${jeune}`; if (this.t - this.noms[name] >= REPRISE && !(bis in this.noms)) { name = bis; break; }
     }
