@@ -45,7 +45,7 @@ import { portraitUrl } from './portraits.js';
 import { STOCKS, GRAIN_PRICE } from './engine/grain.js';
 import { evPick, evUrl } from './evenements.js';
 import { retourHtml, groupsHtml, musterHtml, formingCity, formingAll } from './ui-groupes.js';
-import { concerns, RUBRIQUES, RUBRIQUE_TYPES } from './bilan-tour.js';
+import { concerns, rubrique, RUBRIQUES } from './bilan-tour.js';
 import { MASS_BUILD, MASS_REC } from './engine/masse.js';
 import { ZONES } from './engine/ralliement.js';
 import { LAWS, PROS, prosLv, SETTLE_MIN } from './engine/peuples.js';
@@ -1886,7 +1886,7 @@ export class UI {
       ${((E) => (E.length ? `<div class="evs">${E.map(([, u, n]) => `<figure data-act="sumGo" data-i="${n.site ?? ''}"${n.rt ? ` data-r="${n.rt.o}|${n.rt.a}|${n.rt.b}"` : ''}${n.rv != null ? ` data-v="${esc(String(n.rv))}"` : ''}><img src="${u}" alt=""><figcaption>${esc(n.text)}</figcaption></figure>`).join('')}</div>` : ''))(evPick(mine, this.g))}
       ${this.peaceOffers()}
       <h4>Ce qui vous concerne <small class="muted">${mine.length}</small></h4>
-      ${Object.entries(RUBRIQUES).map(([t, types]) => { const L = mine.filter((n) => (types.length ? types.includes(n.type) : !RUBRIQUE_TYPES.has(n.type))); return L.length ? `<h4><small>${t}</small></h4><div class="notes">${L.slice(0, 40).map(row).join('')}</div>` : ''; }).join('') || '<p class="muted">Rien de neuf chez vous.</p>'}
+      ${Object.entries(RUBRIQUES).map(([t, types]) => { const L = rubrique(mine, types, g); return L.length ? `<h4><small>${t}</small></h4><div class="notes">${L.slice(0, 40).map(row).join('')}</div>` : ''; }).join('') || '<p class="muted">Rien de neuf chez vous.</p>'}
       ${this.asksHtml()}
       ${others.length ? `<h4 class="ailleurs">Ailleurs dans le monde <small class="muted">${others.length}</small></h4><div class="notes autres">${others.slice(0, 30).map(row).join('')}</div>` : ''}
       <div class="btns"><button class="primary" data-act="sumClose">Continuer</button></div></div>`;

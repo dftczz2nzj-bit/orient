@@ -509,7 +509,7 @@ export const war = {
       if (!best) break;
       this.giveSite(best, winner, { calm: 18 }); done++;
     }
-    if (done) { notes.push({ type: 'capture', p: [winner, loser], text: `${this.polityName(loser)} cède ${done} lieux à ${this.polityName(winner)}` }); this.dirty = true; this.checkAlive(loser, notes); }
+    if (done) { notes.push({ type: 'capture', p: [winner, loser], lost: loser, text: `${this.polityName(loser)} cède ${done} lieux à ${this.polityName(winner)}` }); this.dirty = true; this.checkAlive(loser, notes); }
     return done;
   },
   addScore(winner, loser, pts) {
@@ -681,7 +681,7 @@ export const war = {
     if (this.forces.has(f.id)) f.morale = clamp(f.morale + 10, 0, 100);
     const g = this.generalOf(f) || this.chiefOf(f); if (g) { const k = f.general ? 1 : 0.3; this.learn(g, 'siege', 0.8 * k); this.gainXp(g, 4 * k); }
     if (was) { this.polities[f.owner].weary = Math.max(0, this.polities[f.owner].weary - 1); if (this.polities[was]) this.polities[was].weary = Math.min(150, this.polities[was].weary + 3); }
-    if (f.owner === this.player || was === this.player) notes.push({ type: 'capture', site: s.index, text: `${s.name} prise par ${this.polityName(f.owner)}` });
+    if (f.owner === this.player || was === this.player) notes.push({ type: 'capture', site: s.index, p: [f.owner, was], lost: was, text: `${s.name} prise par ${this.polityName(f.owner)}` });
     this.dirty = true;
     if (was) { this.sackTreasury(f.owner, was, s, notes); this.capitalOf(was); this.checkAlive(was, notes); }
   },

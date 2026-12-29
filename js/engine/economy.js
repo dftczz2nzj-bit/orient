@@ -517,7 +517,7 @@ export const economy = {
   revolt(s, notes) {
     const was = s.owner;
     this.giveSite(s, null, { how: 'set' });
-    notes.push({ type: 'revolt', site: s.index, text: `${s.name} s’est révolté contre ${this.polityName(was)}` });
+    notes.push({ type: 'revolt', site: s.index, lost: was, text: `${s.name} s’est révolté contre ${this.polityName(was)}` });
     this.dirty = true;
   },
   /** Transferts de nourriture entre lieux voisins d'un même royaume : un lieu en pénurie puise chez ses voisins (jusqu'à 3 routes). */

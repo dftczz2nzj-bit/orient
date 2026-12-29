@@ -48,6 +48,6 @@ export const splendor = {
     const last = this.countOwned(loser) === 0, cap = b.capital === s.index; if (!last && !cap) return;
     const g = Math.floor(Math.max(0, b.gold) * (last ? 1 : LOOT)); b.gold -= g; a.gold += g; if (cap) { b.capital = null; this.sackPalace(loser); }
     this.sackN = (this.sackN || 0) + 1; this.sackG = (this.sackG || 0) + g;
-    notes.push({ type: 'capture', site: s.index, p: [winner, loser], text: `${s.name}, capitale de ${this.polityName(loser)}, tombe : ${this.polityName(winner)} emporte ${g.toLocaleString('fr-FR')} or` });
+    notes.push({ type: 'capture', site: s.index, p: [winner, loser], lost: loser, text: `${s.name}, capitale de ${this.polityName(loser)}, tombe : ${this.polityName(winner)} emporte ${g.toLocaleString('fr-FR')} or` });
   },
 };
