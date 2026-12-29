@@ -6,7 +6,7 @@ import { mineLoad, mineImport, mineClear, mineCount, mineStats, mineReady } from
 import { persoLoad, persoImport, persoClear, persoCount } from './perso.js';
 import { MOIS } from './saisons.js';
 import { loadFonts } from './fonts.js';
-import { VERSION, BUILD_DATE } from './version.js';
+import { VERSION, publiee } from './version.js';
 import { loadBiomes } from './terrain.js';
 import { Game } from './game.js';
 import { Camera } from './camera.js';
@@ -165,7 +165,7 @@ const setSpr = async () => { const on = await renderer.toggleSprites(); sprBtn.c
 sprBtn.onclick = setSpr;
 try { if (localStorage.getItem('inde2_spr') !== '0') setSpr(); } catch (_) { setSpr(); }
 try { if (localStorage.getItem('inde2_pays') === '0') { renderer.sansPays = true; document.getElementById('paysBtn').textContent = 'Noms des pays : non'; } } catch (_) {}
-{ const sm = document.getElementById('ver'); if (sm) sm.textContent = `${VERSION} · ${BUILD_DATE}`; }
+{ const sm = document.getElementById('ver'); if (sm) sm.textContent = `Version ${VERSION} · publiée le ${publiee()}`; }
 { const v = document.createElement('div'); v.textContent = VERSION; v.style.cssText = 'position:fixed;left:8px;bottom:calc(74px + env(safe-area-inset-bottom) - var(--low));z-index:5;font:10px system-ui;color:#3d2c1c;opacity:.55;pointer-events:none;text-shadow:0 0 3px #f1e6c8'; document.body.appendChild(v); }
 // réglage de la taille des décors (curseurs)
 {

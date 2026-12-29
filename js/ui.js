@@ -1,3 +1,4 @@
+import { VERSION, publiee } from './version.js';
 import { VIES } from './engine/commandants.js';
 import { forceAt } from './trace.js';
 import { SAVOIR_DUREES } from './engine/savoir.js';
@@ -1681,7 +1682,7 @@ export class UI {
         } catch (e) {}
         location.replace(location.pathname + '?v=' + Date.now());
       },
-      layers() { const el = $('layerMenu'); el.hidden = !el.hidden; },
+      layers() { const el = $('layerMenu'); el.hidden = !el.hidden; for (const b of el.querySelectorAll('[data-act=layer]')) b.classList.toggle('actif', b.dataset.l !== 'fog' && b.dataset.l === this.overlay.layer); },
       pays() { this.renderer.sansPays = !this.renderer.sansPays; try { localStorage.setItem('inde2_pays', this.renderer.sansPays ? '0' : '1'); } catch (_) {} $('paysBtn').textContent = `Noms des pays : ${this.renderer.sansPays ? 'non' : 'oui'}`; $('layerMenu').hidden = true; this.renderer.requestDraw(); },
       layer(d) { this.dropMulti(); this.layerName = d.l; this.overlay.layer = d.l === 'fog' ? this.overlay.layer : d.l; if (d.l === 'fog') this.overlay.fogOn = !this.overlay.fogOn; $('layerMenu').hidden = true; this.stratBar(); this.renderer.requestDraw(); },
       ask(d) { const r = g.answerAsk(d.id, Number(d.c)); this.toast(r.ok ? r.text : r.reason, 2600); if (this._sum) this.showSummary(this._sum); else this.showAsks(); },
@@ -1877,7 +1878,7 @@ export class UI {
   }
   showStart(canContinue) {
     const md = $('modal'); md.hidden = false; this.view = null; $('sheet').classList.remove('on');
-    md.innerHTML = `<div class="dlg start">${band('titre')}<h1>Orient</h1><p class="muted">De Suez au Japon · 1498–1914</p>
+    md.innerHTML = `<div class="dlg start">${band('titre')}<h1>Orient</h1><p class="muted">De Suez au Japon · 1498–1914<br><small>Version ${VERSION} · publiée le ${publiee()}</small></p>
       <h3>Choisissez une époque</h3><div class="eras">${ERAS.map((e) => `<button data-act="pickEra" data-e="${e.id}"><b>${e.name}</b><small>${e.span}</small></button>`).join('')}</div>
       ${canContinue ? '<div class="btns"><button data-act="continueSave">Reprendre la partie</button></div>' : ''}
       <div class="btns"><button data-act="refresh">↻ Forcer la dernière version</button></div>

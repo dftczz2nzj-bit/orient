@@ -33,6 +33,8 @@
   </header>
 
   <div id="layerMenu" hidden>
+    <small id="ver"></small>
+    <h5>Cartes</h5>
     <button data-act="layer" data-l="politique">Politique</button>
     <button data-act="layer" data-l="strategique">Stratégique</button>
     <button data-act="layer" data-l="provinces">Provinces</button>
@@ -41,16 +43,17 @@
     <button data-act="layer" data-l="tech">Technologie</button>
     <button data-act="layer" data-l="ressources">Ressources</button>
     <button data-act="layer" data-l="fog">Brouillard on/off</button>
+    <h5>Affichage</h5>
     <button data-act="pays" id="paysBtn">Noms des pays : oui</button>
-    <button data-act="multiMode">Choisir des lieux sur la carte</button>
-    <button data-act="refresh" id="refresh">↻ Forcer la dernière version</button>
     <button id="spr">🎨 Décor illustré on/off</button>
-    <button id="mesPortraits">Mes portraits…</button>
-    <button data-act="wipe">🧹 Vider le cache</button>
     <button id="cfg">⚙ Taille du décor</button>
-    <small id="aide" style="display:none;text-align:center;opacity:.7;padding:4px;max-width:240px">Clavier : flèches ou ZQSD pour la carte, + et − pour le zoom, 1 à 4 pour les menus, Entrée pour finir le tour, Échap pour fermer.</small>
-    <small id="ver" style="display:block;text-align:center;opacity:.6;padding:4px"></small>
-    <small id="credits" style="display:block;text-align:center;opacity:.6;padding:0 4px 4px;max-width:240px"></small>
+    <button data-act="multiMode">Choisir des lieux</button>
+    <h5>Application</h5>
+    <button data-act="refresh" id="refresh">↻ Dernière version</button>
+    <button data-act="wipe">🧹 Vider le cache</button>
+    <button id="mesPortraits" class="large">Mes portraits…</button>
+    <small id="aide" style="display:none">Clavier : flèches ou ZQSD pour la carte, + et − pour le zoom, 1 à 4 pour les menus, Entrée pour finir le tour, Échap pour fermer.</small>
+    <small id="credits"></small>
   </div>
 
   <div id="bulk" hidden></div>

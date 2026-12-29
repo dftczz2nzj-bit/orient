@@ -33,7 +33,12 @@ select { background: #3a2f22; border: 1px solid var(--glass-line); border-radius
 #alertBtn { margin-left: auto; } #alertBtn #bell { display: inline-block; width: 18px; height: 18px; }
 #alertBadge { position: absolute; top: -6px; right: -4px; background: #d9534f; color: #fff; border-radius: 9px; font-size: 10px; font-style: normal; padding: 1px 5px; }
 .dot, .dotc { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #fffaf0; flex: none; display: inline-block; }
-#layerMenu { position: fixed; top: calc(var(--safe-top) + 78px); right: 8px; background: var(--glass); border: 1px solid var(--glass-line); border-radius: 12px; padding: 6px; display: flex; flex-direction: column; gap: 4px; z-index: 5; }
+#layerMenu { position: fixed; top: calc(var(--safe-top) + 78px); right: 8px; width: min(340px, calc(100vw - 16px)); max-height: calc(100vh - var(--safe-top) - var(--safe-bottom) - 170px); max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 170px); overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; background: var(--glass); border: 1px solid var(--glass-line); border-radius: 12px; padding: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; align-content: start; z-index: 25; }
+#layerMenu button { font-size: 14px; line-height: 1.15; padding: 6px; }
+#layerMenu button.actif { background: #b88a2e; color: #1b150d; font-weight: 700; border-color: #e8c76a; }
+#layerMenu h5, #layerMenu small, #layerMenu .large { grid-column: 1 / -1; }
+#layerMenu h5 { margin: 3px 2px 0; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; opacity: .65; }
+#layerMenu small { text-align: center; opacity: .7; padding: 2px; }
 #layerMenu[hidden] { display: none; }
 
 #nav { position: fixed; left: 0; right: 0; bottom: calc(0px - var(--low)); display: flex; gap: 4px; padding: 6px 6px calc(var(--safe-bottom) + 6px); background: var(--glass); border-top: 1px solid var(--glass-line); z-index: 20; }
