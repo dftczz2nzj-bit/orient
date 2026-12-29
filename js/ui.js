@@ -49,7 +49,7 @@ import { concerns, rubrique, RUBRIQUES, sieges, batailles, territoires, groupes,
 import { MASS_BUILD, MASS_REC } from './engine/masse.js';
 import { ZONES } from './engine/ralliement.js';
 import { FLUVIAL } from './engine/fleuves.js';
-import { CANAL, ISTHMES } from './engine/canaux.js';
+import { CANAL, ISTHMES, LIT } from './engine/canaux.js';
 import { DEFR, VILLE, CITE, LIEN } from './engine/implantations.js';
 import { LAWS, PROS, prosLv, SETTLE_MIN } from './engine/peuples.js';
 import { netBg, cityBg, galanteUrl, band } from './fonds.js';
@@ -329,7 +329,8 @@ export class UI {
       } }
     if (s.kind !== 'pont') {
       const L = g.canauxDe(s.index), ici = own && (g.riverOf(s.index) || s.lv.port > 0);
-      for (const c of L) b += `<div class="row"><span>${esc(g.nomCanal(c))}<br><small class="fx">${c.reste > 0 ? `en travaux, encore ${c.reste} mois${g.sites[c.a].owner !== c.owner || g.sites[c.b].owner !== c.owner ? ' (arrêtés : il faut tenir les deux bouts)' : ''}` : 'en service'}</small></span>${c.reste > 0 && c.owner === me ? `<button class="mini bad" data-act="canalStop" data-a="${c.a}" data-b="${c.b}">Abandonner</button>` : ''}</div>`;
+      for (const c of L) if (c.brins) b += `<div class="row"><span>${esc(g.nomCanal(c))}<br><small class="fx">${c.reste > 0 ? `en travaux, encore ${c.reste} mois${g.sites[c.mere].owner !== c.owner || g.sites[c.mere].siege ? ' (arrêtés : tenez cette ville, sans siège)' : ''}` : 'en service'}</small></span>${c.reste > 0 && c.owner === me ? `<button class="mini bad" data-act="fleuveStop" data-k="${esc(c.lit)}">Abandonner</button>` : ''}</div>`;
+      else b += `<div class="row"><span>${esc(g.nomCanal(c))}<br><small class="fx">${c.reste > 0 ? `en travaux, encore ${c.reste} mois${g.sites[c.a].owner !== c.owner || g.sites[c.b].owner !== c.owner ? ' (arrêtés : il faut tenir les deux bouts)' : ''}` : 'en service'}</small></span>${c.reste > 0 && c.owner === me ? `<button class="mini bad" data-act="canalStop" data-a="${c.a}" data-b="${c.b}">Abandonner</button>` : ''}</div>`;
       for (const [k, G] of Object.entries(ISTHMES)) if (own && (s.id === G.a || s.id === G.b) && !g.canaux_.some((c) => c.grand === k)) { const p = g.isthmePlan(k); b += `<div class="row"><span>${esc(G.nom)}<br><small class="fx nx">les navires passent d’une mer à l’autre · ${p.months} mois · ${n0(p.cost)} or</small></span>${p.ok ? `<button class="mini" data-act="percer" data-k="${k}">Percer</button>` : `<small class="why">${esc(p.reason)}</small>`}</div>`; }
       if (ici) b += `<div class="row"><span>Canal de navigation<br><small class="fx">vers une de vos villes (${CANAL.max} km au plus) : barges ×${String(CANAL.vitesse).replace('.', ',')} et commerce</small></span><button class="mini" data-act="canal" data-i="${s.index}">Creuser…</button></div>`;
     }
@@ -342,6 +343,7 @@ export class UI {
       b += `<div class="row"><span>Cité fluviale<br><small class="fx">sans colons · ${n0(CITE.or)} or, ${CITE.mois} mois · embarcadère compris</small></span><button class="mini" data-act="cite" data-i="${s.index}">Choisir…</button></div>`;
       b += `<div class="row"><span>Relier par une route<br><small class="fx">vers une de vos villes (${LIEN.max} km au plus)</small></span><button class="mini" data-act="lien" data-i="${s.index}">Choisir…</button></div>`;
       for (const l of (g.liens || []).filter((l) => l.reste > 0 && (l.a === s.index || l.b === s.index))) b += `<div class="row"><span>Route vers ${esc(g.sites[l.a === s.index ? l.b : l.a].name)}<br><small class="fx">en travaux, encore ${l.reste} mois</small></span><button class="mini bad" data-act="lienStop" data-a="${l.a}" data-b="${l.b}">Abandonner</button></div>`;
+      b += `<div class="row"><span>Rendre un fleuve navigable<br><small class="fx">tout le fleuve, ou jusqu’à une ville · à ${LIT.loin} km au plus d’une de vos villes</small></span><button class="mini" data-act="fleuve" data-i="${s.index}">Choisir…</button></div>`;
       { const C = g.coursDe(s.index); if (C.length) b += `<div class="row"><span>Aménager un fleuve<br><small class="fx">${esc(C.join(', '))} : les barges iront jusqu’à une autre de vos villes du même cours</small></span><button class="mini" data-act="lit" data-i="${s.index}">Choisir…</button></div>`; }
     }
     { const mc = g.canMonument(s.index);
@@ -1707,6 +1709,8 @@ export class UI {
       fonder(d) { this.openFondation(Number(d.i)); },
       cite(d) { this.openCite(Number(d.i)); },
       lit(d) { this.openLit(Number(d.i)); },
+      fleuve(d) { this.openFleuve(Number(d.i)); },
+      fleuveStop(d) { g.abandonnerFleuve(d.k); this.renderSheet(); },
       lien(d) { this.openLien(Number(d.i)); },
       lienStop(d) { g.abandonnerLien(Number(d.a), Number(d.b)); this.renderSheet(); },
       villeNom(d) { const n = prompt('Nom de la ville', g.sites[+d.i].name); if (n && g.renommerVille(+d.i, n)) { this.renderSheet(); this.renderer.requestDraw(); } },

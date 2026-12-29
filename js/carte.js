@@ -109,7 +109,7 @@ export function openCarte(g, o) {
     ctx.imageSmoothingEnabled = view.k < 2.5;
     if (o.detail) dessinerDetail(ctx, g, K, view, W, H, dpr, o.navig); else ctx.drawImage(img, view.x, view.y, TW * view.k, TH * view.k);
     const trait = o.trait?.();
-    if (trait) { ctx.beginPath(); trait.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](view.x + x * K * view.k, view.y + y * K * view.k)); ctx.setLineDash([8, 5]); ctx.lineWidth = 4; ctx.strokeStyle = '#e0483a'; ctx.stroke(); ctx.setLineDash([]); }
+    if (trait) { ctx.beginPath(); for (const L of (Array.isArray(trait[0]?.[0]) ? trait : [trait])) L.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](view.x + x * K * view.k, view.y + y * K * view.k)); ctx.setLineDash([8, 5]); ctx.lineWidth = 4; ctx.strokeStyle = '#e0483a'; ctx.stroke(); ctx.setLineDash([]); }
     if (o.strategic && !o.nu) reseau();
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const prises = [], libre = (x, y, w, h) => !prises.some((q) => Math.abs(q[0] - x) < (q[2] + w) / 2 && Math.abs(q[1] - y) < (q[3] + h) / 2);

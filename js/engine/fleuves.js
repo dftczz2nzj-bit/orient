@@ -53,7 +53,7 @@ function reseau(sites, rude, canaux) {
   // les canaux creusés pendant la partie : pas de courant, on les compte à part
   const cn = new Set(), bords = new Map();
   for (const c of canaux) {
-    if (c.pts) { for (const s of [c.a, c.b]) { const n = proche([s.lat, s.lon], RIVE); if (n >= 0) bords.set(s.index, n); } continue; }
+    if (c.pts) { for (const s of [c.a, c.b]) { if (!s) continue; const n = proche([s.lat, s.lon], RIVE); if (n >= 0) bords.set(s.index, n); } continue; }
     const bout = (s) => { let n = proche([s.lat, s.lon], RIVE); if (n < 0) n = noeud([s.lat, s.lon], c.nom); bords.set(s.index, n); return n; };
     const x = bout(c.a), y = bout(c.b), a = P[x], b = P[y], k = Math.max(1, Math.ceil(km(a, b) / PAS));
     let prev = x;

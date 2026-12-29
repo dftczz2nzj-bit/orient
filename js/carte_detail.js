@@ -30,7 +30,7 @@ export function dessinerDetail(ctx, g, K, view, W, H, dpr, navig = false) {
   // les montagnes arrêtent les canaux
   ctx.fillStyle = 'rgba(110,88,62,.55)';
   for (const m of F.monts) { const [x, y] = ecran(m); if (!dedans(x, y)) continue; ctx.beginPath(); ctx.moveTo(x - 4, y + 3); ctx.lineTo(x, y - 4); ctx.lineTo(x + 4, y + 3); ctx.fill(); }
-  for (const c of g.canaux_ || []) { ctx.beginPath(); g.traceCanal(c).forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](...ecran([x * K, y * K]))); ctx.setLineDash(c.reste > 0 ? [5, 5] : []); ctx.lineWidth = 3; ctx.strokeStyle = '#1c5f96'; ctx.stroke(); }
+  for (const c of g.canaux_ || []) { ctx.beginPath(); for (const L of g.tracesCanal(c)) L.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](...ecran([x * K, y * K]))); ctx.setLineDash(c.reste > 0 ? [5, 5] : []); ctx.lineWidth = 3; ctx.strokeStyle = '#1c5f96'; ctx.stroke(); }
   ctx.setLineDash([]); ctx.font = 'italic 700 11px Georgia, serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,248,225,.85)'; ctx.fillStyle = '#1c4f80';
   const places = [];
   for (const r of F.fleuves) { const [x, y] = ecran(r.milieu); if (!r.nom || !dedans(x, y) || places.some((p) => p[2] === r.nom ? Math.hypot(p[0] - x, p[1] - y) < 260 : Math.hypot(p[0] - x, p[1] - y) < 45)) continue; places.push([x, y, r.nom]); ctx.strokeText(r.nom, x, y); ctx.fillText(r.nom, x, y); }

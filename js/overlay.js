@@ -51,7 +51,7 @@ export class Overlay {
     ctx.save(); ctx.lineCap = 'round';
     for (const f of g.fondations || []) { if (f.owner !== g.player) continue; const [x, y] = cam.toScreen(...project(f.lat, f.lon)); ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(x, y, 10, 0, 7); ctx.strokeStyle = 'rgba(70,40,10,.9)'; ctx.lineWidth = 2.5; ctx.stroke(); ctx.setLineDash([]); ctx.font = '700 11px Georgia, serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,248,225,.9)'; ctx.strokeText(f.nom, x, y + 22); ctx.fillStyle = '#46280a'; ctx.fillText(f.nom, x, y + 22); }
     for (const c of g.canaux_) {
-      ctx.beginPath(); g.traceCanal(c).forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](...cam.toScreen(x, y)));
+      ctx.beginPath(); for (const L of g.tracesCanal(c)) L.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](...cam.toScreen(x, y)));
       ctx.setLineDash([]); ctx.strokeStyle = 'rgba(255,248,225,.8)'; ctx.lineWidth = 5.5; ctx.stroke(); ctx.setLineDash(c.reste > 0 ? [5, 6] : []); ctx.strokeStyle = c.reste > 0 ? '#6d7f8c' : '#2f86c9'; ctx.lineWidth = 3; ctx.stroke();
     }
     ctx.restore();

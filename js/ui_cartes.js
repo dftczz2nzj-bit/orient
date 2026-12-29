@@ -81,6 +81,29 @@ export const CARTES = {
     });
   },
 
+  /** Rendre navigable un fleuve choisi sur la carte : entier, ou jusqu'à une ville. */
+  openFleuve(i) {
+    const g = this.g, s = g.sites[i]; let F = null, vers = null;
+    const autour = g.sites.filter((x) => x.kind === 'ville' && Math.hypot(x.x - s.x, x.y - s.y) * KM < 700);
+    const plan = () => (F && !F.deja ? g.fleuvePlan(F.nom, vers) : null);
+    openCarte(g, {
+      title: 'Rendre un fleuve navigable', hint: () => 'Touchez le fleuve. Pincez pour zoomer.', detail: true, focus: autour, sel: () => false,
+      trait: () => { const p = plan(); return p?.brins ? g.tracesCanal({ brins: p.brins }) : null; },
+      dots: () => (F && !F.deja ? g.arretsDe(F.nom).map((k) => ({ i: k, on: k === vers, label: g.sites[k].name })) : []),
+      tapPoint: (x, y) => { const f = g.fleuveA(...unproject(x, y)); if (f) { F = f; vers = null; } },
+      panel: () => {
+        if (!F) return '<p class="small">Choisissez un fleuve qui n’est pas encore navigable.</p>';
+        if (F.deja) return `<h3>${esc(F.nom)}</h3><p class="small">Déjà navigable.</p>`;
+        const p = plan(), L = g.arretsDe(F.nom);
+        return `<h3>${esc(F.nom)}</h3>${L.length ? `<div class="seg" style="flex-wrap:wrap">${[[null, 'Tout le fleuve'], ...L.map((k) => [k, `Jusqu’à ${g.sites[k].name}`])].map(([k, t]) => `<button class="mini${k === vers ? ' on' : ''}" data-cact="v:${k ?? ''}">${esc(t)}</button>`).join('')}</div>` : ''}${p.km ? `<p class="small">${n0(p.km)} km · ${n0(p.cost)} or · ${p.months} mois${p.rude ? ' · double prix en montagne' : ''}</p>` : ''}${p.ok ? '<div class="btns"><button class="primary" data-cact="ok">Aménager</button></div>' : `<p class="small neg">${esc(p.reason)}</p>`}`;
+      },
+      act: (k) => {
+        if (k.startsWith('v:')) vers = k === 'v:' ? null : Number(k.slice(2));
+        else if (k === 'ok' && g.amenagerFleuve(F.nom, vers).ok) { $('carte').remove(); this.toast('Les travaux commencent'); this.renderSheet(); this.renderer.requestDraw(); }
+      },
+    });
+  },
+
   /** Rendre un cours d'eau navigable jusqu'à une autre de ses villes. */
   openLit(i) {
     const g = this.g, s = g.sites[i], me = g.player, C = g.coursDe(i); let j = null, P = null;
