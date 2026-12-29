@@ -332,7 +332,7 @@ export class MapRenderer {
   }
 
   resize() {
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.dpr = Math.min(window.devicePixelRatio || 1, this.fluide ? 1.5 : 2);
     const w = this.canvas.clientWidth;
     const h = this.canvas.clientHeight;
     this.canvas.width = Math.round(w * this.dpr);
@@ -561,12 +561,12 @@ export class MapRenderer {
       const lvl = s >= 36 ? 2 : s >= 22 ? 1 : 0;   // fond figé à niveaux : plus on zoome, plus il est détaillé (tuiles à la demande)
       const rd = () => this.requestDraw(), dens = s * dpr;
       const fixe = () => { world(); if (lvl === 0) ctx.drawImage(this.baked, 0, 0, WORLD_W, WORLD_H); else this.drawLevel(lvl, s); };
-      if (dens >= 150) {   // au-delà de la finesse du fond figé : vrais sprites, tuile par tuile
+      if (dens >= 150 && !this.fluide) {   // au-delà de la finesse du fond figé : vrais sprites, tuile par tuile
         if (!this.seaPath) { this.seaPath = new Path2D(); this.seaPath.rect(-50, -50, WORLD_W + 100, WORLD_H + 100); this.seaPath.addPath(this.landPath); }
         if (!this.tcBase) this.tcBase = new TileCache((c, x, y, S) => renderBase(c, x, y, S, S, this.landPath, this.seaPath, rd));
         this.tcBase.draw(ctx, this.tileView(s), 'b', LA.fond, () => { ctx.globalAlpha = LA.fond; fixe(); }, rd); world(); ctx.globalAlpha = LA.fond;
       } else { fixe(); if (this.tcBase) this.tcBase.clear(); }
-      { // calques saisonniers (relief et forêts du mois), cuits à part : ils remplacent ce que le fond figé ne contient plus
+      if (!this.fluide) { // calques saisonniers (relief et forêts du mois), cuits à part : ils remplacent ce que le fond figé ne contient plus
         const mo = this.season >= 0 ? this.season : ((window.__jeu && window.__jeu.game && window.__jeu.game.month) || 0), yc = yearClimate(this.seasonYear || 'n', (window.__jeu && window.__jeu.game && window.__jeu.game.year) || 1700);
         const cm = this.cam, vw = [cm.cx - cm.w / 2 / s - 1, cm.cy - cm.h / 2 / s - 1, cm.cx + cm.w / 2 / s + 1, cm.cy + cm.h / 2 / s + 1];
         const calq = (far) => { ctx.save(); world(); ctx.clip(this.landPath); ctx.globalAlpha = LA.calques; for (const cq of calquesView(mo, yc, vw, dens, rd, far)) ctx.drawImage(cq.im, cq.x0, cq.y0, cq.w, cq.h); ctx.restore(); };
@@ -576,7 +576,7 @@ export class MapRenderer {
         } else { calq(false); if (this.tcCalq) this.tcCalq.clear(); }
       }
       ctx.restore();
-      withA(LA.scenes / 0.62, () => { this.drawDevSprites(world, s); this.drawDevScenes(world, s); });
+      if (!this.fluide) withA(LA.scenes / 0.62, () => { this.drawDevSprites(world, s); this.drawDevScenes(world, s); });
     } else if (this.useSprites && this.layers.relief && this.dimg) {
       this.bgA = 0.58;
       // mer : tout ce qui est marin est coupé par la côte

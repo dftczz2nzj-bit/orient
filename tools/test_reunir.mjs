@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import { Game } from '../js/game.js';
+const g = new Game(); g.start(3, 'mu', 7); const me = g.player;
+const s = g.sites.find((x) => x.owner === me && x.name === 'Delhi'), but = g.sites.find((x) => x.name === 'Agra');
+const make = () => g.createForce(me, [g.makeUnit(me, 'inf', s).id], s.index);
+const a = make(), b = make(), c = make(), id = (f) => (typeof f === 'object' ? f.id : f);
+for (const f of [a, b]) assert.ok(g.orderMove(id(f), but.index));
+const men = g.forceMen(g.forces.get(id(a))) + g.forceMen(g.forces.get(id(b)));
+assert.equal(g.reunirConvois(), 1); assert.equal(g.forceMen(g.forces.get(id(a))), men); assert.ok(!g.forces.has(id(b)));
+assert.ok(g.forces.has(id(c)), 'une armée au repos reste à part');
+console.log('réunion des armées ok');

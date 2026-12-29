@@ -106,7 +106,9 @@ export const fleuves = {
   /** Les embarcadères que l'on peut atteindre d'ici en barge. */
   riverNbrs(pid, i, marchand = false) {
     if (!this.hasQuai(i)) return [];
+    const k = this._rn && `${pid}|${i}|${marchand}`; if (k && this._rn.has(k)) return this._rn.get(k);
     const L = []; for (const j of this.riverFrom(i).keys()) { const l = this.riverLeg(pid, i, j, marchand); if (l) L.push({ to: j, kind: 'river', ...l }); }
+    if (k) this._rn.set(k, L);
     return L;
   },
   /** Ce qu'une route marchande gagne à voyager en barge : jusqu'à +40 % de volume. */

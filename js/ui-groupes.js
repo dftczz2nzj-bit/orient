@@ -59,13 +59,14 @@ export function musterHtml(ui, fixed = null) {
     const cap = g.polities[me].capital, L = g.sites.filter((x) => x.owner === me && x.kind !== 'mer' && x.kind !== 'pont' && (x.index === cap || x.index === to || men(x))).sort((a, b) => (b.index === cap) - (a.index === cap) || men(b) - men(a)).slice(0, 60);
     pick = `<div class="row"><span>Rendez-vous</span><select data-chg="musterTo">${L.map((x) => `<option value="${x.index}" ${x.index === to ? 'selected' : ''}>${esc(x.name)}${x.index === cap ? ' ★' : ''}${men(x) ? ` · ${n0(men(x))} h` : ''}</option>`).join('')}</select></div>`;
   }
+  const src = g.musterSources(to);   // les trajets ne sont calculés qu'une fois pour toutes les tailles
   const b = (name, n, only) => {
-    const P = g.musterPlan(to, n, only); if (!P.go.length) return '';
+    const P = g.musterPlan(to, n, only, me, src); if (!P.go.length) return '';
     const later = P.total - P.now;
     return `<button data-act="musterGo" data-n="${Number.isFinite(n) ? n : 0}" data-o="${only ? 1 : ''}"><b>${name}</b> · ${n0(P.total)} hommes<br><small>${!later ? 'tout de suite' : `${P.now ? `${n0(P.now)} tout de suite, ` : ''}${n0(later)} en route · complète dans ${P.months} mois`}</small></button>`;
   };
   let list = men(s) ? b('La garnison de la ville', Infinity, true) : '', last = -1;
-  for (const [name, n] of TAILLES) { const P = g.musterPlan(to, n); if (P.total === last) break; last = P.total; list += b(P.total < n ? 'Tout ce qui est disponible' : name, n, false); }
+  for (const [name, n] of TAILLES) { const P = g.musterPlan(to, n, false, me, src); if (P.total === last) break; last = P.total; list += b(P.total < n ? 'Tout ce qui est disponible' : name, n, false); }
   return `<div class="card"><div class="row"><b>Former une armée ${fixed == null ? '' : `à ${esc(s.name)}`}</b><button class="mini" data-act="musterClose">Fermer</button></div>${pick}<div class="btns col ords">${list || '<p class="muted small">Aucune garnison à portée : recrutez d’abord.</p>'}</div><p class="muted small">Les villes voisines gardent chacune une unité ; les villes agitées ne donnent rien.</p></div>`;
 }
 

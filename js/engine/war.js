@@ -140,6 +140,22 @@ export const war = {
     for (const uid of fb.units) { const u = this.units.get(uid); if (!u) continue; u.force = a; fa.units.push(uid); }
     fb.units = []; this.removeForce(b); this.emit(false); return true;
   },
+  /** Les armées d'un même royaume parties du même point avec le même but n'en font plus qu'une : moins à calculer et à dessiner. */
+  reunirConvois() {
+    const M = new Map(); let n = 0;
+    for (const f of [...this.forces.values()]) {
+      if (!(f.route.length || f.edge || f.rally != null) || f.mode === 'siege' || this.isFleet(f)) continue;
+      const ou = f.edge ? `${f.edge.from}>${f.edge.to}:${Math.round(f.edge.done)}` : f.at;
+      const k = [f.owner, ou, f.route.join('.'), f.rally ?? '', f.garde ?? '', f.mode, f.task || '', f.auto || '', f.grp ?? '', f.role || '', f.stance, f.pillage].join('|');
+      const a = M.get(k); if (!a || (a.general && f.general)) { if (!a) M.set(k, f); continue; }
+      const ha = this.forceMen(a), hf = this.forceMen(f), t = ha + hf || 1;
+      a.morale = Math.round((a.morale * ha + f.morale * hf) / t); a.provisions = Math.round(((a.provisions * ha + f.provisions * hf) / t) * 10) / 10;
+      if (!a.general && f.general) { a.general = f.general; const G = this.gen.get(f.general); if (G?.force === f.id) G.force = a.id; f.general = null; }
+      for (const id of f.units) { const u = this.units.get(id); if (u) { u.force = a.id; a.units.push(id); } }
+      f.units = []; this.removeForce(f.id); n++;
+    }
+    return n;
+  },
   garrisonForce(fid) {
     const f = this.forces.get(fid);
     if (!f || f.at == null) return false;
@@ -220,6 +236,7 @@ export const war = {
   route(from, to, polity, sea = false, allow = null, anySeason = false, army = null) {
     const n = this.sites.length;
     const dist = new Array(n).fill(Infinity); const prev = new Array(n).fill(-1); const H = new Heap();
+    const bateaux = !sea && this.ferryFleets(polity).length > 0;   // chercher les transports à chaque ville coûtait cher
     dist[from] = 0; H.push(0, from);
     while (H.size) {
       const [du, u] = H.pop();
@@ -234,7 +251,7 @@ export const war = {
         if (d < dist[e.to]) { dist[e.to] = d; prev[e.to] = u; H.push(d, e.to); }
       }
       // d'un embarcadère à l'autre, en barge
-      if (!sea) for (const e of [...this.riverNbrs(polity, u), ...this.ferryNbrs(polity, u, army)]) { const d = dist[u] + e.len; if (d < dist[e.to]) { dist[e.to] = d; prev[e.to] = u; H.push(d, e.to); } }
+      if (!sea) for (const e of [...this.riverNbrs(polity, u), ...(bateaux ? this.ferryNbrs(polity, u, army) : [])]) { const d = dist[u] + e.len; if (d < dist[e.to]) { dist[e.to] = d; prev[e.to] = u; H.push(d, e.to); } }
     }
     if (dist[to] === Infinity) return null;
     const path = []; for (let v = to; v !== from; v = prev[v]) path.unshift(v);

@@ -446,7 +446,7 @@ export const ai = {
     this.spawnPool();
     for (const [pid, p] of Object.entries(this.polities)) if (p.alive && pid !== this.player) this.aiMonth(pid, notes);
     for (const [pid, p] of Object.entries(this.polities)) if (p.alive) this.governorsMonth(pid, notes);
-    this.groupsMonth(notes); this.autoMonth(notes); this.moveForces(notes); this.gardeMonth(notes); this.commanderMonth(notes); this.concentrate(this.player, notes); this.portMonth(); this.sendHome(notes);
+    this.reunirConvois(); this.groupsMonth(notes); this.autoMonth(notes); this.moveForces(notes); this.gardeMonth(notes); this.commanderMonth(notes); this.concentrate(this.player, notes); this.portMonth(); this.sendHome(notes);
     await this.resolveBattles(notes, ask);
     this.siegeMonth(notes); this.ordersMonth(notes); this.findCuts(); this.indexForces();
     for (const f of [...this.forces.values()]) { if (!f.units.length) this.removeForce(f.id); else this.supplyMonth(f, notes); }
@@ -463,7 +463,7 @@ export const ai = {
       if (f.owner === this.player) notes.push({ type: 'battle', text: `${f.name} a perdu ses navires et disparaît en mer` });
       for (const id of [...f.units]) this.removeUnit(id); this.removeForce(f.id);
     }
-    this.askMonth(notes);
+    this.reunirConvois(); this.askMonth(notes);
     this.t++;
     this.histEvents(notes);
     // états dérivés remis d'aplomb : sièges sans assiégeant, apparence des lieux

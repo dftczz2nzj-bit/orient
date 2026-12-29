@@ -6,6 +6,7 @@ export const rappel = {
   musterSources(to, pid = this.player) {
     const dest = this.sites[to], d = (s) => Math.hypot(s.x - dest.x, s.y - dest.y), out = [];
     const towns = this.sites.filter((s) => s.owner === pid && s.garrison.length && !s.siege && s.kind !== 'mer').sort((a, b) => d(a) - d(b)).slice(0, 40);
+    this._rn = new Map();   // le temps de ce calcul, les trajets en barge de chaque ville ne sont cherchés qu'une fois
     for (const s of towns) {
       let us = this.garrisonUnits(s).filter((u) => u.cls !== 'ship');
       if (s.index !== to) { if (s.content < 40) continue; us = us.sort((a, b) => a.men - b.men).slice(1); }
@@ -14,12 +15,13 @@ export const rappel = {
       if (s.index !== to) { const r = this.wayHome(s.index, to, pid); if (!r) continue; path = r.path; m = this.marchEta({ id: 'essai', owner: pid, units: us.map((u) => u.id), at: s.index, general: null, route: [], edge: null }, path).m; }
       out.push({ s, us, path, m });
     }
+    this._rn = null;
     return out.sort((a, b) => a.m - b.m || d(a.s) - d(b.s));
   },
   /** Ce que donnerait le rappel de `men` hommes (Infinity : toute la garnison du lieu et elle seule si only). */
-  musterPlan(to, men, only = false, pid = this.player) {
+  musterPlan(to, men, only = false, pid = this.player, src = null) {
     const go = []; let total = 0, now = 0, months = 0;
-    for (const e of this.musterSources(to, pid)) {
+    for (const e of src || this.musterSources(to, pid)) {
       if (only && e.s.index !== to) continue;
       if (total >= men) break;
       const take = []; for (const u of [...e.us].sort((a, b) => b.men - a.men)) { if (total >= men) break; take.push(u.id); total += u.men; if (e.s.index === to) now += u.men; }

@@ -87,6 +87,7 @@ export function regionAt(lat, lon) {
 /** régions voisines pondérées par la distance (fondu doux des teintes entre provinces) */
 const PRES = new Map();   // chaque point n'est cherché qu'une fois : les mêmes reviennent à chaque mois
 export function regionsNear(lat, lon) {
+  lat = Math.round(lat * 20) / 20; lon = Math.round(lon * 20) / 20;   // à 5 km près, les teintes sont les mêmes
   const k = `${lat},${lon}`; let v = PRES.get(k); if (!v) { if (PRES.size > 120000) PRES.clear(); PRES.set(k, v = chercheRegions(lat, lon)); } return v;
 }
 export function chercheRegions(lat, lon) {

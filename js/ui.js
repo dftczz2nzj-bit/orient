@@ -1813,6 +1813,7 @@ export class UI {
         location.replace(location.pathname + '?v=' + Date.now());
       },
       layers() { const el = $('layerMenu'); el.hidden = !el.hidden; for (const b of el.querySelectorAll('[data-act=layer]')) b.classList.toggle('actif', b.dataset.l !== 'fog' && b.dataset.l === this.overlay.layer); },
+      fluide() { const R = this.renderer; R.fluide = !R.fluide; try { localStorage.setItem('inde2_fluide', R.fluide ? '1' : '0'); } catch (_) {} $('fluideBtn').textContent = `Affichage fluide : ${R.fluide ? 'oui' : 'non'}`; R.resize(); },
       pays() { this.renderer.sansPays = !this.renderer.sansPays; try { localStorage.setItem('inde2_pays', this.renderer.sansPays ? '0' : '1'); } catch (_) {} $('paysBtn').textContent = `Noms des pays : ${this.renderer.sansPays ? 'non' : 'oui'}`; $('layerMenu').hidden = true; this.renderer.requestDraw(); },
       layer(d) { this.dropMulti(); this.layerName = d.l; this.overlay.layer = d.l === 'fog' ? this.overlay.layer : d.l; if (d.l === 'fog') this.overlay.fogOn = !this.overlay.fogOn; $('layerMenu').hidden = true; this.stratBar(); this.renderer.requestDraw(); },
       ask(d) { const r = g.answerAsk(d.id, Number(d.c)); this.toast(r.ok ? r.text : r.reason, 2600); if (this._sum) this.showSummary(this._sum); else this.showAsks(); },
