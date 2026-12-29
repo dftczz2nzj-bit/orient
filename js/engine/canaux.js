@@ -5,7 +5,7 @@ import { project } from '../geo.js';
 
 export const CANAL = { or: 100, kmMois: 25, max: 400, vitesse: 2.5 };
 /** Aménager un cours d'eau (draguer, faire sauter les rochers, poser des écluses) pour que les barges y passent. */
-export const LIT = { or: 60, kmMois: 40, max: 600, rive: 22 };
+export const LIT = { or: 60, kmMois: 40, rive: 22 };
 /** Les grands ouvrages : sans eux, aucun navire ne passe (la liaison par mer n'existe pas). */
 export const ISTHMES = {
   suez: { nom: 'Canal de Suez', a: 'suez', b: 'damiette', cout: 150000, mois: 48, tech: 25, km: 170 },
@@ -57,7 +57,6 @@ export const canaux = {
     if (!best) return no('Aucun cours d’eau ne relie ces deux villes');
     if (this.canauxDe(i).some((c) => c.a === j || c.b === j)) return no('Des travaux les relient déjà');
     if (this.riverFrom(i).has(j)) return no('Les barges y passent déjà');
-    if (best.km > LIT.max) return no(`Trop long : ${Math.round(best.km)} km (${LIT.max} au plus)`);
     const rude = this.isRough(a) || this.isRough(b), cost = Math.max(100, Math.round(best.km * LIT.or * (rude ? 2 : 1) / 100) * 100), months = Math.max(1, Math.ceil(best.km / LIT.kmMois));
     const P = { nom: best.nom, pts: best.pts, km: best.km, cost, months, rude };
     if (this.polities[pid].gold < cost) return { ...P, ok: false, reason: `Or insuffisant (${cost})` };
