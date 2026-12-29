@@ -248,10 +248,14 @@ try { if (localStorage.getItem('inde2_pays') === '0') { renderer.sansPays = true
   { // mode DEV : affiche les outils de revue (partagé avec la page de revue des sprites)
     let dv = false; try { dv = localStorage.getItem('inde2_dev') === '1'; } catch (_) {}
     const row = document.createElement('div'); row.style.margin = '6px 0 10px';
-    row.innerHTML = `<label><input type="checkbox" ${dv ? 'checked' : ''}> Mode DEV</label>`;
+    row.innerHTML = `<label><input type="checkbox" ${dv ? 'checked' : ''}> Mode DEV</label> <button type="button" id="renommer" style="margin-left:12px">Renommer les personnages</button>`;
     box.insertBefore(row, box.firstChild);
     row.querySelector('input').onchange = (e) => { try { localStorage.setItem('inde2_dev', e.target.checked ? '1' : '0'); } catch (_) {} window.__dev = e.target.checked; perso.style.display = e.target.checked ? 'block' : 'none'; };
     window.__dev = dv;
+    row.querySelector('#renommer').onclick = () => {
+      if (!confirm('Renommer tous les personnages inventés de la partie ?\n\nLes personnages historiques gardent leur nom. C’est définitif : exportez la partie avant si vous voulez pouvoir revenir en arrière.')) return;
+      const n = game.renameAll(); game.save(); ui.renderSheet(); ui.toast(`${n} personnages renommés`);
+    };
     // images personnelles, gardées dans ce navigateur et jamais envoyées : portraits des factions, et intrigues en mode DEV
     const s1 = (n) => (n > 1 ? 's' : ''), bloc = (titre, nom, A) => {
       const d = document.createElement('div'); d.style.cssText = 'margin:4px 0 14px'; const inp = document.createElement('input'), dir = 'webkitdirectory' in inp, btn = (cls, txt, attr) => `<label class="${cls}" style="display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:6px;border:1px solid currentColor;border-radius:10px;cursor:pointer;position:relative">${txt}<input type="file" multiple ${attr} style="position:absolute;inset:0;width:100%;height:100%;opacity:0"></label>`;

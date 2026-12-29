@@ -20,6 +20,15 @@ export const noms = {
     }
     this.noms[name] = this.t; return name;
   },
+  /** Redonne un nom à tous les personnages inventés de la partie, d'après les listes actuelles. */
+  renameAll() {
+    const L = [...this.gen.values()].filter((x) => x.fictional && POLITIES[x.k]), old = new Map(); this.noms = {};
+    for (const x of L) { old.set(x.id, x.name); const owner = x.owner || x.k; x.name = this.freshName(x.k, !!x.female, POLITIES[owner] ? this.cultOf(owner) : POLITIES[x.k].culture); if (x.nick) x.name += ` ${x.nick}`; }
+    const swap = new Map(L.map((x) => [old.get(x.id), x.name]));
+    for (const x of this.gen.values()) { const m = /^(Fils|Fille|Élève) de (.+)$/.exec(x.trait || ''); if (m && swap.has(m[2])) x.trait = `${m[1]} de ${swap.get(m[2])}`; }
+    for (const c of this.chron || []) if (old.has(c.id)) c.name = this.gen.get(c.id).name;
+    this.dirty = true; this.emit(false); return L.length;
+  },
   /** Au chargement : les noms déjà portés ne seront pas redonnés. */
   keepNames() { this.noms ||= {}; for (const x of this.gen.values()) if (x.fictional && !x.nick && !(x.name in this.noms)) this.noms[x.name] = this.t; },
   /** Chaque mois : un surnom à qui atteint le niveau. */
