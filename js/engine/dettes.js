@@ -9,8 +9,11 @@ export const dettes = {
   debtsOf(pid = this.player) { return this.polities[pid].debts || []; },
   /** Ce qu'on doit encore sur les sommes empruntées, hors intérêts. */
   debtPrincipal(pid = this.player) { return Math.round(this.debtsOf(pid).reduce((a, d) => a + d.reste * d.a / d.total, 0)); },
+  /** Prêteur expulsé : la dette reste due, mais on ne paie plus tant que dure l'expulsion. */
+  debtFrozen(from, pid = this.player) { return from !== 'metro' && this.netBanned(from, pid); },
+  owesNet(k, pid = this.player) { return !!this.nets[k].loan && pid === this.player || this.debtsOf(pid).some((d) => d.from === k); },
   /** La mensualité de tous les emprunts en cours. */
-  debtPay(pid = this.player) { return this.debtsOf(pid).reduce((a, d) => a + Math.min(d.pay, d.reste), 0); },
+  debtPay(pid = this.player) { return this.debtsOf(pid).reduce((a, d) => a + (this.debtFrozen(d.from, pid) ? 0 : Math.min(d.pay, d.reste)), 0); },
   debtIncome(pid = this.player) { const p = this.polities[pid]; return Math.max(0, p.income || 0) + Math.max(0, p.trade || 0) + Math.max(0, p.dipIn || 0); },
   /** Ce qu'on peut encore emprunter, tous prêteurs réunis. */
   debtRoom(pid = this.player) { return Math.max(0, Math.floor((PRET_MAX * this.debtIncome(pid) - this.debtPrincipal(pid)) / 100) * 100); },
@@ -40,9 +43,9 @@ export const dettes = {
   debtMonth(notes) {
     const pid = this.player, p = this.polities[pid]; if (!p.debts?.length) return;
     if (p.gold <= 0 && p.unpaid > 0) {
-      p.rep = Math.max(0, p.rep - 1); for (const d of p.debts) if (d.from !== 'metro') this.shiftOp(d.from, pid, -4);
+      p.rep = Math.max(0, p.rep - 1); for (const d of p.debts) if (d.from !== 'metro' && !this.debtFrozen(d.from, pid)) this.shiftOp(d.from, pid, -4);
       notes.push({ type: 'gold', text: 'Emprunts : la mensualité n’a pas pu être payée, vos prêteurs se méfient' }); return;
     }
-    p.debts = p.debts.filter((d) => { d.reste -= Math.min(d.pay, d.reste); if (d.reste > 0) return true; notes.push({ type: 'gold', text: `Emprunt remboursé à ${this.lenderName(d.from)}` }); return false; });
+    p.debts = p.debts.filter((d) => { if (this.debtFrozen(d.from, pid)) return true; d.reste -= Math.min(d.pay, d.reste); if (d.reste > 0) return true; notes.push({ type: 'gold', text: `Emprunt remboursé à ${this.lenderName(d.from)}` }); return false; });
   },
 };

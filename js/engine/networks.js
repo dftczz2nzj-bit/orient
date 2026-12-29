@@ -110,10 +110,10 @@ export const networks = {
   moveCom(k, i, size, not) { const x = this.refuge4(k, i, not), n = this.nets[k]; n.com[i] -= size; if (n.com[i] <= 0) delete n.com[i]; if (x) n.com[x.index] = Math.min(5, (n.com[x.index] || 0) + size); this._np = null; return x; },
   /** Expulsion : biens saisis une fois ; en échange, dix ans sans eux, un boycott, et la crainte des autres réseaux. */
   expelNet(k, pid = this.player, notes = this.pendingNotes) {
-    const n = this.nets[k], T = this.netIn(k, pid); if (!T) return { ok: false, reason: 'Aucune communauté chez vous' }; const g = this.seizeGold(k, pid), p = this.polities[pid], to = {}; p.gold += g; p.rep = clamp(p.rep - 6, 0, 100); if (n.loan && pid === this.player) n.loan = null;
+    const n = this.nets[k], T = this.netIn(k, pid); if (!T) return { ok: false, reason: 'Aucune communauté chez vous' }; const g = this.seizeGold(k, pid), p = this.polities[pid], to = {}; p.gold += g; const du = this.owesNet(k, pid); p.rep = clamp(p.rep - (du ? 14 : 6), 0, 100);
     for (const i of Object.keys(n.com)) if (this.sites[i].owner === pid) { const z = n.com[i], s = this.sites[i]; s.content = Math.max(0, s.content - 4 - 2 * z); const x = this.moveCom(k, i, z, pid); if (x) to[x.owner] = (to[x.owner] || 0) + z; }
-    n.op[pid] = -90; n.ban[pid] = this.t + NET_BAN; delete n.pol[pid]; (n.at ||= {})[pid] = -99; for (const o in NETS) if (o !== k) this.shiftOp(o, pid, -12); for (const q in to) this.shiftOp(k, q, 8); this.netX = (this.netX || 0) + 1;
-    const L = Object.keys(to).sort((a, b) => to[b] - to[a]).slice(0, 3); if (notes) { if (pid === this.player) notes.push({ type: 'gold', p: [pid], text: `${NETS[k].name} expulsés : ${g} or saisis. Les exilés rejoignent ${L.map((q) => this.polityName(q)).join(', ') || 'd’autres rivages'}` }); else if (to[this.player]) notes.push({ type: 'gold', p: [pid, this.player], text: `Chassés par ${this.polityName(pid)}, des marchands (${NETS[k].name}) trouvent refuge dans vos villes` }); }
+    n.op[pid] = du ? -100 : -90; n.ban[pid] = this.t + NET_BAN; delete n.pol[pid]; (n.at ||= {})[pid] = -99; for (const o in NETS) if (o !== k) this.shiftOp(o, pid, du ? -22 : -12); for (const q in to) this.shiftOp(k, q, 8); this.netX = (this.netX || 0) + 1;
+    const L = Object.keys(to).sort((a, b) => to[b] - to[a]).slice(0, 3); if (notes) { if (pid === this.player) notes.push({ type: 'gold', p: [pid], text: `${NETS[k].name} expulsés : ${g} or saisis. Les exilés rejoignent ${L.map((q) => this.polityName(q)).join(', ') || 'd’autres rivages'}${du ? '. Votre dette est suspendue ; ils sont furieux' : ''}` }); else if (to[this.player]) notes.push({ type: 'gold', p: [pid, this.player], text: `Chassés par ${this.polityName(pid)}, des marchands (${NETS[k].name}) trouvent refuge dans vos villes` }); }
     this.recompute(); this.emit(false); return { ok: true, gold: g, to: L };
   },
   // ---------- prêts ----------
@@ -127,7 +127,7 @@ export const networks = {
     this.netSizes(); const me = this.player;
     for (const k in NETS) {
       const n = this.nets[k], N = NETS[k], live = new Set(); for (const i in n.com) { const o = this.sites[i].owner; if (o) live.add(o); }
-      for (const pid of new Set([...live, ...Object.keys(n.op)])) if (this.polities[pid]?.alive) { const aim = this.netBanned(k, pid) ? -80 : NETPOL[this.netPol(k, pid)][1]; n.op[pid] = Math.round((this.netOp(k, pid) + (aim - this.netOp(k, pid)) * 0.02) * 100) / 100; }
+      for (const pid of new Set([...live, ...Object.keys(n.op)])) if (this.polities[pid]?.alive) { const aim = this.netBanned(k, pid) ? (this.owesNet(k, pid) ? -100 : -80) : NETPOL[this.netPol(k, pid)][1]; n.op[pid] = Math.round((this.netOp(k, pid) + (aim - this.netOp(k, pid)) * 0.02) * 100) / 100; }
       for (const i of Object.keys(n.com)) {
         const s = this.sites[i], q = s.owner, o = q ? this.netOp(k, q) : 0; if (!q) continue;
         if (o < -35 && this.rand() < 0.03) { const x = this.moveCom(k, i, 1, q); if (x && (q === me || x.owner === me)) notes.push({ type: 'gold', site: q === me ? s.index : x.index, text: q === me ? `Des marchands (${N.name}) quittent ${s.name} pour ${x.name}` : `Des marchands (${N.name}) s’installent à ${x.name}` }); }
@@ -136,7 +136,7 @@ export const networks = {
       }
       // implantations historiques : une communauté apparaît là et quand elle est attestée, si le maître des lieux n'est pas hostile
       if (this.t % 12 === 7) for (const [name, , era] of N.ports) { const E = ERAS[era - 1]; if (era <= this.era || this.date.year < E.start || this.rand() > 0.05) continue; const x = this.sites.find((y) => y.name === name); if (!x?.owner || n.com[x.index] || x.lv.urb < 1 || this.netOp(k, x.owner) < -10 || this.netBanned(k, x.owner)) continue; n.com[x.index] = 1; if (x.owner === me) notes.push({ type: 'gold', site: x.index, text: `Des marchands (${N.name}) s’installent à ${x.name}` }); }
-      if (n.loan) { const p = this.polities[me]; if (p.gold >= n.loan.pay) { p.gold -= n.loan.pay; if (--n.loan.left <= 0) { n.loan = null; this.shiftOp(k, me, 8); notes.push({ type: 'gold', text: `Prêt remboursé (${N.name}) : leur confiance grandit` }); } } else { this.shiftOp(k, me, -6); notes.push({ type: 'gold', text: `Échéance manquée (${N.name}) : ${n.loan.pay} or` }); } }
+      if (n.loan && !this.netBanned(k, me)) { const p = this.polities[me]; if (p.gold >= n.loan.pay) { p.gold -= n.loan.pay; if (--n.loan.left <= 0) { n.loan = null; this.shiftOp(k, me, 8); notes.push({ type: 'gold', text: `Prêt remboursé (${N.name}) : leur confiance grandit` }); } } else { this.shiftOp(k, me, -6); notes.push({ type: 'gold', text: `Échéance manquée (${N.name}) : ${n.loan.pay} or` }); } }
     }
     this.pleaMonth(notes); this.inviteMonth(notes); for (const x of this.sites) if (this.portHolder(x.index)) { const v = this.cityBusy(x); this.quarts[x.index] = Math.round(((this.quarts[x.index] ?? v) * 0.92 + v * 0.08) * 10) / 10; } else delete this.quarts[x.index];
     this._np = null; if (this.t % 12 === 5) for (const pid of Object.keys(this.polities)) if (this.polities[pid].alive && pid !== me) this.aiNets(pid, notes); this.netSizes();
