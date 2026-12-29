@@ -281,7 +281,8 @@ export class UI {
     if (s.conquered > 0) b += `<div class="muted">Conquête récente : ${s.conquered} mois d’agitation.</div>`;
     if (!own) {
       b += `<div class="btns">`;
-      if (!s.owner && g.adj[s.index].some((e) => g.sites[e.to].owner === me)) b += `<button data-act="claim" data-i="${s.index}">Revendiquer · 60 or</button>`;
+      if (g.claimable(s)) b += `<button class="primary" data-act="occupy" data-i="${s.index}">Occuper ce lieu · gratuit</button>`;
+      else if (!s.owner && g.adj[s.index].some((e) => g.sites[e.to].owner === me)) b += `<button data-act="claim" data-i="${s.index}">Revendiquer · 60 or</button>`;
       if (s.owner && POLITIES[me].culture === 'eu' && s.coastal && !s.comptoir && s.owner !== me) b += `<button data-act="comptoir" data-i="${s.index}">Droit de comptoir · 150 or<br><small>vos routes y vendent sans droits d’entrée</small></button>`;
       { const cc = g.concessionCost(me, s); if (cc !== null) b += `<button data-act="concession" data-i="${s.index}">Obtenir la concession · ${n0(cc)} or</button>`; }
       if (s.owner && s.owner !== me) b += `<button data-act="diploWith" data-p="${s.owner}">Diplomatie</button>`;
@@ -538,7 +539,7 @@ export class UI {
   rangHtml(s) {
     const g = this.g, r = s.rang || '', want = g.wanted(s), B = [['', 'Ordinaire'], ...Object.entries(RANGS).filter(([k]) => k !== 'bast' || s.coastal).map(([k, v]) => [k, v.name])];
     const libre = g.claimable(s);
-    let b = `${libre ? '<p class="small">Ce pont n’a pas de maître. Choisissez <b>Place forte</b> ou <b>Citadelle</b> pour l’occuper.</p>' : ''}<div class="seg">${B.map(([k, n]) => `<button data-act="rang" data-i="${s.index}" data-v="${k}" class="${r === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+    let b = `${libre ? '<p class="small">Ce lieu n’a pas de maître. Choisissez <b>Place forte</b> ou <b>Citadelle</b> pour l’occuper.</p>' : ''}<div class="seg">${B.map(([k, n]) => `<button data-act="rang" data-i="${s.index}" data-v="${k}" class="${r === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
     b += `<p class="muted small">${r ? RANGS[r].text[0].toUpperCase() + RANGS[r].text.slice(1) + '.' : 'Les troupes y restent, sans priorité.'}</p>`;
     if (r && r !== 'nu') b += `<div class="row"><span>Hommes à y tenir<br><small class="muted">présents ${n0(g.menAt(s))}${g.menTo(s) ? ` · en route ${n0(g.menTo(s))}` : ''}</small></span>${this.wheel('veut', s.index, want, 100000, 1000)}</div>`;
     if (r && r !== 'nu' && s.lv.port) b += `<div class="row"><span>Navires à y tenir<br><small class="muted">au port ${g.shipsIn(s)}${g.shipsTo(s) ? ` · en route ${g.shipsTo(s)}` : ''}</small></span>${this.wheel('veutNav', s.index, g.wantedNav(s), 20, 1)}</div>`;
@@ -1285,6 +1286,7 @@ export class UI {
       b += `<div class="card"><p class="small"><b>Transport de troupes</b><br>${f.ferry ? `Entre les ports de : ${f.ferry.map((r) => esc(g.regions[r].name)).join(', ')}. Les armées y prennent la mer toutes seules.` : 'Confiez-lui des provinces : vos armées passeront par la mer entre leurs ports.'} <span class="muted">${n0(Math.max(0, cale))} hommes par voyage.</span></p><div class="btns"><button data-act="ferry" data-f="${f.id}">${f.ferry ? 'Changer les provinces' : 'Choisir les provinces'}</button>${f.ferry ? `<button data-act="ferryOff" data-f="${f.id}">Retirer des transports</button>` : ''}</div></div>`;
       b += this.corsHtml({ f: f.id });
     }
+    if (!fleet && f.at != null && !site.owner && g.claimable(site)) b += `<div class="btns"><button class="primary" data-act="occupy" data-i="${site.index}">Occuper ${esc(site.name)} · gratuit</button></div>`;
     b += `<div class="btns"><button class="primary" data-act="moveMode">Déplacer…</button><button data-act="stopForce">Arrêter</button>`;
     if (!fleet || (f.at != null && site.owner === f.owner)) b += `<button data-act="garrison">Mettre en garnison</button>`;
     if (fleet && f.at != null && g.forceUnits(f).some((u) => u.cls !== 'ship')) b += `<button data-act="disembark">Débarquer les troupes</button>`;
@@ -1529,6 +1531,7 @@ export class UI {
       recruit(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const s = g.sites[g.selected], c = s.qs?.length ? (this.recC && g.quarter(s, this.recC) ? this.recC : g.quarter(s, s.culture) ? s.culture : s.qs[0].c) : null; g.recruit(g.selected, d.cls, g.player, false, c); },
       cancelQ(d) { g.cancelQueue(g.selected, Number(d.k)); },
       monument(d) { if (!g.buildMonument(d.i != null ? Number(d.i) : g.selected)) this.toast('Or insuffisant'); },
+      occupy(d) { const i = Number(d.i); if (!g.prendreLibre(i)) return this.toast('Il faut une armée arrêtée sur ce lieu libre'); this.toast(`${g.sites[i].name} est à vous`); this.renderSheet(); this.renderer.requestDraw(); },
       claim(d) { if (!g.claim(Number(d.i))) this.toast('Revendication impossible'); },
       concession(d) { const r = g.concession(g.player, Number(d.i)); if (r) this.toast(r); else { this.toast('Concession obtenue'); this.renderSheet(); } },
       comptoir(d) { const r = g.buildComptoir(Number(d.i)); if (r) this.toast(r); },

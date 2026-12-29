@@ -21,10 +21,19 @@ export const places = {
   wanted(s) { return s.rang ? s.veut ?? RANGS[s.rang].men : null; },
   /** Un pont sans maître au bord de vos terres : il suffit de l'occuper. On remonte les ponts et gués libres qui se suivent. */
   claimable(s, pid = this.player) {
-    if (!s || s.kind !== 'pont' || s.owner || s.siege || [...this.forces.values()].some((f) => f.at === s.index && f.owner !== pid)) return false;
+    if (!s || s.kind === 'mer' || s.owner || s.siege) return false;
+    const la = [...this.forces.values()].filter((f) => f.at === s.index && !f.edge && !this.isFleet(f));
+    if (la.some((f) => f.owner !== pid)) return false;
+    if (la.some((f) => !f.route.length)) return true;   // une armée arrêtée là : le lieu libre, ville ou pont, est à prendre
+    if (s.kind !== 'pont') return false;
     const vus = new Set([s.index]), file = [s.index];
     while (file.length) for (const e of this.adj[file.pop()]) { const n = this.sites[e.to]; if (e.kind !== 'land' || vus.has(e.to)) continue; if (n.owner === pid && n.kind !== 'pont') return true; vus.add(e.to); if (n.kind === 'pont' && (!n.owner || n.owner === pid)) file.push(e.to); }
     return false;
+  },
+  /** Occuper le lieu libre où l'on se trouve : sans frais. */
+  prendreLibre(i, pid = this.player) {
+    if (!this.claimable(this.sites[i], pid)) return false;
+    this.occuper([i], pid); this.recompute(); this.emit(true); return true;
   },
   occuper(list, pid = this.player) { for (const i of list) { const s = this.sites[i]; if (this.claimable(s, pid)) this.giveSite(s, pid, { calm: 0, mood: 60, how: 'min' }); } },
   /** Les villes d'une liste qui peuvent recevoir un rang. */
