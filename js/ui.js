@@ -50,7 +50,7 @@ import { MASS_BUILD, MASS_REC } from './engine/masse.js';
 import { ZONES } from './engine/ralliement.js';
 import { FLUVIAL } from './engine/fleuves.js';
 import { CANAL, ISTHMES } from './engine/canaux.js';
-import { DEFR, VILLE, CITE } from './engine/implantations.js';
+import { DEFR, VILLE, CITE, LIEN } from './engine/implantations.js';
 import { LAWS, PROS, prosLv, SETTLE_MIN } from './engine/peuples.js';
 import { netBg, cityBg, galanteUrl, band } from './fonds.js';
 import { famOf } from './evenements.js';
@@ -340,6 +340,8 @@ export class UI {
       for (const f of g.fondations.filter((f) => f.mere === s.index)) b += `<div class="row"><span>${ICON.flag} ${esc(f.nom)}<br><small class="fx">ville en construction, encore ${f.reste} mois</small></span></div>`;
       b += `<div class="row"><span>Fonder une ville<br><small class="fx">à ${VILLE.loin} km au plus d’ici · ${VILLE.colons} colons, ${n0(VILLE.or)} or, ${VILLE.mois} mois</small></span><button class="mini" data-act="fonder" data-i="${s.index}">Choisir…</button></div>`;
       b += `<div class="row"><span>Cité fluviale<br><small class="fx">sans colons · ${n0(CITE.or)} or, ${CITE.mois} mois · embarcadère compris</small></span><button class="mini" data-act="cite" data-i="${s.index}">Choisir…</button></div>`;
+      b += `<div class="row"><span>Relier par une route<br><small class="fx">vers une de vos villes (${LIEN.max} km au plus)</small></span><button class="mini" data-act="lien" data-i="${s.index}">Choisir…</button></div>`;
+      for (const l of (g.liens || []).filter((l) => l.reste > 0 && (l.a === s.index || l.b === s.index))) b += `<div class="row"><span>Route vers ${esc(g.sites[l.a === s.index ? l.b : l.a].name)}<br><small class="fx">en travaux, encore ${l.reste} mois</small></span><button class="mini bad" data-act="lienStop" data-a="${l.a}" data-b="${l.b}">Abandonner</button></div>`;
       { const C = g.coursDe(s.index); if (C.length) b += `<div class="row"><span>Aménager un fleuve<br><small class="fx">${esc(C.join(', '))} : les barges iront jusqu’à une autre de vos villes du même cours</small></span><button class="mini" data-act="lit" data-i="${s.index}">Choisir…</button></div>`; }
     }
     { const mc = g.canMonument(s.index);
@@ -1705,6 +1707,8 @@ export class UI {
       fonder(d) { this.openFondation(Number(d.i)); },
       cite(d) { this.openCite(Number(d.i)); },
       lit(d) { this.openLit(Number(d.i)); },
+      lien(d) { this.openLien(Number(d.i)); },
+      lienStop(d) { g.abandonnerLien(Number(d.a), Number(d.b)); this.renderSheet(); },
       villeNom(d) { const n = prompt('Nom de la ville', g.sites[+d.i].name); if (n && g.renommerVille(+d.i, n)) { this.renderSheet(); this.renderer.requestDraw(); } },
       defr(d) { const r = g.defricher(Number(d.i)); if (!r.ok) return this.toast(r.reason); this.toast('Les colons partent défricher'); this.renderSheet(); },
       canalStop(d) { g.abandonner(Number(d.a), Number(d.b)); this.renderSheet(); },

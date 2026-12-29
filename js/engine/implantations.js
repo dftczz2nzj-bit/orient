@@ -7,6 +7,8 @@ export const DEFR = { max: 3, or: [300, 600, 1200], colons: [100, 200, 300], moi
 export const VILLE = { or: 5000, colons: 200, mois: 24, pres: 25, loin: 150, hab: 600, routes: 200 };
 /** La cité fluviale : un comptoir de bateliers au bord de l'eau, sans colons, avec son embarcadère. */
 export const CITE = { or: 800, mois: 6, hab: 300, pres: 20, loin: 250, rive: 20 };
+/** Une route neuve entre deux de ses lieux qui n'en avaient pas. */
+export const LIEN = { or: 200, kmMois: 40, max: 400 };
 const km = (a, b) => { const R = Math.PI / 180, x = (b.lon - a.lon) * R * Math.cos((a.lat + b.lat) * R / 2), y = (b.lat - a.lat) * R; return 6371 * Math.hypot(x, y); };
 const terre = (a, b) => [0.2, 0.35, 0.5, 0.65, 0.8].every((t) => isLandAt(a.lat + (b.lat - a.lat) * t, a.lon + (b.lon - a.lon) * t));
 
@@ -137,6 +139,42 @@ export const implantations = {
     if (f.fluv) { s.pop = CITE.hab; s.reserve = Math.round(s.pop * 0.15); s.quai = true; s.qs = [{ c: s.culture, n: 1, p: 50, m: 60, t: this.t }]; }   // des gens du pays, pas de colons
     this.recompute(); return s;
   },
+  // ---------- routes neuves ----------
+  lienPlan(i, j, pid = this.player) {
+    const a = this.sites[i], b = this.sites[j], no = (reason) => ({ ok: false, reason });
+    if (!a || !b || i === j || a.kind === 'mer' || b.kind === 'mer') return no('Choisissez deux villes');
+    if (a.owner !== pid || b.owner !== pid) return no('Les deux villes doivent être à vous');
+    if (this.adj[i].some((e) => e.to === j && e.kind === 'land')) return no('Une route les relie déjà');
+    if ((this.liens || []).some((l) => (l.a === i && l.b === j) || (l.a === j && l.b === i))) return no('Cette route est déjà en chantier');
+    const d = km(a, b); if (d > LIEN.max) return no(`Trop loin : ${Math.round(d)} km (${LIEN.max} au plus)`);
+    for (let k = 1, n = Math.ceil(d / 15); k < n - 0; k++) if (k > 1 && k < n - 1 && !isLandAt(a.lat + (b.lat - a.lat) * k / n, a.lon + (b.lon - a.lon) * k / n)) return no('Le tracé passe par la mer');
+    const rude = this.isRough(a) || this.isRough(b), cost = Math.max(100, Math.round(d * LIEN.or / 100 * (rude ? 2 : 1) / 10) * 10), months = Math.max(2, Math.ceil(d / LIEN.kmMois));
+    const P = { km: d, cost, months, rude };
+    if (this.polities[pid].gold < cost) return { ...P, ok: false, reason: `Or insuffisant (${cost})` };
+    return { ...P, ok: true };
+  },
+  relier(i, j, pid = this.player) {
+    const p = this.lienPlan(i, j, pid); if (!p.ok) return p;
+    this.polities[pid].gold -= p.cost; (this.liens ||= []).push({ a: i, b: j, owner: pid, reste: p.months }); this.emit(); return p;
+  },
+  abandonnerLien(a, b) { const l = (this.liens || []).find((q) => q.a === a && q.b === b && q.reste > 0); if (!l) return false; this.liens.splice(this.liens.indexOf(l), 1); this.emit(); return true; },
+  /** Les travaux avancent tant que le bâtisseur tient les deux bouts et qu'aucun n'est assiégé. */
+  liensMois(notes) {
+    for (const l of this.liens || []) {
+      if (!(l.reste > 0)) continue; const a = this.sites[l.a], b = this.sites[l.b];
+      if (a.owner !== l.owner || b.owner !== l.owner || a.siege || b.siege || --l.reste > 0) continue;
+      this.ajouterRoute(l.a, l.b);
+      if (l.owner === this.player) notes.push({ type: 'build', site: l.a, text: `La route ${a.name} – ${b.name} est ouverte` });
+    }
+  },
+  ajouterRoute(i, j) {
+    if (this.adj[i].some((e) => e.to === j && e.kind === 'land')) return;
+    const a = this.sites[i], b = this.sites[j], len = Math.hypot(a.x - b.x, a.y - b.y), r = { a: i, b: j, kind: 'land', len, km: len * KM, path: [[a.lat, a.lon], [b.lat, b.lon]] };
+    this.roads = [...this.roads, r]; this.adj = [...this.adj];
+    this.adj[i] = [...this.adj[i], { to: j, kind: 'land', len, km: r.km }]; this.adj[j] = [...this.adj[j], { to: i, kind: 'land', len, km: r.km }];
+    this._re = null; this.initRoads(); this._near = {}; this.vE = null; this._ov = (this._ov || 0) + 1; this._bd = this._pts = this._tot = this._lc = null;
+  },
+
   /** Ajoute un lieu à la carte en cours de partie (fondation, ou relecture d'une sauvegarde). */
   ajouterLieu(d) {
     const avant = this.sites.length, i = avant, [x, y] = project(d.lat, d.lon);

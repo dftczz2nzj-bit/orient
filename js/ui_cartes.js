@@ -1,6 +1,6 @@
 // Ce qui se choisit sur la carte des provinces : découvrir les provinces, viser plusieurs cibles, exiger des lieux à la paix ; et la démobilisation.
 import { openCarte } from './carte.js';
-import { VILLE, CITE } from './engine/implantations.js';
+import { VILLE, CITE, LIEN } from './engine/implantations.js';
 import { project, unproject } from './geo.js';
 import { KM } from './engine/util.js';
 import { MONTHS } from './engine/util.js';
@@ -62,6 +62,22 @@ export const CARTES = {
       tapSite: (k) => { if (ids.has(k)) j = k; },
       panel: () => { if (j == null) return `<p class="small">${dest.length} villes à portée.</p>`; const p = g.canalPlan(i, j); return `<h3>${esc(s.name)} – ${esc(g.sites[j].name)}</h3><p class="small">${n0(p.km)} km · ${n0(p.cost)} or · ${p.months} mois</p>${p.ok ? '<div class="btns"><button class="primary" data-cact="ok">Creuser</button></div>' : `<p class="small neg">${esc(p.reason)}</p>`}`; },
       act: (k) => { if (k === 'ok' && g.creuser(i, j).ok) { $('carte').remove(); this.toast('Les travaux commencent'); this.renderSheet(); } },
+    });
+  },
+
+  /** Relier deux de ses villes par une route neuve. */
+  openLien(i) {
+    const g = this.g, s = g.sites[i], me = g.player; let j = null;
+    const dest = g.sites.filter((x) => x.owner === me && x.index !== i && Math.hypot(x.x - s.x, x.y - s.y) * KM < LIEN.max * 1.1 && (() => { const p = g.lienPlan(i, x.index); return p.ok || p.cost; })());
+    if (!dest.length) return this.toast('Aucune de vos villes ne peut être reliée d’ici');
+    const ids = new Set(dest.map((x) => x.index));
+    openCarte(g, {
+      title: `Route depuis ${s.name}`, hint: () => 'Touchez la ville d’arrivée. Pincez pour zoomer.', detail: true, focus: [s, ...dest], sel: () => false,
+      trait: () => (j == null ? null : [[s.x, s.y], [g.sites[j].x, g.sites[j].y]]),
+      dots: () => [{ i, on: true, label: s.name }, ...dest.map((x) => ({ i: x.index, on: x.index === j, label: x.index === j ? x.name : '', small: x.index !== j }))],
+      tapSite: (k) => { if (ids.has(k)) j = k; },
+      panel: () => { if (j == null) return `<p class="small">${dest.length} villes à portée.</p>`; const p = g.lienPlan(i, j); return `<h3>${esc(s.name)} – ${esc(g.sites[j].name)}</h3><p class="small">${n0(p.km)} km · ${n0(p.cost)} or · ${p.months} mois${p.rude ? ' · en montagne, deux fois plus cher' : ''}</p>${p.ok ? '<div class="btns"><button class="primary" data-cact="ok">Construire la route</button></div>' : `<p class="small neg">${esc(p.reason)}</p>`}`; },
+      act: (k) => { if (k === 'ok' && g.relier(i, j).ok) { $('carte').remove(); this.toast('Les travaux commencent'); this.renderSheet(); } },
     });
   },
 

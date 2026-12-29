@@ -965,7 +965,7 @@ export class MapRenderer {
     screen();
   }
 
-  voieKey() { let k = `${this.game.roadVer || 0}|`; for (const v of Object.values(this.game.voies || {})) if (!v.off && !v.left) k += `${v.id}:${v.tex || ''}:${v.ink ?? ''},`; return k; }
+  voieKey() { let k = `${this.game.roadVer || 0}|${this.game.roads.length}|`; for (const v of Object.values(this.game.voies || {})) if (!v.off && !v.left) k += `${v.id}:${v.tex || ''}:${v.ink ?? ''},`; return k; }
   /** Tracés en mer des grandes routes vivantes que le joueur connaît. */
   voieSea() {
     const g = this.game, k = `${this.voieKey()}|${this.fogKey()}`; if (this._vs && this._vsk === k && this._vsg === g) return this._vs; this._vsk = k; this._vsg = g; const n = g.sites.length;
