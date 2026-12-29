@@ -9,6 +9,7 @@ import { embouchures, tracerEmbouchure } from './embouchures.js';
 import { edgeClosed } from './climat.js';
 import { traceRoute, milieuRoute } from './traces.js';
 import { drawFlag } from './flags.js';
+import { SEA_KINDS } from './decorsprites.js';
 
 const POIDS = [1, 1.25, 1.55, 1.9], PORTEE = 4.5;   // portée en degrés : au-delà, la terre n'est à personne
 const DEG = () => Math.abs(project(BBOX.latMin, BBOX.lonMin + 1)[0] - project(BBOX.latMin, BBOX.lonMin)[0]);
@@ -260,13 +261,39 @@ function sansMaitre(ctx, x, y, R) {
   ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.setLineDash([3, 2]); ctx.strokeStyle = '#d32216'; ctx.lineWidth = 2.2; ctx.stroke(); ctx.setLineDash([]);
   if (R >= 5.5) { ctx.fillStyle = '#d32216'; ctx.font = `800 ${Math.round(R * 1.45)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', x, y + 0.5); }
 }
+// les grandes figures marines de la carte illustrée (baleines, krakens, globe, rose des vents) ; dessinées avant la terre, qui les borne
+const FIGURES = new Map();
+function figure(ov, k) {
+  let f = FIGURES.get(k);
+  if (f === undefined) {
+    FIGURES.set(k, f = { im: null });
+    const essai = (noms) => { if (!noms.length) return; const im = new Image(); im.onload = () => { f.im = im; ov.r.requestDraw(); }; im.onerror = () => essai(noms.slice(1)); im.src = `assets/v2/decor/${noms[0]}.webp?v=21`; };
+    essai([`d_${k}`, `d_${k}_1`]);
+  }
+  return f.im;
+}
+function figuresMarines(ov, ctx) {
+  const r = ov.r, cam = ov.cam, s = cam.scale, dpr = r.dpr || 1; if (!r.fauna) return;
+  const base = 68 * Math.pow(Math.max(0.3, Math.min(2, s / 10)), 0.65) * 1.35;
+  ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = 0.9;
+  r.fauna.forEach((f, i) => {
+    if (!SEA_KINDS.has(f.k) || f.k === 'sirene') return;
+    const [x, y] = cam.toScreen(f.x, f.y), w = base * f.size * (0.8 + 0.4 * ((i * 37) % 10) / 10); if (x < -w || y < -w || x > cam.w + w || y > cam.h + w) return;
+    const img = figure(ov, f.k); if (!img) return;
+    const h = w * (img.height / img.width); ctx.drawImage(img, x - w / 2, y - h * 0.85, w, h);
+  });
+  ctx.restore();
+}
+
 /** Carte stratégique : la mer, les couleurs des nations, les routes et les villes. Rien d'autre. */
 export function carteStrategique(ov, ctx) {
   const g = ov.game, r = ov.r, cam = ov.cam, s = cam.scale, dpr = r.dpr || 1, [ox, oy] = cam.toScreen(0, 0), px = 1 / s;
   const world = () => ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy), screen = () => ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const vu = (i) => !ov.fogOn || g.isKnown(i);
   ctx.save(); screen(); ctx.fillStyle = '#2a2118'; ctx.fillRect(0, 0, cam.w, cam.h);
-  world(); ctx.fillStyle = '#9db4bd'; ctx.fillRect(0, 0, WORLD_W, WORLD_H); ctx.fillStyle = '#e8ddc0'; ctx.fill(r.landPath, 'evenodd');
+  world(); ctx.fillStyle = '#9db4bd'; ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+  figuresMarines(ov, ctx);
+  world(); ctx.fillStyle = '#e8ddc0'; ctx.fill(r.landPath, 'evenodd');
   ctx.save(); ctx.clip(r.landPath, 'evenodd');
   const e = traits(ov);
   ctx.globalAlpha = 0.85;
