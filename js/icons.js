@@ -103,7 +103,7 @@ export const resImg = (id, cls = '') => `<img class="rimg ${cls}" src="assets/v2
 /** Dessine un petit étendard de force sur le canvas (provisoire). */
 export const UI_SCALE = { army: 1, fleet: 1 }; // curseurs de taille des armées et des flottes
 export function drawBanner(ctx, x, y, color, men, opts = {}) {
-  const { fleet = false, selected = false, enemy = false, pid = null, cls = fleet ? 'ship' : 'inf', cult = 'hi' } = opts;
+  const { fleet = false, selected = false, enemy = false, pid = null, cls = fleet ? 'ship' : 'inf', cult = 'hi', nombre = 1 } = opts;
   ctx.save(); ctx.translate(x, y);
   { const k = fleet ? UI_SCALE.fleet : UI_SCALE.army; ctx.scale(k, k); }
   if (selected) { ctx.beginPath(); ctx.arc(0, -8, 20, 0, 7); ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#1b1a17'; ctx.stroke(); }
@@ -117,6 +117,10 @@ export function drawBanner(ctx, x, y, color, men, opts = {}) {
   ctx.beginPath(); ctx.roundRect(-w / 2, 8, w, 12, 6); ctx.fillStyle = enemy ? 'rgba(120,20,20,.92)' : 'rgba(27,26,23,.9)'; ctx.fill();
   ctx.lineWidth = 1; ctx.strokeStyle = enemy ? '#ffefe0' : '#fffaf0'; ctx.stroke();
   ctx.fillStyle = '#fff'; ctx.fillText(txt, 0, 14.5);
+  if (nombre > 1) {   // plusieurs armées (ou escadres) sous ce fanion
+    ctx.beginPath(); ctx.arc(17, -24, 8, 0, 7); ctx.fillStyle = '#ffd34d'; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = '#1b1a17'; ctx.stroke();
+    ctx.fillStyle = '#1b1a17'; ctx.fillText(String(nombre), 17, -23.5);
+  }
   ctx.restore();
 }
 

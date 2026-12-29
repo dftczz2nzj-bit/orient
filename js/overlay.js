@@ -1,4 +1,5 @@
 import { forceAt, forcePath } from './trace.js';
+import { amas } from './amas.js';
 import { calqueProvinces } from './carte.js';
 import { project } from './geo.js';
 import { CLASSES } from './data/troops.js';
@@ -402,23 +403,28 @@ export class Overlay {
   drawForces(ctx) {
     const g = this.game, cam = this.cam; this.hits = [];
     const list = g.visibleForces();
-    // décalage quand plusieurs forces sont au même lieu
-    const stack = new Map();
+    const L = [];
     for (const f of list) {
-      let [x, y] = this.forcePosScreen(f);
+      const [x, y] = this.forcePosScreen(f);
       if (x < -30 || y < -30 || x > cam.w + 30 || y > cam.h + 30) continue;
-      const k = `${Math.round(x)}|${Math.round(y)}`; const n = stack.get(k) || 0; stack.set(k, n + 1);
-      x += n * 14 + 14; y += 14 - n * 3;
-      const own = f.owner === g.player;
-      const men = own ? g.forceMen(f) : Math.round(g.forceMen(f) * (0.85 + ((f.id.length * 7 + g.t) % 30) / 100));
-      drawBanner(ctx, x, y, POLITIES[f.owner].css, men, { pid: f.owner, cls: this.mainClass(f), cult: POLITIES[f.owner].culture, fleet: g.isFleet(f), selected: this.ui.selForce === f.id, enemy: !own });
-      this.hits.push({ f, x, y });
+      const men = f.owner === g.player ? g.forceMen(f) : Math.round(g.forceMen(f) * (0.85 + ((f.id.length * 7 + g.t) % 30) / 100));
+      L.push({ f, x, y, men, cle: `${f.owner}|${g.isFleet(f)}` });
+    }
+    // décalage quand plusieurs camps sont au même lieu
+    const pris = new Map();
+    for (const a of amas(L)) {
+      const k = `${Math.round(a.x / 20)}|${Math.round(a.y / 20)}`, n = pris.get(k) || 0; pris.set(k, n + 1);
+      const x = a.x + n * 14 + 14, y = a.y + 14 - n * 3, F = a.membres.map((e) => e.f), f = F[0], own = f.owner === g.player;
+      drawBanner(ctx, x, y, POLITIES[f.owner].css, a.men, { pid: f.owner, cls: this.mainClass(f), cult: POLITIES[f.owner].culture, fleet: g.isFleet(f), selected: F.some((q) => q.id === this.ui.selForce), enemy: !own, nombre: F.length });
+      this.hits.push({ f, F, x, y });
     }
   }
+  /** Toucher un fanion commun : la plus forte d'abord, puis la suivante à chaque nouveau toucher. */
   pickForce(sx, sy) {
     let best = null, bd = 22;
-    for (const h of this.hits) { const d = Math.hypot(h.x - sx, h.y - sy); if (d < bd) { bd = d; best = h.f; } }
-    return best;
+    for (const h of this.hits) { const d = Math.hypot(h.x - sx, h.y - sy); if (d < bd) { bd = d; best = h; } }
+    if (!best) return null;
+    return best.F[(best.F.findIndex((f) => f.id === this.ui.selForce) + 1) % best.F.length];
   }
   drawPath(ctx) {
     const g = this.game, cam = this.cam;
