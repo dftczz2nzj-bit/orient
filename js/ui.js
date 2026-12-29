@@ -48,6 +48,7 @@ import { retourHtml, groupsHtml, musterHtml, formingCity, formingAll } from './u
 import { concerns, rubrique, RUBRIQUES, sieges, batailles, territoires, groupes, parSorte, resumee } from './bilan-tour.js';
 import { MASS_BUILD, MASS_REC } from './engine/masse.js';
 import { ZONES } from './engine/ralliement.js';
+import { FLUVIAL } from './engine/fleuves.js';
 import { LAWS, PROS, prosLv, SETTLE_MIN } from './engine/peuples.js';
 import { netBg, cityBg, galanteUrl, band } from './fonds.js';
 import { famOf } from './evenements.js';
@@ -312,6 +313,11 @@ export class UI {
       const n = s.relais || 0, nxt = n < 3 ? g.canBuild(s.index, 'relais', n + 1) : null, fois = (v) => String(RELAY_MUL[v]).replace('.', ',');
       b += `<div class="row"><span>Relais d’étape : ${n ? `niveau ${n}` : 'aucun'}${n ? ` <button class="mini bad" data-act="raze" data-cat="relais">Raser</button>` : ''}<br><small class="fx">${n ? `les armées qui partent d’ici vont ×${fois(n)}` : 'bœufs frais et magasins pour les armées en marche'}${n < 3 ? ` <span class="nx">↑ ×${fois(n + 1)}</span>` : ''}</small></span>${nxt ? (nxt.ok ? `<button class="mini" data-act="build" data-cat="relais">↑ ${n0(nxt.cost)} or</button>` : `<small class="why">${esc(nxt.reason)}</small>`) : ''}</div>`;
     }
+    { const fleuve = g.riverOf(s.index);
+      if (fleuve) {
+        const c = g.canBuild(s.index, 'quai', 1), ok = g.hasQuai(s.index);
+        b += `<div class="row"><span>Embarcadère · ${esc(fleuve)}${ok ? (s.quai ? ` <button class="mini bad" data-act="raze" data-cat="quai">Raser</button>` : '') : ''}<br><small class="fx">${ok ? `les armées y prennent les barges : ×${FLUVIAL.amont} à la remonte, ×${FLUVIAL.aval} en descendant` : 'pour faire voyager les armées en barge'}${ok && !s.quai ? ' (le port en tient lieu)' : ''}</small></span>${ok ? '' : c.ok ? `<button class="mini" data-act="build" data-cat="quai">Bâtir · ${n0(c.cost)} or</button>` : `<small class="why">${esc(c.reason)}</small>`}</div>`;
+      } }
     { const mc = g.canMonument(s.index);
       if (s.monument) b += `<div class="row"><span>${bImg('b_mon_' + g.cultOf(s.owner)) || ICON.star} <b>${esc(s.monument)}</b><br><small class="fx">contentement +15 ici, +2 dans tout le royaume</small></span></div>`;
       else if (s.kind === 'ville' && s.lv.urb >= 4 && !s.queue.some((q) => q.kind === 'monument')) b += `<div class="row"><span>${ICON.star} ${esc(g.monumentName(s))}<br><small class="fx nx">contentement +15 ici, +2 partout · réputation +10 · 24 mois</small></span>${mc.ok ? `<button class="mini" data-act="monument">Bâtir · ${n0(mc.cost)} or</button>` : `<small class="why">${esc(mc.reason)}</small>`}</div>`; }
@@ -1975,7 +1981,7 @@ export class UI {
     // recrues et chantiers : une ligne par sorte, les lieux en petit
     const sortes = (titre, L, nom) => { if (!L.length) return ''; const total = L.reduce((a, e) => a + e.n, 0), men = L.reduce((a, e) => a + e.men, 0);
       return `<div class="card war"><b>${titre} · ${total}</b>${men ? ` <small class="muted">${n0(men)} hommes</small>` : ''}${L.map((e) => { const P = [...e.lieux]; return `<div class="row"><span class="grow">${esc(nom(e.nom))} <b>×${e.n}</b><small class="muted">${P.slice(0, 4).map(([i, k]) => `<a${go(i)}>${esc(g.sites[i].name)}</a>${k > 1 ? ` (${k})` : ''}`).join(', ')}${P.length > 4 ? ` et ${pl(P.length - 4, 'autre')}` : ''}</small></span></div>`; }).join('')}</div>`; };
-    b += sortes('Recrues prêtes', groupes(mine, 'unite'), (n) => n) + sortes('Chantiers terminés', groupes(mine, 'fait'), (c) => ({ wall: 'Enceintes', redoute: 'Redoutes', relais: 'Relais d’étape', res: 'Exploitations', urb: 'Urbanisme' }[c] || CATS[c]?.name || c));
+    b += sortes('Recrues prêtes', groupes(mine, 'unite'), (n) => n) + sortes('Chantiers terminés', groupes(mine, 'fait'), (c) => ({ wall: 'Enceintes', redoute: 'Redoutes', relais: 'Relais d’étape', quai: 'Embarcadères', res: 'Exploitations', urb: 'Urbanisme' }[c] || CATS[c]?.name || c));
     return b;
   }
   showOver() {

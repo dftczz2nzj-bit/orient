@@ -1,5 +1,6 @@
 // Le tracé que suit vraiment une armée (la route dessinée) ou une flotte (les voies maritimes) entre deux lieux.
 import { roadPoints } from './roadsprites.js';
+import { project } from './geo.js';
 
 const CACHE = new WeakMap();   // par réseau de routes : une nouvelle partie repart de zéro
 function memo(g) {
@@ -23,7 +24,8 @@ function seaStops(g, u, v, deep) {
 export function lineOf(g, u, v, sea, pol) {
   const m = memo(g), deep = sea && g.oceanCapable(pol), k = `${sea ? (deep ? 'H' : 'C') : 'T'}${u}|${v}`;
   let L = m.lines.get(k); if (L) return L;
-  if (!sea) L = hop(g, m, u, v, false);
+  if (!sea && !g.adj[u].some((e) => e.to === v && e.kind === 'land')) L = [[g.sites[u].x, g.sites[u].y], ...(g.riverPts(u, v) || []).map(([a, b]) => project(a, b)), [g.sites[v].x, g.sites[v].y]];
+  else if (!sea) L = hop(g, m, u, v, false);
   else { const S = seaStops(g, u, v, deep); L = []; for (let i = 1; i < S.length; i++) L.push(...hop(g, m, S[i - 1], S[i], true)); }
   m.lines.set(k, L); return L;
 }

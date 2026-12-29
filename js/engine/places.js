@@ -176,7 +176,10 @@ export const places = {
     const S = this.sites, mine = (i) => S[i].kind !== 'mer' && S[i].owner === pid, ok = (i) => mine(i) || (S[i].kind === 'pont' && !S[i].owner), Z = new Map();
     for (const s of S) {
       if (!mine(s.index) || Z.has(s.index)) continue; const todo = [s.index]; Z.set(s.index, s.index);
-      while (todo.length) for (const e of this.adj[todo.pop()]) if (e.kind === 'land' && !Z.has(e.to) && ok(e.to)) { Z.set(e.to, s.index); todo.push(e.to); }
+      while (todo.length) {
+        const u = todo.pop(); for (const e of this.adj[u]) if (e.kind === 'land' && !Z.has(e.to) && ok(e.to)) { Z.set(e.to, s.index); todo.push(e.to); }
+        for (const e of this.riverNbrs(pid, u)) if (!Z.has(e.to) && mine(e.to)) { Z.set(e.to, s.index); todo.push(e.to); }   // les barges relient aussi
+      }
     }
     const towns = S.filter((s) => mine(s.index));
     return (i) => { if (!Z.has(i)) { let best = null, v = Infinity; for (const t of towns) { const d = d2(t, S[i]); if (d < v) { v = d; best = t; } } Z.set(i, best ? Z.get(best.index) : i); } return Z.get(i); };

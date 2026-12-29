@@ -2,7 +2,7 @@
 import { TASKS } from './orders.js';
 import { CLASSES } from '../data/troops.js';
 
-export const MASS_BUILD = ['urb', 'res', 'port', 'rel', 'def', 'wall', 'relais'], MASS_REC = ['inf', 'cav', 'art', 'ship:gue', 'ship:tra'];
+export const MASS_BUILD = ['urb', 'res', 'port', 'rel', 'def', 'wall', 'relais', 'quai'], MASS_REC = ['inf', 'cav', 'art', 'ship:gue', 'ship:tra'];
 
 export const masse = {
   /** Or net d'un lieu par mois, mêmes comptes que l'écran Économie. */

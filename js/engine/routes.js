@@ -68,7 +68,13 @@ export const routes = {
   /** Les étapes d'un trajet : longueur ressentie par cette armée (routes, relief, canons, colonne). */
   /** Relais d'étape du lieu de départ, chez soi ou chez un ami : l'étape paraît d'autant plus courte. */
   relayMul(pid, i) { const s = this.sites[i]; return s.relais && s.owner && (s.owner === pid || this.friendly(pid, s.owner)) ? RELAY_MUL[s.relais] : 1; },
-  marchLegs(f, u, path) { const sea = this.isFleet(f), L = []; for (const v of path) { if (sea) { const k = this.seaKm(u, v, f.owner); L.push({ u, v, km: k, len: k }); } else { const e = this.adj[u].find((q) => q.to === v && q.kind === 'land'); if (e) L.push({ u, v, km: e.km, len: this.edgeKm(u, v, e) * this.marchMul(f, this.roadAt(u, v)) / this.relayMul(f.owner, u) }); } u = v; } return L; },
+  /** L'étape u → v d'une armée : par la route, ou en barge si c'est plus court. km : vrais kilomètres ; len : poids à la marche. */
+  legOf(f, u, v) {
+    const e = this.adj[u].find((q) => q.to === v && q.kind === 'land'), R = this.riverLeg(f.owner, u, v);
+    const L = e ? { km: e.km, len: this.edgeKm(u, v, e) * this.marchMul(f, this.roadAt(u, v)) / this.relayMul(f.owner, u) } : null;
+    return R && (!L || R.len < L.len) ? { ...R, river: true } : L;
+  },
+  marchLegs(f, u, path) { const sea = this.isFleet(f), L = []; for (const v of path) { if (sea) { const k = this.seaKm(u, v, f.owner); L.push({ u, v, km: k, len: k }); } else { const l = this.legOf(f, u, v); if (l) L.push({ u, v, km: l.km, len: l.len, river: l.river }); } u = v; } return L; },
   /** Mois de marche, rejoués un à un comme à la fin du tour : la météo de chaque saison là où l'on passe, et l'attente au pied des cols fermés. */
   marchMonths(f, legs, done = 0) {
     const sea = this.isFleet(f), S = this.sites; let i = 0, m = 0;
@@ -76,7 +82,7 @@ export const routes = {
       const mo = (this.month + m) % 12, l = legs[i];
       let budget = this.forceSpeed(f, S[done < l.len / 2 ? l.u : l.v], mo);
       while (budget > 1e-6 && i < legs.length) {
-        const g = legs[i]; if (!sea && !done && edgeClosed(S[g.u], S[g.v], mo)) break;
+        const g = legs[i]; if (!sea && !done && !g.river && edgeClosed(S[g.u], S[g.v], mo)) break;
         const pas = Math.min(budget, g.len - done); done += pas; budget -= pas;
         if (done >= g.len - 1e-6) { i++; done = 0; }
       }

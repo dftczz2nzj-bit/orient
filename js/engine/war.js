@@ -233,6 +233,8 @@ export const war = {
         const d = dist[u] + this.edgeKm(u, e.to, e) / (sea ? 1 : this.relayMul(polity, u));
         if (d < dist[e.to]) { dist[e.to] = d; prev[e.to] = u; H.push(d, e.to); }
       }
+      // d'un embarcadère à l'autre, en barge
+      if (!sea) for (const e of this.riverNbrs(polity, u)) { const d = dist[u] + e.len; if (d < dist[e.to]) { dist[e.to] = d; prev[e.to] = u; H.push(d, e.to); } }
     }
     if (dist[to] === Infinity) return null;
     const path = []; for (let v = to; v !== from; v = prev[v]) path.unshift(v);
@@ -261,8 +263,8 @@ export const war = {
       while (budget > 1e-6 && (f.route.length || f.edge)) {
         if (!f.edge) {
           const next = f.route[0];
-          const e = sea ? { to: next, kind: 'sea', km: this.seaKm(f.at, next, f.owner) } : this.adj[f.at].find((x) => x.to === next && x.kind === 'land');
-          if (e && !sea && edgeClosed(this.sites[f.at], this.sites[next], this.month)) {
+          const e = sea ? { km: this.seaKm(f.at, next, f.owner) } : this.legOf(f, f.at, next);
+          if (e && !sea && !e.river && edgeClosed(this.sites[f.at], this.sites[next], this.month)) {
             if (f.owner === this.player) notes.push({ type: 'move', text: `${f.name} : col fermé par la neige vers ${this.sites[next].name}` });
             break; // on attend la belle saison au pied du col
           }
@@ -270,16 +272,16 @@ export const war = {
             if (f.owner === this.player) notes.push({ type: 'move', text: `${f.name} : route fermée vers ${this.sites[next].name}` });
             f.route = []; f.mode = 'hold'; break;
           }
-          const km = this.edgeKm(f.at, next, e) * (sea ? 1 : this.marchMul(f, this.roadAt(f.at, next)) / this.relayMul(f.owner, f.at));
+          const km = sea ? e.km : e.len;
           if (!Number.isFinite(km)) { f.route = []; f.mode = 'hold'; break; }   // plus de passage par mer
-          f.edge = { from: f.at, to: next, km, done: 0 };
+          f.edge = { from: f.at, to: next, km, done: 0, ...(e.river ? { river: true } : {}) };
           f.at = null;
         }
         const step = Math.min(budget, f.edge.km - f.edge.done);
         if (sea) this.lanes.set(`${Math.min(f.edge.from, f.edge.to)}|${Math.max(f.edge.from, f.edge.to)}`, { a: f.edge.from, b: f.edge.to, t: this.t, owner: f.owner });
         f.edge.done += step; budget -= step;
         if (f.edge.done >= f.edge.km - 1e-6) {
-          const to = f.edge.to; if (!sea) this.marchStep(f, f.edge.from, to);
+          const to = f.edge.to; if (!sea && !f.edge.river) this.marchStep(f, f.edge.from, to);
           f.at = to; f.edge = null; f.route.shift(); f.arrived = true;
           if (this.arrive(f, this.sites[to], notes)) break;
         }
