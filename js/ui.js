@@ -1255,7 +1255,11 @@ export class UI {
     if (!fleet && f.trail && g.t - f.trail.t <= 1) b += `<p class="muted small">Dernière étape par ${['un sentier', 'une piste', 'un chemin', 'une bonne route', 'une grande route'][f.trail.l]} : ${n0(f.trail.n)} hommes perdus en chemin.</p>`;
     if (f.route.length || f.edge) b += `<div class="muted">Destination : ${esc(g.sites[f.route[f.route.length - 1] ?? f.edge.to].name)}</div>`;
     if (this.moveList === f.id) return { title: `Déplacer : ${esc(f.name)}`, sub: '', body: this.moveHtml(f) };
-    if (fleet) b += this.corsHtml({ f: f.id });
+    if (fleet) {
+      const cale = g.holdOf(f);
+      b += `<div class="card"><p class="small"><b>Transport de troupes</b><br>${f.ferry ? `Entre les ports de : ${f.ferry.map((r) => esc(g.regions[r].name)).join(', ')}. Les armées y prennent la mer toutes seules.` : 'Confiez-lui des provinces : vos armées passeront par la mer entre leurs ports.'} <span class="muted">${n0(Math.max(0, cale))} hommes par voyage.</span></p><div class="btns"><button data-act="ferry" data-f="${f.id}">${f.ferry ? 'Changer les provinces' : 'Choisir les provinces'}</button>${f.ferry ? `<button data-act="ferryOff" data-f="${f.id}">Retirer des transports</button>` : ''}</div></div>`;
+      b += this.corsHtml({ f: f.id });
+    }
     b += `<div class="btns"><button class="primary" data-act="moveMode">Déplacer…</button><button data-act="stopForce">Arrêter</button>`;
     if (!fleet || (f.at != null && site.owner === f.owner)) b += `<button data-act="garrison">Mettre en garnison</button>`;
     if (fleet && f.at != null && g.forceUnits(f).some((u) => u.cls !== 'ship')) b += `<button data-act="disembark">Débarquer les troupes</button>`;
@@ -1663,6 +1667,8 @@ export class UI {
       rangs(d) { const n = g.setRanks(this.multi, d.v); this.toast(`${pl(n, 'ville')} : ${d.v ? RANGS[d.v].name.toLowerCase() : 'rang ordinaire'}`); this.renderSheet(); this.renderer.requestDraw(); },
       sameRank(d) { const n = g.sameRank(Number(d.i)); this.toast(`Appliqué à ${pl(n, 'ville')}`); this.renderSheet(); },
       quotas() { g.selected = null; this.open('quotas'); },
+      ferry(d) { this.openFerry(d.f); },
+      ferryOff(d) { g.setFerry(d.f, []); this.renderSheet(); },
       pickSans() { this.pickSans = !this.pickSans; if (this.pickSans) for (const i of [...this.multi]) if (['cit', 'bast'].includes(g.sites[i].rang)) this.multi.delete(i); this.renderSheet(); this.renderBulk(); this.renderer.requestDraw(); },
       pickSet(d) { this.multi.clear(); for (const i of g.selection(d.v, g.player, this.pickSans)) this.multi.add(i); this.renderSheet(); this.renderBulk(); this.renderer.requestDraw(); },
       rangOne(d) { this.rangMany = false; this.rangSite = Number(d.i); g.selected = null; this.open('rang'); },

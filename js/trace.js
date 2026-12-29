@@ -24,7 +24,10 @@ function seaStops(g, u, v, deep) {
 export function lineOf(g, u, v, sea, pol) {
   const m = memo(g), deep = sea && g.oceanCapable(pol), k = `${sea ? (deep ? 'H' : 'C') : 'T'}${u}|${v}`;
   let L = m.lines.get(k); if (L) return L;
-  if (!sea && !g.adj[u].some((e) => e.to === v && e.kind === 'land')) L = [[g.sites[u].x, g.sites[u].y], ...(g.riverPts(u, v) || []).map(([a, b]) => project(a, b)), [g.sites[v].x, g.sites[v].y]];
+  if (!sea && !g.adj[u].some((e) => e.to === v && e.kind === 'land')) {
+    const eau = g.hasQuai(u) && g.hasQuai(v) && g.riverPts(u, v);   // en barge, sinon à bord des transports
+    L = eau ? [[g.sites[u].x, g.sites[u].y], ...eau.map(([a, b]) => project(a, b)), [g.sites[v].x, g.sites[v].y]] : lineOf(g, u, v, true, pol);
+  }
   else if (!sea) L = hop(g, m, u, v, false);
   else { const S = seaStops(g, u, v, deep); L = []; for (let i = 1; i < S.length; i++) L.push(...hop(g, m, S[i - 1], S[i], true)); }
   m.lines.set(k, L); return L;

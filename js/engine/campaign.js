@@ -173,7 +173,7 @@ export const campaign = {
     L.sort((a, b) => b[0] - a[0]);
     for (const [, i] of L.slice(0, 3)) if (this.route(c.base, i, pid, true)) { if (!this.embark(army.id, fleet.id)) return; if (this.seaOrder(fleet, i)) { fleet.role = 'land'; this.landN = (this.landN || 0) + 1; } return; }
   },
-  seaOrder(f, to) { const r = this.route(f.at, to, f.owner, true); if (!r) return false; f.route = r.path; f.mode = 'move'; f.pillage = false; f.task = null; f.taskN = 0; return true; },
+  seaOrder(f, to) { const r = this.route(f.at, to, f.owner, true); if (!r) return false; delete f.ferry; f.route = r.path; f.mode = 'move'; f.pillage = false; f.task = null; f.taskN = 0; return true; },
   /** Hors campagne navale : les troupes encore à bord débarquent en terre amie ou rentrent. */
   recallFleets(pid) {
     for (const f of [...this.forces.values()]) {

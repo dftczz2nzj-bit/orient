@@ -72,9 +72,10 @@ export const routes = {
   legOf(f, u, v) {
     const e = this.adj[u].find((q) => q.to === v && q.kind === 'land'), R = this.riverLeg(f.owner, u, v);
     const L = e ? { km: e.km, len: this.edgeKm(u, v, e) * this.marchMul(f, this.roadAt(u, v)) / this.relayMul(f.owner, u) } : null;
-    return R && (!L || R.len < L.len) ? { ...R, river: true } : L;
+    const M = R && (!L || R.len < L.len) ? { ...R, river: true } : L, T = this.ferryLeg(f.owner, u, v, f);
+    return T && (!M || T.len < M.len) ? { ...T, ferry: true } : M;
   },
-  marchLegs(f, u, path) { const sea = this.isFleet(f), L = []; for (const v of path) { if (sea) { const k = this.seaKm(u, v, f.owner); L.push({ u, v, km: k, len: k }); } else { const l = this.legOf(f, u, v); if (l) L.push({ u, v, km: l.km, len: l.len, river: l.river }); } u = v; } return L; },
+  marchLegs(f, u, path) { const sea = this.isFleet(f), L = []; for (const v of path) { if (sea) { const k = this.seaKm(u, v, f.owner); L.push({ u, v, km: k, len: k }); } else { const l = this.legOf(f, u, v); if (l) L.push({ u, v, km: l.km, len: l.len, river: l.river || l.ferry }); } u = v; } return L; },
   /** Mois de marche, rejoués un à un comme à la fin du tour : la météo de chaque saison là où l'on passe, et l'attente au pied des cols fermés. */
   marchMonths(f, legs, done = 0) {
     const sea = this.isFleet(f), S = this.sites; let i = 0, m = 0;

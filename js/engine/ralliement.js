@@ -37,8 +37,8 @@ export const ralliement = {
     if (o.to == null) return P;
     for (const e of this.rallySources(o, pid)) {
       if (e.why) { P.busy++; continue; }
-      const r = this.route(e.at, o.to, pid, o.fleet); if (!r) { P.blocked++; continue; }
       const ghost = e.f || { id: 'essai', owner: pid, units: e.units, at: e.at, general: null, route: [], edge: null };
+      const r = this.route(e.at, o.to, pid, o.fleet, null, false, o.fleet ? null : ghost); if (!r) { P.blocked++; continue; }
       const m = this.marchEta(ghost, r.path).m, us = this.forceUnits(ghost);
       P.go.push({ ...e, path: r.path, m });
       P.months = Math.max(P.months, m); for (const u of us) { if (u.cls === 'ship') P.ships++; else P.men += u.men; }
@@ -51,7 +51,7 @@ export const ralliement = {
     for (const f of this.forces.values()) if (f.owner === pid && f.at === o.to && f.mode !== 'siege' && this.isFleet(f) === o.fleet) f.rally = o.to;
     for (const e of P.go) {
       const f = e.f || this.createForce(pid, e.units, e.at, null);
-      f.route = [...e.path]; f.mode = 'move'; f.task = null; f.taskN = 0; f.auto = null; f.rally = o.to; f.eta = e.m;
+      f.route = [...e.path]; f.mode = 'move'; f.task = null; f.taskN = 0; f.auto = null; delete f.ferry; f.rally = o.to; f.eta = e.m;
       if (!e.f) f.name = this.forceName(f, o.fleet ? 'escadre' : 'détachement', this.sites[e.at].name);
     }
     this.recompute(); this.emit(false); return P;

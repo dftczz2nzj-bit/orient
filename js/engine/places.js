@@ -117,7 +117,7 @@ export const places = {
       else U.filter((u) => u.cls === 'ship').forEach((u) => L.push({ u, s, f: null }));
     }
     for (const f of this.forces.values()) {
-      if (f.owner !== pid || f.at == null || f.route.length || f.auto || f.grp || f.task || f.garde != null || f.port != null || f.mode === 'siege') continue;
+      if (f.owner !== pid || f.at == null || f.route.length || f.auto || f.grp || f.task || f.garde != null || f.port != null || f.ferry || f.mode === 'siege') continue;
       const s = this.sites[f.at]; if (s.owner !== pid) continue;
       for (const u of this.forceUnits(f)) L.push({ u, s, f });
     }
@@ -136,7 +136,7 @@ export const places = {
       if (!f) continue;
       if (there) { this.garrisonForce(f.id); sent += e.ids.length; continue; }
       if (sea) { if (!this.seaOrder(f, e.dest.index)) { this.garrisonForce(f.id); continue; } f.port = e.dest.index; }
-      else { const r = this.wayHome(f.at, e.dest.index, pid); if (!r) { this.garrisonForce(f.id); continue; } f.garde = e.dest.index; f.gardeMode = 'proche'; this.marcheForcee(f, r.path, e.dest); }
+      else { const r = this.wayHome(f.at, e.dest.index, pid, f); if (!r) { this.garrisonForce(f.id); continue; } f.garde = e.dest.index; f.gardeMode = 'proche'; this.marcheForcee(f, r.path, e.dest); }
       if (!e.f) f.name = this.forceName(f, sea ? 'escadre' : 'renfort', e.dest.name);
       sent += e.ids.length;
     }
@@ -178,7 +178,7 @@ export const places = {
       if (!mine(s.index) || Z.has(s.index)) continue; const todo = [s.index]; Z.set(s.index, s.index);
       while (todo.length) {
         const u = todo.pop(); for (const e of this.adj[u]) if (e.kind === 'land' && !Z.has(e.to) && ok(e.to)) { Z.set(e.to, s.index); todo.push(e.to); }
-        for (const e of this.riverNbrs(pid, u)) if (!Z.has(e.to) && mine(e.to)) { Z.set(e.to, s.index); todo.push(e.to); }   // les barges relient aussi
+        for (const e of [...this.riverNbrs(pid, u), ...this.ferryNbrs(pid, u)]) if (!Z.has(e.to) && mine(e.to)) { Z.set(e.to, s.index); todo.push(e.to); }   // les barges relient aussi
       }
     }
     const towns = S.filter((s) => mine(s.index));

@@ -70,6 +70,26 @@ export const CARTES = {
     });
   },
 
+  /** Les provinces qu'une flotte de transport dessert : on les touche sur la carte. */
+  openFerry(fid) {
+    const g = this.g, f = g.forces.get(fid); if (!f) return;
+    const port = (s) => s.owner === g.player && s.coastal && s.lv.port > 0, T = new Set(g.sites.filter(port).map((s) => s.region));
+    const set = new Set(f.ferry || []);
+    openCarte(g, {
+      title: 'Provinces desservies', hint: () => 'Touchez les provinces côtières.',
+      focus: g.sites.filter(port),
+      can: (s) => T.has(s.region), sel: (s) => set.has(s.region), owner: () => null,
+      tapRegion: (r) => { if (!T.has(r)) return this.toast('Aucun port à vous ici'); set.has(r) ? set.delete(r) : set.add(r); },
+      dots: () => g.sites.filter((s) => port(s) && set.has(s.region)).map((s) => ({ i: s.index, on: true, label: '' })),
+      panel: () => `<p class="small">${set.size ? [...set].map((r) => esc(g.regions[r].name)).join(', ') : 'Rien de coché.'}</p><div class="btns"><button data-cact="all">Toutes</button><button data-cact="none">Aucune</button><button class="primary" data-cact="ok">Valider</button></div>`,
+      act: (a) => {
+        if (a === 'ok') { g.setFerry(fid, [...set]); $('carte').remove(); this.renderSheet(); this.renderer.requestDraw(); }
+        else if (a === 'all') T.forEach((r) => set.add(r)); else set.clear();
+      },
+      onClose: () => { this.renderSheet(); this.renderer.requestDraw(); },
+    });
+  },
+
   /** Les cibles que l'on est en train de cocher pour la force choisie. */
   autoPick(f, k) {
     if (!this.pick || this.pick.f !== f.id || this.pick.k !== k) this.pick = { f: f.id, k, set: new Set(f.auto?.k === k ? (f.auto.list || [f.auto.to]).map(String) : []) };

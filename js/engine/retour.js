@@ -9,7 +9,7 @@ export const retour = {
   /** Places libres d'une ville, en comptant ceux qui sont déjà en route vers elle. */
   freeRoom(s, moving) { let used = this.garrisonLoad(s); for (const f of this.forces.values()) if (f.garde === s.index && !moving.has(f.id)) for (const u of this.forceUnits(f)) used += this.roomOf(u); return this.garrisonCap(s) - used; },
   /** Chemin vers la ville ; si la neige ferme les cols, l'armée part quand même et attend le dégel au pied du passage. */
-  wayHome(a, b, pid) { return this.route(a, b, pid, false) || this.route(a, b, pid, false, null, true); },
+  wayHome(a, b, pid, army = null) { return this.route(a, b, pid, false, null, false, army) || this.route(a, b, pid, false, null, true, army); },
   /** Qui va où. mode : 'proche' ou 'agitees'. Ne change rien. only : ces forces-là seulement. */
   gardePlan(mode, only = null, pid = this.player, skip = null) {
     // sans choix précis, les renforts déjà en route gardent leur destination : on les compte, on ne les détourne pas
