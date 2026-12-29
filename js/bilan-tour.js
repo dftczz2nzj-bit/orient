@@ -63,5 +63,19 @@ export function groupes(notes, cle) {
   }
   return [...M.values()].sort((a, b) => b.n - a.n);
 }
+const SORTES = { move: 'Mouvements d’armées', supply: 'Ravitaillement', enemy: 'Ennemis en approche', battle: 'Combats et incidents', siege: 'Assauts et dégâts', capture: 'Conquêtes', revolt: 'Révoltes', diplo: 'Messages des cours', gov: 'Cour et provinces', gold: 'Or et commerce', tech: 'Technologie', build: 'Travaux', recruit: 'Troupes' };
+// ce qu'on ne replie jamais : la guerre, la paix, les morts, la chute d'un pays ou d'une capitale
+const GRAVE = /guerre|\bpaix\b|meurt|a disparu|capitale/i;
+/** Les nouvelles d'une rubrique rangées par sorte : les graves une à une, puis les paquets (trois ou plus se replient). */
+export function parSorte(notes) {
+  const seules = [], M = new Map();
+  for (const n of notes) {
+    if (GRAVE.test(n.text || '')) { seules.push(n); continue; }
+    const t = SORTES[n.type] || 'Divers'; (M.get(t) || M.set(t, []).get(t)).push(n);
+  }
+  const paquets = [];
+  for (const [titre, L] of M) if (L.length < 3) seules.push(...L); else paquets.push({ titre, L });
+  return { seules, paquets };
+}
 /** Les nouvelles déjà dites par les cartes ci-dessus. */
 export const resumee = (n, g) => n.unite != null || n.fait != null || !!n.bt || !!n.sg || n.lost === g.player || (n.type === 'capture' && n.p?.[0] === g.player);

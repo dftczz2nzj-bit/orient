@@ -45,7 +45,7 @@ import { portraitUrl } from './portraits.js';
 import { STOCKS, GRAIN_PRICE } from './engine/grain.js';
 import { evPick, evUrl } from './evenements.js';
 import { retourHtml, groupsHtml, musterHtml, formingCity, formingAll } from './ui-groupes.js';
-import { concerns, rubrique, RUBRIQUES, sieges, batailles, territoires, groupes, resumee } from './bilan-tour.js';
+import { concerns, rubrique, RUBRIQUES, sieges, batailles, territoires, groupes, parSorte, resumee } from './bilan-tour.js';
 import { MASS_BUILD, MASS_REC } from './engine/masse.js';
 import { ZONES } from './engine/ralliement.js';
 import { LAWS, PROS, prosLv, SETTLE_MIN } from './engine/peuples.js';
@@ -1917,6 +1917,7 @@ export class UI {
   }
   showAsks() { const md = $('modal'); if (!this.g.asks.length) { md.hidden = true; return; } md.hidden = false; this._sum = null; md.innerHTML = `<div class="dlg sum"><h3>Audiences</h3>${this.asksHtml()}<div class="btns"><button data-act="sumClose">Plus tard</button></div></div>`; }
   showSummary(sum) { this._sum = sum; const WARS = new Set(['battle', 'siege', 'capture']);
+    const bloc = (L, row) => { const P = parSorte(L); return P.seules.map(row).join('') + P.paquets.map((p) => { const lieux = [...new Set(p.L.filter((n) => n.site != null).map((n) => this.g.sites[n.site].name))]; return `<details class="eco paquet"><summary><b>${p.titre} · ${p.L.length}</b>${lieux.length ? ` <small class="muted">${esc(lieux.slice(0, 3).join(', '))}${lieux.length > 3 ? '…' : ''}</small>` : ''}</summary>${p.L.map(row).join('')}</details>`; }).join(''); };
     const g = this.g; const md = $('modal'); md.hidden = false;
     if (g.over) return this.showOver();
     const icon = { battle: ICON.sword, capture: ICON.flag, build: catIcon('urb'), recruit: unitIcon('inf'), diplo: ICON.scroll, revolt: ICON.bell, supply: ICON.food, tech: ICON.star, siege: ICON.sword, gold: ICON.gold, gov: ICON.crown, move: ICON.map };
@@ -1926,10 +1927,10 @@ export class UI {
       ${((E) => (E.length ? `<div class="evs">${E.map(([, u, n]) => `<figure data-act="sumGo" data-i="${n.site ?? ''}"${n.rt ? ` data-r="${n.rt.o}|${n.rt.a}|${n.rt.b}"` : ''}${n.rv != null ? ` data-v="${esc(String(n.rv))}"` : ''}><img src="${u}" alt=""><figcaption>${esc(n.text)}</figcaption></figure>`).join('')}</div>` : ''))(evPick(mine, this.g))}
       ${this.peaceOffers()}
       ${this.warCards(mine)}
-      ${Object.entries(RUBRIQUES).map(([t, types]) => { const L = rubrique(mine.filter((n) => !resumee(n, g)), types, g); return L.length ? `<h4><small>${t}</small></h4><div class="notes">${L.slice(0, 40).map(row).join('')}</div>` : ''; }).join('') || (mine.length ? '' : '<p class="muted">Rien de neuf chez vous.</p>')}
+      ${Object.entries(RUBRIQUES).map(([t, types]) => { const L = rubrique(mine.filter((n) => !resumee(n, g)), types, g); return L.length ? `<h4><small>${t}</small></h4><div class="notes">${bloc(L, row)}</div>` : ''; }).join('') || (mine.length ? '' : '<p class="muted">Rien de neuf chez vous.</p>')}
       ${this.asksHtml()}
-      ${((W) => (W.length ? `<details class="eco"><summary><b>Guerres des autres</b> <small class="muted">${W.length}</small></summary><div class="notes autres">${W.slice(0, 40).map(row).join('')}</div></details>` : ''))(others.filter((n) => WARS.has(n.type)))}
-      ${((others) => (others.length ? `<h4 class="ailleurs">Ailleurs dans le monde <small class="muted">${others.length}</small></h4><div class="notes autres">${others.slice(0, 30).map(row).join('')}</div>` : ''))(others.filter((n) => !WARS.has(n.type)))}
+      ${((W) => (W.length ? `<details class="eco"><summary><b>Guerres des autres</b> <small class="muted">${W.length}</small></summary><div class="notes autres">${bloc(W, row)}</div></details>` : ''))(others.filter((n) => WARS.has(n.type)))}
+      ${((others) => (others.length ? `<h4 class="ailleurs">Ailleurs dans le monde <small class="muted">${others.length}</small></h4><div class="notes autres">${bloc(others, row)}</div>` : ''))(others.filter((n) => !WARS.has(n.type)))}
       <div class="btns"><button class="primary" data-act="sumClose">Continuer</button></div></div>`;
   }
   /** Sièges en cours, batailles et territoires : trois cartes qu'on lit d'un coup d'œil. */
