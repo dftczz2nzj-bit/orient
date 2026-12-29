@@ -250,6 +250,11 @@ function pavillon(ctx, pid, x, y, w) {
   if (!c) { c = document.createElement('canvas'); c.width = 48; c.height = 32; drawFlag(c.getContext('2d'), pid, 0, 0, 48, 32, `rgb(${POLITIES[pid].rgb.join(',')})`); PAVILLONS.set(pid, c); }
   const h = w * 2 / 3; ctx.drawImage(c, x, y, w, h); ctx.strokeStyle = '#1c120a'; ctx.lineWidth = 0.9; ctx.strokeRect(x, y, w, h);
 }
+/** Le drapeau rogné en rond, pour la vue éloignée. */
+function pastille(ctx, pid, x, y, R) {
+  ctx.save(); ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.clip(); pavillon(ctx, pid, x - R * 1.5, y - R, R * 3); ctx.restore();
+  ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.strokeStyle = '#1c120a'; ctx.lineWidth = 1.2; ctx.stroke();
+}
 /** Un lieu sans maître : disque blanc cerclé de rouge en tirets, avec un « ? ». */
 function sansMaitre(ctx, x, y, R) {
   ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.setLineDash([3, 2]); ctx.strokeStyle = '#d32216'; ctx.lineWidth = 2.2; ctx.stroke(); ctx.setLineDash([]);
@@ -294,6 +299,7 @@ export function carteStrategique(ov, ctx) {
   // villes : un point selon l'importance, une étoile pour les capitales
   const B = [], E = [], LIBRES = [];
   const fw = Math.max(9, Math.min(17, 7 + s / 4));   // largeur des drapeaux
+  const loin = s < 18;   // de loin, les drapeaux tiennent dans les ronds des villes
   // soldats présents dans vos villes : la garnison et les armées qui y campent
   const campes = new Map(); for (const f of g.forces.values()) if (f.owner === g.player && f.at != null && !f.edge) campes.set(f.at, (campes.get(f.at) || 0) + g.forceUnits(f).reduce((a, u) => a + (u.cls === 'ship' ? 0 : u.men), 0));
   const ordre = g.sites.map((_, i) => i).sort((a, b) => (g.sites[a].rang ? 1 : 0) - (g.sites[b].rang ? 1 : 0));   // vos places par-dessus les autres points
@@ -306,7 +312,7 @@ export function carteStrategique(ov, ctx) {
     const camp = t.owner === g.player && t.depot, rang = t.owner === g.player ? t.rang || (camp ? 'camp' : null) : null, mine = t.owner === g.player && s >= 5;
     if (!t.owner) LIBRES.push({ x, y, R: Math.max(4, Math.min(8, (pont ? 2.5 : 3.5) + s / 5)), i });
     if (pont ? !rang && !mine && !(libre && s >= 5) && g.selected !== i && s < 9 : !cap && !rang && !mine && g.selected !== i && (s < 2.5 || (s < 5 && tier < 4) || (s < 9 && tier < 3) || (s < 14 && tier < 2))) {
-      if (t.owner && s >= 4) pavillon(ctx, t.owner, x - fw * 0.35, y - fw * 0.23, fw * 0.7);   // même les petits lieux disent à qui ils sont
+      if (t.owner && !loin) pavillon(ctx, t.owner, x - fw * 0.35, y - fw * 0.23, fw * 0.7);   // même les petits lieux disent à qui ils sont
       continue;
     }
     const R = cap ? Math.min(7, 3 + s / 2) : Math.min(5, Math.min(1.6 + tier * 0.8, 1 + s / 5));
@@ -317,7 +323,8 @@ export function carteStrategique(ov, ctx) {
     ctx.closePath(); ctx.fillStyle = simple ? 'transparent' : rang === 'cit' ? '#c8372d' : rang === 'fort' ? '#2f5d8c' : rang === 'bast' ? '#178a86' : rang === 'nu' ? 'rgba(251,244,222,0.25)' : cap ? '#ffd34d' : '#fbf4de'; ctx.fill(); ctx.strokeStyle = '#1c120a'; ctx.lineWidth = 1.4; if (simple) ctx.beginPath(); else { if (!pont || rang) ctx.stroke(); }
     if (pont) dessinerPont(ctx, x, y, !!rang && rang !== 'nu' && rang !== 'camp');
     if (camp) { ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x, y - 24); ctx.strokeStyle = '#1c120a'; ctx.lineWidth = 2; ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y - 24); ctx.lineTo(x + 14, y - 19); ctx.lineTo(x, y - 14); ctx.closePath(); ctx.fillStyle = '#f4f0e0'; ctx.fill(); ctx.lineWidth = 1.5; ctx.stroke(); }
-    if (t.owner) { if (simple) pavillon(ctx, t.owner, x - fw / 2, y - fw / 3, fw); else pavillon(ctx, t.owner, x + R * 0.5, y - R - fw * 0.6, fw); }
+    if (t.owner && loin) { if (simple || (rang === 'nu' && !pont)) pastille(ctx, t.owner, x, y, Math.max(3.5, R)); else if (rang && rang !== 'nu' && !pont) pastille(ctx, t.owner, x, y, 4); }
+    else if (t.owner) { if (simple) pavillon(ctx, t.owner, x - fw / 2, y - fw / 3, fw); else pavillon(ctx, t.owner, x + R * 0.5, y - R - fw * 0.6, fw); }
     if (g.selected === i) { ctx.beginPath(); ctx.arc(x, y, R + 6, 0, 7); ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 3; ctx.stroke(); }
     const men = t.owner === g.player ? g.menAt(t) + (campes.get(i) || 0) : 0;
     if (men > 0) E.push({ x, y: y + R + 8, men });
