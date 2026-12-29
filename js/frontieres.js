@@ -272,6 +272,17 @@ function figure(ov, k) {
   }
   return f.im;
 }
+// mode dev seulement : les sirènes, aux mêmes emplacements que sur la carte normale
+let SIRENES = null;
+function sirenes(ov, ctx) {
+  if (!SIRENES) { SIRENES = []; fetch('assets/v2/dev_place.json').then((x) => x.json()).then((l) => { SIRENES = l.filter((e) => e[0] === 'sirene'); ov.r.requestDraw(); }).catch(() => {}); }
+  const cam = ov.cam, s = cam.scale;
+  for (const [, vi, wx, wy, ww, anchor] of SIRENES) {
+    const [x, y] = cam.toScreen(wx, wy), w = ww * s; if (x < -w || y < -w || x > cam.w + w || y > cam.h + w) continue;
+    const img = figure(ov, `sirene_${Math.max(0, vi) + 1}`); if (!img) continue;
+    const h = w * (img.height / img.width); ctx.drawImage(img, x - w / 2, y - h * anchor, w, h);
+  }
+}
 function figuresMarines(ov, ctx) {
   const r = ov.r, cam = ov.cam, s = cam.scale, dpr = r.dpr || 1; if (!r.fauna) return;
   const base = 68 * Math.pow(Math.max(0.3, Math.min(2, s / 10)), 0.65) * 1.35;
@@ -282,6 +293,7 @@ function figuresMarines(ov, ctx) {
     const img = figure(ov, f.k); if (!img) return;
     const h = w * (img.height / img.width); ctx.drawImage(img, x - w / 2, y - h * 0.85, w, h);
   });
+  if (window.__dev) sirenes(ov, ctx);
   ctx.restore();
 }
 

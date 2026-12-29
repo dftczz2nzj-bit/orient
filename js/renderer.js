@@ -576,7 +576,7 @@ export class MapRenderer {
         } else { calq(false); if (this.tcCalq) this.tcCalq.clear(); }
       }
       ctx.restore();
-      if (!this.fluide) withA(LA.scenes / 0.62, () => { this.drawDevSprites(world, s); this.drawDevScenes(world, s); });
+      if (!this.fluide || window.__dev) withA(LA.scenes / 0.62, () => { this.drawDevSprites(world, s); if (!this.fluide) this.drawDevScenes(world, s); });
     } else if (this.useSprites && this.layers.relief && this.dimg) {
       this.bgA = 0.58;
       // mer : tout ce qui est marin est coupé par la côte
