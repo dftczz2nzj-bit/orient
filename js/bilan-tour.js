@@ -23,3 +23,35 @@ export function concerns(n, g) {
   if (n.text?.includes(g.polityName(me))) return true;
   return !n.p && n.site == null;
 }
+
+/** Les sièges du moment (l'état, pas les nouvelles) : ceux que je mène et mes places assiégées. */
+export function sieges(g) {
+  const me = g.player, A = new Map(), D = new Map();
+  for (const f of g.forces.values()) {
+    if (f.mode !== 'siege' || f.at == null) continue; const s = g.sites[f.at];
+    const M = f.owner === me ? A : s.owner === me ? D : null; if (!M) continue;
+    const e = M.get(s.index) || M.set(s.index, { s, mois: s.siege?.months || 0, qui: new Set() }).get(s.index); e.qui.add(f.owner === me ? s.owner : f.owner);
+  }
+  const trie = (M) => [...M.values()].sort((a, b) => b.mois - a.mois);
+  return { miens: trie(A), chezMoi: trie(D) };
+}
+/** Mes batailles, une ligne par lieu, adversaire et issue ; les défaites d'abord. */
+export function batailles(notes) {
+  const M = new Map(); let gagnees = 0, perdues = 0;
+  for (const n of notes) {
+    if (!n.bt) continue; if (n.won) gagnees++; else perdues++;
+    const k = `${n.bt.lieu}|${n.bt.contre}|${n.won}`, e = M.get(k) || M.set(k, { lieu: n.bt.lieu, contre: n.bt.contre, won: n.won, site: n.site, n: 0, moi: 0, eux: 0 }).get(k);
+    e.n++; e.moi += n.bt.moi; e.eux += n.bt.eux;
+  }
+  return { gagnees, perdues, L: [...M.values()].sort((a, b) => a.won - b.won || b.n - a.n) };
+}
+/** Ce que j'ai pris et ce que j'ai perdu ce tour. */
+export function territoires(notes, g) {
+  const me = g.player, pris = [], perdus = [];
+  for (const n of notes) {
+    if (n.lost === me) perdus.push(n); else if (n.type === 'capture' && n.p?.[0] === me) pris.push(n);
+  }
+  return { pris, perdus };
+}
+/** Les nouvelles déjà dites par les trois cartes ci-dessus. */
+export const resumee = (n, g) => !!n.bt || !!n.sg || n.lost === g.player || (n.type === 'capture' && n.p?.[0] === g.player);

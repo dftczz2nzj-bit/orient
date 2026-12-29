@@ -297,7 +297,7 @@ export const war = {
       if (f.role === 'field') { f.route = []; f.mode = 'hold'; return true; }
       f.route = []; f.mode = 'siege';
       if (!site.siege) site.siege = { breach: 0, months: 0, starve: 0 };
-      if (f.owner === this.player || site.owner === this.player) notes.push({ type: 'siege', site: site.index, text: `Siège de ${site.name} par ${this.polityName(f.owner)}` });
+      if (f.owner === this.player || site.owner === this.player) notes.push({ type: 'siege', sg: 1, site: site.index, text: `Siège de ${site.name} par ${this.polityName(f.owner)}` });
       return true;
     }
     return false;
@@ -587,7 +587,7 @@ export const war = {
     if (b.site) this.hot.set(b.site.index, this.t);
     const name = b.site ? b.site.name : b.near ? `en mer (${b.near.name})` : 'en route'; if (b.near) this.hot.set(b.near.index, this.t);
     const text = `Bataille ${b.site ? 'à ' + name : name} : ${this.polityName(rep.att)} ${attWins ? 'l’emporte sur' : 'est battu par'} ${this.polityName(rep.def)} (pertes ${rep.casA} / ${rep.casD})${rep.broken ? ' — armée brisée !' : ''}${rep.ambush ? ' — embuscade' : ''}`;
-    if (rep.att === this.player || rep.def === this.player) notes.push({ type: 'battle', site: b.site ? b.site.index : b.near ? b.near.index : null, text, won: (rep.att === this.player) === !!attWins, sea: !!(winF && this.isFleet(winF)) || !!(loseF && this.isFleet(loseF)) });
+    if (rep.att === this.player || rep.def === this.player) notes.push({ type: 'battle', site: b.site ? b.site.index : b.near ? b.near.index : null, text, won: (rep.att === this.player) === !!attWins, bt: { lieu: name, contre: rep.att === this.player ? rep.def : rep.att, moi: rep.att === this.player ? rep.casA : rep.casD, eux: rep.att === this.player ? rep.casD : rep.casA }, sea: !!(winF && this.isFleet(winF)) || !!(loseF && this.isFleet(loseF)) });
     if (loseF && this.forces.has(loseF.id)) {
       if (b.site && b.site.siege && loseF.owner !== b.site.owner) b.site.siege = null;
       this.retreat(loseF);
@@ -648,7 +648,7 @@ export const war = {
         if (res.attWins && !left.length) this.capture(f, s, notes, true);
         else if (res.attWins) { const w0 = left.reduce((a, u) => a + u.men, 0); for (const u of left) u.men = Math.max(10, Math.round(u.men * 0.5)); this.warSiege(f.owner, s.owner, w0, left); }
         else this.retreatSiege(f, s);
-        if (f.owner === this.player || s.owner === this.player) notes.push({ type: 'battle', site: s.index, text: `Assaut de ${s.name} : ${res.attWins ? 'les assiégeants percent' : 'repoussé'}`, won: (f.owner === this.player) === !!res.attWins });
+        if (f.owner === this.player || s.owner === this.player) notes.push({ type: 'battle', site: s.index, text: `Assaut de ${s.name} : ${res.attWins ? 'les assiégeants percent' : 'repoussé'}`, won: (f.owner === this.player) === !!res.attWins, bt: { lieu: s.name, contre: f.owner === this.player ? s.owner : f.owner, moi: f.owner === this.player ? r.casA : r.casD, eux: f.owner === this.player ? r.casD : r.casA } });
       }
     }
     // une place sans assiégeant n'est plus assiégée
@@ -683,7 +683,7 @@ export const war = {
     if (this.forces.has(f.id)) f.morale = clamp(f.morale + 10, 0, 100);
     const g = this.generalOf(f) || this.chiefOf(f); if (g) { const k = f.general ? 1 : 0.3; this.learn(g, 'siege', 0.8 * k); this.gainXp(g, 4 * k); }
     if (was) { this.polities[f.owner].weary = Math.max(0, this.polities[f.owner].weary - 1); if (this.polities[was]) this.polities[was].weary = Math.min(150, this.polities[was].weary + 3); }
-    if (f.owner === this.player || was === this.player) notes.push({ type: 'capture', site: s.index, p: [f.owner, was], lost: was, text: `${s.name} prise par ${this.polityName(f.owner)}` });
+    if (f.owner === this.player || was === this.player) notes.push({ type: 'capture', site: s.index, p: [f.owner, was], lost: was, lieu: s.name, text: `${s.name} prise par ${this.polityName(f.owner)}` });
     this.dirty = true;
     if (was) { this.sackTreasury(f.owner, was, s, notes); this.capitalOf(was); this.checkAlive(was, notes); }
   },

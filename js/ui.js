@@ -45,7 +45,7 @@ import { portraitUrl } from './portraits.js';
 import { STOCKS, GRAIN_PRICE } from './engine/grain.js';
 import { evPick, evUrl } from './evenements.js';
 import { retourHtml, groupsHtml, musterHtml, formingCity, formingAll } from './ui-groupes.js';
-import { concerns, rubrique, RUBRIQUES } from './bilan-tour.js';
+import { concerns, rubrique, RUBRIQUES, sieges, batailles, territoires, resumee } from './bilan-tour.js';
 import { MASS_BUILD, MASS_REC } from './engine/masse.js';
 import { ZONES } from './engine/ralliement.js';
 import { LAWS, PROS, prosLv, SETTLE_MIN } from './engine/peuples.js';
@@ -1916,7 +1916,7 @@ export class UI {
     return g.asks.map((a) => { const v = g.askView(a), u = evUrl('a_x_' + a.k) || evUrl('a_' + v.img, g.player); return `<div class="card ask">${u ? `<img class="askimg" src="${u}" alt="">` : ''}<b>${esc(v.title)}</b><p class="muted small">${esc(v.text)}</p>${v.choices.map((c, i) => `<button class="askb ${c.cost > P.gold ? 'dis' : ''}" data-act="ask" data-id="${a.id}" data-c="${i}"><span><b>${esc(c.n)}</b><small>${esc(c.e)}</small></span>${c.cost ? `<em>${n0(c.cost)} or</em>` : ''}</button>`).join('')}<small class="muted">Réponse attendue sous ${Math.max(1, 4 - (g.t - a.t))} mois</small></div>`; }).join('') + `<div class="row"><small class="fx">Audiences</small><div class="seg">${['Aucune', 'Rares', 'Fréquentes'].map((n, i) => `<button data-act="askMode" data-v="${i}" class="${mode === i ? 'on' : ''}">${n}</button>`).join('')}</div></div>`;
   }
   showAsks() { const md = $('modal'); if (!this.g.asks.length) { md.hidden = true; return; } md.hidden = false; this._sum = null; md.innerHTML = `<div class="dlg sum"><h3>Audiences</h3>${this.asksHtml()}<div class="btns"><button data-act="sumClose">Plus tard</button></div></div>`; }
-  showSummary(sum) { this._sum = sum;
+  showSummary(sum) { this._sum = sum; const WARS = new Set(['battle', 'siege', 'capture']);
     const g = this.g; const md = $('modal'); md.hidden = false;
     if (g.over) return this.showOver();
     const icon = { battle: ICON.sword, capture: ICON.flag, build: catIcon('urb'), recruit: unitIcon('inf'), diplo: ICON.scroll, revolt: ICON.bell, supply: ICON.food, tech: ICON.star, siege: ICON.sword, gold: ICON.gold, gov: ICON.crown, move: ICON.map };
@@ -1925,11 +1925,24 @@ export class UI {
     md.innerHTML = `<div class="dlg sum"><h3>${sum.month} ${sum.year}</h3><div class="stats"><div><i>Trésor</i><b>${n0(sum.gold)}</b></div><div><i>Variation</i><b class="${sum.delta >= 0 ? 'pos' : 'neg'}">${sgn(sum.delta)}</b></div><div><i>Lieux</i><b>${sum.sites ? sgn(sum.sites) : '='}</b></div></div>
       ${((E) => (E.length ? `<div class="evs">${E.map(([, u, n]) => `<figure data-act="sumGo" data-i="${n.site ?? ''}"${n.rt ? ` data-r="${n.rt.o}|${n.rt.a}|${n.rt.b}"` : ''}${n.rv != null ? ` data-v="${esc(String(n.rv))}"` : ''}><img src="${u}" alt=""><figcaption>${esc(n.text)}</figcaption></figure>`).join('')}</div>` : ''))(evPick(mine, this.g))}
       ${this.peaceOffers()}
-      <h4>Ce qui vous concerne <small class="muted">${mine.length}</small></h4>
-      ${Object.entries(RUBRIQUES).map(([t, types]) => { const L = rubrique(mine, types, g); return L.length ? `<h4><small>${t}</small></h4><div class="notes">${L.slice(0, 40).map(row).join('')}</div>` : ''; }).join('') || '<p class="muted">Rien de neuf chez vous.</p>'}
+      ${this.warCards(mine)}
+      ${Object.entries(RUBRIQUES).map(([t, types]) => { const L = rubrique(mine.filter((n) => !resumee(n, g)), types, g); return L.length ? `<h4><small>${t}</small></h4><div class="notes">${L.slice(0, 40).map(row).join('')}</div>` : ''; }).join('') || (mine.length ? '' : '<p class="muted">Rien de neuf chez vous.</p>')}
       ${this.asksHtml()}
-      ${others.length ? `<h4 class="ailleurs">Ailleurs dans le monde <small class="muted">${others.length}</small></h4><div class="notes autres">${others.slice(0, 30).map(row).join('')}</div>` : ''}
+      ${((W) => (W.length ? `<details class="eco"><summary><b>Guerres des autres</b> <small class="muted">${W.length}</small></summary><div class="notes autres">${W.slice(0, 40).map(row).join('')}</div></details>` : ''))(others.filter((n) => WARS.has(n.type)))}
+      ${((others) => (others.length ? `<h4 class="ailleurs">Ailleurs dans le monde <small class="muted">${others.length}</small></h4><div class="notes autres">${others.slice(0, 30).map(row).join('')}</div>` : ''))(others.filter((n) => !WARS.has(n.type)))}
       <div class="btns"><button class="primary" data-act="sumClose">Continuer</button></div></div>`;
+  }
+  /** Sièges en cours, batailles et territoires : trois cartes qu'on lit d'un coup d'œil. */
+  warCards(mine) {
+    const g = this.g, S = sieges(g), B = batailles(mine), T = territoires(mine, g), N = (q) => (q ? g.polityName(q) : 'Indépendants');
+    const go = (i) => (i != null ? ` data-act="sumGo" data-i="${i}"` : ''), tag = (ok, t) => `<em class="tag ${ok ? 'ok' : 'ko'}">${t}</em>`;
+    const siege = (L, titre, cls) => (L.length ? `<p class="${cls}">${titre} · ${L.length}</p>${L.map((e) => `<div class="row link"${go(e.s.index)}><span>${esc(e.s.name)}</span><small class="muted">${esc([...e.qui].map(N).join(', '))}${e.mois ? ` · ${e.mois} mois` : ''}</small></div>`).join('')}` : '');
+    let b = '';
+    if (S.miens.length || S.chezMoi.length) b += `<div class="card war"><b>Sièges en cours</b>${siege(S.miens, 'Vous assiégez', 'muted')}${siege(S.chezMoi, 'Vos villes assiégées', 'neg')}</div>`;
+    if (B.L.length) b += `<div class="card war"><b>Batailles · <span class="pos">${pl(B.gagnees, 'victoire')}</span> · <span class="neg">${pl(B.perdues, 'défaite')}</span></b>${B.L.map((e) => `<div class="row link"${go(e.site)}>${tag(e.won, e.won ? 'Victoire' : 'Défaite')}<span class="grow"><b>${esc(e.lieu[0].toUpperCase() + e.lieu.slice(1))}</b>${e.n > 1 ? ` · ${e.n} combats` : ''}<small class="muted">${esc(N(e.contre))} · vous −${n0(e.moi)}, eux −${n0(e.eux)}</small></span></div>`).join('')}</div>`;
+    const terre = (L, ok, titre) => { if (!L.length) return ''; const seuls = L.filter((n) => n.lieu), autres = L.filter((n) => !n.lieu); return (seuls.length ? `<div class="row">${tag(ok, `${titre} · ${seuls.length}`)}<span class="grow">${seuls.map((n) => `<a${go(n.site)}>${esc(n.lieu)}</a>`).join(', ')}</span></div>` : '') + autres.map((n) => `<div class="row link"${go(n.site)}>${tag(ok, titre)}<span class="grow">${esc(n.text)}</span></div>`).join(''); };
+    if (T.pris.length || T.perdus.length) b += `<div class="card war"><b>Territoires</b>${terre(T.pris, true, 'Pris')}${terre(T.perdus, false, 'Perdu')}</div>`;
+    return b;
   }
   showOver() {
     const g = this.g; const o = g.over; const md = $('modal'); md.hidden = false;

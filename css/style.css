@@ -241,3 +241,4 @@ html.app { min-height: calc(100% + env(safe-area-inset-top, 0px)); }
 button.primary small,button.primary small.muted{color:#3a2a12}
 
 .btns button.on { background: var(--gold); color: #1b150d; font-weight: 700; } .btns button.on small { color: #3a2a12; }
+.card.war p{margin:8px 0 0}.card.war .row{gap:8px;align-items:flex-start;justify-content:space-between}.card.war .row .grow{flex:1}.card.war .row small{display:block}.card.war a{text-decoration:underline;cursor:pointer}.tag{flex:none;min-width:64px;text-align:center;font-style:normal;border-radius:6px;padding:0 6px;font-size:12px;line-height:20px}.tag.ok{background:#2f5a34;color:#d6f2d3}.tag.ko{background:#6e2a24;color:#ffd9d4}
