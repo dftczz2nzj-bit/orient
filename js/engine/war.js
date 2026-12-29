@@ -1,3 +1,4 @@
+import { REDOUTE } from './commandants.js';
 import { PAR_TERRE } from '../data/cabotage.js';
 import { ROAD } from './routes.js';
 import { Heap } from './campaign.js';
@@ -601,7 +602,7 @@ export const war = {
 
   // ---------- sièges ----------
   /** Avantage donné par les fortifications (0 à +2, soit +200 %), réduit jusqu'aux trois quarts par les brèches de l'artillerie. */
-  fortBonus(s) { return (DEF_BONUS[s.lv.def] + WALL_BONUS[s.wall] + (s.prep || 0)) * (1 + (s.owner ? this.nv(s.owner, 'siegeDef') : 0) / 100) * (1 - 0.75 * Math.min(1, (s.siege ? s.siege.breach : 0) / this.siegeNeed(s))); },
+  fortBonus(s) { return (DEF_BONUS[s.lv.def] + WALL_BONUS[s.wall] + (s.prep || 0) + REDOUTE.bonus * Math.min(REDOUTE.bonusMax, s.redoutes || 0)) * (1 + (s.owner ? this.nv(s.owner, 'siegeDef') : 0) / 100) * (1 - 0.75 * Math.min(1, (s.siege ? s.siege.breach : 0) / this.siegeNeed(s))); },
   siegeNeed(s) { return 12 * (1 + s.lv.def + s.wall); },
   siegeMonth(notes) {
     for (const f of [...this.forces.values()]) {

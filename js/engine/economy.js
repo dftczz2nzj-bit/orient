@@ -1,3 +1,4 @@
+import { REDOUTE } from './commandants.js';
 import { stockMax } from './grain.js';
 import { COLONY_UP } from './colony.js';
 import { POLITIES } from '../data/polities.js';
@@ -392,7 +393,7 @@ export const economy = {
     if (site) site.garrison.push(id);
     return u;
   },
-  garrisonCap(s) { return Math.max(20 + 20 * s.lv.def, s.depot ? 200 : 0, s.rang ? Math.ceil(this.wanted(s) / 300) + this.wantedNav(s) + 10 : 0); },   // de quoi loger une armée entière, même dans un bourg
+  garrisonCap(s) { return Math.max(20 + 20 * s.lv.def, s.depot ? 200 : 0, s.rang ? Math.ceil(this.wanted(s) / 300) + this.wantedNav(s) + 10 : 0) + (s.redoutes || 0) * REDOUTE.places; },   // de quoi loger une armée entière, même dans un bourg
   garrisonUnits(s) { return s.garrison.map((id) => this.units.get(id)).filter(Boolean); },
   disband(uid) { return this.demobilize([uid]); },
   /** Renvoie des unités chez elles. La moitié des hommes du pays retrouve son foyer ; les mercenaires, eux, repartent. */
