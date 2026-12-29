@@ -1,4 +1,5 @@
 // Carte simple et tactile : les provinces, leurs noms, et ce qu'on y choisit du doigt (cibles d'une mission, lieux exigés à la paix).
+import { dessinerDetail } from './carte_detail.js';
 import { POLITIES } from './data/polities.js';
 import { getLandMask, TW, TH } from './territory.js';
 import { WORLD_W } from './geo.js';
@@ -41,6 +42,7 @@ export function provinceEn(g, x, y) { const gx = Math.floor(x * K), gy = Math.fl
 
 /**
  * o : { title, hint(), sel(site), can(site), owner(site) → [r,g,b] | null, dots() → [{i,label,on,ok}], focus: [lieux],
+ *       detail: fond détaillé (fleuves) et zoom fort, trait() → [[x, y], [x, y]] | null,
  *       tapRegion(r), tapSite(i), tapPoint(x, y), pin() → [x, y] | null, panel() → html, act(k, el) }.  Renvoie { redraw, close }.
  */
 export function openCarte(g, o) {
@@ -105,7 +107,9 @@ export function openCarte(g, o) {
     raf = 0; const dpr = cv.width / W;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#26343f'; ctx.fillRect(0, 0, W, H);
     ctx.imageSmoothingEnabled = view.k < 2.5;
-    ctx.drawImage(img, view.x, view.y, TW * view.k, TH * view.k);
+    if (o.detail) dessinerDetail(ctx, g, K, view, W, H, dpr); else ctx.drawImage(img, view.x, view.y, TW * view.k, TH * view.k);
+    const trait = o.trait?.();
+    if (trait) { ctx.beginPath(); trait.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](view.x + x * K * view.k, view.y + y * K * view.k)); ctx.setLineDash([8, 5]); ctx.lineWidth = 4; ctx.strokeStyle = '#e0483a'; ctx.stroke(); ctx.setLineDash([]); }
     if (o.strategic && !o.nu) reseau();
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const prises = [], libre = (x, y, w, h) => !prises.some((q) => Math.abs(q[0] - x) < (q[2] + w) / 2 && Math.abs(q[1] - y) < (q[3] + h) / 2);
@@ -123,7 +127,7 @@ export function openCarte(g, o) {
     for (const [t, x, y, c] of prix) if (t !== null) texte(t, x, y, 11, c);
     const pin = o.pin?.();
     if (pin) { const x = view.x + pin[0] * K * view.k, y = view.y + pin[1] * K * view.k; ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.fillStyle = '#e0483a'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#fff6dd'; ctx.stroke(); }
-    const ordre = o.strategic ? [] : [...centres].sort((a, b) => (o.sel?.(S[b.s]) ? 1 : 0) - (o.sel?.(S[a.s]) ? 1 : 0) || (o.can?.(S[b.s]) ? 1 : 0) - (o.can?.(S[a.s]) ? 1 : 0) || b.n - a.n);
+    const ordre = o.strategic || o.detail ? [] : [...centres].sort((a, b) => (o.sel?.(S[b.s]) ? 1 : 0) - (o.sel?.(S[a.s]) ? 1 : 0) || (o.can?.(S[b.s]) ? 1 : 0) - (o.can?.(S[a.s]) ? 1 : 0) || b.n - a.n);
     for (const c of ordre) {
       const x = view.x + c.x * view.k, y = view.y + c.y * view.k; if (x < -40 || y < -20 || x > W + 40 || y > H + 20) continue;
       ctx.font = '700 12px Georgia, serif'; const w = ctx.measureText(c.name).width + 6;
@@ -133,7 +137,7 @@ export function openCarte(g, o) {
   }
   const draw = () => { if (!raf) raf = requestAnimationFrame(dessiner); };
   const panneau = () => { el.querySelector('.c-head b').textContent = o.title; el.querySelector('.c-head small').textContent = o.hint ? o.hint() : ''; foot.innerHTML = o.panel ? o.panel() : ''; };
-  const redraw = () => { panneau(); taille(); peindre(); draw(); };
+  const redraw = () => { panneau(); taille(); if (!o.detail) peindre(); draw(); };
   const close = () => { el.remove(); removeEventListener('resize', onSize); o.onClose?.(); };
   function taille() {
     const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h || (w === W && h === H)) return;
@@ -146,10 +150,10 @@ export function openCarte(g, o) {
     const L = (o.focus && o.focus.length ? o.focus : S.filter((s) => s.owner === g.player)).filter(Boolean);
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const s of L.length ? L : S) { x0 = Math.min(x0, s.x * K); x1 = Math.max(x1, s.x * K); y0 = Math.min(y0, s.y * K); y1 = Math.max(y1, s.y * K); }
-    view.k = Math.max(W / TW, Math.min(5, Math.min(W / (x1 - x0 + 70), H / (y1 - y0 + 70))));
+    view.k = Math.max(W / TW, Math.min(o.detail ? 120 / K : 5, Math.min(W / (x1 - x0 + 70), H / (y1 - y0 + 70))));
     view.x = W / 2 - (x0 + x1) / 2 * view.k; view.y = H / 2 - (y0 + y1) / 2 * view.k;
   }
-  const zoom = (f, cx = W / 2, cy = H / 2) => { const k = Math.max(Math.min(W / TW, H / TH), Math.min(9, view.k * f)), r = k / view.k; view.x = cx - (cx - view.x) * r; view.y = cy - (cy - view.y) * r; view.k = k; draw(); };
+  const zoom = (f, cx = W / 2, cy = H / 2) => { const k = Math.max(Math.min(W / TW, H / TH), Math.min(o.detail ? 500 / K : 9, view.k * f)), r = k / view.k; view.x = cx - (cx - view.x) * r; view.y = cy - (cy - view.y) * r; view.k = k; draw(); };
   function toucher(x, y) {
     if (o.tapSite && o.dots) {
       let best = null, bd = 26;

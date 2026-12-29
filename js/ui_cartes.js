@@ -21,7 +21,7 @@ export const CARTES = {
     const g = this.g, s = g.sites[i]; let ici = null;
     const autour = g.sites.filter((x) => x.kind !== 'mer' && Math.hypot(x.x - s.x, x.y - s.y) * KM < VILLE.loin * 1.4);
     openCarte(g, {
-      title: 'Fonder une ville', hint: () => 'Touchez l’emplacement. Pincez pour zoomer.', focus: autour, sel: () => false,
+      title: 'Fonder une ville', hint: () => 'Touchez l’emplacement. Pincez pour zoomer.', detail: true, focus: autour, sel: () => false,
       dots: () => autour.map((x) => ({ i: x.index, small: true })),
       tapPoint: (x, y) => { ici = [x, y]; }, pin: () => ici,
       panel: () => {
@@ -40,7 +40,8 @@ export const CARTES = {
     if (!dest.length) return this.toast('Aucune de vos villes ne peut être reliée d’ici');
     const ids = new Set(dest.map((x) => x.index));
     openCarte(g, {
-      title: `Canal depuis ${s.name}`, hint: () => 'Touchez la ville d’arrivée.', focus: [s, ...dest], sel: () => false,
+      title: `Canal depuis ${s.name}`, hint: () => 'Touchez la ville d’arrivée. Pincez pour zoomer.', detail: true, focus: [s, ...dest], sel: () => false,
+      trait: () => (j == null ? null : [[s.x, s.y], [g.sites[j].x, g.sites[j].y]]),
       dots: () => [{ i, on: true, label: s.name }, ...dest.map((x) => ({ i: x.index, on: x.index === j, label: x.index === j ? x.name : '' }))],
       tapSite: (k) => { if (ids.has(k)) j = k; },
       panel: () => { if (j == null) return `<p class="small">${dest.length} villes à portée.</p>`; const p = g.canalPlan(i, j); return `<h3>${esc(s.name)} – ${esc(g.sites[j].name)}</h3><p class="small">${n0(p.km)} km · ${n0(p.cost)} or · ${p.months} mois</p>${p.ok ? '<div class="btns"><button class="primary" data-cact="ok">Creuser</button></div>' : `<p class="small neg">${esc(p.reason)}</p>`}`; },

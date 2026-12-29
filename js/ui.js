@@ -387,14 +387,15 @@ export class UI {
   /** Tous les emplacements libres du royaume, avec choix de construction direct. */
   mainClassOf(f) { const by = {}; for (const u of this.g.forceUnits(f)) by[u.cls] = (by[u.cls] || 0) + u.men; let b = 'inf', v = -1; for (const k in by) if (by[k] > v) { v = by[k]; b = k; } return b; }
   tLibres() {
-    const g = this.g, B = g.buildables(), P = this.me(), first = ['forts', 'neuf', 'port', 'mur', 'pont', 'mon', 'col', 'pal'].find((k) => B[k].length), name = (s, o) => `${catIcon(o.cat, s.culture)} ${o.cat === 'wall' ? 'Enceinte' : esc(slotName(o.cat, 1, { culture: s.culture, owner: g.cultOf(g.player), res: s.res }))} · ${n0(o.cost)}`;
+    const g = this.g, B = g.buildables(), P = this.me(), first = ['forts', 'neuf', 'port', 'quai', 'mur', 'pont', 'mon', 'col', 'pal'].find((k) => B[k].length), name = (s, o) => `${catIcon(o.cat, s.culture)} ${o.cat === 'wall' ? 'Enceinte' : esc(slotName(o.cat, 1, { culture: s.culture, owner: g.cultOf(g.player), res: s.res }))} · ${n0(o.cost)}`;
     const where = (s, x = '') => `<span class="grow link" data-act="goBat" data-i="${s.index}"><b>${esc(s.name)}</b> <small>${n0(s.pop)} h · tech ${s.tech}${s.res ? ` · ${RESOURCES[s.res].name}` : ''}${x}</small></span>`, btn = (s, o) => `<button class="mini gainb" data-act="build" data-i="${s.index}" data-cat="${o.cat}">${name(s, o)}<small class="fx nx">${esc(g.effectText(s, o.cat, o.cat === 'wall' ? s.wall : s.lv[o.cat], (o.cat === 'wall' ? s.wall : s.lv[o.cat]) + 1))}</small></button>`;
     const part = (k, t, sub, L, row) => { if (!L.length) return ''; const all = this.batAll === k, n = all ? L.length : 12; return `<details class="eco" ${k === first ? 'open' : ''}><summary><b>${t}</b> <small class="muted">${L.length}</small></summary><p class="muted small">${sub}</p>${L.slice(0, n).map(row).join('')}${L.length > n ? `<button data-act="batAll" data-k="${k}">Voir les ${L.length - n} autres</button>` : ''}</details>`; };
     const line = (x) => `<div class="row col">${where(x.s)}${btn(x.s, x.o)}</div>`;
     return `<p class="muted">Tout ce que vous pouvez bâtir maintenant. Prix en or ; vous en avez ${n0(P.gold)}.</p>${B.up ? `<div class="row link" data-act="tab" data-t="chantiers"><span class="grow"><b>${pl(B.up, 'amélioration')} possible${B.up > 1 ? 's' : ''}</b><small>de bâtiments déjà debout, dans Chantiers</small></span><span>›</span></div>` : ''}`
       + part('forts', 'Vos places à fortifier', 'Citadelles d’abord, puis places fortes et bastions.', B.forts, (x) => `<div class="row col">${where(x.s, ` · ${RANGS[x.s.rang].name.toLowerCase()} · défense ${x.s.lv.def}`)}<div class="choices">${x.O.map((o) => btn(x.s, o)).join('')}</div></div>`)
       + part('neuf', 'Nouveaux bâtiments', 'Lieux avec un emplacement libre.', B.neuf, (x) => `<div class="row col">${where(x.s, ` · ${pl(x.n, 'place')} à prendre`)}<div class="choices">${x.O.map((o) => btn(x.s, o)).join('')}</div></div>`)
-      + part('port', 'Ports', 'Un port ne prend pas d’emplacement.', B.port, line) + part('mur', 'Enceintes', 'Pour les lieux qui ont déjà une défense. Pas d’emplacement non plus.', B.mur, line) + part('pont', 'Ponts à fortifier', 'Un pont ne reçoit que des défenses.', B.pont, line)
+      + part('port', 'Ports', 'Un port ne prend pas d’emplacement.', B.port, line)
+      + part('quai', 'Embarcadères', 'Sur un fleuve : les armées y prennent les barges. Pas d’emplacement non plus.', B.quai, (x) => `<div class="row">${where(x.s, ` · ${esc(g.riverOf(x.s.index))}`)}<button class="mini" data-act="build" data-i="${x.s.index}" data-cat="quai">Bâtir · ${n0(x.o.cost)}</button></div>`) + part('mur', 'Enceintes', 'Pour les lieux qui ont déjà une défense. Pas d’emplacement non plus.', B.mur, line) + part('pont', 'Ponts à fortifier', 'Un pont ne reçoit que des défenses.', B.pont, line)
       + part('mon', 'Monuments', 'Villes de niveau 4 ou plus, un seul grand chantier à la fois. Contentement +15 sur place, +2 partout.', B.mon, (x) => `<div class="row">${where(x.s, ` · ${esc(g.monumentName(x.s))}`)}<button class="mini" data-act="monument" data-i="${x.s.index}">${n0(x.o.cost)}</button></div>`)
       + part('col', 'Colonies militaires', 'En terre hostile : +1 emplacement, 15 or par mois.', B.col, (x) => `<div class="row">${where(x.s)}<button class="mini" data-act="colony" data-i="${x.s.index}">Fonder · ${n0(x.o.cost)}</button></div>`)
       + part('pal', 'Palais', 'Un chantier à la fois, dans la capitale.', B.pal, (x) => `<div class="row"><span class="grow"><b>${esc(PALACE[x.k].name)}</b><br><small class="fx nx">${esc(PALACE[x.k].text((P.palace?.[x.k] || 0) + 1))}</small></span><button class="mini" data-act="palace" data-k="${x.k}">${n0(x.o.cost)}</button></div>`)
@@ -478,14 +479,13 @@ export class UI {
     const g = this.g; const me = g.player; let b = '';
     const groups = [];
     // les bâtiments d’abord ; défenses et enceintes en bas, un groupe par rang de ville, citadelles en tête
-    const DEF = (c) => c === 'def' || c === 'wall', passes = [...CAT_ORDER.filter((c) => !DEF(c)).map((c) => [c, null]), ...['cit', 'bast', 'fort', '', 'nu'].flatMap((r) => ['def', 'wall'].map((c) => [c, r]))];
+    const DEF = (c) => c === 'def' || c === 'wall', passes = [...CAT_ORDER.filter((c) => !DEF(c)).map((c) => [c, null]), ['quai', null], ['relais', null], ...['cit', 'bast', 'fort', '', 'nu'].flatMap((r) => ['def', 'wall'].map((c) => [c, r]))];
     for (const [cat, rang] of passes) {
-      for (let lv = 0; lv < (cat === 'wall' ? 3 : 5); lv++) {
+      for (let lv = 0; lv < (cat === 'quai' ? 1 : cat === 'wall' || cat === 'relais' ? 3 : 5); lv++) {
         const items = [];
         for (const s of g.sites) {
           if (s.owner !== me || (s.kind === 'pont' && cat !== 'def' && cat !== 'wall') || (rang !== null && (s.rang || '') !== rang)) continue;
-          const cur = cat === 'wall' ? s.wall : s.lv[cat];
-          if (cur !== lv) continue;
+          if (g.lvOf(s, cat) !== lv || (cat === 'quai' && g.hasQuai(s.index))) continue;
           const c = g.canBuild(s.index, cat, lv + 1, me);
           if (c.ok) items.push({ s, c });
         }
@@ -500,7 +500,7 @@ export class UI {
       const n = cl(this.chSlider[key] ?? gr.items.length, 1, gr.items.length);
       const sorted = [...gr.items].sort((a, c) => a.s.tier - c.s.tier);
       const total = sorted.slice(0, n).reduce((a, x) => a + x.c.cost, 0);
-      const label = gr.cat === 'wall' ? (gr.lv ? `Enceintes niveau ${gr.lv}` : 'Premières enceintes') : gr.cat === 'res' ? `Exploitations niveau ${gr.lv}` : lv0(gr.lv, CATS[gr.cat].name);
+      const label = gr.cat === 'quai' ? 'Embarcadères' : gr.cat === 'relais' ? (gr.lv ? `Relais d’étape niveau ${gr.lv}` : 'Premiers relais d’étape') : gr.cat === 'wall' ? (gr.lv ? `Enceintes niveau ${gr.lv}` : 'Premières enceintes') : gr.cat === 'res' ? `Exploitations niveau ${gr.lv}` : lv0(gr.lv, CATS[gr.cat].name);
       b += `<div class="chant"><div class="ch-h"><span>${catIcon(gr.cat, POLITIES[me].culture)} <b>${label}</b> : ${gr.items.length} lieux</span><button class="mini" data-act="upAll" data-k="${key}">Tout améliorer</button></div>
         <div class="ch-s"><input type="range" min="1" max="${gr.items.length}" value="${n}" data-inp="chs" data-k="${key}"><span>${n} lieux · ${n0(total)} or</span></div><small class="fx nx gain">${esc(this.gainText(sorted.slice(0, n), gr.cat, gr.lv))}</small></div>`;
     }
@@ -1885,19 +1885,19 @@ export class UI {
     const items = [];
     for (const s of g.sites) {
       if (s.owner !== g.player || (s.kind === 'pont' && cat !== 'def' && cat !== 'wall')) continue;
-      if ((cat === 'wall' ? s.wall : s.lv[cat]) !== lv || (rang !== undefined && (s.rang || '') !== rang)) continue;
+      if (g.lvOf(s, cat) !== lv || (cat === 'quai' && g.hasQuai(s.index)) || (rang !== undefined && (s.rang || '') !== rang)) continue;
       const c = g.canBuild(s.index, cat, lv + 1); if (c.ok) items.push({ s, c });
     }
     return { cat, items: items.sort((a, c) => a.s.tier - c.s.tier) };
   }
   /** « Par mois : +45 or · +12 vivres » pour ce que l'on s'apprête à bâtir. */
-  gainText(items, cat, lv) { return `Par mois : ${this.g.effectSum(items.map((x) => x.s), cat, lv, lv + 1)}`; }
+  gainText(items, cat, lv) { return cat === 'quai' ? 'Les armées y prennent les barges' : cat === 'relais' ? 'Les armées qui partent d’ici vont plus vite' : `Par mois : ${this.g.effectSum(items.map((x) => x.s), cat, lv, lv + 1)}`; }
   chantierText(key, n) { const { items } = this.chantierItems(key); return `${n} lieux · ${n0(items.slice(0, n).reduce((a, x) => a + x.c.cost, 0))} or`; }
   upAll(key) {
     const g = this.g; const { cat, items } = this.chantierItems(key);
     const n = cl(this.chSlider[key] ?? items.length, 1, items.length || 1);
     let done = 0, cost = 0;
-    for (const it of items.slice(0, n)) { const c = g.canBuild(it.s.index, cat, (cat === 'wall' ? it.s.wall : it.s.lv[cat]) + 1); if (c.ok && g.build(it.s.index, cat)) { done++; cost += c.cost; } else if (g.polities[g.player].gold < c.cost) break; }
+    for (const it of items.slice(0, n)) { const c = g.canBuild(it.s.index, cat, g.lvOf(it.s, cat) + 1); if (c.ok && g.build(it.s.index, cat)) { done++; cost += c.cost; } else if (g.polities[g.player].gold < c.cost) break; }
     delete this.chSlider[key];
     this.toast(done ? `${done} chantiers lancés · ${n0(cost)} or` : 'Or insuffisant');
   }
