@@ -19,8 +19,9 @@ export const retour = {
     const towns = this.sites.filter((s) => s.owner === pid && s.kind !== 'pont' && s.kind !== 'mer' && !s.siege && s.index !== skip && s.rang !== 'nu');
     const room = new Map(towns.map((s) => [s.index, this.freeRoom(s, moving)])), left = new Map(armies.map((f) => [f.id, this.forceUnits(f).sort((a, b) => this.roomOf(b) - this.roomOf(a))]));
     const paths = new Map(), path = (f, s) => { const k = `${from(f)}|${s.index}`; if (!paths.has(k)) paths.set(k, from(f) === s.index ? { path: [] } : this.wayHome(from(f), s.index, pid)); return paths.get(k); };
-    const go = [], full = new Set();
+    const go = [], full = new Set(), Z = this.zones(pid);
     const send = (f, s, max = Infinity, men = Infinity) => {
+      if (Z(from(f)) !== Z(s.index)) return false;   // pas d'un bloc de terres à l'autre
       const r = path(f, s); if (!r) return false;
       const L = left.get(f.id), take = [];
       for (let i = 0, n = 0; i < L.length && take.length < max && n < men;) { const w = this.roomOf(L[i]); if (w <= room.get(s.index) + 0.001) { room.set(s.index, room.get(s.index) - w); n += L[i].men; take.push(...L.splice(i, 1)); } else i++; }

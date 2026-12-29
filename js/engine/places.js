@@ -149,9 +149,32 @@ export const places = {
     for (const g of parts) { g.route = [...path]; g.mode = 'move'; g.haste = true; g.pillage = false; }
     return parts;
   },
+  /** Blocs de terres : deux lieux sont du même bloc si on va de l'un à l'autre par terre sans sortir de chez soi. Les troupes de terre ne passent pas seules d'un bloc à l'autre.
+      Renvoie la fonction lieu → bloc ; hors de chez soi, le bloc du lieu à soi le plus proche. */
+  zones(pid = this.player) {
+    const S = this.sites, mine = (i) => S[i].kind !== 'mer' && S[i].owner === pid, ok = (i) => mine(i) || (S[i].kind === 'pont' && !S[i].owner), Z = new Map();
+    for (const s of S) {
+      if (!mine(s.index) || Z.has(s.index)) continue; const todo = [s.index]; Z.set(s.index, s.index);
+      while (todo.length) for (const e of this.adj[todo.pop()]) if (e.kind === 'land' && !Z.has(e.to) && ok(e.to)) { Z.set(e.to, s.index); todo.push(e.to); }
+    }
+    const towns = S.filter((s) => mine(s.index));
+    return (i) => { if (!Z.has(i)) { let best = null, v = Infinity; for (const t of towns) { const d = d2(t, S[i]); if (d < v) { v = d; best = t; } } Z.set(i, best ? Z.get(best.index) : i); } return Z.get(i); };
+  },
+  /** Régions militaires : les citadelles qu'on peut joindre par terre sans quitter ses terres (ponts sans maître compris). Elles se forment d'elles-mêmes. */
+  citRegions(pid = this.player) {
+    const S = this.sites, ok = (i) => S[i].kind !== 'mer' && (S[i].owner === pid || (S[i].kind === 'pont' && !S[i].owner)), seen = new Set(), out = [];
+    for (const c of S.filter((s) => s.owner === pid && s.rang === 'cit')) {
+      if (seen.has(c.index)) continue; const ids = new Set([c.index]), todo = [c.index]; seen.add(c.index);
+      while (todo.length) for (const e of this.adj[todo.pop()]) if (e.kind === 'land' && !ids.has(e.to) && ok(e.to)) { ids.add(e.to); seen.add(e.to); todo.push(e.to); }
+      const cits = [...ids].map((i) => S[i]).filter((s) => s.owner === pid && s.rang === 'cit').sort((a, b) => (b.index === this.polities[pid].capital) - (a.index === this.polities[pid].capital) || this.wanted(b) - this.wanted(a) || b.pop - a.pop);
+      out.push({ key: Math.min(...cits.map((s) => s.index)), name: cits[0].name, ids, cits: cits.map((s) => s.index) });
+    }
+    return out.sort((a, b) => b.cits.length - a.cits.length || a.name.localeCompare(b.name));
+  },
   /** Répartir : chaque unité disponible va à la place la moins pourvue en proportion ; s'il y en a assez, les quotas sont remplis. */
-  share(pid = this.player) {
-    const { rows } = this.quotas(pid), { L } = this.spare(pid), orders = [], moving = new Set();
+  share(pid = this.player, only = null) {
+    const Z = this.zones(pid);
+    const rows = this.quotas(pid).rows.filter((r) => !only || only.has(r.s.index)), L = this.spare(pid).L.filter((e) => !only || only.has(e.s.index)), orders = [], moving = new Set();
     const room = new Map(rows.map((r) => [r.s.index, this.freeRoom(r.s, moving)]));
     for (const sea of [false, true]) {
       const pool = L.filter((e) => (e.u.cls === 'ship') === sea), want = sea ? 'navWant' : 'want';
@@ -161,7 +184,7 @@ export const places = {
         let done = false;
         for (const r of open) {
           let best = -1, v = Infinity;
-          for (let k = 0; k < pool.length; k++) { const e = pool[k]; if (e.s === r.s && !e.f) continue; if (e.s.rang && e.s !== r.s && this.rankWeight(e.s) > this.rankWeight(r.s)) continue; const c = d2(e.s, r.s) + (GARNISON[e.u.cls] ?? 1) * 6; if (c < v) { v = c; best = k; } }
+          for (let k = 0; k < pool.length; k++) { const e = pool[k]; if ((e.s === r.s && !e.f) || (!sea && Z(e.s.index) !== Z(r.s.index))) continue; if (e.s.rang && e.s !== r.s && this.rankWeight(e.s) > this.rankWeight(r.s)) continue; const c = d2(e.s, r.s) + (GARNISON[e.u.cls] ?? 1) * 6; if (c < v) { v = c; best = k; } }
           if (best < 0) continue;
           const [e] = pool.splice(best, 1); orders.push({ ...e, dest: r.s }); has.set(r, has.get(r) + (sea ? 1 : e.u.men)); room.set(r.s.index, room.get(r.s.index) - this.roomOf(e.u)); done = true; break;
         }
@@ -177,24 +200,28 @@ export const places = {
     const goals = versCamps ? camps : this.sites.filter((s) => s.owner === pid && !s.siege && (to == null || to === 'cit' ? s.rang === 'cit' : s.index === to)); if (!goals.length) return 0;
     const load = new Map(goals.map((s) => [s.index, this.menAt(s) + this.menTo(s)]));
     const moving = new Set(), room = new Map(goals.map((s) => [s.index, this.freeRoom(s, moving)])), orders = [];
+    const Z = this.zones(pid), cits = this.sites.filter((s) => s.owner === pid && !s.siege && s.rang === 'cit');
+    for (const s of cits) if (!load.has(s.index)) { load.set(s.index, this.menAt(s) + this.menTo(s)); room.set(s.index, this.freeRoom(s, moving)); }
     for (const e of this.spare(pid).L) {
       if (versCamps && e.s.depot && !e.f) continue;   // déjà en réserve
       const sea = e.u.cls === 'ship', cout = (g) => d2(e.s, g) + (versCamps ? load.get(g.index) / 1500 : 0);
-      const dest = goals.filter((g) => room.get(g.index) >= this.roomOf(e.u) && (!sea || g.lv.port > 0)).sort((a, b) => cout(a) - cout(b))[0];
+      // à terre, on reste dans son bloc ; faute de camp dans ce bloc, ses citadelles
+      let cibles = sea ? goals : goals.filter((g) => Z(g.index) === Z(e.s.index)); if (!cibles.length && versCamps) cibles = cits.filter((g) => Z(g.index) === Z(e.s.index));
+      const dest = cibles.filter((g) => room.get(g.index) >= this.roomOf(e.u) && (!sea || g.lv.port > 0)).sort((a, b) => cout(a) - cout(b))[0];
       if (!dest || (dest === e.s && !e.f)) continue;
       orders.push({ ...e, dest }); load.set(dest.index, load.get(dest.index) + (sea ? 0 : e.u.men)); room.set(dest.index, room.get(dest.index) - this.roomOf(e.u));
     }
     return this.dispatch(orders, pid);
   },
   /** Les levées à lancer pour combler ce qui manque, au-delà de ce qui est disponible : trois régiments d'infanterie pour une batterie. */
-  recruitPlan(pid = this.player) {
+  recruitPlan(pid = this.player, only = null) {
     const Q = this.quotas(pid), out = [], p = this.polities[pid], g0 = p.gold; p.gold = 1e9;
-    const pool = {}, slots = new Map(), towns = this.sites.filter((s) => s.owner === pid && s.kind !== 'pont' && s.kind !== 'mer' && !s.siege);
+    const pool = {}, slots = new Map(), towns = this.sites.filter((s) => s.owner === pid && s.kind !== 'pont' && s.kind !== 'mer' && !s.siege && (!only || only.has(s.index)));
     const free = (s) => slots.get(s.index) ?? this.levySlots(s) - s.queue.filter((q) => q.kind === 'recruit').length;
     const take = (dest, cls) => {
       const men = CLASSES[cls.split(':')[0]].men;
       // dans la place elle-même, sinon dans une ville sans défense voisine (ses recrues la rejoindront)
-      for (const s of [dest, ...towns.filter((s) => s.rang === 'nu').sort((a, b) => d2(dest, a) - d2(dest, b)).slice(0, 8)]) {
+      for (const s of [dest, ...towns.filter((s) => s.rang === 'nu' && Z(s.index) === Z(dest.index)).sort((a, b) => d2(dest, a) - d2(dest, b)).slice(0, 8)]) {
         if (free(s) <= 0 || this.recruitReq(s.index, cls, pid)) continue;
         if (cls.startsWith('ship') && s !== dest) continue;
         pool[s.region] ??= this.levyPool(pid, s.region); if (pool[s.region] < men) continue;
@@ -202,9 +229,13 @@ export const places = {
       }
       return false;
     };
-    let spare = Q.spare, ships = Q.ships, n = 0;
-    for (const r of Q.rows) {
-      let lack = r.lack; const used = Math.min(spare, lack); spare -= used; lack -= used;
+    const rows = Q.rows.filter((r) => !only || only.has(r.s.index));
+    const Z = this.zones(pid); if (only) Q.ships = this.spare(pid).L.filter((e) => only.has(e.s.index) && e.u.cls === 'ship').length;
+    // les hommes disponibles ne comptent que pour les places de leur bloc
+    const dispo = new Map(); for (const e of this.spare(pid).L) if (e.u.cls !== 'ship' && (!only || only.has(e.s.index))) dispo.set(Z(e.s.index), (dispo.get(Z(e.s.index)) || 0) + e.u.men);
+    let ships = Q.ships, n = 0;
+    for (const r of rows) {
+      let lack = r.lack; const z = Z(r.s.index), used = Math.min(dispo.get(z) || 0, lack); dispo.set(z, (dispo.get(z) || 0) - used); lack -= used;
       while (lack > 0) { const art = n % 4 === 3, ok = (art && take(r.s, 'art')) || take(r.s, 'inf') || take(r.s, 'art'); if (!ok) break; lack -= out[out.length - 1].men; n++; }
       let nl = r.navLack; const nu = Math.min(ships, nl); ships -= nu; nl -= nu;
       while (nl > 0 && (take(r.s, 'ship:gue') || take(r.s, 'ship:leg'))) nl--;
@@ -212,8 +243,8 @@ export const places = {
     p.gold = g0;
     return { L: out, cost: out.reduce((a, e) => a + e.cost, 0), men: out.reduce((a, e) => a + (e.cls.startsWith('ship') ? 0 : e.men), 0), ships: out.filter((e) => e.cls.startsWith('ship')).length };
   },
-  recruitLack(pid = this.player) {
-    const P = this.recruitPlan(pid); let n = 0, men = 0, ships = 0;
+  recruitLack(pid = this.player, only = null) {
+    const P = this.recruitPlan(pid, only); let n = 0, men = 0, ships = 0;
     for (const e of P.L) if (this.recruit(e.i, e.cls, pid)) { n++; if (e.cls.startsWith('ship')) ships++; else men += e.men; }
     return { n, men, ships, short: n < P.L.length };
   },
@@ -230,13 +261,13 @@ export const places = {
     const goals = mine.filter((s) => s.rang !== 'nu' && !s.siege);
     if (!goals.length) return 0;
     const have = new Map(goals.map((s) => [s.index, this.menAt(s) + this.menTo(s) + this.levying(s).men])), moving = new Set();
-    let sent = 0; const from = new Set(), to = new Set();
+    let sent = 0; const from = new Set(), to = new Set(), Z = this.zones(pid);
     for (const s of mine.sort((a, b) => this.rankWeight(a) - this.rankWeight(b))) {
       if (s.siege || s.rang !== 'nu' || !s.garrison.length) continue;
       const by = new Map(), paths = new Map();
       for (const u of this.garrisonUnits(s).filter((x) => x.cls !== 'ship').sort((a, b) => (GARNISON[a.cls] ?? 1) - (GARNISON[b.cls] ?? 1))) {
         const lack = (g) => (this.wanted(g) || 0) - have.get(g.index);
-        const C = goals.filter((g) => g !== s && this.freeRoom(g, moving) >= this.roomOf(u));
+        const C = goals.filter((g) => g !== s && Z(g.index) === Z(s.index) && this.freeRoom(g, moving) >= this.roomOf(u));
         // d'abord les places qui manquent de monde ; puis les camps de réserve ; sinon la plus proche
         C.sort((a, b) => (lack(b) > 0) - (lack(a) > 0) || !!b.depot - !!a.depot || d2(s, a) - d2(s, b));
         let dest = null, path = null;

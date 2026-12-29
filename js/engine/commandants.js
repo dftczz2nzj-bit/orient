@@ -46,11 +46,11 @@ export const commandants = {
       return { s, men, want: this.wanted(s), way: this.menTo(s), levy: this.levying(s).men, units: land.length, ships: us.length - land.length, arms, grades, xp: men ? xp / men : 0, up, def: this.fortBonus(s), cdt: this.cdtOf(s), vie: s.vie || 'drill' };
     }).sort((a, b) => b.want - a.want || a.s.name.localeCompare(b.s.name));
   },
-  setAllVie(vie, pid = this.player) { if (!VIES[vie]) return 0; const L = this.sites.filter((s) => s.owner === pid && s.rang === 'cit'); for (const s of L) s.vie = vie; this.recompute(); this.emit(false); return L.length; },
+  setAllVie(vie, pid = this.player, only = null) { if (!VIES[vie]) return 0; const L = this.sites.filter((s) => s.owner === pid && s.rang === 'cit' && (!only || only.has(s.index))); for (const s of L) s.vie = vie; this.recompute(); this.emit(false); return L.length; },
   /** Les meilleures personnes libres dans chaque citadelle sans commandant. */
-  fillCommanders(pid = this.player) {
+  fillCommanders(pid = this.player, only = null) {
     let n = 0;
-    for (const s of this.sites.filter((s) => s.owner === pid && s.rang === 'cit' && !this.cdtOf(s)).sort((a, b) => this.menAt(b) - this.menAt(a))) {
+    for (const s of this.sites.filter((s) => s.owner === pid && s.rang === 'cit' && !this.cdtOf(s) && (!only || only.has(s.index))).sort((a, b) => this.menAt(b) - this.menAt(a))) {
       const x = this.idleOf(pid, VIES[s.vie || 'drill'].talent)[0]; if (!x) break; if (this.setCommander(s.index, x.id, pid)) n++;
     }
     return n;

@@ -514,12 +514,21 @@ export class UI {
     let b = `<div class="stats"><div><i>Hommes</i><b>${n0(men)}</b></div><div><i>Voulus</i><b>${n0(want)}</b></div><div><i>En route</i><b>${n0(way)}</b></div></div>`;
     b += `<p class="small muted">La même politique partout :</p><div class="seg">${Object.entries(VIES).map(([k, v]) => `<button data-act="vieAll" data-v="${k}" class="${L.every((c) => c.vie === k) ? 'on' : ''}">${v.name}</button>`).join('')}</div>`;
     if (L.some((c) => !c.cdt)) b += '<div class="btns"><button data-act="cdtFill">Nommer les commandants manquants</button></div>';
-    b += L.map((c) => {
+    const carte = (c) => {
       const s = c.s, gov = g.govOf(g.player, s.region), lvl = GRADES.map((n, i) => (c.grades[i] ? `${c.grades[i]} ${n}` : '')).filter(Boolean).join(' · ');
       const arms = Object.entries(c.arms).map(([k, v]) => `${CLASS_NAMES[k].toLowerCase()} ${n0(v)}`).join(' · ');
       return `<div class="card"><div class="row link" data-act="rangOne" data-i="${s.index}"><span class="grow"><b>${esc(s.name)}</b><br><small class="muted">${esc(g.regions[s.region]?.name || '')}</small></span><b class="${c.men >= c.want ? 'pos' : 'neg'}">${n0(c.men)} / ${n0(c.want)}</b></div>
         <p class="small">${arms || 'Aucune troupe'}${c.ships ? ` · ${pl(c.ships, 'navire')}` : ''}${c.way ? ` · ${n0(c.way)} en route` : ''}${c.levy ? ` · ${n0(c.levy)} en levée` : ''}<br><span class="muted">Expérience : ${lvl || '—'}</span><br><span class="muted">Défense +${pct(c.def)} % · entretien ${n0(c.up)} or/mois · gouverneur : ${gov ? esc(gov.name) : 'aucun'}</span></p>
         ${this.cdtCard(s)}</div>`;
+    };
+    const R = g.citRegions();
+    b += `<h4>${pl(R.length, 'région')}</h4><p class="small muted">Les citadelles reliées par terre, à travers vos terres, forment une région.</p>`;
+    b += R.map((r) => {
+      const C = L.filter((c) => r.cits.includes(c.s.index)), m = C.reduce((a, c) => a + c.men, 0), w = C.reduce((a, c) => a + c.want, 0);
+      return `<details class="eco" ${R.length === 1 ? 'open' : ''}><summary><b>Région de ${esc(r.name)}</b> <small class="${m >= w ? 'pos' : 'neg'}">${n0(m)} / ${n0(w)}</small> <small class="muted">${pl(C.length, 'citadelle')}</small></summary>
+        <div class="seg">${Object.entries(VIES).map(([k, v]) => `<button data-act="vieReg" data-v="${k}" data-r="${r.key}" class="${C.every((c) => c.vie === k) ? 'on' : ''}">${v.name}</button>`).join('')}</div>
+        <div class="btns"><button data-act="regShare" data-r="${r.key}">Combler les quotas</button><button data-act="regRecruit" data-r="${r.key}">Recruter ce qui manque</button>${C.some((c) => !c.cdt) ? `<button data-act="regCdt" data-r="${r.key}">Nommer les commandants</button>` : ''}</div>
+        ${C.map(carte).join('')}</details>`;
     }).join('');
     return { title: `Citadelles (${L.length})`, sub: back, body: b };
   }
@@ -1627,6 +1636,14 @@ export class UI {
       vie(d) { g.setVie(Number(d.i), d.v); this.renderSheet(); },
       cits() { this.open('cits'); },
       vieAll(d) { g.setAllVie(d.v); this.renderSheet(); },
+      vieReg(d) { const r = g.citRegions().find((x) => x.key === +d.r); if (r) g.setAllVie(d.v, g.player, r.ids); this.renderSheet(); },
+      regCdt(d) { const r = g.citRegions().find((x) => x.key === +d.r), n = r ? g.fillCommanders(g.player, r.ids) : 0; this.toast(n ? `${pl(n, 'commandant nommé', 'commandants nommés')}` : 'Personne de libre à la cour'); this.renderSheet(); },
+      regShare(d) { const r = g.citRegions().find((x) => x.key === +d.r), n = r ? g.share(g.player, r.ids) : 0; this.toast(n ? `${pl(n, 'unité')} en route` : 'Rien ne peut partir dans cette région'); this.renderSheet(); this.renderer.requestDraw(); },
+      regRecruit(d) {
+        const r = g.citRegions().find((x) => x.key === +d.r); if (!r) return; const P = g.recruitPlan(g.player, r.ids); if (!P.L.length) return this.toast('Rien à lever dans cette région');
+        if (!window.confirm(`Lever ${n0(P.men)} hommes${P.ships ? ` et ${P.ships} navires` : ''} pour ${n0(P.cost)} or ?`)) return;
+        const x = g.recruitLack(g.player, r.ids); this.toast(x.n ? `${pl(x.n, 'levée')} lancée${x.n > 1 ? 's' : ''}${x.short ? ' (or insuffisant pour le reste)' : ''}` : 'Or insuffisant'); this.renderSheet(); this.renderer.requestDraw();
+      },
       callCand(d) { const L = g.callCandidates(d.k); this.gFlt = {}; this.toast(`${L.length} candidats arrivent`); this.renderSheet(); },
       recruitCourt() { this.gF = 'libre'; this.tab = 'gens'; this.open('cour'); },
       cdtFill() { const n = g.fillCommanders(); this.toast(n ? `${pl(n, 'commandant nommé', 'commandants nommés')}` : 'Personne de libre à la cour'); this.renderSheet(); },
