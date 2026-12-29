@@ -9,6 +9,7 @@ import { Heap } from './campaign.js';
 import { clamp, deLieu } from './util.js';
 
 export const TOLLS = [['Légers', 0.04], ['Moyens', 0.09], ['Lourds', 0.18]], OWN = 0.55, ROUTES_MAX = 14;
+const ROUTE_MIN = 4, ROUTE_OPEN = 6;   // or par mois : en dessous on ferme ; on n'ouvre qu'au-dessus
 const PRICE = [5, 9, 15, 25], FAR = 9000;   // vivres, catégories 1 à 3
 const price = (r) => PRICE[RESOURCES[r].food ? 0 : RESOURCES[r].cat];
 const seg = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy, t = l ? clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / l, 0, 1) : 0; return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy); };
@@ -85,7 +86,7 @@ export const trade = {
   pathStop(pid, path) {
     const S = this.sites, n = S.length; for (let i = 0; i < path.length; i++) {
       const u = path[i], at = u % n, s = S[at], w = i ? path[i - 1] : -1, z = this._cutZ?.length ? this.cutRoad(pid, s, u >= n) : null; if (z) return u < n ? `coupée par ${this.polityName(z)}` : `blocus de ${this.polityName(z)}`;
-      if (u < n) { if (!this.canTrade(pid, s.owner)) return `passage refusé par ${this.polityName(s.owner)}`; if (w >= 0 && w < n && edgeClosed(S[w], s, this.month)) return 'col fermé par la neige'; } else if (w >= n) for (const x of this.tradeSea()[w % n].find((e) => e.to === at)?.st || []) { const h = (this.straitHold || {})[x]; if (h && h !== pid && this.atWar(h, pid)) return `détroit fermé par ${this.polityName(h)}`; }
+      if (u < n) { if (!this.canTrade(pid, s.owner)) return `passage refusé par ${this.polityName(s.owner)}`; if (w >= 0 && w < n && !this._noSnow && edgeClosed(S[w], s, this.month)) return 'col fermé par la neige'; } else if (w >= n) for (const x of this.tradeSea()[w % n].find((e) => e.to === at)?.st || []) { const h = (this.straitHold || {})[x]; if (h && h !== pid && this.atWar(h, pid)) return `détroit fermé par ${this.polityName(h)}`; }
     } return '';
   },
   /** Ce que rapporte une route aujourd'hui : péages versés, et raison d'un arrêt éventuel. */
@@ -144,7 +145,51 @@ export const trade = {
       });
     }
     this.voiesMonth(notes); this.tradeRaids(notes);
-    for (const [pid, p] of Object.entries(P)) if (p.alive && (p.ai || p.autoTrade)) this.aiTrade(pid);
+    for (const [pid, p] of Object.entries(P)) { if (!p.alive) continue; if (p.autoTrade) this.merchantsManage(pid, pid === this.player ? notes : null); else if (p.ai) this.aiTrade(pid); }
+  },
+  /** Part de l'année où aucun col du trajet n'est fermé par la neige. */
+  openShare(path) {
+    const S = this.sites, n = S.length; let ok = 0;
+    for (let m = 0; m < 12; m++) if (!path.some((u, i) => i && u < n && path[i - 1] < n && edgeClosed(S[path[i - 1]], S[u], m))) ok++;
+    return ok / 12;
+  },
+  /** Ce qu'un débouché ou une route rapporte par mois en moyenne sur l'année : péages, détours, encombrement et mois de neige compris. 0 si elle est coupée. */
+  routeWorth(pid, x, K, open = false) {
+    const k = x.res + '|' + this.sites[x.b].region, avant = K.come.get(k) || 0; if (!open && !x.mk) K.come.set(k, avant + 1);
+    this._noSnow = true; const y = this.tradeRun(pid, { a: x.a, b: x.b, mk: x.mk, res: x.res, path: x.path, km: x.km, sea: x.sea, jam: open ? x.jam : null }, K); this._noSnow = false; if (!open && !x.mk) K.come.set(k, avant);
+    return y.v * (open ? 1 : x.jam?.k ?? 1) * this.openShare(x.path);
+  },
+  /** Commerce délégué : les marchands ferment ce qui ne rapporte pas, remplacent par mieux et remplissent les places libres avec les meilleurs débouchés. */
+  merchantsManage(pid, notes = null) {
+    const p = this.polities[pid], S = this.sites, R = (p.routes ||= []), ferme = [], ouvre = [];
+    const nom = (r) => `${S[r.a].name} – ${this.destName(r)}`, drop = (r) => { R.splice(R.indexOf(r), 1); ferme.push(nom(r)); };
+    // 1. trois mois de suite sans rien gagner (ou bloquée) : on ferme. La neige, elle, passera.
+    let K = this.tradeMarket();
+    for (const r of [...R]) { if (r.food) continue; r.low = this.routeWorth(pid, r, K, true) < ROUTE_MIN ? (r.low || 0) + 1 : 0; if (r.low >= 3) drop(r); }
+    K = this.tradeMarket();
+    const full = () => R.length >= this.tradeMax(pid), payable = (x) => p.gold >= x.cost * 1.5;
+    const ouvrir = (x) => { if (!this.openRoute(x, pid)) return false; ouvre.push(`${nom(x)} (+${Math.round(x.w)})`); K = this.tradeMarket(); return true; };
+    // 2. chaque route est revue deux fois l'an : un débouché nettement meilleur la remplace
+    for (const r of [...R]) {
+      if (r.food || (this.t + r.a) % 6) continue;
+      const cur = this.routeWorth(pid, r, K, true);
+      const i = R.indexOf(r); R.splice(i, 1); const K2 = this.tradeMarket(), x = this.tradeFrom(pid, r.a, 4, K2).map((c) => ({ ...c, w: this.routeWorth(pid, c, K2) })).sort((a, b) => b.w - a.w)[0]; R.splice(i, 0, r);
+      if (x && (x.b !== r.b || x.mk !== r.mk) && x.w >= Math.max(ROUTE_OPEN, cur * 1.25 + 2) && payable(x)) { drop(r); ouvrir(x); }
+    }
+    // 3. les meilleures exploitations libres : toutes passent en revue, les plus précieuses chaque mois
+    const used = new Set(R.map((r) => r.a)), libres = S.filter((s) => s.owner === pid && s.res && s.lv.res > 0 && !used.has(s.index) && !s.siege).sort((a, b) => price(b.res) * (0.6 + 0.2 * b.lv.res) - price(a.res) * (0.6 + 0.2 * a.lv.res) || a.index - b.index);
+    const tour = libres.slice(8), vues = [...libres.slice(0, 8), ...Array.from({ length: Math.min(12, tour.length) }, (_, k) => tour[(this.t * 12 + k) % tour.length])];
+    const idees = vues.map((s) => this.tradeFrom(pid, s.index, 4, K).map((c) => ({ ...c, w: this.routeWorth(pid, c, K) })).sort((a, b) => b.w - a.w)[0]).filter((c) => c && c.w >= ROUTE_OPEN).sort((a, b) => b.w - a.w);
+    let n = 0;
+    for (const x of idees) {
+      if (n >= 3) break; if (!payable(x)) continue;
+      if (!full()) { if (ouvrir(x)) n++; continue; }
+      // plus de place : la moins bonne cède la sienne si l'écart en vaut la peine
+      const pire = R.filter((r) => !r.food).map((r) => ({ r, w: this.routeWorth(pid, r, K, true) })).sort((a, b) => a.w - b.w)[0];
+      if (!pire || x.w < pire.w * 1.5 + 3) break; drop(pire.r); if (ouvrir(x)) n++;
+    }
+    if (ferme.length || ouvre.length) { this.recompute(); const liste = (L) => L.slice(0, 3).join(', ') + (L.length > 3 ? ` et ${L.length - 3} autres` : ''); notes?.push({ type: 'gold', text: `Vos marchands${ferme.length ? ` ferment ${liste(ferme)}` : ''}${ferme.length && ouvre.length ? ' et' : ''}${ouvre.length ? ` ouvrent ${liste(ouvre)}` : ''}` }); }
+    return { ferme: ferme.length, ouvre: ouvre.length };
   },
   /** Une route marchande en clair : « Goa – Malacca (poivre) ». */
   routeName(r) { return `${this.sites[r.a].name} – ${this.destName(r)} (${RESOURCES[r.res].name.toLowerCase()})`; },
@@ -167,7 +212,7 @@ export const trade = {
   },
   aiTrade(pid) {
     const p = this.polities[pid], prof = POLITIES[pid].profile; if (p.ai && this.t % 12 === 0) p.toll = p.gold < 200 && p.net < 10 ? 2 : prof === 'marchand' ? 0 : prof === 'expansionniste' || prof === 'opportuniste' ? 1 : prof === 'defensif' ? 2 : 1;
-    if (p.gold < 160 || this.routesOf(pid).length >= this.tradeMax(pid) || this.rand() > (prof === 'marchand' || p.autoTrade ? 0.6 : 0.3)) return;
+    if (p.gold < 160 || this.routesOf(pid).length >= this.tradeMax(pid) || this.rand() > (prof === 'marchand' ? 0.6 : 0.3)) return;
     const used = new Set(this.routesOf(pid).map((r) => r.a)), L = this.sites.filter((s) => s.owner === pid && s.res && s.lv.res > 0 && !used.has(s.index) && !s.siege); if (!L.length) return;
     // quelques exploitations tirées au sort, les plus précieuses plus souvent
     const T = []; for (let i = 0; i < 2; i++) { let b = null; for (let j = 0; j < 6; j++) { const s = L[Math.floor(this.rand() * L.length)]; if (!b || price(s.res) * s.lv.res > price(b.res) * b.lv.res) b = s; } if (!T.includes(b)) T.push(b); }
