@@ -52,9 +52,10 @@ export const places = {
     const L = this.sites.filter((s) => s.owner === pid && s.rang === a.rang); for (const s of L) { s.veut = men; if (nav != null) s.veutNav = nav; }
     this.concentrate(pid); this.emit(false); return L.length;
   },
-  /** Raccourcis de sélection : 'arriere' (aucun voisin ennemi), 'cotes' (débarquement possible), 'frontiere' (voisin étranger). */
-  selection(quoi, pid = this.player) {
-    const S = this.sites, mine = S.filter((s) => s.owner === pid && s.kind !== 'pont' && s.kind !== 'mer');
+  /** Raccourcis de sélection : 'arriere' (aucun voisin étranger), 'cotes' (débarquement possible), 'frontiere' (voisin étranger). */
+  selection(quoi, pid = this.player, sans = false) {
+    // sans : laisser de côté les citadelles et les bastions déjà en place
+    const S = this.sites, mine = S.filter((s) => s.owner === pid && s.kind !== 'pont' && s.kind !== 'mer' && !(sans && (s.rang === 'cit' || s.rang === 'bast')));
     if (quoi === 'cotes') return mine.filter((s) => s.coastal).map((s) => s.index);
     // les voisins par la route ; les ponts libres ou à nous se traversent
     const touche = (s, gene) => {
@@ -67,7 +68,7 @@ export const places = {
       return false;
     };
     const etranger = (o) => this.polities[o]?.lord !== pid;   // un vassal n’est pas un étranger
-    return mine.filter((s) => (quoi === 'arriere' ? !touche(s, (o) => this.atWar(pid, o)) : touche(s, etranger))).map((s) => s.index);
+    return mine.filter((s) => (quoi === 'arriere') !== touche(s, etranger)).map((s) => s.index);
   },
   /** Camp de réserve : là où les surplus se postent, prêts à compléter les places. */
   setDepot(list, on, pid = this.player) {

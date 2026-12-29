@@ -190,7 +190,7 @@ export class UI {
   /** Le même rang pour toutes les villes cochées. */
   vRangs() {
     const g = this.g, L = g.rankable(this.multi), R = L.filter((s) => s.rang), one = (k) => L.length && L.every((s) => (s.rang || '') === k);
-    const vite = `<div class="btns">${[['arriere', 'Sans voisin ennemi'], ['frontiere', 'Frontières'], ['cotes', 'Côtes']].map(([k, n]) => `<button data-act="pickSet" data-v="${k}">${n} · ${g.selection(k).length}</button>`).join('')}</div>`;
+    const vite = `<div class="btns">${[['arriere', 'Sans voisin étranger'], ['frontiere', 'Frontières'], ['cotes', 'Côtes']].map(([k, n]) => `<button data-act="pickSet" data-v="${k}">${n} · ${g.selection(k, g.player, this.pickSans).length}</button>`).join('')}</div><div class="btns"><button data-act="pickSans" class="${this.pickSans ? 'on' : ''}">${this.pickSans ? '✓' : '○'} Exclure les citadelles et bastions actuels</button></div>`;
     let b = `<p class="small muted">Choisir d’un coup :</p>${vite}<p class="small">${L.slice(0, 8).map((s) => esc(s.name)).join(', ') || 'Ou touchez vos villes sur la carte.'}${L.length > 8 ? ` et ${L.length - 8} autres` : ''}</p><div class="seg">${[['', 'Ordinaire'], ...Object.entries(RANGS).map(([k, v]) => [k, v.name])].map(([k, n]) => `<button data-act="rangs" data-v="${k}" class="${one(k) ? 'on' : ''}">${n}</button>`).join('')}</div>`;
     if (L.some((s) => !s.coastal)) b += '<p class="muted small">Le bastion naval ne s’applique qu’aux villes côtières.</p>';
     b += this.campBtn(L, L.length > 0 && L.every((s) => s.depot), 'camps');
@@ -1653,7 +1653,8 @@ export class UI {
       rangs(d) { const n = g.setRanks(this.multi, d.v); this.toast(`${pl(n, 'ville')} : ${d.v ? RANGS[d.v].name.toLowerCase() : 'rang ordinaire'}`); this.renderSheet(); this.renderer.requestDraw(); },
       sameRank(d) { const n = g.sameRank(Number(d.i)); this.toast(`Appliqué à ${pl(n, 'ville')}`); this.renderSheet(); },
       quotas() { g.selected = null; this.open('quotas'); },
-      pickSet(d) { this.multi.clear(); for (const i of g.selection(d.v)) this.multi.add(i); this.renderSheet(); this.renderBulk(); this.renderer.requestDraw(); },
+      pickSans() { this.pickSans = !this.pickSans; if (this.pickSans) for (const i of [...this.multi]) if (['cit', 'bast'].includes(g.sites[i].rang)) this.multi.delete(i); this.renderSheet(); this.renderBulk(); this.renderer.requestDraw(); },
+      pickSet(d) { this.multi.clear(); for (const i of g.selection(d.v, g.player, this.pickSans)) this.multi.add(i); this.renderSheet(); this.renderBulk(); this.renderer.requestDraw(); },
       rangOne(d) { this.rangMany = false; this.rangSite = Number(d.i); g.selected = null; this.open('rang'); },
       share() { const n = g.share(); this.toast(n ? `${pl(n, 'unité')} en route` : 'Rien ne peut partir'); this.renderSheet(); this.renderer.requestDraw(); },
       pushSpare() { const v = $('surplusTo')?.value; const n = g.pushSpare(v === '' || v == null ? null : v === 'cit' ? v : Number(v)); this.toast(n ? `${pl(n, 'unité')} en route` : 'Choisissez une place'); this.renderSheet(); this.renderer.requestDraw(); },
