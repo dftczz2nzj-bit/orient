@@ -45,7 +45,7 @@ import { portraitUrl } from './portraits.js';
 import { STOCKS, GRAIN_PRICE } from './engine/grain.js';
 import { evPick, evUrl } from './evenements.js';
 import { retourHtml, groupsHtml, musterHtml, formingCity, formingAll } from './ui-groupes.js';
-import { concerns, rubrique, RUBRIQUES, sieges, batailles, territoires, resumee } from './bilan-tour.js';
+import { concerns, rubrique, RUBRIQUES, sieges, batailles, territoires, groupes, resumee } from './bilan-tour.js';
 import { MASS_BUILD, MASS_REC } from './engine/masse.js';
 import { ZONES } from './engine/ralliement.js';
 import { LAWS, PROS, prosLv, SETTLE_MIN } from './engine/peuples.js';
@@ -1942,6 +1942,10 @@ export class UI {
     if (B.L.length) b += `<div class="card war"><b>Batailles · <span class="pos">${pl(B.gagnees, 'victoire')}</span> · <span class="neg">${pl(B.perdues, 'défaite')}</span></b>${B.L.map((e) => `<div class="row link"${go(e.site)}>${tag(e.won, e.won ? 'Victoire' : 'Défaite')}<span class="grow"><b>${esc(e.lieu[0].toUpperCase() + e.lieu.slice(1))}</b>${e.n > 1 ? ` · ${e.n} combats` : ''}<small class="muted">${esc(N(e.contre))} · vous −${n0(e.moi)}, eux −${n0(e.eux)}</small></span></div>`).join('')}</div>`;
     const terre = (L, ok, titre) => { if (!L.length) return ''; const seuls = L.filter((n) => n.lieu), autres = L.filter((n) => !n.lieu); return (seuls.length ? `<div class="row">${tag(ok, `${titre} · ${seuls.length}`)}<span class="grow">${seuls.map((n) => `<a${go(n.site)}>${esc(n.lieu)}</a>`).join(', ')}</span></div>` : '') + autres.map((n) => `<div class="row link"${go(n.site)}>${tag(ok, titre)}<span class="grow">${esc(n.text)}</span></div>`).join(''); };
     if (T.pris.length || T.perdus.length) b += `<div class="card war"><b>Territoires</b>${terre(T.pris, true, 'Pris')}${terre(T.perdus, false, 'Perdu')}</div>`;
+    // recrues et chantiers : une ligne par sorte, les lieux en petit
+    const sortes = (titre, L, nom) => { if (!L.length) return ''; const total = L.reduce((a, e) => a + e.n, 0), men = L.reduce((a, e) => a + e.men, 0);
+      return `<div class="card war"><b>${titre} · ${total}</b>${men ? ` <small class="muted">${n0(men)} hommes</small>` : ''}${L.map((e) => { const P = [...e.lieux]; return `<div class="row"><span class="grow">${esc(nom(e.nom))} <b>×${e.n}</b><small class="muted">${P.slice(0, 4).map(([i, k]) => `<a${go(i)}>${esc(g.sites[i].name)}</a>${k > 1 ? ` (${k})` : ''}`).join(', ')}${P.length > 4 ? ` et ${pl(P.length - 4, 'autre')}` : ''}</small></span></div>`; }).join('')}</div>`; };
+    b += sortes('Recrues prêtes', groupes(mine, 'unite'), (n) => n) + sortes('Chantiers terminés', groupes(mine, 'fait'), (c) => ({ wall: 'Enceintes', res: 'Exploitations', urb: 'Urbanisme' }[c] || CATS[c]?.name || c));
     return b;
   }
   showOver() {

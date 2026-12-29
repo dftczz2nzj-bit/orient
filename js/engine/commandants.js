@@ -70,7 +70,7 @@ export const commandants = {
           s.ouvrage = (s.ouvrage || 0) + w.pace;
           if (s.ouvrage >= w.cost) {
             s.ouvrage = 0; if (w.cat === 'wall') s.wall = w.lv; else { if (!s.lv.def) s.horsDef = true; s.lv.def = w.lv; } this.dirty = true;
-            if (s.owner === this.player) notes.push({ type: 'build', site: s.index, text: `${s.name} : la garnison a élevé ${w.cat === 'wall' ? 'les remparts' : 'les défenses'} (niveau ${w.lv})` });
+            if (s.owner === this.player) notes.push({ type: 'build', site: s.index, fait: w.cat, text: `${s.name} : la garnison a élevé ${w.cat === 'wall' ? 'les remparts' : 'les défenses'} (niveau ${w.lv})` });
           }
         }
       }

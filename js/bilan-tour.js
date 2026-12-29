@@ -53,5 +53,15 @@ export function territoires(notes, g) {
   }
   return { pris, perdus };
 }
-/** Les nouvelles déjà dites par les trois cartes ci-dessus. */
-export const resumee = (n, g) => !!n.bt || !!n.sg || n.lost === g.player || (n.type === 'capture' && n.p?.[0] === g.player);
+/** Recrues et chantiers regroupés par sorte : combien, et où. */
+export function groupes(notes, cle) {
+  const M = new Map();
+  for (const n of notes) {
+    if (n[cle] == null) continue;
+    const e = M.get(n[cle]) || M.set(n[cle], { nom: n[cle], n: 0, men: 0, lieux: new Map() }).get(n[cle]);
+    e.n++; e.men += n.men || 0; e.lieux.set(n.site, (e.lieux.get(n.site) || 0) + 1);
+  }
+  return [...M.values()].sort((a, b) => b.n - a.n);
+}
+/** Les nouvelles déjà dites par les cartes ci-dessus. */
+export const resumee = (n, g) => n.unite != null || n.fait != null || !!n.bt || !!n.sg || n.lost === g.player || (n.type === 'capture' && n.p?.[0] === g.player);

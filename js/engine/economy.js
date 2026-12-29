@@ -448,12 +448,12 @@ export const economy = {
           if (q.cat === 'wall') s.wall = q.lv; else s.lv[q.cat] = q.lv;
           if (q.cat === 'rel' && q.lv === 1) s.relC = owner && this.shareOf(s, s.culture) < 0.999 ? this.cultOf(owner) : s.culture;
           s.building = displayBuilding(s);
-          if (owner === this.player) notes.push({ type: 'build', site: s.index, text: `${s.name} : ${this.slotLabel(s, q.cat)} terminé` });
+          if (owner === this.player) notes.push({ type: 'build', site: s.index, fait: q.cat, text: `${s.name} : ${this.slotLabel(s, q.cat)} terminé` });
         } else if (q.kind === 'monument') { this.finishMonument(s, notes);
         } else if (q.kind === 'recruit') {
           const vet = s.vets >= q.men ? 1 : 0; if (vet) s.vets -= q.men;
           const u = this.makeUnit(owner, q.cls, s, { vet, cult: q.cult }); if (!vet && q.xp) this.addXp(u, q.xp);
-          if (owner === this.player) notes.push({ type: 'recruit', site: s.index, text: `${s.name} : ${this.unitName(u)} prête` });
+          if (owner === this.player) notes.push({ type: 'recruit', site: s.index, unite: this.unitName(u), men: u.cls === 'ship' ? 0 : u.men, text: `${s.name} : ${this.unitName(u)} prête` });
         }
         this.dirty = true;
       }
