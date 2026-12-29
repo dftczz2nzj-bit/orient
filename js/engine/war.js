@@ -396,10 +396,12 @@ export const war = {
       for (const b of fs) { if (!b.edge || !this.atWar(a.owner, b.owner) || !this.isFleet(b)) continue; const [x, y] = this.forcePos(b); if (Math.hypot(x - s.x, y - s.y) < 3 && this.rand() < (fast ? 0.8 : 0.5) && this.forcePower(a) > 0.6 * this.forcePower(b)) { list.push({ att: a, def: b, site: null, edge: b.edge, near: s }); break; } } }
     return list;
   },
+  /** Qui décide au combat : le général de l'armée, à défaut le maréchal de son groupe. */
+  battleChief(f) { const G = f.grp ? this.groupOf(f) : null; return this.generalOf(f) || (G ? this.marshalOf(G) : null) || null; },
   chooseStance(f, enemyStance, force) {
-    const g = this.generalOf(f);
+    const g = this.battleChief(f);
     const tact = g ? this.command(f, g) : 2;
-    if (f.stance && f.stance !== 'ask' && f.stance !== 'auto') return f.stance;
+    if (!g && f.stance && f.stance !== 'ask' && f.stance !== 'auto') return f.stance;   // un chef choisit toujours lui-même
     const us = this.forceUnits(f);
     const tot = this.unitsPower(us) || 1;
     const share = (c) => this.unitsPower(us.filter((u) => u.cls === c)) / tot;
@@ -566,7 +568,7 @@ export const war = {
       if (!this.forces.has(b.att.id) || !this.forces.has(b.def.id)) continue;
       if (this.slip(b.def, b.att) || this.slip(b.att, b.def)) { for (const [f, o] of [[b.def, b.att], [b.att, b.def]]) if ((f.task === 'evit' || f.auto?.k === 'harceler') && f.at !== o.at && (f.owner === this.player || o.owner === this.player)) notes.push({ type: 'move', force: f.id, text: `${f.name} se dérobe devant ${o.name}` }); continue; }
       const involved = [b.att, b.def].find((f) => f.owner === this.player);
-      if (involved && involved.stance === 'ask' && ask && !involved.auto) {
+      if (involved && involved.stance === 'ask' && ask && !involved.auto && !this.battleChief(involved)) {
         const enemy = involved === b.att ? b.def : b.att;
         const s = await ask({ force: involved, enemy, site: b.site, attacking: involved === b.att });
         if (s) involved.stance = s === 'ask' ? 'ask' : s;
