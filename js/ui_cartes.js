@@ -1,7 +1,7 @@
 // Ce qui se choisit sur la carte des provinces : découvrir les provinces, viser plusieurs cibles, exiger des lieux à la paix ; et la démobilisation.
 import { openCarte } from './carte.js';
-import { VILLE } from './engine/implantations.js';
-import { unproject } from './geo.js';
+import { VILLE, CITE } from './engine/implantations.js';
+import { project, unproject } from './geo.js';
 import { KM } from './engine/util.js';
 import { MONTHS } from './engine/util.js';
 import { partage } from './frontieres.js';
@@ -30,6 +30,22 @@ export const CARTES = {
         return `${p.ok ? `<h3>${esc(g.nomVille(p.lat, p.lon, p.cote))}</h3>` : ''}<p class="small">${n0(p.cost)} or · ${p.colons} colons · ${p.months} mois${p.cote ? ' · sur la côte' : ''}</p>${p.ok ? '<div class="btns"><button class="primary" data-cact="ok">Fonder ici</button></div>' : `<p class="small neg">${esc(p.reason)}</p>`}`;
       },
       act: (k) => { if (k !== 'ok') return; const r = g.fonder(...unproject(...ici)); if (!r.ok) return this.toast(r.reason); $('carte').remove(); this.toast(`Les colons partent fonder ${r.nom}`); this.renderSheet(); this.renderer.requestDraw(); },
+    });
+  },
+
+  /** Poser une cité fluviale sur un fleuve navigable. */
+  openCite(i) {
+    const g = this.g, s = g.sites[i]; let ici = null, P = null;
+    const autour = g.sites.filter((x) => x.kind !== 'mer' && Math.hypot(x.x - s.x, x.y - s.y) * KM < CITE.loin);
+    openCarte(g, {
+      title: 'Cité fluviale', hint: () => 'Touchez un fleuve en bleu foncé. Pincez pour zoomer.', detail: true, navig: true, focus: autour, sel: () => false,
+      dots: () => autour.map((x) => ({ i: x.index, small: true })),
+      tapPoint: (x, y) => { P = g.citePlan(...unproject(x, y)); ici = P.fleuve ? project(P.lat, P.lon) : [x, y]; }, pin: () => ici,
+      panel: () => {
+        if (!P) return `<p class="small">Sans colons. ${n0(CITE.or)} or, ${CITE.mois} mois, embarcadère compris. À ${CITE.loin} km au plus d’une de vos villes.</p>`;
+        return `${P.ok ? `<h3>${esc(g.nomVille(P.lat, P.lon, P.cote))}</h3>` : ''}<p class="small">${P.fleuve ? `${esc(P.fleuve)} · ` : ''}${n0(P.cost)} or · ${P.months} mois · embarcadère compris</p>${P.ok ? '<div class="btns"><button class="primary" data-cact="ok">Fonder ici</button></div>' : `<p class="small neg">${esc(P.reason)}</p>`}`;
+      },
+      act: (k) => { if (k !== 'ok') return; const r = g.fonderCite(P.lat, P.lon); if (!r.ok) return this.toast(r.reason); $('carte').remove(); this.toast(`Les bateliers bâtissent ${r.nom}`); this.renderSheet(); this.renderer.requestDraw(); },
     });
   },
 

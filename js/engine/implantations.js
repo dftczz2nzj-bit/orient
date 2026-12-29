@@ -5,6 +5,8 @@ import { KM } from './util.js';
 
 export const DEFR = { max: 3, or: [300, 600, 1200], colons: [100, 200, 300], mois: [6, 9, 12], vivres: 4, place: 1500 };
 export const VILLE = { or: 5000, colons: 200, mois: 24, pres: 25, loin: 150, hab: 600, routes: 200 };
+/** La cité fluviale : un comptoir de bateliers au bord de l'eau, sans colons, avec son embarcadère. */
+export const CITE = { or: 800, mois: 6, hab: 300, pres: 20, loin: 250, rive: 20 };
 const km = (a, b) => { const R = Math.PI / 180, x = (b.lon - a.lon) * R * Math.cos((a.lat + b.lat) * R / 2), y = (b.lat - a.lat) * R; return 6371 * Math.hypot(x, y); };
 const terre = (a, b) => [0.2, 0.35, 0.5, 0.65, 0.8].every((t) => isLandAt(a.lat + (b.lat - a.lat) * t, a.lon + (b.lon - a.lon) * t));
 
@@ -79,6 +81,31 @@ export const implantations = {
     if (p.gold < P.cost) return no(`Or insuffisant (${P.cost})`);
     return { ...P, ok: true };
   },
+  /** Une cité fluviale près de (lat, lon) : on la pose sur le cours navigable le plus proche. */
+  citePlan(lat, lon, pid = this.player) {
+    const p = this.polities[pid], P = { lat, lon, cost: CITE.or, colons: 0, months: CITE.mois, fluv: true }, no = (reason) => ({ ...P, ok: false, reason });
+    const R = this.riverNet(); let best = null, v = CITE.rive;
+    for (let n = 0; n < R.P.length; n++) { if (Math.abs(R.P[n][0] - lat) > 0.3) continue; const d = km({ lat, lon }, { lat: R.P[n][0], lon: R.P[n][1] }); if (d < v) { v = d; best = n; } }
+    if (best == null) return no('Touchez un fleuve navigable (en bleu foncé)');
+    const [la, lo] = R.P[best]; if (isLandAt(la, lo) && !this.isRough({ lat: la, lon: lo })) { P.lat = la; P.lon = lo; }
+    const ici = { lat: P.lat, lon: P.lon }; P.fleuve = R.noms[best];
+    if (!isLandAt(P.lat, P.lon)) return no('C’est la mer');
+    if (this.isRough(ici)) return no('Trop escarpé pour des barges');
+    const L = this.sites.filter((s) => s.kind !== 'mer').map((s) => [km(ici, s), s]).sort((a, b) => a[0] - b[0]);
+    if (L[0][0] < CITE.pres || (this.fondations || []).some((f) => km(ici, f) < CITE.pres)) return no(`Trop près d’un autre lieu (${CITE.pres} km au moins)`);
+    if (L[0][1].owner && L[0][1].owner !== pid) return no('Vous n’êtes pas chez vous ici');
+    const mere = L.find(([d, s]) => d <= CITE.loin && s.owner === pid && s.kind === 'ville'); if (!mere) return no(`Aucune ville à vous à moins de ${CITE.loin} km`);
+    P.mere = mere[1].index;
+    P.cote = Array.from({ length: 8 }, (_, k) => k * Math.PI / 4).some((a) => !isLandAt(P.lat + 0.11 * Math.sin(a), P.lon + 0.11 * Math.cos(a)));
+    if (p.gold < P.cost) return no(`Or insuffisant (${P.cost})`);
+    return { ...P, ok: true };
+  },
+  fonderCite(lat, lon, nom, pid = this.player) {
+    const P = this.citePlan(lat, lon, pid); if (!P.ok) return P;
+    const n = String(nom || '').replace(/[<>&"]/g, '').trim().slice(0, 30) || this.nomVille(P.lat, P.lon, P.cote, pid);
+    this.polities[pid].gold -= P.cost;
+    (this.fondations ||= []).push({ lat: P.lat, lon: P.lon, nom: n, owner: pid, mere: P.mere, cote: P.cote, reste: P.months, fluv: true }); this.emit(); return { ...P, nom: n };
+  },
   fonder(lat, lon, nom, pid = this.player) {
     const P = this.fondPlan(lat, lon, pid); if (!P.ok) return P;
     const n = String(nom || '').replace(/[<>&"]/g, '').trim().slice(0, 30) || this.nomVille(lat, lon, P.cote, pid);
@@ -102,11 +129,12 @@ export const implantations = {
   naissance(f) {
     const ici = { lat: f.lat, lon: f.lon }, mere = this.sites[f.mere];
     const V = this.sites.filter((s) => s.kind !== 'mer' && s.index !== f.mere && km(ici, s) <= VILLE.routes && terre(ici, s)).sort((a, b) => km(ici, a) - km(ici, b)).slice(0, 2);
-    const d = { id: `f${(this.fondees || []).length + 1}`, name: f.nom, lat: Math.round(f.lat * 1000) / 1000, lon: Math.round(f.lon * 1000) / 1000, coastal: !!f.cote, voisins: [f.mere, ...V.map((s) => s.index)] };
+    const d = { id: `f${(this.fondees || []).length + 1}`, name: f.nom, lat: Math.round(f.lat * 1000) / 1000, lon: Math.round(f.lon * 1000) / 1000, coastal: !!f.cote, voisins: [f.mere, ...V.map((s) => s.index)], ...(f.fluv ? { fluv: 1 } : {}) };
     const s = this.ajouterLieu(d), c = this.cultOf(f.owner);
     s.owner = f.owner; s.pop = VILLE.hab; s.content = 65; s.lv.urb = 1; s.reserve = Math.round(s.pop * 0.15); s.tech = mere.tech;
     s.qs = [{ c, n: VILLE.colons / VILLE.hab, p: 55, m: 65, t: this.t }, { c: s.culture, n: 1 - VILLE.colons / VILLE.hab, p: 50, m: 55, t: this.t }];
     if (s.qs[1].c === c) s.qs = [{ c, n: 1, p: 55, m: 65, t: this.t }];
+    if (f.fluv) { s.pop = CITE.hab; s.reserve = Math.round(s.pop * 0.15); s.quai = true; s.qs = [{ c: s.culture, n: 1, p: 50, m: 60, t: this.t }]; }   // des gens du pays, pas de colons
     this.recompute(); return s;
   },
   /** Ajoute un lieu à la carte en cours de partie (fondation, ou relecture d'une sauvegarde). */
@@ -115,7 +143,7 @@ export const implantations = {
     const pres = this.sites.filter((s) => s.kind !== 'mer' && s.kind !== 'pont').reduce((a, s) => (km(d, s) < km(d, a) ? s : a));
     const s = {
       id: d.id, name: d.name, lat: d.lat, lon: d.lon, kind: 'ville', coastal: d.coastal, port: false, spec: null, polity: null, building: 'village', tier: 4, index: i, x, y, foundee: 1,
-      owner: null, culture: pres.culture, resource: null, res: null, slots: 2, lv: { res: 0, urb: 0, def: 0, rel: 0, port: 0 }, wall: 0,
+      owner: null, culture: pres.culture, resource: null, res: null, slots: d.fluv ? 1 : 2, lv: { res: 0, urb: 0, def: 0, rel: 0, port: 0 }, wall: 0,
       pop: 0, content: 60, food: 0, reserve: 0, vets: 0, tech: pres.tech, techPts: 0, queue: [], garrison: [], region: pres.region, conquered: 0, comptoir: null, siege: null, gold: 0, foodNet: 0, order: 0, seenBy: null,
     };
     (this.fondees ||= []).push(d);

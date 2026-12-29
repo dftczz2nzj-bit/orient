@@ -28,6 +28,16 @@ assert.equal(h.sites.length, N + 1); assert.equal(h.sites[N].name, 'Nouvelle-Vil
 await h.endTurn(() => 'auto');
 h.start(3, 'mu', 7); assert.equal(h.sites.length, N);
 console.log('implantations ok', v.pop, Math.round(spot.lat * 100) / 100, Math.round(spot.lon * 100) / 100);
+// cité fluviale : sans colons, pas chère, avec son embarcadère
+{ const m = new Game(); m.start(3, 'mu', 7); const q = m.polities[m.player]; q.col = 0; q.gold = 2000;
+  const d = m.sites.find((s) => s.owner === m.player && s.name === 'Delhi'), R = m.riverNet();
+  let P = null; for (let n = 0; n < R.P.length && !P; n++) { const [la, lo] = R.P[n]; if (Math.hypot(la - d.lat, lo - d.lon) < 2.5) { const x = m.citePlan(la, lo); if (x.ok) P = x; } }
+  assert.ok(P, 'un bord de fleuve libre'); assert.ok(!m.citePlan(d.lat + 40, d.lon).ok);
+  const N = m.sites.length; assert.ok(m.fonderCite(P.lat, P.lon).ok); assert.equal(q.gold, 1200);
+  for (let k = 0; k < 6; k++) m.implantMois([]);
+  assert.equal(m.sites.length, N + 1); assert.ok(m.hasQuai(N), 'on peut embarquer'); assert.equal(m.sites[N].slots, 1);
+  const h = new Game(); h.loadData(JSON.parse(JSON.stringify(m.saveData()))); assert.ok(h.hasQuai(N)); assert.equal(h.sites[N].slots, 1);
+  console.log('cité fluviale ok', m.sites[N].name, P.fleuve); }
 // actions groupées : défricher plusieurs villes d'un coup, dans la limite des colons
 { const m = new Game(); m.start(3, 'mu', 7); const q = m.polities[m.player]; q.gold = 1e6; q.col = 250;
   const ids = m.sites.filter((s) => s.owner === m.player && s.kind === 'ville').map((s) => s.index);

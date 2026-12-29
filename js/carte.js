@@ -107,7 +107,7 @@ export function openCarte(g, o) {
     raf = 0; const dpr = cv.width / W;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#26343f'; ctx.fillRect(0, 0, W, H);
     ctx.imageSmoothingEnabled = view.k < 2.5;
-    if (o.detail) dessinerDetail(ctx, g, K, view, W, H, dpr); else ctx.drawImage(img, view.x, view.y, TW * view.k, TH * view.k);
+    if (o.detail) dessinerDetail(ctx, g, K, view, W, H, dpr, o.navig); else ctx.drawImage(img, view.x, view.y, TW * view.k, TH * view.k);
     const trait = o.trait?.();
     if (trait) { ctx.beginPath(); trait.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](view.x + x * K * view.k, view.y + y * K * view.k)); ctx.setLineDash([8, 5]); ctx.lineWidth = 4; ctx.strokeStyle = '#e0483a'; ctx.stroke(); ctx.setLineDash([]); }
     if (o.strategic && !o.nu) reseau();

@@ -50,7 +50,7 @@ import { MASS_BUILD, MASS_REC } from './engine/masse.js';
 import { ZONES } from './engine/ralliement.js';
 import { FLUVIAL } from './engine/fleuves.js';
 import { CANAL, ISTHMES } from './engine/canaux.js';
-import { DEFR, VILLE } from './engine/implantations.js';
+import { DEFR, VILLE, CITE } from './engine/implantations.js';
 import { LAWS, PROS, prosLv, SETTLE_MIN } from './engine/peuples.js';
 import { netBg, cityBg, galanteUrl, band } from './fonds.js';
 import { famOf } from './evenements.js';
@@ -335,9 +335,10 @@ export class UI {
     if (own && s.kind === 'ville') {
       const P = g.defrPlan(s.index), n = s.defr || 0, eau = g.arrose(s);
       b += `<div class="row"><span>Terres défrichées : ${n}/${DEFR.max}<br><small class="fx">${n ? `+${g.defrVivres(s)} vivres, +${n0(g.defrPlace(s))} habitants possibles` : `+${DEFR.vivres * (eau ? 2 : 1)} vivres et +${n0(DEFR.place * (eau ? 1.5 : 1))} habitants par niveau`}${eau ? ' (terres arrosées)' : ' (le double de vivres au bord de l’eau)'}${P.colons && !(s.defrR > 0) ? ` · ${P.colons} colons, ${P.months} mois` : ''}</small></span>${P.ok ? `<button class="mini" data-act="defr" data-i="${s.index}">Défricher · ${n0(P.cost)} or</button>` : `<small class="why">${esc(P.reason)}</small>`}</div>`;
-      if (s.foundee) b += `<div class="row"><span>Ville fondée par vos colons</span><button class="mini" data-act="villeNom" data-i="${s.index}">Renommer</button></div>`;
+      if (s.foundee) b += `<div class="row"><span>Ville que vous avez fondée</span><button class="mini" data-act="villeNom" data-i="${s.index}">Renommer</button></div>`;
       for (const f of g.fondations.filter((f) => f.mere === s.index)) b += `<div class="row"><span>${ICON.flag} ${esc(f.nom)}<br><small class="fx">ville en construction, encore ${f.reste} mois</small></span></div>`;
       b += `<div class="row"><span>Fonder une ville<br><small class="fx">à ${VILLE.loin} km au plus d’ici · ${VILLE.colons} colons, ${n0(VILLE.or)} or, ${VILLE.mois} mois</small></span><button class="mini" data-act="fonder" data-i="${s.index}">Choisir…</button></div>`;
+      b += `<div class="row"><span>Cité fluviale<br><small class="fx">sans colons · ${n0(CITE.or)} or, ${CITE.mois} mois · embarcadère compris</small></span><button class="mini" data-act="cite" data-i="${s.index}">Choisir…</button></div>`;
     }
     { const mc = g.canMonument(s.index);
       if (s.monument) b += `<div class="row"><span>${bImg('b_mon_' + g.cultOf(s.owner)) || ICON.star} <b>${esc(s.monument)}</b><br><small class="fx">contentement +15 ici, +2 dans tout le royaume</small></span></div>`;
@@ -1697,6 +1698,7 @@ export class UI {
       ferryOff(d) { g.setFerry(d.f, []); this.renderSheet(); },
       canal(d) { this.openCanal(Number(d.i)); },
       fonder(d) { this.openFondation(Number(d.i)); },
+      cite(d) { this.openCite(Number(d.i)); },
       villeNom(d) { const n = prompt('Nom de la ville', g.sites[+d.i].name); if (n && g.renommerVille(+d.i, n)) { this.renderSheet(); this.renderer.requestDraw(); } },
       defr(d) { const r = g.defricher(Number(d.i)); if (!r.ok) return this.toast(r.reason); this.toast('Les colons partent défricher'); this.renderSheet(); },
       canalStop(d) { g.abandonner(Number(d.a), Number(d.b)); this.renderSheet(); },
