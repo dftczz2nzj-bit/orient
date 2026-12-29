@@ -95,6 +95,22 @@ export const routes = {
   /** Élargit d'un coup les tronçons encombrés du royaume, les pires d'abord, tant que l'or suffit. */
   jamPlan(pid = this.player) { let cost = 0; const L = []; for (const [r] of this.jams(pid)) { if (this.roadWhy(r, pid)) continue; const c = this.roadCost(r); if (cost + c > this.polities[pid].gold) continue; cost += c; L.push(r); } return { L, cost }; },
   buildJams(pid = this.player) { const x = this.jamPlan(pid); if (!x.L.length) return 0; this.polities[pid].gold -= x.cost; for (const r of x.L) this.startRoad(r, pid); this.recompute(); this.emit(false); return x.L.length; },
+  /** Toutes les routes de terre qui touchent le royaume. */
+  myRoads(pid = this.player) { return [...this._re.values()].filter((r) => this.sites[r.a].owner === pid || this.sites[r.b].owner === pid); },
+  /** Plus court trajet par terre entre deux lieux : ses tronçons, ou []. */
+  landPath(from, to) {
+    const D = new Map([[from, 0]]), P = new Map(), todo = new Set([from]), seen = new Set();
+    while (todo.size) { let u = null; for (const i of todo) if (u === null || D.get(i) < D.get(u)) u = i; todo.delete(u); seen.add(u); if (u === to) break; for (const e of this.adj[u]) { if (e.kind !== 'land' || seen.has(e.to)) continue; const d = D.get(u) + this.edgeKm(u, e.to, e); if (d < (D.get(e.to) ?? Infinity)) { D.set(e.to, d); P.set(e.to, u); todo.add(e.to); } } }
+    const path = [to]; while (path[0] !== from && P.has(path[0])) path.unshift(P.get(path[0])); return path[0] === from ? this.pathRoads(path) : [];
+  },
+  /** Relever d'un cran une liste de tronçons : les moins chers d'abord, tant que l'or suffit. */
+  bulkPlan(list, pid = this.player) {
+    const open = list.filter((r) => !this.roadWhy(r, pid)).sort((a, b) => this.roadCost(a) - this.roadCost(b)), L = []; let cost = 0, full = 0;
+    for (const r of open) { const c = this.roadCost(r); full += c; if (cost + c <= this.polities[pid].gold) { cost += c; L.push(r); } }
+    const keep = L.reduce((a, r) => a + ROAD_KEEP * (r.km / 100) / 2 * [r.a, r.b].filter((i) => this.sites[i].owner === pid).length, 0);
+    return { open, L, cost, full, keep };
+  },
+  buildBulk(list, pid = this.player) { const x = this.bulkPlan(list, pid); if (!x.L.length) return 0; this.polities[pid].gold -= x.cost; for (const r of x.L) this.startRoad(r, pid); this.recompute(); this.emit(false); return x.L.length; },
   /** Entretien des niveaux ajoutés, partagé entre les maîtres des deux bouts. */
   roadUpkeep() { for (const p of Object.values(this.polities)) p.roadC = 0; for (const k in this.roadUp) { const u = this.roadUp[k], r = this._re.get(+k); if (!u.n || !r) continue; const c = ROAD_KEEP * (r.km / 100) * u.n / 2; for (const i of [r.a, r.b]) { const p = this.polities[this.sites[i].owner]; if (p) p.roadC += c; } } for (const p of Object.values(this.polities)) p.upkeep += p.roadC; },
 

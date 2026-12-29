@@ -903,7 +903,24 @@ export class UI {
     return b ? '<h4>Quartier marchand</h4>' + b : '';
   }
   tCommerce() { this.g.refreshNat(); return this.tradeHtml(); }
-  tVoies() { this.g.refreshNat(); return this.roadsHtml() + this.voiesHtml(); }
+  /** Chantiers groupés : tout le royaume, un niveau précis, ou un itinéraire. */
+  bulkRoads(k) { const g = this.g; if (k === 'path') return this.itiA != null && this.itiB != null ? g.landPath(+this.itiA, +this.itiB) : []; const L = g.myRoads(); return k === 'all' ? L : L.filter((r) => r.l === +k); }
+  bulkBtn(k, label) {
+    const x = this.g.bulkPlan(this.bulkRoads(k)); if (!x.open.length) return '';
+    const n = x.L.length, part = n < x.open.length;
+    return `<div class="btns"><button data-act="roadBulk" data-k="${k}" class="${n ? '' : 'dis'}" ${n ? '' : 'data-why="Or insuffisant"'}>${label} · ${n0(n ? x.cost : x.full)} or<br><small>${part && n ? `${n} tronçons sur ${x.open.length} (selon votre or ; tout : ${n0(x.full)})` : pl(x.open.length, 'tronçon')}${n ? ` · entretien +${n0(x.keep)} or/mois` : ''}</small></button></div>`;
+  }
+  bulkRoadsHtml() {
+    const g = this.g, S = g.sites, mine = S.filter((s) => s.owner === g.player && s.kind !== 'mer').sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+    for (const k of ['itiA', 'itiB']) if (this[k] != null && S[this[k]]?.owner !== g.player) this[k] = null;
+    const sel = (k, label) => `<label class="row"><span>${label}</span><select data-chg="iti" data-k="${k}" style="max-width:70%;font-size:16px"><option value="">Choisir…</option>${mine.map((s) => `<option value="${s.index}" ${String(this[k]) === String(s.index) ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>`;
+    let b = '<h4>Améliorer d’un coup</h4><p class="muted small">Chaque bouton relève les tronçons d’un niveau.</p>';
+    b += (this.bulkBtn('all', 'Toutes mes routes') + [0, 1, 2, 3].map((l) => this.bulkBtn(l, `${ROAD[l].name} → ${ROAD[l + 1].name}`)).join('')) || '<p class="small muted">Rien à améliorer pour le moment.</p>';
+    b += '<h4>Un itinéraire</h4>' + sel('itiA', 'De') + sel('itiB', 'À');
+    if (this.itiA != null && this.itiB != null && this.itiA !== this.itiB) { const L = this.bulkRoads('path'); b += !L.length ? '<p class="small muted">Aucun trajet par terre.</p>' : `<p class="small muted">${pl(L.length, 'tronçon')}, ${n0(L.reduce((a, r) => a + r.km, 0))} km : ${[0, 1, 2, 3, 4].map((l) => [l, L.filter((r) => r.l === l).length]).filter((x) => x[1]).map(([l, n]) => `${n} ${ROAD[l].name.toLowerCase()}`).join(', ')}.</p>` + (this.bulkBtn('path', 'Améliorer l’itinéraire') || '<p class="small muted">Déjà au mieux, en travaux ou bloqué.</p>'); }
+    return b;
+  }
+  tVoies() { this.g.refreshNat(); return this.roadsHtml() + this.bulkRoadsHtml() + this.voiesHtml(); }
   tConfreries() { return this.netsHtml(); }
   tVivres() {
     const g = this.g, me = g.player, P = this.me(); let b = '';
@@ -1570,6 +1587,7 @@ export class UI {
       shell(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); if (!window.confirm('Ouvrir le feu sur la ville ? Réputation −6 hors d’une guerre.')) return; const r = g.shell(this.selForce); this.toast(!r.ok ? r.reason : r.war ? 'Il vous déclare la guerre' : 'La ville est frappée : il écoutera mieux', 3000); this.renderSheet(); },
       roadUp(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const r = g.buildRoad(+d.a, +d.b); this.toast(r.ok ? `Travaux lancés : ${r.left} mois` : r.reason); this.renderSheet(); },
       roadPath(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const p = d.k === 'v' ? g.voies[d.id]?.path : g.routesOf(g.player)[+d.id]?.path; if (!p) return; const r = g.buildPath(p); this.toast(r.ok ? `Travaux lancés : ${r.left} mois` : r.reason); this.renderSheet(); },
+      roadBulk(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const n = g.buildBulk(this.bulkRoads(d.k)); this.toast(n ? `${n} chantiers ouverts` : 'Impossible'); this.renderSheet(); },
       roadJams() { const n = g.buildJams(); this.toast(n ? `${n} chantiers ouverts` : 'Impossible'); this.renderSheet(); },
       voieEquip(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const r = g.equip(d.id, Number(d.i)); this.toast(r.ok ? 'Travaux lancés : 6 mois' : r.reason); },
       voieMap(d) { const v = g.voies[d.id], L = g.fluxAt({ kind: 'voie', id: v.id }); this.closeSheet(); this.voieShow = v; this.fluxShow = L; this.voieFit(); this.toast(v.nom, 2500); this.renderer.requestDraw(); },
@@ -1710,6 +1728,7 @@ export class UI {
     const g = this.g;
     return {
       filter(d, v) { this.filter = v; this.renderSheet(); },
+      iti(d, v) { this[d.k] = v === '' ? null : Number(v); this.renderSheet(); },
       provF(d, v) { this.provF = v === '' ? null : Number(v); this.renderSheet(); },
       provS(d, v) { this.provS = v; this.renderSheet(); },
       allPrio(d, v) { if (!v) return; const n = g.allRegions({ prio: v }); this.toast(`${pl(n, 'province')} : priorité ${PRIO[v].toLowerCase()}`); this.renderSheet(); },
