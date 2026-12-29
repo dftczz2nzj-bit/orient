@@ -47,7 +47,7 @@ export const court = {
   },
   /** Personnage imaginaire ; il entre au service de owner s'il est donné. */
   mkPerson(pid, kind, female, owner = null, fam = null) {
-    const n = this.nextId++, f = fictional(kind === 'g' ? 'general' : 'governor', owner ? this.cultOf(pid) : POLITIES[pid].culture, female ? 4 * (n + 1) : 4 * n + 1 + (n % 3)); f.female = !!female; f.id = `${kind === 'g' ? 'fg' : 'fv'}${n}`; f.k = pid; if (fam) f.fam = fam; f.lvl = 1 + Math.floor(this.rand() * 3);
+    const n = this.nextId++, f = fictional(kind === 'g' ? 'general' : 'governor', owner ? this.cultOf(pid) : POLITIES[pid].culture, female ? 4 * (n + 1) : 4 * n + 1 + (n % 3)); f.female = !!female; f.name = this.freshName(pid, !!female, owner ? this.cultOf(pid) : POLITIES[pid].culture); f.id = `${kind === 'g' ? 'fg' : 'fv'}${n}`; f.k = pid; if (fam) f.fam = fam; f.lvl = 1 + Math.floor(this.rand() * 3);
     this.complete(f, kind); f.owner = owner; f.status = owner ? 'hired' : 'free'; this.gen.set(f.id, f); return f;
   },
   newGeneral(pid) { return this.mkPerson(pid, 'g', this.rand() < 0.25, pid); },

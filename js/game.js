@@ -33,6 +33,7 @@ import { intrigues } from './engine/intrigues.js';
 import { palace } from './engine/palace.js';
 import { networks } from './engine/networks.js';
 import { dettes } from './engine/dettes.js';
+import { noms } from './engine/noms.js';
 import { society } from './engine/society.js';
 import { embassy } from './engine/embassy.js';
 import { court } from './engine/court.js';
@@ -132,7 +133,7 @@ export class Game {
       p.gold = Math.round(300 + 9 * this.points(p.id, true));
     }
     this.hadCore = this.sites.some((s) => s.owner === player && s.tier <= 2 && s.kind !== 'pont');
-    this._fmT = this._strT = this._cfT = null; this._ln = {}; this.roadUp = {}; this.initRoads(); this.initVoies();
+    this._fmT = this._strT = this._cfT = null; this._ln = {}; this.roadUp = {}; this.noms = {}; this.initRoads(); this.initVoies();
     this.initPeople();
     this.initArmies();
     for (const id of Object.keys(this.polities)) this.capitalOf(id);
@@ -223,4 +224,4 @@ export class Game {
   recompute() { if (this.busy) return; this.economyPreview(); this.refreshFog(); this.buildAlerts(); }
 }
 
-Object.assign(Game.prototype, socle, charges, carrieres, agentes, routes, marches, sympathies, solidarite, guerres, coalition, batir, effectifs, gouverneurs, ralliement, retour, rappel, savoir, places, commandants, marechal, bilan, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, dettes, fog, events);
+Object.assign(Game.prototype, socle, charges, carrieres, agentes, routes, marches, sympathies, solidarite, guerres, coalition, batir, effectifs, gouverneurs, ralliement, retour, rappel, savoir, places, commandants, marechal, bilan, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, dettes, noms, fog, events);
