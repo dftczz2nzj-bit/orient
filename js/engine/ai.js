@@ -524,7 +524,7 @@ export const ai = {
 
   // ---------- sauvegarde ----------
   saveData() {
-    const SF = ['owner', 'lv', 'wall', 'pop', 'content', 'food', 'reserve', 'vets', 'tech', 'techPts', 'queue', 'garrison', 'conquered', 'comptoir', 'siege', 'building', 'pillaged', 'monument', 'fort', 'slots', 'colony', 'scorch', 'course', 'redoutes', 'rang', 'veut', 'veutNav', 'depot', 'cdt', 'vie', 'prep', 'ouvrage', 'horsDef', 'freed', 'foodIn', 'canal', 'culture', 'qs', 'qm', 'law', 'lawT', 'relC', 'cm', 'col', 'colC'];
+    const SF = ['owner', 'lv', 'wall', 'pop', 'content', 'food', 'reserve', 'vets', 'tech', 'techPts', 'queue', 'garrison', 'conquered', 'comptoir', 'siege', 'building', 'pillaged', 'monument', 'fort', 'slots', 'colony', 'scorch', 'course', 'redoutes', 'relais', 'rang', 'veut', 'veutNav', 'depot', 'cdt', 'vie', 'prep', 'ouvrage', 'horsDef', 'freed', 'foodIn', 'canal', 'culture', 'qs', 'qm', 'law', 'lawT', 'relC', 'cm', 'col', 'colC'];
     return {
       v: 2, era: this.era, player: this.player, seed: this.seed, t: this.t, nextId: this.nextId, noCore: this.noCore || 0, endless: !!this.endless, hadCore: this.hadCore, evDone: [...(this.evDone || [])], knownReg: [...(this.knownReg || [])],
       sites: this.sites.map((s) => { const o = {}; for (const k of SF) o[k] = s[k]; return o; }),

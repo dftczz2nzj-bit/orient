@@ -184,10 +184,10 @@ export const places = {
   /** Régions militaires : les citadelles qu'on peut joindre par terre sans quitter ses terres (ponts sans maître compris). Elles se forment d'elles-mêmes. */
   citRegions(pid = this.player) {
     const S = this.sites, ok = (i) => S[i].kind !== 'mer' && (S[i].owner === pid || (S[i].kind === 'pont' && !S[i].owner)), seen = new Set(), out = [];
-    for (const c of S.filter((s) => s.owner === pid && s.rang === 'cit')) {
+    for (const c of S.filter((s) => s.owner === pid && (s.rang === 'cit' || s.rang === 'bast'))) {
       if (seen.has(c.index)) continue; const ids = new Set([c.index]), todo = [c.index]; seen.add(c.index);
       while (todo.length) for (const e of this.adj[todo.pop()]) if (e.kind === 'land' && !ids.has(e.to) && ok(e.to)) { ids.add(e.to); seen.add(e.to); todo.push(e.to); }
-      const cits = [...ids].map((i) => S[i]).filter((s) => s.owner === pid && s.rang === 'cit').sort((a, b) => (b.index === this.polities[pid].capital) - (a.index === this.polities[pid].capital) || this.wanted(b) - this.wanted(a) || b.pop - a.pop);
+      const cits = [...ids].map((i) => S[i]).filter((s) => s.owner === pid && (s.rang === 'cit' || s.rang === 'bast')).sort((a, b) => (b.index === this.polities[pid].capital) - (a.index === this.polities[pid].capital) || this.wanted(b) - this.wanted(a) || b.pop - a.pop);
       out.push({ key: Math.min(...cits.map((s) => s.index)), name: cits[0].name, ids, cits: cits.map((s) => s.index) });
     }
     return out.sort((a, b) => b.cits.length - a.cits.length || a.name.localeCompare(b.name));

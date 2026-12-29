@@ -1,5 +1,6 @@
 // État des routes de terre : chaque tronçon a un niveau, donc une capacité partagée par les convois d'armée, les marchands et le grain, une vitesse et des pertes pour les armées.
 // En mer, pas de route : ce qu'un port peut charger dépend de ses quais et des navires présents.
+import { RELAY_MUL } from '../data/slots.js';
 import { ROUTES_HIST } from '../data/routes_hist.js';
 import { NETS } from '../data/reseaux.js';
 import { clamp } from './util.js';
@@ -65,7 +66,9 @@ export const routes = {
   /** Longueur ressentie par cette armée : ses canons s'embourbent sur les sentiers, une grande colonne s'étire. */
   marchMul(f, r) { if (!r) return 1; const D = ROAD[r.l], U = this.forceUnits(f), men = U.reduce((a, u) => a + u.men, 0); return (U.some((u) => u.cls === 'art') ? D.gun : 1) * clamp(1 + 0.25 * (men / D.men - 1), 1, 1.5); },
   /** Les étapes d'un trajet : longueur ressentie par cette armée (routes, relief, canons, colonne). */
-  marchLegs(f, u, path) { const sea = this.isFleet(f), L = []; for (const v of path) { if (sea) { const k = this.seaKm(u, v, f.owner); L.push({ u, v, km: k, len: k }); } else { const e = this.adj[u].find((q) => q.to === v && q.kind === 'land'); if (e) L.push({ u, v, km: e.km, len: this.edgeKm(u, v, e) * this.marchMul(f, this.roadAt(u, v)) }); } u = v; } return L; },
+  /** Relais d'étape du lieu de départ, chez soi ou chez un ami : l'étape paraît d'autant plus courte. */
+  relayMul(pid, i) { const s = this.sites[i]; return s.relais && s.owner && (s.owner === pid || this.friendly(pid, s.owner)) ? RELAY_MUL[s.relais] : 1; },
+  marchLegs(f, u, path) { const sea = this.isFleet(f), L = []; for (const v of path) { if (sea) { const k = this.seaKm(u, v, f.owner); L.push({ u, v, km: k, len: k }); } else { const e = this.adj[u].find((q) => q.to === v && q.kind === 'land'); if (e) L.push({ u, v, km: e.km, len: this.edgeKm(u, v, e) * this.marchMul(f, this.roadAt(u, v)) / this.relayMul(f.owner, u) }); } u = v; } return L; },
   /** Mois de marche, rejoués un à un comme à la fin du tour : la météo de chaque saison là où l'on passe, et l'attente au pied des cols fermés. */
   marchMonths(f, legs, done = 0) {
     const sea = this.isFleet(f), S = this.sites; let i = 0, m = 0;

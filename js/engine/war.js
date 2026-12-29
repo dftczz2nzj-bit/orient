@@ -230,7 +230,7 @@ export const war = {
         if (!sea && !anySeason && edgeClosed(this.sites[u], this.sites[e.to], this.month)) continue; // col fermé par la neige
         const t = this.sites[e.to];
         if (!sea && !this.canEnter(polity, t.owner) && t.owner !== allow) continue;   // la mer est à tous : on mouille au large de n'importe quel port
-        const d = dist[u] + this.edgeKm(u, e.to, e);
+        const d = dist[u] + this.edgeKm(u, e.to, e) / (sea ? 1 : this.relayMul(polity, u));
         if (d < dist[e.to]) { dist[e.to] = d; prev[e.to] = u; H.push(d, e.to); }
       }
     }
@@ -270,7 +270,7 @@ export const war = {
             if (f.owner === this.player) notes.push({ type: 'move', text: `${f.name} : route fermée vers ${this.sites[next].name}` });
             f.route = []; f.mode = 'hold'; break;
           }
-          const km = this.edgeKm(f.at, next, e) * (sea ? 1 : this.marchMul(f, this.roadAt(f.at, next)));
+          const km = this.edgeKm(f.at, next, e) * (sea ? 1 : this.marchMul(f, this.roadAt(f.at, next)) / this.relayMul(f.owner, f.at));
           if (!Number.isFinite(km)) { f.route = []; f.mode = 'hold'; break; }   // plus de passage par mer
           f.edge = { from: f.at, to: next, km, done: 0 };
           f.at = null;

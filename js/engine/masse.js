@@ -2,7 +2,7 @@
 import { TASKS } from './orders.js';
 import { CLASSES } from '../data/troops.js';
 
-export const MASS_BUILD = ['urb', 'res', 'port', 'rel', 'def', 'wall'], MASS_REC = ['inf', 'cav', 'art', 'ship:gue', 'ship:tra'];
+export const MASS_BUILD = ['urb', 'res', 'port', 'rel', 'def', 'wall', 'relais'], MASS_REC = ['inf', 'cav', 'art', 'ship:gue', 'ship:tra'];
 
 export const masse = {
   /** Or net d'un lieu par mois, mêmes comptes que l'écran Économie. */
@@ -19,7 +19,7 @@ export const masse = {
   // ---------- lieux ----------
   massOne(k, i, pid) {
     const [t, a, b] = k.split('|'), s = this.sites[i]; if (!s || s.owner !== pid) return null;
-    if (t === 'b') { const c = this.canBuild(i, a, (a === 'wall' ? s.wall : s.lv[a]) + 1, pid); return c.ok && (b !== 'up' || a === 'wall' || s.lv[a] > 0) ? { cost: c.cost, go: () => this.build(i, a, pid) } : null; }
+    if (t === 'b') { const c = this.canBuild(i, a, this.lvOf(s, a) + 1, pid); return c.ok && (b !== 'up' || a === 'wall' || this.lvOf(s, a) > 0) ? { cost: c.cost, go: () => this.build(i, a, pid) } : null; }
     if (t === 'r') { const p = this.polities[pid], g0 = p.gold; p.gold = 1e9; const w = s.kind === 'pont' ? 'non' : this.recruitReq(i, a, pid); p.gold = g0; return w ? null : { cost: this.recruitCost(pid, a, s), go: () => this.recruit(i, a, pid) }; }
     if (t === 'e') { const us = this.garrisonUnits(s), c = us.length ? this.equipCost(us, s) : 0; return c >= 1 && (s.lv.urb || s.lv.def) ? { cost: c, go: () => this.rearm(us, s, pid).ok } : null; }
     if (t === 'l') return s.qs && this.shareOf(s, a) > 0 && !this.canLaw(a, b, pid, i) ? { cost: 0, go: () => this.setLaw(a, b, pid, i).ok } : null;

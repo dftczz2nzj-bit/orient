@@ -35,7 +35,7 @@ import { spriteImg } from './unitsprites.js';
 import { POLITIES } from './data/polities.js';
 import { CULTURES, CLASS_NAMES } from './data/cultures.js';
 import { RESOURCES } from './data/resources.js';
-import { CATS, slotName, wallName, TECH_REQ } from './data/slots.js';
+import { CATS, slotName, wallName, TECH_REQ, RELAY_MUL, HORS_EMPLACEMENT } from './data/slots.js';
 import { CLASSES, NAVS, navSpeed } from './data/troops.js';
 import { ERAS } from './data/eras.js';
 import { MONTHS, aLieu, deLieu } from './engine/util.js';
@@ -308,6 +308,10 @@ export class UI {
       const nxt = s.wall < 3 ? g.canBuild(s.index, 'wall', s.wall + 1) : null;
       b += `<div class="row"><span>${catIcon('wall', 'hi', s.wall)} Enceinte : ${s.wall ? wallName(s.wall) : 'aucune'}${s.wall ? ` <button class="mini bad" data-act="raze" data-cat="wall">Raser</button>` : ''}${s.wall < 3 ? `<br><small class="fx nx">↑ ${esc(g.effectText(s, 'wall', s.wall, s.wall + 1))}</small>` : ''}</span>${nxt ? `${nxt.ok ? `<button class="mini" data-act="build" data-cat="wall">↑ ${n0(nxt.cost)} or</button>` : `<small class="why">${esc(nxt.reason)}</small>`}` : ''}</div>`;
     }
+    if (s.kind !== 'pont') {
+      const n = s.relais || 0, nxt = n < 3 ? g.canBuild(s.index, 'relais', n + 1) : null, fois = (v) => String(RELAY_MUL[v]).replace('.', ',');
+      b += `<div class="row"><span>Relais d’étape : ${n ? `niveau ${n}` : 'aucun'}${n ? ` <button class="mini bad" data-act="raze" data-cat="relais">Raser</button>` : ''}<br><small class="fx">${n ? `les armées qui partent d’ici vont ×${fois(n)}` : 'bœufs frais et magasins pour les armées en marche'}${n < 3 ? ` <span class="nx">↑ ×${fois(n + 1)}</span>` : ''}</small></span>${nxt ? (nxt.ok ? `<button class="mini" data-act="build" data-cat="relais">↑ ${n0(nxt.cost)} or</button>` : `<small class="why">${esc(nxt.reason)}</small>`) : ''}</div>`;
+    }
     { const mc = g.canMonument(s.index);
       if (s.monument) b += `<div class="row"><span>${bImg('b_mon_' + g.cultOf(s.owner)) || ICON.star} <b>${esc(s.monument)}</b><br><small class="fx">contentement +15 ici, +2 dans tout le royaume</small></span></div>`;
       else if (s.kind === 'ville' && s.lv.urb >= 4 && !s.queue.some((q) => q.kind === 'monument')) b += `<div class="row"><span>${ICON.star} ${esc(g.monumentName(s))}<br><small class="fx nx">contentement +15 ici, +2 partout · réputation +10 · 24 mois</small></span>${mc.ok ? `<button class="mini" data-act="monument">Bâtir · ${n0(mc.cost)} or</button>` : `<small class="why">${esc(mc.reason)}</small>`}</div>`; }
@@ -510,7 +514,7 @@ export class UI {
     b += `<p class="muted small">${r ? RANGS[r].text[0].toUpperCase() + RANGS[r].text.slice(1) + '.' : 'Les troupes y restent, sans priorité.'}</p>`;
     if (r && r !== 'nu') b += `<div class="row"><span>Hommes à y tenir<br><small class="muted">présents ${n0(g.menAt(s))}${g.menTo(s) ? ` · en route ${n0(g.menTo(s))}` : ''}</small></span>${this.wheel('veut', s.index, want, 100000, 1000)}</div>`;
     if (r && r !== 'nu' && s.lv.port) b += `<div class="row"><span>Navires à y tenir<br><small class="muted">au port ${g.shipsIn(s)}${g.shipsTo(s) ? ` · en route ${g.shipsTo(s)}` : ''}</small></span>${this.wheel('veutNav', s.index, g.wantedNav(s), 20, 1)}</div>`;
-    if (r === 'cit') b += this.cdtCard(s);
+    if (r === 'cit' || r === 'bast') b += this.cdtCard(s);
     b += this.campBtn([s], s.depot, 'camp', s.index);
     if (r && r !== 'nu') b += `<div class="btns"><button data-act="sameRank" data-i="${s.index}">Appliquer à toutes : ${RANGS[r].name.toLowerCase()}</button><button data-act="quotas">Tableau des quotas</button></div>`;
     return b;
@@ -527,7 +531,7 @@ export class UI {
   /** Gestion des citadelles : commandant, gouverneur, troupes, expérience, politique. */
   vCits() {
     const g = this.g, L = g.citadels(), back = '<button class="mini" data-act="back">‹ Armées</button>', pct = (v) => Math.round(v * 100);
-    if (!L.length) return { title: 'Citadelles', sub: back, body: '<p class="muted">Aucune citadelle. Sur la carte stratégique, touchez une ville puis « Citadelle ».</p>' };
+    if (!L.length) return { title: 'Citadelles', sub: back, body: '<p class="muted">Aucune citadelle. Sur la carte stratégique, touchez une ville puis « Citadelle » ou « Bastion naval ».</p>' };
     const men = L.reduce((a, c) => a + c.men, 0), want = L.reduce((a, c) => a + c.want, 0), way = L.reduce((a, c) => a + c.way, 0);
     let b = `<div class="stats"><div><i>Hommes</i><b>${n0(men)}</b></div><div><i>Voulus</i><b>${n0(want)}</b></div><div><i>En route</i><b>${n0(way)}</b></div></div>`;
     b += `<p class="small muted">La même politique partout :</p><div class="seg">${Object.entries(VIES).map(([k, v]) => `<button data-act="vieAll" data-v="${k}" class="${L.every((c) => c.vie === k) ? 'on' : ''}">${v.name}</button>`).join('')}</div>`;
@@ -539,7 +543,7 @@ export class UI {
     const carte = (c) => {
       const s = c.s, gov = g.govOf(g.player, s.region), lvl = GRADES.map((n, i) => (c.grades[i] ? `${c.grades[i]} ${n}` : '')).filter(Boolean).join(' · ');
       const arms = Object.entries(c.arms).map(([k, v]) => `${CLASS_NAMES[k].toLowerCase()} ${n0(v)}`).join(' · ');
-      return `<div class="card"><div class="row link" data-act="rangOne" data-i="${s.index}"><span class="grow"><b>${esc(s.name)}</b><br><small class="muted">${esc(g.regions[s.region]?.name || '')}</small></span><b class="${c.men >= c.want ? 'pos' : 'neg'}">${n0(c.men)} / ${n0(c.want)}</b></div>
+      return `<div class="card"><div class="row link" data-act="rangOne" data-i="${s.index}"><span class="grow"><b>${esc(s.name)}</b><br><small class="muted">${s.rang === 'bast' ? '⚓ Bastion naval · ' : ''}${esc(g.regions[s.region]?.name || '')}</small></span><b class="${c.men >= c.want ? 'pos' : 'neg'}">${n0(c.men)} / ${n0(c.want)}</b></div>
         <p class="small">${arms || 'Aucune troupe'}${c.ships ? ` · ${pl(c.ships, 'navire')}` : ''}${c.way ? ` · ${n0(c.way)} en route` : ''}${c.levy ? ` · ${n0(c.levy)} en levée` : ''}<br><span class="muted">Expérience : ${lvl || '—'}</span><br><span class="muted">Défense +${pct(c.def)} % · entretien ${n0(c.up)} or/mois · gouverneur : ${gov ? esc(gov.name) : 'aucun'}</span></p>
         ${this.cdtCard(s)}</div>`;
     };
@@ -560,7 +564,7 @@ export class UI {
   cdtCard(s) {
     const g = this.g, x = g.cdtOf(s), vie = s.vie || 'drill', L = g.idleOf(g.player, VIES[vie].talent), pct = (v) => Math.round(v * 100);
     const note = (y) => `${esc(y.name)} (guerre ${Math.round(g.talent(y, 'war'))}, gestion ${Math.round(g.talent(y, 'gov'))})`;
-    let h = `<h4>Commandant de la citadelle</h4><div class="row"><select style="width:100%;max-width:none;flex:1" data-chg="cdt" data-i="${s.index}"><option value="">— aucun commandant —</option>${x ? `<option value="${x.id}" selected>${note(x)}</option>` : ''}${L.map((y) => `<option value="${y.id}">${note(y)}</option>`).join('')}</select></div>`;
+    let h = `<h4>Commandant ${s.rang === 'bast' ? 'du bastion' : 'de la citadelle'}</h4><div class="row"><select style="width:100%;max-width:none;flex:1" data-chg="cdt" data-i="${s.index}"><option value="">— aucun commandant —</option>${x ? `<option value="${x.id}" selected>${note(x)}</option>` : ''}${L.map((y) => `<option value="${y.id}">${note(y)}</option>`).join('')}</select></div>`;
     if (!x) return h + `<p class="muted small">${L.length ? 'Choisissez une personne de votre cour pour tenir la place.' : 'Personne n’est libre.'}</p><div class="btns"><button data-act="recruitCourt">Engager quelqu’un ›</button></div>`;
     const e = g.cdtEffect(s), fait = vie === 'drill' ? 'Les unités de la garnison gagnent de l’expérience chaque mois.' : vie === 'def' ? `Bonus défensif préparé : +${pct(s.prep || 0)} % (gagne ${(e.prep * 100).toFixed(1).replace('.', ',')} % par mois, 50 % au plus).` : `Entretien de la garnison −${pct(e.up)} %, production du lieu +${pct(e.prod)} %. ${this.workText(s)}`;
     if (s.redoutes) h += `<div class="row"><span>Redoutes <small class="muted">(20 au plus)</small><br><small class="muted">+${n0(s.redoutes * 5000)} places de garnison · défense +${pct(0.05 * Math.min(6, s.redoutes))} %</small></span><b>${s.redoutes}</b></div>`;
@@ -803,7 +807,7 @@ export class UI {
   massHtml() {
     const g = this.g, me = g.player, ids = this.massIds.filter((i) => g.sites[i].owner === me), or = g.polities[me].gold, row = (k, n, sub = '') => { const p = g.massPlan(k, ids); return p.n ? `<div class="row"><span class="grow">${n}<small class="${p.cost > or ? 'neg' : 'muted'}">${pl(p.n, 'lieu').replace('lieus', 'lieux')}${p.cost ? ` · ${n0(p.cost)} or` : ''}${sub}</small></span><button class="mini" data-act="massDo" data-k="${k}">${p.cost > or ? 'Autant que possible' : 'Ordonner'}</button></div>` : ''; };
     const C = {}; for (const i of ids) for (const q of g.sites[i].qs || []) C[q.c] = (C[q.c] || 0) + q.n * g.sites[i].pop; const L = Object.keys(C).sort((a, b) => C[b] - C[a]).slice(0, 6), lc = C[this.massC] ? this.massC : L[0], none = '<p class="muted small">Rien de possible ici pour l’instant.</p>';
-    const A = MASS_BUILD.map((c) => row(`b|${c}|up`, `<b>Améliorer : ${esc(c === 'wall' ? 'Enceintes' : CATS[c].name)}</b>`)).join(''), B = MASS_BUILD.filter((c) => c !== 'wall').map((c) => { const all = g.massPlan(`b|${c}|`, ids).n, up = g.massPlan(`b|${c}|up`, ids).n; return all > up ? row(`b|${c}|`, `<b>Bâtir ou améliorer : ${esc(CATS[c].name)}</b>`, ` · dont ${all - up} à créer`) : ''; }).join(''), R = MASS_REC.map((c) => row(`r|${c}`, `<b>${esc(NAVS[c.split(':')[1]]?.name || CLASS_NAMES[c])}</b>`, ' · une unité par lieu')).join('') + row('e|', '<b>Rééquiper les garnisons</b>');
+    const A = MASS_BUILD.map((c) => row(`b|${c}|up`, `<b>Améliorer : ${esc(HORS_EMPLACEMENT[c] || CATS[c].name)}</b>`)).join(''), B = MASS_BUILD.filter((c) => c !== 'wall').map((c) => { const all = g.massPlan(`b|${c}|`, ids).n, up = g.massPlan(`b|${c}|up`, ids).n; return all > up ? row(`b|${c}|`, `<b>Bâtir ou améliorer : ${esc(HORS_EMPLACEMENT[c] || CATS[c].name)}</b>`, ` · dont ${all - up} à créer`) : ''; }).join(''), R = MASS_REC.map((c) => row(`r|${c}`, `<b>${esc(NAVS[c.split(':')[1]]?.name || CLASS_NAMES[c])}</b>`, ' · une unité par lieu')).join('') + row('e|', '<b>Rééquiper les garnisons</b>');
     return `<div class="dlg mass"><h3>${esc(this.massT)}</h3><p class="muted small">${ids.length} ${ids.length > 1 ? 'lieux' : 'lieu'} · trésor ${n0(or)} or. Les plus importants passent d’abord, tant que l’or suffit.</p><h4>Améliorer</h4>${A || none}<h4>Bâtir</h4>${B || none}<h4>Troupes</h4>${R || none}${L.length ? `<h4>Statut d’un peuple dans ces villes</h4><div class="btns">${L.map((c) => `<button data-act="massC" data-c="${c}" class="${c === lc ? 'on' : ''}">${esc(g.cultName(c))}</button>`).join('')}</div>${Object.entries(LAWS).map(([l, X]) => row(`l|${lc}|${l}`, `<b>${X.name}</b>`, ` · ${esc(X.text)}`)).join('') || none}${row('x|', '<b>Revenir à la loi du royaume</b>')}` : ''}<div class="btns"><button class="primary" data-act="massClose">Fermer</button></div></div>`;
   }
   showMass(ids, title) { this.massIds = [...ids]; this.massT = title; const md = $('modal'); md.hidden = false; if (this.rM) this.rM.id = null; this.massWrite(); }
@@ -1971,7 +1975,7 @@ export class UI {
     // recrues et chantiers : une ligne par sorte, les lieux en petit
     const sortes = (titre, L, nom) => { if (!L.length) return ''; const total = L.reduce((a, e) => a + e.n, 0), men = L.reduce((a, e) => a + e.men, 0);
       return `<div class="card war"><b>${titre} · ${total}</b>${men ? ` <small class="muted">${n0(men)} hommes</small>` : ''}${L.map((e) => { const P = [...e.lieux]; return `<div class="row"><span class="grow">${esc(nom(e.nom))} <b>×${e.n}</b><small class="muted">${P.slice(0, 4).map(([i, k]) => `<a${go(i)}>${esc(g.sites[i].name)}</a>${k > 1 ? ` (${k})` : ''}`).join(', ')}${P.length > 4 ? ` et ${pl(P.length - 4, 'autre')}` : ''}</small></span></div>`; }).join('')}</div>`; };
-    b += sortes('Recrues prêtes', groupes(mine, 'unite'), (n) => n) + sortes('Chantiers terminés', groupes(mine, 'fait'), (c) => ({ wall: 'Enceintes', redoute: 'Redoutes', res: 'Exploitations', urb: 'Urbanisme' }[c] || CATS[c]?.name || c));
+    b += sortes('Recrues prêtes', groupes(mine, 'unite'), (n) => n) + sortes('Chantiers terminés', groupes(mine, 'fait'), (c) => ({ wall: 'Enceintes', redoute: 'Redoutes', relais: 'Relais d’étape', res: 'Exploitations', urb: 'Urbanisme' }[c] || CATS[c]?.name || c));
     return b;
   }
   showOver() {

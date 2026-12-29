@@ -12,6 +12,8 @@ export const VIES = {
   work: { name: 'Travail', talent: 'gov', text: 'la garnison coûte moins cher, le lieu produit davantage, et les soldats bâtissent sans frais redoutes, défenses et remparts' },
 };
 
+/** Citadelles et bastions navals ont un commandant et une vie de garnison. */
+export const aCommandant = (s) => s.rang === 'cit' || s.rang === 'bast';
 export const commandants = {
   cdtOf(s) { const x = s.cdt && this.gen.get(s.cdt); return x && x.owner === s.owner && x.cdtAt === s.index ? x : null; },
   cdtTalent(s, vie = s.vie) { const x = this.cdtOf(s); return x ? this.talent(x, VIES[vie || 'drill'].talent) : 0; },
@@ -70,7 +72,7 @@ export const commandants = {
     return { def, red: s.lv.def > 0 && (s.redoutes || 0) < this.redoutesVoulues(s) };
   },
   setCommander(i, id, pid = this.player) {
-    const s = this.sites[i], x = id ? this.gen.get(id) : null; if (!s || s.owner !== pid || (id && s.rang !== 'cit')) return false;
+    const s = this.sites[i], x = id ? this.gen.get(id) : null; if (!s || s.owner !== pid || (id && !aCommandant(s))) return false;
     if (x && x.id === s.cdt) return true;
     if (id && (!x || x.owner !== pid || !this.isIdle(x))) return false;
     const old = this.cdtOf(s); if (old) this.vacate(old, 1);
@@ -80,7 +82,7 @@ export const commandants = {
   setVie(i, vie, pid = this.player) { const s = this.sites[i]; if (!s || s.owner !== pid || !VIES[vie]) return false; s.vie = vie; this.recompute(); this.emit(false); return true; },
   /** Tout ce qu'il faut savoir d'une citadelle, pour l'écran de gestion. */
   citadels(pid = this.player) {
-    return this.sites.filter((s) => s.owner === pid && s.rang === 'cit').map((s) => {
+    return this.sites.filter((s) => s.owner === pid && aCommandant(s)).map((s) => {
       const us = this.garrisonUnits(s), land = us.filter((u) => u.cls !== 'ship'), grades = [0, 0, 0, 0], arms = {}; let men = 0, xp = 0, up = 0;
       for (const u of land) { men += u.men; xp += this.xpOf(u) * u.men; grades[u.vet || 0]++; arms[u.cls] = (arms[u.cls] || 0) + u.men; }
       for (const u of us) up += this.unitUpkeep(u);
@@ -90,7 +92,7 @@ export const commandants = {
   /** La même vie partout. filtre ('def', 'red' ou 'both') : le travail seulement là où il y a à bâtir ; les autres passent à \"autres\" (ou ne changent pas). */
   setAllVie(vie, pid = this.player, only = null, filtre = '', autres = '') {
     if (!VIES[vie]) return 0; let n = 0;
-    for (const s of this.sites.filter((s) => s.owner === pid && s.rang === 'cit' && (!only || only.has(s.index)))) {
+    for (const s of this.sites.filter((s) => s.owner === pid && aCommandant(s) && (!only || only.has(s.index)))) {
       const w = vie === 'work' && filtre ? this.travaux(s) : null, oui = !w || (filtre === 'def' ? w.def : filtre === 'red' ? w.red : w.def || w.red);
       if (oui) { s.vie = vie; n++; } else if (VIES[autres]) s.vie = autres;
     }
@@ -99,7 +101,7 @@ export const commandants = {
   /** Les meilleures personnes libres dans chaque citadelle sans commandant. */
   fillCommanders(pid = this.player, only = null) {
     let n = 0;
-    for (const s of this.sites.filter((s) => s.owner === pid && s.rang === 'cit' && !this.cdtOf(s) && (!only || only.has(s.index))).sort((a, b) => this.menAt(b) - this.menAt(a))) {
+    for (const s of this.sites.filter((s) => s.owner === pid && aCommandant(s) && !this.cdtOf(s) && (!only || only.has(s.index))).sort((a, b) => this.menAt(b) - this.menAt(a))) {
       const x = this.idleOf(pid, VIES[s.vie || 'drill'].talent)[0]; if (!x) break; if (this.setCommander(s.index, x.id, pid)) n++;
     }
     return n;
@@ -108,7 +110,7 @@ export const commandants = {
     for (const s of this.sites) {
       if (!s.cdt && !s.prep) continue;
       let x = this.cdtOf(s);
-      if (x && (s.rang !== 'cit' || s.owner !== x.owner)) { this.vacate(x, 1); x = null; }
+      if (x && (!aCommandant(s) || s.owner !== x.owner)) { this.vacate(x, 1); x = null; }
       if (!x) s.cdt = null;
       // les ouvrages tenus prêts se dégradent quand plus personne ne les entretient
       if (x && s.vie === 'def' && !s.siege) s.prep = Math.min(PREP_MAX, (s.prep || 0) + this.cdtEffect(s).prep);
