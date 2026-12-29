@@ -30,6 +30,7 @@ const T = {
 T.mu = T.pe; T.sk = T.hi; T.tr = T.hi;
 /** Budget mensuel d'une faction : [nom, part de ce qu'elle réclame, loyauté, apprentissage]. */
 export const BUDGETS = [['Rien', 0, -14, 0.7], ['Modeste', 0.5, -5, 0.85], ['Large', 1, 2, 1], ['Royal', 1.6, 9, 1.35]];
+export const PART_JOUEUR = 0.1;   // les factions réclament dix fois moins au joueur
 export const COURT_FROM = 150, CUT_MONTHS = 24;
 
 export const charges = {
@@ -51,7 +52,9 @@ export const charges = {
   // ---------- budget des factions ----------
   budgetOf(pid, fam) { return this.polities[pid].bud?.[fam] ?? 2; },
   /** Ce que réclament toutes les factions : une part des revenus qui grandit avec eux et avec l'étendue du royaume, et une part de l'or qui dort. */
-  courtDemand(pid) { const p = this.polities[pid], x = this.courtBase(pid); return (1 + clamp(((p.nsites || 0) - 20) / 250, 0, 0.6)) * 0.5 * x * x / (x + 2500) + 0.015 * Math.max(0, p.gold - (p.debts?.length ? this.debtPrincipal(pid) : 0) - Math.max(4000, 20 * (p.income || 0))); },
+  courtDemand(pid) { return this.courtAppetite(pid) * (pid === this.player ? PART_JOUEUR : 1); },
+  /** Ce qu'elles réclameraient à une cour ordinaire : sert à mesurer le poids de la cour. */
+  courtAppetite(pid) { const p = this.polities[pid], x = this.courtBase(pid); return (1 + clamp(((p.nsites || 0) - 20) / 250, 0, 0.6)) * 0.5 * x * x / (x + 2500) + 0.015 * Math.max(0, p.gold - (p.debts?.length ? this.debtPrincipal(pid) : 0) - Math.max(4000, 20 * (p.income || 0))); },
   /** Part de chaque faction, selon son influence : { faction : or réclamé, or versé }. */
   courtBills(pid) { const D = this.courtDemand(pid), n = {}; let t = 0; for (const x of this.courtOf(pid)) { const v = this.influence(x); n[x.fam] = (n[x.fam] || 0) + v; t += v; } const o = {}; for (const f in n) { const ask = D * n[f] / t; o[f] = { ask, pay: ask * BUDGETS[this.budgetOf(pid, f)][1] }; } return o; },
   courtCost(pid) { let v = 0; const B = this.courtBills(pid); for (const f in B) v += B[f].pay; return v + this.studyCost(pid); },

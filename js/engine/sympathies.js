@@ -35,7 +35,7 @@ export const sympathies = {
   /** Une faction puissante, mal payée et à bout prend la rue avec elle. Un avertissement d'abord. */
   furyMonth(notes) {
     for (const [pid, p] of Object.entries(this.polities)) {
-      if (!p.alive || this.courtDemand(pid) < 40) continue; const W = this.streetOf(pid), me = pid === this.player; for (const f in W) {
+      if (!p.alive || this.courtAppetite(pid) < 40) continue; const W = this.streetOf(pid), me = pid === this.player; for (const f in W) {
         const m = this.facMood(pid, f); if (m == null || W[f] < 0.05) continue; const o = (p.fury ||= {}); if (m >= 42 || this.budgetOf(pid, f) > 1) { if (o[f]?.w) o[f].w = 0; continue; } const e = (o[f] ||= {});
         if (!e.w) { e.w = this.t; if (me) notes.push({ type: 'unrest', text: `${FACT[f].name} : la faction gronde et la rue l’écoute. Relevez son budget ou calmez ses gens avant qu’elle ne se soulève` }); continue; }
         if (m >= FURY || this.t - e.w < 6 || this.t - (e.t ?? -99) < FURY_WAIT || this.rand() > 0.06) continue; e.t = this.t; e.w = 0; this.furyN = (this.furyN || 0) + 1; const L = this.sites.filter((s) => s.owner === pid && s.qs?.some((q) => q.n > 0.3 && this.leanOf(s, q.c) === f)).sort((a, b) => a.content - b.content); let n = 0;
