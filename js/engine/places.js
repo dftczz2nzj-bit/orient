@@ -123,11 +123,11 @@ export const places = {
   },
   /** Un renfort : une colonne ou une escadre en route vers la place qu'on lui a assignée. */
   isRenfort(f) { return (f.garde != null || f.port != null) && (f.route.length > 0 || !!f.edge); },
-  /** Mois de route qu'il lui reste (au train où elle va aujourd'hui). */
+  /** Mois de route qu'il lui reste, saisons et cols compris. */
   monthsLeft(f) {
-    const sea = this.isFleet(f); let x = f.edge ? f.edge.km - f.edge.done : 0, u = f.edge ? f.edge.to : f.at;
-    for (const v of f.edge ? f.route.slice(1) : f.route) { if (sea) x += this.seaKm(u, v, f.owner); else { const e = this.adj[u].find((q) => q.to === v && q.kind === 'land'); if (e) x += this.edgeKm(u, v, e) * this.marchMul(f, this.roadAt(u, v)); } u = v; }
-    return Math.max(1, Math.ceil(x / this.forceSpeed(f) - 1e-6));
+    if (!f.edge) return this.marchMonths(f, this.marchLegs(f, f.at, f.route));
+    const e = f.edge, L = [{ u: e.from, v: e.to, len: e.km }, ...this.marchLegs(f, e.to, f.route.slice(1))];
+    return this.marchMonths(f, L, e.done);
   },
   /** Tous les renforts, le plus proche de l'arrivée en tête. */
   renforts(pid = this.player) {

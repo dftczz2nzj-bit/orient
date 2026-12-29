@@ -78,13 +78,13 @@ export const war = {
     if (f.at != null) return this.sites[f.at];
     return this.sites[f.edge.done < f.edge.km / 2 ? f.edge.from : f.edge.to];
   },
-  forceSpeed(f) {
+  forceSpeed(f, site = null, month = this.month) {
     const us = this.forceUnits(f);
     const fleet = us.some((u) => u.cls === 'ship');
     let v = Math.min(...us.filter((u) => (fleet ? u.cls === 'ship' : true)).map((u) => CLASSES[u.cls].speed * (u.cls === 'ship' ? navSpeed(u) : 1)));
     const g = f.general ? this.gen.get(f.general) : null;
     v *= 1 + 0.05 * (g ? (fleet ? g.sea : g.march) : 0);
-    { const ws = weatherOfSite(this.forceSite(f), this.month); v *= fleet ? ws.sea : ws.speed; } // météo de la région : neige, boue, pluies, crues, chaleur, tempêtes
+    { const ws = weatherOfSite(site || this.forceSite(f), month); v *= fleet ? ws.sea : ws.speed; } // météo de la région : neige, boue, pluies, crues, chaleur, tempêtes
     if (fleet) v *= 1 + 0.1 * this.palaceLv(f.owner, 'cartes');
     if (!g) v *= 0.85; if (f.haste && !fleet) v *= 1.5;
     return v;

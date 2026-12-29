@@ -1848,7 +1848,7 @@ export class UI {
     if (!f || f.at == null) { this.toast('Cette force est en route : arrêtez-la d’abord'); return; }
     const r = g.orderMove(f.id, i);
     this.moveMode = false; this.moveList = null; this.preview = null; g.selected = null;
-    if (!r) { this.toast('Aucun chemin possible (frontières closes ou fleuve sans pont)'); } else this.toast(`${Math.round(r.km)} km · environ ${f.eta} mois`);
+    if (!r) { this.toast('Aucun chemin possible (frontières closes ou fleuve sans pont)'); } else this.toast(`${Math.round(g.marchEta({ ...f, route: [] , at: f.at }, r.path).km)} km · environ ${f.eta} mois`);
     this.view = 'force'; this.renderSheet(); this.renderer.requestDraw();
   }
   /** Tap sur la carte. Retourne vrai si géré. */

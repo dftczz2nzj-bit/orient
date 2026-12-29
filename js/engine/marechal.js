@@ -1,6 +1,6 @@
 // Groupes d'armées : un maréchal répartit plusieurs armées entre la défense du royaume et la conquête.
 import { clamp } from './util.js';
-import { weatherOfSite, edgeClosed } from '../climat.js';
+import { weatherOfSite } from '../climat.js';
 
 export const POSTURES = {
   equil: { name: 'Équilibrée', text: 'repousse les intrus et secourt les villes, puis attaque avec le reste' },
@@ -64,7 +64,7 @@ export const marechal = {
     const foes = [...this.forces.values()].filter((o) => W.has(o.owner) && !this.isFleet(o) && (me !== this.player || this.forceVisible(o)));
     const etas = new Map(), eta = (f, s) => {
       const k = `${f.id}|${s.index}`; if (etas.has(k)) return etas.get(k);
-      const at = f.at ?? f.edge.to; let m = 0; if (at !== s.index) { const r = this.route(at, s.index, me, false); m = r ? this.marchEta({ ...f, at }, r.path).m : Infinity; let u = at; for (const v of r?.path || []) { if (edgeClosed(this.sites[u], this.sites[v], this.month)) { m += 6; break; } u = v; } }   // un col enneigé vaut un long détour
+      const at = f.at ?? f.edge.to; let m = 0; if (at !== s.index) { const r = this.route(at, s.index, me, false); m = r ? this.marchEta({ ...f, at }, r.path).m : Infinity; }   // l'estimation compte déjà les cols enneigés
       etas.set(k, m); return m;
     };
     const send = (f, s) => {

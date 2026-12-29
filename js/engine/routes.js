@@ -3,8 +3,10 @@
 import { ROUTES_HIST } from '../data/routes_hist.js';
 import { NETS } from '../data/reseaux.js';
 import { clamp } from './util.js';
+import { edgeClosed } from '../climat.js';
 
 /** cap : charges par mois ; k : longueur ressentie ; men : hommes qui y marchent à l'aise ; loss : pertes d'une étape de 170 km ; cost : or pour 100 km, pour atteindre ce niveau. */
+
 export const ROAD = [
   { name: 'Sentier', cap: 90, k: 1.15, men: 2000, loss: 0.012, gun: 1.5 },
   { name: 'Piste', cap: 180, k: 1.05, men: 4000, loss: 0.008, gun: 1.25, cost: 30, m: 4 },
@@ -62,8 +64,24 @@ export const routes = {
   // ---------- armées ----------
   /** Longueur ressentie par cette armée : ses canons s'embourbent sur les sentiers, une grande colonne s'étire. */
   marchMul(f, r) { if (!r) return 1; const D = ROAD[r.l], U = this.forceUnits(f), men = U.reduce((a, u) => a + u.men, 0); return (U.some((u) => u.cls === 'art') ? D.gun : 1) * clamp(1 + 0.25 * (men / D.men - 1), 1, 1.5); },
+  /** Les étapes d'un trajet : longueur ressentie par cette armée (routes, relief, canons, colonne). */
+  marchLegs(f, u, path) { const sea = this.isFleet(f), L = []; for (const v of path) { if (sea) { const k = this.seaKm(u, v, f.owner); L.push({ u, v, km: k, len: k }); } else { const e = this.adj[u].find((q) => q.to === v && q.kind === 'land'); if (e) L.push({ u, v, km: e.km, len: this.edgeKm(u, v, e) * this.marchMul(f, this.roadAt(u, v)) }); } u = v; } return L; },
+  /** Mois de marche, rejoués un à un comme à la fin du tour : la météo de chaque saison là où l'on passe, et l'attente au pied des cols fermés. */
+  marchMonths(f, legs, done = 0) {
+    const sea = this.isFleet(f), S = this.sites; let i = 0, m = 0;
+    for (; i < legs.length && m < 120; m++) {
+      const mo = (this.month + m) % 12, l = legs[i];
+      let budget = this.forceSpeed(f, S[done < l.len / 2 ? l.u : l.v], mo);
+      while (budget > 1e-6 && i < legs.length) {
+        const g = legs[i]; if (!sea && !done && edgeClosed(S[g.u], S[g.v], mo)) break;
+        const pas = Math.min(budget, g.len - done); done += pas; budget -= pas;
+        if (done >= g.len - 1e-6) { i++; done = 0; }
+      }
+    }
+    return Math.max(1, m);
+  },
   /** Vrais kilomètres et mois de marche d'un trajet pour cette armée ou cette flotte. */
-  marchEta(f, path) { let u = f.at, km = 0, x = 0; const sea = this.isFleet(f); for (const v of path) { if (sea) { const k = this.seaKm(u, v, f.owner); km += k; x += k; } else { const e = this.adj[u].find((q) => q.to === v && q.kind === 'land'); if (e) { km += e.km; x += this.edgeKm(u, v, e) * this.marchMul(f, this.roadAt(u, v)); } } u = v; } return { km, m: Math.max(1, Math.ceil(x / this.forceSpeed(f))) }; },
+  marchEta(f, path) { const L = this.marchLegs(f, f.at, path); return { km: L.reduce((a, l) => a + l.km, 0), m: this.marchMonths(f, L) }; },
   /** Pertes d'une étape : traînards et malades, selon la route, la longueur, la foule, le pays et la hâte. */
   marchLoss(f, r, km = r.km) { const D = ROAD[r.l], s = this.sites[r.b], home = s.owner && this.friendly(f.owner, s.owner), men = this.forceMen(f); return D.loss * (km / 170) * clamp(men / D.men, 1, 3) * (home ? 0.5 : 1) * (f.haste ? 1.5 : 1); },
   marchStep(f, from, to) { const r = this.roadAt(from, to); if (!r) return; const p = Math.min(0.06, this.marchLoss(f, r)); let lost = 0; for (const u of this.forceUnits(f)) { const x = u.men * p, d = Math.min(Math.max(0, u.men - 10), Math.floor(x) + (this.rand() < x % 1 ? 1 : 0)); u.men -= d; lost += d; } f.trail = f.trail?.t === this.t ? { t: this.t, l: r.l, n: f.trail.n + lost } : { t: this.t, l: r.l, n: lost }; this.trailN = (this.trailN || 0) + lost; this.warWear(f.owner, lost); },
