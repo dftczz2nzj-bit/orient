@@ -79,6 +79,8 @@ const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 
 const avg = (L, f) => (L.length ? L.reduce((a, x) => a + f(x), 0) / L.length : 0);
 const NAVLV = { leg: 1, tra: 2, gue: 4 }, NAV_COURT = { leg: 'léger', gue: 'de guerre', tra: 'transport' };
+// accords que les autres cours proposent au joueur
+const ACCORDS = { coop: ['une coopération technologique', 'Vous progressez tous deux plus vite dans les techniques.'], passage: ['un droit de passage', 'Vos marchands et vos armées traversent ses terres, et les siens les vôtres.'], alliance: ['une alliance', 'Vous vous devez secours en cas de guerre.'] };
 export class UI {
   constructor(game, renderer, camera, onRestart) {
     this.bindSheetDrag();
@@ -1236,7 +1238,12 @@ export class UI {
 
   // ---------- vue : diplomatie ----------
   /** Une offre de paix en attente : rien n'est signé tant qu'on n'a pas répondu oui. */
-  peaceOffers() { return (this.g.demands || []).map((d, k) => (d.type === 'paix' ? this.peaceCard(d, k) : '')).join(''); }
+  peaceOffers() { return (this.g.demands || []).map((d, k) => (d.type === 'paix' ? this.peaceCard(d, k) : ACCORDS[d.type] ? this.treatyCard(d, k) : '')).join(''); }
+  /** Un accord proposé : rien n'est signé sans un oui. */
+  treatyCard(d, k) {
+    const g = this.g, [titre, effet] = ACCORDS[d.type];
+    return `<div class="card"><b>${esc(g.polityName(d.from))} propose ${titre}</b><p class="muted small">${effet} Sans réponse sous ${Math.max(1, 3 - (g.t - d.t))} mois, c’est un refus.</p><div class="btns"><button data-act="answer" data-k="${k}" data-y="1">Accepter</button><button data-act="answer" data-k="${k}" data-y="">Refuser</button></div></div>`;
+  }
   peaceCard(d, k) {
     const g = this.g;
     return `<div class="card"><b>${esc(g.polityName(d.from))} propose la paix</b><p class="muted small">${esc(g.peaceTerms(d))}${d.group ? '' : ' Ce seul royaume se retire de la guerre.'} Sans réponse sous ${Math.max(1, 3 - (g.t - d.t))} mois, la guerre continue.</p><div class="btns"><button data-act="answer" data-k="${k}" data-y="1">Signer la paix</button><button data-act="answer" data-k="${k}" data-y="">Continuer la guerre</button></div></div>`;
@@ -1244,7 +1251,7 @@ export class UI {
   vDiplo() {
     const g = this.g; const me = g.player;
     if (this.diploTarget) return this.vDiploOne();
-    const dem = (g.demands || []).map((d, k) => d.type === 'paix' ? this.peaceCard(d, k) : `<div class="card"><b>${esc(g.polityName(d.from))} ${d.type === 'chauth' ? 'exige le chauth' : 'veut percevoir vos impôts'}</b><p class="muted small">${d.type === 'chauth' ? `Vous versez 15 % de vos revenus (${n0(0.15 * Math.max(0, this.me().income))} or par mois) et il ne vous attaque plus. Refuser lui donne un motif de guerre.${g.atWar(g.player, d.from) ? ' <b>Accepter met fin à la guerre.</b>' : ''}` : `Il vous paie ${DIWANI_COST} or tout de suite, puis garde la moitié de l’or de la région ${esc(g.regions[d.opts.region].name)}.`}</p><div class="btns"><button data-act="answer" data-k="${k}" data-y="1">Accepter</button><button data-act="answer" data-k="${k}" data-y="">Refuser</button></div></div>`).join('');
+    const dem = (g.demands || []).map((d, k) => d.type === 'paix' ? this.peaceCard(d, k) : ACCORDS[d.type] ? this.treatyCard(d, k) : `<div class="card"><b>${esc(g.polityName(d.from))} ${d.type === 'chauth' ? 'exige le chauth' : 'veut percevoir vos impôts'}</b><p class="muted small">${d.type === 'chauth' ? `Vous versez 15 % de vos revenus (${n0(0.15 * Math.max(0, this.me().income))} or par mois) et il ne vous attaque plus. Refuser lui donne un motif de guerre.${g.atWar(g.player, d.from) ? ' <b>Accepter met fin à la guerre.</b>' : ''}` : `Il vous paie ${DIWANI_COST} or tout de suite, puis garde la moitié de l’or de la région ${esc(g.regions[d.opts.region].name)}.`}</p><div class="btns"><button data-act="answer" data-k="${k}" data-y="1">Accepter</button><button data-act="answer" data-k="${k}" data-y="">Refuser</button></div></div>`).join('');
     const known = Object.values(g.polities).filter((p) => p.alive && p.id !== me && this.knowsPolity(p.id));
     known.sort((a, c) => g.power(c.id) - g.power(a.id));
     const b = known.map((p) => {
@@ -1283,6 +1290,7 @@ export class UI {
       { const K = g.kinOf(t, me).filter((x) => this.knowsPolity(x.q)); if (K.length) b += `<p class="small neg">De même culture que lui, pourraient le défendre : ${K.map((x) => `${esc(g.polityName(x.q))} (${Math.round(100 * x.chance)} %)`).join(', ')}.</p>`; const D = g.kinOf(me, t); if (D.length) b += `<p class="small pos">S’il vous attaquait, pourraient vous défendre : ${D.map((x) => esc(g.polityName(x.q))).join(', ')}.</p>`; }
       const cancels = [];
       if (pr.coop) cancels.push(['coop', 'Rompre la coopération']); if (pr.passage) cancels.push(['passage', 'Retirer le passage']); if (pr.alliance) cancels.push(['alliance', 'Rompre l’alliance (réputation −7, −15 s’il est en guerre)']);
+      if (pr.lord === me) cancels.push(['protectorate', 'Libérer ce protégé']); if (pr.lord === t) cancels.push(['protectorate', 'Se révolter contre ce suzerain']);
       if (cancels.length) b += `<h4>Accords</h4><div class="btns">${cancels.map(([k, n]) => `<button data-act="cancelTreaty" data-k="${k}">${n}</button>`).join('')}</div>`;
     }
     b += this.agentsAt(t) + this.lureHtml(t) + this.agentsIn(t);   // les intrigues en dernier
@@ -1675,7 +1683,14 @@ export class UI {
       diploWith(d) { this.diploTarget = d.p; this.g.selected = null; this.open('diplo'); },
       propose(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const opts = d.opts ? JSON.parse(d.opts.replace(/&quot;/g, '"')) : {}; const r = g.propose(d.type, g.player, this.diploTarget, opts); this.toast(r.ok ? 'Accepté' : r.reason); },
       declare(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); if (confirm(`Déclarer la guerre à ${POLITIES[this.diploTarget].short} ?`)) g.declareWar(g.player, this.diploTarget); g.recompute(); g.emit(true); },
-      cancelTreaty(d) { g.cancelTreaty(d.k, g.player, this.diploTarget); },
+      cancelTreaty(d) {
+        if (d.k === 'protectorate') {
+          const t = this.diploTarget, lord = g.pair(g.player, t).lord === g.player;
+          if (!confirm(lord ? `Rendre sa liberté à ${g.polityName(t)} ? Vous perdez son tribut.` : `Vous révolter contre ${g.polityName(t)} ? Vous ne payez plus de tribut, mais la relation chute, votre réputation baisse de 5 et il peut vous déclarer la guerre.`)) return;
+          const r = g.cancelTreaty(d.k, g.player, t); this.toast(r.guerre ? 'C’est la guerre' : 'Protectorat rompu'); this.renderSheet(); return;
+        }
+        g.cancelTreaty(d.k, g.player, this.diploTarget);
+      },
       async wipe() {
         if (!confirm('Vider le cache ?\n\nEffacé : tous vos portraits et images importés, et les fichiers du jeu gardés par le navigateur.\nGardé : votre partie et vos réglages.\n\nLe jeu se rechargera ensuite.')) return;
         this._vide = true; $('layerMenu').hidden = true; this.toast('Cache en cours de vidage…', 6000); const ok = await dropAll(); try { sessionStorage.setItem('orient_vide', ok ? '1' : '0'); } catch (e) {}

@@ -80,6 +80,7 @@ export const statecraft = {
       else if (!yes) p.refPaix = this.t;
       this.recompute(); this.emit(false); return;
     }
+    if (d.type === 'coop' || d.type === 'passage' || d.type === 'alliance') { this.answerTreaty(d, yes); this.recompute(); this.emit(false); return; }
     const p = this.pair(d.from, this.player), still = !p.lord && !p.alliance && !p.chauth && this.polities[d.from]?.alive && (d.type !== 'diwani' || (!p.war && !this.diwaniAt(this.player, d.opts.region) && this.polities[d.from].gold >= DIWANI_COST));
     if (yes && still) this.signPact(d.type, d.from, this.player, d.opts); else this.refusePact(d.type, d.from, this.player);
     this.recompute(); this.emit(false);

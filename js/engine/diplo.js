@@ -6,6 +6,7 @@ import { clamp } from './util.js';
 
 const key = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 
+const OFFRES = { coop: 'un accord de coopération technologique', passage: 'un droit de passage réciproque', alliance: 'une alliance' };
 export const diplo = {
   pair(a, b) {
     const k = key(a, b);
@@ -237,6 +238,7 @@ export const diplo = {
     if (PACTS.has(type)) return this.proposePact(type, from, to, opts);
     const ev = this.evaluate(type, from, to, opts);
     if (!ev.ok) return ev;
+    if (to === this.player && from !== this.player && OFFRES[type]) { this.offerTreaty(type, from); return ev; }   // jamais signé sans vous
     const p = this.pair(from, to);
     const notes = this.pendingNotes || [];
     if (type === 'coop') { p.coop = true; p.rel = clamp(p.rel + 5, -100, 100); }
@@ -249,11 +251,35 @@ export const diplo = {
     this.recompute(); this.emit(true);
     return ev;
   },
+  /** Une cour vous propose un accord : il attend votre réponse, trois mois au plus. Après un refus, pas de relance avant deux ans. */
+  offerTreaty(type, from) {
+    const p = this.pair(from, this.player); this.demands ||= [];
+    if (this.t - (p.non?.[type] ?? -99) < 24 || this.demands.some((d) => d.from === from && d.type === type)) return false;
+    this.demands.push({ type, from, t: this.t }); (this.pendingNotes || []).push({ type: 'diplo', p: [from, this.player], text: `${this.polityName(from)} vous propose ${OFFRES[type]} : à vous de répondre` }); return true;
+  },
+  answerTreaty(d, yes) {
+    const p = this.pair(d.from, this.player), k = d.type;
+    if (!yes) { (p.non ||= {})[k] = this.t; p.rel = clamp(p.rel - 3, -100, 100); return; }
+    if (p.war || !this.polities[d.from]?.alive || p[k]) return;
+    p[k] = true; p.rel = clamp(p.rel + (k === 'passage' ? 3 : 5), -100, 100); if (k === 'passage') this._pv = (this._pv || 0) + 1;
+  },
+  /** Rompre un protectorat : le suzerain libère son protégé, ou le protégé se révolte. */
+  breakProtectorate(a, b) {
+    const p = this.pair(a, b); if (!p.lord) return { ok: false, reason: 'Aucun protectorat' };
+    const revolte = p.vassal === a, lord = p.lord; p.lord = null; p.vassal = null; p.passage = false; p.secret = null; this._lc = null; this._pv = (this._pv || 0) + 1;
+    let guerre = false;
+    if (revolte) {
+      p.rel = clamp(p.rel - 40, -100, 100); this.polities[a].rep = clamp(this.polities[a].rep - 5, 0, 100);
+      if (this.power(lord) > this.power(a) * 1.2 && this.rand() < 0.6) guerre = this.startWar(lord, a, -20);
+      if (guerre) (this.pendingNotes || []).push({ type: 'diplo', p: [lord, a], text: `${this.polityName(lord)} vous déclare la guerre pour vous ramener sous sa protection` });
+    } else p.rel = clamp(p.rel + 10, -100, 100);
+    this.recompute(); this.emit(true); return { ok: true, revolte, guerre };
+  },
   cancelTreaty(type, a, b, res) {
+    if (type === 'protectorate') return this.breakProtectorate(a, b);
     const p = this.pair(a, b);
     if (type === 'coop') p.coop = false; else if (type === 'passage') p.passage = false;
     else if (type === 'alliance') { const w = this.pactCalls(a).some((x) => x.c.ally === b) || Object.keys(this.polities).some((q) => q !== a && q !== b && this.polities[q].alive && this.atWar(b, q)); this.leaveAlliance(a, b, w ? PACT_REP : 7); }   // pire encore si l'allié est en guerre
-    else if (type === 'protectorate') { p.lord = null; p.vassal = null; this._lc = null; }
     if (type !== 'alliance') { p.rel = clamp(p.rel - 10, -100, 100); this.polities[a].rep = clamp(this.polities[a].rep - 3, 0, 100); }
     this.recompute(); this.emit(true);
   },
