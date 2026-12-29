@@ -1493,7 +1493,8 @@ export class UI {
       pleaNo(d) { g.refusePlea(d.k); this.toast('Offre refusée'); this.renderSheet(); },
       musterOpen(d) { const me = this.me(); this.muster = d.i !== '' ? Number(d.i) : me.capital; this.renderSheet(); if (d.i === '') $('sheetBody').scrollTop = 0; },
       musterClose() { this.muster = null; this.renderSheet(); },
-      musterGo(d) { const P = g.muster(this.muster, Number(d.n) || Infinity, !!d.o); this.muster = null; if (P.go.length) this.toast(P.months ? `${n0(P.total)} hommes rappelés : au complet dans ${P.months} mois` : `Armée formée : ${n0(P.total)} hommes`, 2800); this.renderSheet(); this.renderer.requestDraw(); },
+      musterGo(d) { const to = this.muster; this.muster = null;   // avant de lever : sinon la fiche recalcule tous les trajets pour rien
+        const P = g.muster(to, Number(d.n) || Infinity, !!d.o); if (P.go.length) this.toast(P.months ? `${n0(P.total)} hommes rappelés : au complet dans ${P.months} mois` : `Armée formée : ${n0(P.total)} hommes`, 2800); this.renderSheet(); this.renderer.requestDraw(); },
       homeAsk() { this.homeAsk = !this.homeAsk; this.renderSheet(); },
       homeGo(d) { const P = g.garde(d.k); this.homeAsk = false; this.toast(P.go.length ? (P.months ? `En route : tous en ville dans ${P.months} mois au plus` : 'Les armées sont en garnison') : 'Aucune place libre', 2600); this.renderSheet(); this.renderer.requestDraw(); },
       gNew() { const x = g.marshalPool()[0], G = x && g.newGroup(x.id); if (G) this.gOpen = G.id; this.renderSheet(); this.renderer.requestDraw(); },

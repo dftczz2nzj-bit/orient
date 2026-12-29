@@ -27,13 +27,34 @@ export const transports = {
     }
     return best;
   },
-  /** Les ports que les transports mettent à portée de celui-ci. */
-  ferryNbrs(pid, u, army = null) {
-    const s = this.sites[u]; if (!s.coastal || !(s.lv.port > 0)) return [];
-    const vus = new Set(), L = [];
-    for (const F of this.ferryFleets(pid)) if (F.ferry.includes(s.region)) for (const v of this.ferryPorts(pid, F.ferry)) {
-      if (v === u || vus.has(v)) continue; vus.add(v); const l = this.ferryLeg(pid, u, v, army); if (l) L.push({ to: v, kind: 'ferry', ...l });
+  /** Les traversées offertes par les transports, préparées une seule fois : un trajet passe par des centaines de ports. */
+  ferryBase(pid) {
+    const F = [];
+    for (const f of this.ferryFleets(pid)) {
+      const ships = this.forceUnits(f).filter((x) => x.cls === 'ship'), cale = this.holdOf(f);
+      if (ships.length && cale > 0) F.push({ id: f.id, R: new Set(f.ferry), ports: this.ferryPorts(pid, f.ferry), cale, allure: Math.min(...ships.map(navSpeed)) * CLASSES.ship.speed });
     }
-    return L;
+    const M = new Map();
+    const de = (u) => {
+      let L = M.get(u); if (L) return L; M.set(u, L = []);
+      const a = this.sites[u]; if (!a.coastal || !(a.lv.port > 0) || !a.owner || !(a.owner === pid || this.friendly(pid, a.owner))) return L;
+      for (const f of F) if (f.R.has(a.region)) for (const v of f.ports) { if (v === u) continue; const km = this.seaKm(u, v, pid); if (Number.isFinite(km)) L.push({ v, km, f }); }
+      return L;
+    };
+    return { vide: !F.length, de };
   },
+  /** Les ports que les transports mettent à portée de celui-ci, pour une armée donnée : une fonction à appeler port par port. */
+  ferryPour(pid, army = null, base = this.ferryBase(pid)) {
+    if (base.vide) return () => [];
+    const hommes = army ? this.forceMen(army) : 0, vit = army ? this.forceSpeed(army) : CLASSES.inf.speed;
+    return (u) => {
+      const best = new Map();
+      for (const { v, km, f } of base.de(u)) {
+        const voyages = Math.max(1, Math.ceil(hommes / f.cale)), len = Math.max(1, (km / f.allure) * vit * (2 * voyages - 1)), o = best.get(v);
+        if (!o || len < o.len) best.set(v, { to: v, kind: 'ferry', km, len, voyages, fleet: f.id });
+      }
+      return [...best.values()];
+    };
+  },
+  ferryNbrs(pid, u, army = null) { return this.ferryPour(pid, army)(u); },
 };

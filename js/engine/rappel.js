@@ -7,6 +7,7 @@ export const rappel = {
     const dest = this.sites[to], d = (s) => Math.hypot(s.x - dest.x, s.y - dest.y), out = [];
     const towns = this.sites.filter((s) => s.owner === pid && s.garrison.length && !s.siege && s.kind !== 'mer').sort((a, b) => d(a) - d(b)).slice(0, 40);
     this._rn = new Map();   // le temps de ce calcul, les trajets en barge de chaque ville ne sont cherchés qu'une fois
+    this._fb = { pid, ...this.ferryBase(pid) };
     for (const s of towns) {
       let us = this.garrisonUnits(s).filter((u) => u.cls !== 'ship');
       if (s.index !== to) { if (s.content < 40) continue; us = us.sort((a, b) => a.men - b.men).slice(1); }
@@ -15,7 +16,7 @@ export const rappel = {
       if (s.index !== to) { const r = this.wayHome(s.index, to, pid); if (!r) continue; path = r.path; m = this.marchEta({ id: 'essai', owner: pid, units: us.map((u) => u.id), at: s.index, general: null, route: [], edge: null }, path).m; }
       out.push({ s, us, path, m });
     }
-    this._rn = null;
+    this._rn = this._fb = null;
     return out.sort((a, b) => a.m - b.m || d(a.s) - d(b.s));
   },
   /** Ce que donnerait le rappel de `men` hommes (Infinity : toute la garnison du lieu et elle seule si only). */

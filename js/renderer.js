@@ -920,7 +920,7 @@ export class MapRenderer {
       this.tcRoad.draw(ctx, this.tileView(s), `${this._rsig}|${this._vkey}|${vis}|${this.roadW ?? 0.1}`, 0.62, null, () => this.requestDraw());   // même pâlissement (0,62) que le fond
       world();
     }
-    if (tex && s >= 26) {
+    if (tex && s >= 26 && !this.fluide) {   // les petits décors du bord des routes coûtent cher sur téléphone
       if (!this.rsImgs) { this.rsImgs = {}; fetch('assets/v2/roadside/manifest.json').then((x) => x.json()).then((man) => Promise.all(man.map((n) => new Promise((res) => { const im = new Image(); im.onload = () => { this.rsImgs[n] = im; res(); }; im.onerror = res; im.src = `assets/v2/roadside/${n}.webp?v=3`; })))).then(() => { this.roadSide = null; this.requestDraw(); }).catch(() => {}); }
       if (!this.roadSide && Object.keys(this.rsImgs).length) this.roadSide = buildRoadside(this.roadSprites, new Set(Object.keys(this.rsImgs)));
       if (this.roadSide) {

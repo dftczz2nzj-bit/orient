@@ -236,7 +236,7 @@ export const war = {
   route(from, to, polity, sea = false, allow = null, anySeason = false, army = null) {
     const n = this.sites.length;
     const dist = new Array(n).fill(Infinity); const prev = new Array(n).fill(-1); const H = new Heap();
-    const bateaux = !sea && this.ferryFleets(polity).length > 0;   // chercher les transports à chaque ville coûtait cher
+    const bacs = sea ? null : this.ferryPour(polity, army, this._fb?.pid === polity ? this._fb : this.ferryBase(polity));
     dist[from] = 0; H.push(0, from);
     while (H.size) {
       const [du, u] = H.pop();
@@ -251,7 +251,7 @@ export const war = {
         if (d < dist[e.to]) { dist[e.to] = d; prev[e.to] = u; H.push(d, e.to); }
       }
       // d'un embarcadère à l'autre, en barge
-      if (!sea) for (const e of [...this.riverNbrs(polity, u), ...(bateaux ? this.ferryNbrs(polity, u, army) : [])]) { const d = dist[u] + e.len; if (d < dist[e.to]) { dist[e.to] = d; prev[e.to] = u; H.push(d, e.to); } }
+      if (!sea) for (const e of [...this.riverNbrs(polity, u), ...bacs(u)]) { const d = dist[u] + e.len; if (d < dist[e.to]) { dist[e.to] = d; prev[e.to] = u; H.push(d, e.to); } }
     }
     if (dist[to] === Infinity) return null;
     const path = []; for (let v = to; v !== from; v = prev[v]) path.unshift(v);
