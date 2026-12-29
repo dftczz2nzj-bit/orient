@@ -1671,6 +1671,14 @@ export class UI {
           const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
         } catch (_) { this.toast('Export impossible'); }
       },
+      async exportNow() {
+        $('layerMenu').hidden = true;
+        try {
+          const f = new File([JSON.stringify(g.saveData())], 'orient-partie.json', { type: 'application/json' });
+          if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f] }).catch(() => {}); return; }
+          const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        } catch (_) { this.toast('Export impossible'); }
+      },
       async refresh() {
         $('layerMenu').hidden = true; this.toast('Mise à jour…');
         try { if (g.live) g.save(); } catch (e) {}   // sur l'écran d'accueil, la partie affichée n'est qu'un décor
