@@ -1,7 +1,11 @@
 // Les canaux : creuser une voie d'eau entre deux de ses villes pour les barges, ou percer un isthme pour les navires.
 import { isLandAt } from '../terrain.js';
+import { RIVERS } from '../data/relief.js';
+import { project } from '../geo.js';
 
 export const CANAL = { or: 100, kmMois: 25, max: 400, vitesse: 2.5 };
+/** Aménager un cours d'eau (draguer, faire sauter les rochers, poser des écluses) pour que les barges y passent. */
+export const LIT = { or: 60, kmMois: 40, max: 600, rive: 22 };
 /** Les grands ouvrages : sans eux, aucun navire ne passe (la liaison par mer n'existe pas). */
 export const ISTHMES = {
   suez: { nom: 'Canal de Suez', a: 'suez', b: 'damiette', cout: 150000, mois: 48, tech: 25, km: 170 },
@@ -9,9 +13,64 @@ export const ISTHMES = {
 };
 const km = (a, b) => { const R = Math.PI / 180, x = (b.lon - a.lon) * R * Math.cos((a.lat + b.lat) * R / 2), y = (b.lat - a.lat) * R; return 6371 * Math.hypot(x, y); };
 
+// le tracé de chaque cours d'eau nommé, découpé en points : de quoi y mesurer une portion
+const cours = new Map();
+function coursNomme(nom) {
+  let C = cours.get(nom); if (C) return C;
+  const P = [], adj = [], bouts = [], d = (a, b) => km({ lat: a[0], lon: a[1] }, { lat: b[0], lon: b[1] });
+  const lie = (i, j) => { const l = d(P[i], P[j]); adj[i].push([j, l]); adj[j].push([i, l]); };
+  const pose = (p) => { adj.push([]); return P.push(p) - 1; };
+  for (const r of RIVERS) {
+    if (r.name !== nom) continue; let prev = pose(r.pts[0]); bouts.push(prev);
+    for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], n = Math.max(1, Math.ceil(d(a, b) / 8)); for (let k = 1; k <= n; k++) { const x = pose([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); lie(prev, x); prev = x; } }
+    bouts.push(prev);
+  }
+  for (const a of bouts) for (const b of bouts) if (a < b && d(P[a], P[b]) < 45) lie(a, b);
+  cours.set(nom, C = { P, adj, d }); return C;
+}
+const riverains = new WeakMap();
+
 export const canaux = {
+  /** Les cours d'eau, navigables ou non, qui passent près de ce lieu. */
+  coursDe(i) {
+    const s = this.sites[i]; let L = riverains.get(s); if (L) return L;
+    const noms = new Set();
+    for (const r of RIVERS) { if (!r.name || noms.has(r.name)) continue; for (let k = 0; k < r.pts.length; k++) { const a = r.pts[k], b = r.pts[k + 1] || a, n = Math.max(1, Math.ceil(km({ lat: a[0], lon: a[1] }, { lat: b[0], lon: b[1] }) / 10)); if (Math.abs(a[0] - s.lat) > 3) continue; let pres = false; for (let j = 0; j <= n && !pres; j++) pres = km(s, { lat: a[0] + (b[0] - a[0]) * j / n, lon: a[1] + (b[1] - a[1]) * j / n }) < LIT.rive; if (pres) { noms.add(r.name); break; } } }
+    riverains.set(s, L = [...noms]); return L;
+  },
+  /** La portion d'un cours d'eau entre deux lieux : { pts, km }, ou null. */
+  portion(nom, i, j) {
+    const C = coursNomme(nom), bout = (s) => { let best = -1, v = LIT.rive; C.P.forEach((p, n) => { const x = km(s, { lat: p[0], lon: p[1] }); if (x < v) { v = x; best = n; } }); return best; };
+    const a = bout(this.sites[i]), b = bout(this.sites[j]); if (a < 0 || b < 0 || a === b) return null;
+    const dist = new Map([[a, 0]]), prev = new Map(), F = [a];
+    while (F.length) { const u = F.shift(); for (const [n, l] of C.adj[u]) { const x = dist.get(u) + l; if (x < (dist.get(n) ?? Infinity) - 0.001) { dist.set(n, x); prev.set(n, u); F.push(n); } } }
+    if (!dist.has(b)) return null;
+    const line = [b]; while (line[0] !== a) line.unshift(prev.get(line[0]));
+    return { pts: line.map((n) => [Math.round(C.P[n][0] * 1000) / 1000, Math.round(C.P[n][1] * 1000) / 1000]), km: dist.get(b) };
+  },
+  /** Peut-on rendre le fleuve navigable de i à j ? */
+  litPlan(i, j, pid = this.player) {
+    const a = this.sites[i], b = this.sites[j], no = (reason) => ({ ok: false, reason });
+    if (!a || !b || i === j || [a, b].some((s) => s.kind === 'pont' || s.kind === 'mer')) return no('Choisissez deux villes');
+    if (a.owner !== pid || b.owner !== pid) return no('Les deux villes doivent être à vous');
+    let best = null; for (const nom of this.coursDe(i)) { if (!this.coursDe(j).includes(nom)) continue; const p = this.portion(nom, i, j); if (p && (!best || p.km < best.km)) best = { ...p, nom }; }
+    if (!best) return no('Aucun cours d’eau ne relie ces deux villes');
+    if (this.canauxDe(i).some((c) => c.a === j || c.b === j)) return no('Des travaux les relient déjà');
+    if (this.riverFrom(i).has(j)) return no('Les barges y passent déjà');
+    if (best.km > LIT.max) return no(`Trop long : ${Math.round(best.km)} km (${LIT.max} au plus)`);
+    const rude = this.isRough(a) || this.isRough(b), cost = Math.max(100, Math.round(best.km * LIT.or * (rude ? 2 : 1) / 100) * 100), months = Math.max(1, Math.ceil(best.km / LIT.kmMois));
+    const P = { nom: best.nom, pts: best.pts, km: best.km, cost, months, rude };
+    if (this.polities[pid].gold < cost) return { ...P, ok: false, reason: `Or insuffisant (${cost})` };
+    return { ...P, ok: true };
+  },
+  amenager(i, j, pid = this.player) {
+    const p = this.litPlan(i, j, pid); if (!p.ok) return p;
+    this.polities[pid].gold -= p.cost; (this.canaux_ ||= []).push({ a: i, b: j, owner: pid, reste: p.months, mois: p.months, lit: p.nom, pts: p.pts }); this.emit(); return p;
+  },
+  /** Le tracé d'un ouvrage sur la carte, en coordonnées du monde. */
+  traceCanal(c) { const a = this.sites[c.a], b = this.sites[c.b]; return c.pts ? [[a.x, a.y], ...c.pts.map(([la, lo]) => project(la, lo)), [b.x, b.y]] : [[a.x, a.y], [b.x, b.y]]; },
   canauxDe(i) { return (this.canaux_ || []).filter((c) => c.a === i || c.b === i); },
-  nomCanal(c) { return c.grand ? ISTHMES[c.grand].nom : `Canal ${this.sites[c.a].name} – ${this.sites[c.b].name}`; },
+  nomCanal(c) { return c.grand ? ISTHMES[c.grand].nom : c.lit ? `Aménagement ${c.lit} (${this.sites[c.a].name} – ${this.sites[c.b].name})` : `Canal ${this.sites[c.a].name} – ${this.sites[c.b].name}`; },
   /** Peut-on relier ces deux villes ? { ok, reason, km, cost, months } */
   canalPlan(i, j, pid = this.player) {
     const a = this.sites[i], b = this.sites[j], no = (reason) => ({ ok: false, reason });
@@ -64,7 +123,7 @@ export const canaux = {
     for (const f of this.forces.values()) if (f.route?.length && f.at != null && !f.edge && this.isFleet(f) && !Number.isFinite(this.seaKm(f.at, f.route[0], f.owner))) f.route = [];
   },
   /** Les canaux de barges en service, pour le réseau fluvial. */
-  canauxEau() { return (this.canaux_ || []).filter((c) => !c.grand && !(c.reste > 0)).map((c) => ({ a: this.sites[c.a], b: this.sites[c.b], nom: this.nomCanal(c) })); },
+  canauxEau() { return (this.canaux_ || []).filter((c) => !c.grand && !(c.reste > 0)).map((c) => ({ a: this.sites[c.a], b: this.sites[c.b], nom: c.lit || this.nomCanal(c), pts: c.pts })); },
   /** Retire les traversées d'isthme de la mer, et remet celles qui ont été percées. */
   isthmesMer(adj) {
     for (const [k, G] of Object.entries(ISTHMES)) {

@@ -340,6 +340,7 @@ export class UI {
       for (const f of g.fondations.filter((f) => f.mere === s.index)) b += `<div class="row"><span>${ICON.flag} ${esc(f.nom)}<br><small class="fx">ville en construction, encore ${f.reste} mois</small></span></div>`;
       b += `<div class="row"><span>Fonder une ville<br><small class="fx">à ${VILLE.loin} km au plus d’ici · ${VILLE.colons} colons, ${n0(VILLE.or)} or, ${VILLE.mois} mois</small></span><button class="mini" data-act="fonder" data-i="${s.index}">Choisir…</button></div>`;
       b += `<div class="row"><span>Cité fluviale<br><small class="fx">sans colons · ${n0(CITE.or)} or, ${CITE.mois} mois · embarcadère compris</small></span><button class="mini" data-act="cite" data-i="${s.index}">Choisir…</button></div>`;
+      { const C = g.coursDe(s.index); if (C.length) b += `<div class="row"><span>Aménager un fleuve<br><small class="fx">${esc(C.join(', '))} : les barges iront jusqu’à une autre de vos villes du même cours</small></span><button class="mini" data-act="lit" data-i="${s.index}">Choisir…</button></div>`; }
     }
     { const mc = g.canMonument(s.index);
       if (s.monument) b += `<div class="row"><span>${bImg('b_mon_' + g.cultOf(s.owner)) || ICON.star} <b>${esc(s.monument)}</b><br><small class="fx">contentement +15 ici, +2 dans tout le royaume</small></span></div>`;
@@ -1296,6 +1297,7 @@ export class UI {
     b += `<div class="row"><span>${fleet ? 'Amiral' : 'Général'}</span><select data-chg="fgen">${`<option value="">— aucun —</option>` + free.map((x) => `<option value="${x.id}" ${gen && gen.id === x.id ? 'selected' : ''}>${esc(x.name)} (${fleet ? 'mer' : 'guerre'} ${Math.round(g.talent(x, fleet ? 'sea' : 'war'))})</option>`).join('')}</select></div>`;
     const chef = g.battleChief(f);
     b += chef ? `<div class="row"><span>En bataille</span><small class="fx">${esc(chef.name)} choisit la tactique</small></div>` : `<div class="row"><span>En bataille</span><select data-chg="fstance">${Object.entries(STANCES).filter(([k]) => k !== 'auto').map(([k, v]) => `<option value="${k}" ${f.stance === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>`;
+    if (f.at != null && site.owner && g.atWar(f.owner, site.owner) && g.aFranchi(f, site)) b += `<p class="small neg">Vos hommes ont dû franchir un fleuve : les défenseurs se battent à +30 %.</p>`;
     if (f.mode === 'siege' || (f.at != null && site.owner && g.atWar(f.owner, site.owner))) {
       b += `<div class="row"><span>Siège</span><select data-chg="fsiege">${[['auto', 'Automatique'], ['blockade', 'Blocus'], ['bombard', 'Bombarder'], ['assault', 'Assaut']].map(([k, v]) => `<option value="${k}" ${f.siegeMode === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>`;
       b += `<div class="btns"><button data-act="negotiate">Négocier la reddition</button><label class="chk"><input type="checkbox" data-chg="fpill" ${f.pillage ? 'checked' : ''}> Piller à la prise</label></div>`;
@@ -1702,6 +1704,7 @@ export class UI {
       canal(d) { this.openCanal(Number(d.i)); },
       fonder(d) { this.openFondation(Number(d.i)); },
       cite(d) { this.openCite(Number(d.i)); },
+      lit(d) { this.openLit(Number(d.i)); },
       villeNom(d) { const n = prompt('Nom de la ville', g.sites[+d.i].name); if (n && g.renommerVille(+d.i, n)) { this.renderSheet(); this.renderer.requestDraw(); } },
       defr(d) { const r = g.defricher(Number(d.i)); if (!r.ok) return this.toast(r.reason); this.toast('Les colons partent défricher'); this.renderSheet(); },
       canalStop(d) { g.abandonner(Number(d.a), Number(d.b)); this.renderSheet(); },

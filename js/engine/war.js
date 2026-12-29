@@ -11,6 +11,8 @@ import { clamp, KM, deLieu } from './util.js';
 const BEATEN_BY = { cav: 'inf', art: 'cav', inf: 'art' };
 const COUNTER = { att: 'def', def: 'man', man: 'att' };
 
+/** Ce que gagne le défenseur quand l'attaquant a dû franchir un fleuve. */
+export const FRANCHIR = 0.3;
 export const war = {
   // ---------- armées de départ ----------
   initArmies() { for (const pid of Object.keys(this.polities)) this.initArmiesFor(pid); },
@@ -299,6 +301,7 @@ export const war = {
         f.edge.done += step; budget -= step;
         if (f.edge.done >= f.edge.km - 1e-6) {
           const to = f.edge.to; if (!sea && !f.edge.river && !f.edge.ferry) this.marchStep(f, f.edge.from, to);
+          if (!sea) { const de = f.edge.from, pont = this.sites[de].kind === 'pont' && this.sites[de].owner === f.owner; if (!f.edge.river && !f.edge.ferry && !pont && this.franchit(de, to)) f.traverse = to; else delete f.traverse; }   // il a fallu passer le fleuve pour arriver là
           f.at = to; f.edge = null; f.route.shift(); f.arrived = true;
           if (this.arrive(f, this.sites[to], notes)) break;
         }
@@ -307,6 +310,7 @@ export const war = {
     }
     this.rallyArrive(notes);
   },
+  aFranchi(f, site) { return !!(f && site && f.traverse === site.index && site.kind !== 'pont'); },
   /** Retourne vrai si la marche s'arrête (siège ou combat). */
   arrive(f, site, notes) {
     if (site.owner && this.atWar(f.owner, site.owner)) {
@@ -464,6 +468,7 @@ export const war = {
       defBonus += this.fortBonus(site) * (gp + dp > 0 ? gp / (gp + dp) : 1);
       if (this.isRough(site)) defBonus += 0.2;
       if (site.kind === 'pont') defBonus += 0.3;
+      else if (this.aFranchi(attF, site)) defBonus += FRANCHIR;
     } else if (ctx.rough) defBonus += 0.15;
     const mA = attF ? 0.7 + 0.5 * attF.morale / 100 : 1; const mD = defF ? 0.7 + 0.5 * defF.morale / 100 : 1;
     let PA = this.sidePower(attUs, defUs, sa, sd, ctx, false) * (ctx.sortie ? 0.6 : 1) * (1 + 0.04 * this.command(attF, ga)) * mA * (0.9 + 0.2 * this.rand());
@@ -511,7 +516,7 @@ export const war = {
       if (broken && loseF) { loseF.morale = Math.min(loseF.morale, 10); }
       if (broken) this._broken = true;
     } }
-    const rep = { broken: !!this._broken, turn: this.t, site: site ? site.index : null, att: attOwner, def: defF ? defF.owner : (site ? site.owner : null), attName: attF ? attF.name : '', defName: defF ? defF.name : 'Garnison', winner: attWins ? 'att' : 'def', sa, sd, ambush, casA: attWins ? casW : casL, casD: attWins ? casL : casW, assault: !!ctx.assault };
+    const rep = { fleuve: !ctx.sortie && this.aFranchi(attF, site) && site.kind !== 'pont', broken: !!this._broken, turn: this.t, site: site ? site.index : null, att: attOwner, def: defF ? defF.owner : (site ? site.owner : null), attName: attF ? attF.name : '', defName: defF ? defF.name : 'Garnison', winner: attWins ? 'att' : 'def', sa, sd, ambush, casA: attWins ? casW : casL, casD: attWins ? casL : casW, assault: !!ctx.assault };
     this._broken = false;
     return { rep, attWins, loseF, winF, Ll };
   },
@@ -606,7 +611,7 @@ export const war = {
     this.reports.unshift(rep); this.reports.length = Math.min(this.reports.length, 40); this.warBattle(rep, { site: b.site, near: b.near, sea: !!b.near || !!(winF && this.isFleet(winF)) || !!(loseF && this.isFleet(loseF)) });
     if (b.site) this.hot.set(b.site.index, this.t);
     const name = b.site ? b.site.name : b.near ? `en mer (${b.near.name})` : 'en route'; if (b.near) this.hot.set(b.near.index, this.t);
-    const text = `Bataille ${b.site ? 'à ' + name : name} : ${this.polityName(rep.att)} ${attWins ? 'l’emporte sur' : 'est battu par'} ${this.polityName(rep.def)} (pertes ${rep.casA} / ${rep.casD})${rep.broken ? ' — armée brisée !' : ''}${rep.ambush ? ' — embuscade' : ''}`;
+    const text = `Bataille ${b.site ? 'à ' + name : name} : ${this.polityName(rep.att)} ${attWins ? 'l’emporte sur' : 'est battu par'} ${this.polityName(rep.def)} (pertes ${rep.casA} / ${rep.casD})${rep.broken ? ' — armée brisée !' : ''}${rep.ambush ? ' — embuscade' : ''}${rep.fleuve ? ' — l’attaquant avait un fleuve à franchir' : ''}`;
     if (rep.att === this.player || rep.def === this.player) notes.push({ type: 'battle', site: b.site ? b.site.index : b.near ? b.near.index : null, text, won: (rep.att === this.player) === !!attWins, bt: { lieu: name, contre: rep.att === this.player ? rep.def : rep.att, moi: rep.att === this.player ? rep.casA : rep.casD, eux: rep.att === this.player ? rep.casD : rep.casA }, sea: !!(winF && this.isFleet(winF)) || !!(loseF && this.isFleet(loseF)) });
     if (loseF && this.forces.has(loseF.id)) {
       if (b.site && b.site.siege && loseF.owner !== b.site.owner) b.site.siege = null;
@@ -668,7 +673,7 @@ export const war = {
         if (res.attWins && !left.length) this.capture(f, s, notes, true);
         else if (res.attWins) { const w0 = left.reduce((a, u) => a + u.men, 0); for (const u of left) u.men = Math.max(10, Math.round(u.men * 0.5)); this.warSiege(f.owner, s.owner, w0, left); }
         else this.retreatSiege(f, s);
-        if (f.owner === this.player || s.owner === this.player) notes.push({ type: 'battle', site: s.index, text: `Assaut de ${s.name} : ${res.attWins ? 'les assiégeants percent' : 'repoussé'}`, won: (f.owner === this.player) === !!res.attWins, bt: { lieu: s.name, contre: f.owner === this.player ? s.owner : f.owner, moi: f.owner === this.player ? r.casA : r.casD, eux: f.owner === this.player ? r.casD : r.casA } });
+        if (f.owner === this.player || s.owner === this.player) notes.push({ type: 'battle', site: s.index, text: `Assaut de ${s.name} : ${res.attWins ? 'les assiégeants percent' : 'repoussé'}${r.fleuve ? ' (fleuve à franchir)' : ''}`, won: (f.owner === this.player) === !!res.attWins, bt: { lieu: s.name, contre: f.owner === this.player ? s.owner : f.owner, moi: f.owner === this.player ? r.casA : r.casD, eux: f.owner === this.player ? r.casD : r.casA } });
       }
     }
     // une place sans assiégeant n'est plus assiégée

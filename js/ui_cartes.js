@@ -65,6 +65,22 @@ export const CARTES = {
     });
   },
 
+  /** Rendre un cours d'eau navigable jusqu'à une autre de ses villes. */
+  openLit(i) {
+    const g = this.g, s = g.sites[i], me = g.player, C = g.coursDe(i); let j = null, P = null;
+    const dest = g.sites.filter((x) => x.owner === me && x.index !== i && g.coursDe(x.index).some((n) => C.includes(n)) && (() => { const p = g.litPlan(i, x.index); return p.ok || p.cost; })());
+    if (!dest.length) return this.toast('Aucune de vos villes à relier sur ce cours d’eau');
+    const ids = new Set(dest.map((x) => x.index));
+    openCarte(g, {
+      title: `Aménager depuis ${s.name}`, hint: () => 'Touchez la ville d’arrivée. Pincez pour zoomer.', detail: true, navig: true, focus: [s, ...dest], sel: () => false,
+      trait: () => (P ? g.traceCanal({ a: i, b: j, pts: P.pts }) : null),
+      dots: () => [{ i, on: true, label: s.name }, ...dest.map((x) => ({ i: x.index, on: x.index === j, label: x.index === j ? x.name : '' }))],
+      tapSite: (k) => { if (ids.has(k)) { j = k; P = g.litPlan(i, j); } },
+      panel: () => (P ? `<h3>${esc(P.nom)} : ${esc(s.name)} – ${esc(g.sites[j].name)}</h3><p class="small">${n0(P.km)} km · ${n0(P.cost)} or · ${P.months} mois${P.rude ? ' · en montagne, deux fois plus cher' : ''}</p>${P.ok ? '<div class="btns"><button class="primary" data-cact="ok">Aménager</button></div>' : `<p class="small neg">${esc(P.reason)}</p>`}` : `<p class="small">${dest.length} ville${dest.length > 1 ? 's' : ''} à relier.</p>`),
+      act: (k) => { if (k === 'ok' && g.amenager(i, j).ok) { $('carte').remove(); this.toast('Les travaux commencent'); this.renderSheet(); } },
+    });
+  },
+
   /** La carte des provinces, pour apprendre à les reconnaître. */
   openProvinces(start = null) {
     const g = this.g, me = g.player; let r = start;

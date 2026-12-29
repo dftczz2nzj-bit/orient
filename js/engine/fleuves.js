@@ -21,8 +21,9 @@ function reseau(sites, rude, canaux) {
   const noeud = (p, nom) => { let n = proche(p, FUSION); if (n < 0) { n = P.push(p) - 1; adj.push(new Map()); noms.push(nom); const k = cle(p); (G.get(k) || G.set(k, []).get(k)).push(n); } return n; };
   const lie = (a, b) => { if (a === b) return; const l = km(P[a], P[b]); adj[a].set(b, l); adj[b].set(a, l); };
   const bouts = [];
-  for (const r of RIVERS) {
-    if (!NAVIGABLES.has(r.name)) continue; let prev = null;
+  // les cours navigables, et les portions aménagées pendant la partie
+  for (const r of [...RIVERS.filter((x) => NAVIGABLES.has(x.name)), ...canaux.filter((c) => c.pts).map((c) => ({ name: c.nom, pts: c.pts }))]) {
+    let prev = null;
     for (let i = 0; i < r.pts.length; i++) {
       const b = r.pts[i], a = r.pts[i - 1] || b, n = Math.max(1, Math.ceil(km(a, b) / PAS));
       for (let k = 1; k <= n; k++) { const x = noeud([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n], r.name); if (prev != null) lie(prev, x); prev = x; }
@@ -52,6 +53,7 @@ function reseau(sites, rude, canaux) {
   // les canaux creusés pendant la partie : pas de courant, on les compte à part
   const cn = new Set(), bords = new Map();
   for (const c of canaux) {
+    if (c.pts) { for (const s of [c.a, c.b]) { const n = proche([s.lat, s.lon], RIVE); if (n >= 0) bords.set(s.index, n); } continue; }
     const bout = (s) => { let n = proche([s.lat, s.lon], RIVE); if (n < 0) n = noeud([s.lat, s.lon], c.nom); bords.set(s.index, n); return n; };
     const x = bout(c.a), y = bout(c.b), a = P[x], b = P[y], k = Math.max(1, Math.ceil(km(a, b) / PAS));
     let prev = x;
@@ -74,7 +76,22 @@ function chemins(adj, src) {
   return { dist, prev };
 }
 
+// les routes qui traversent un cours navigable : le passage se calcule une fois par réseau
+const coupe = (a, b, c, d) => { const o = (p, q, r) => Math.sign((q[1] - p[1]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[1] - p[1])); return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0; };
+
 export const fleuves = {
+  /** Aller de u à v par la route oblige-t-il à passer un fleuve (navigable ou aménagé) ? */
+  franchit(u, v) {
+    const R = this.riverNet(); R.gue ||= new Map(); const k = u < v ? `${u}|${v}` : `${v}|${u}`; let x = R.gue.get(k); if (x !== undefined) return x;
+    const a = this.sites[u], b = this.sites[v], r = this.roadAt(u, v), L = r?.path?.length > 1 ? r.path : [[a.lat, a.lon], [b.lat, b.lon]];
+    const la = L.map((p) => p[0]), lo = L.map((p) => p[1]), box = [Math.min(...la) - 0.2, Math.max(...la) + 0.2, Math.min(...lo) - 0.2, Math.max(...lo) + 0.2];
+    x = false;
+    for (let n = 0; n < R.P.length && !x; n++) {
+      const c = R.P[n]; if (c[0] < box[0] || c[0] > box[1] || c[1] < box[2] || c[1] > box[3]) continue;
+      for (const m of R.adj[n].keys()) { if (m < n || R.cn.has(`${n}|${m}`)) continue; for (let i = 1; i < L.length && !x; i++) x = coupe(L[i - 1], L[i], c, R.P[m]); if (x) break; }
+    }
+    R.gue.set(k, x); return x;
+  },
   riverNet() { let R = cache.get(this.sites); const v = this._cnV || 0; if (!R || R.v !== v) { R = reseau(this.sites, (s) => this.isRough(s), this.canauxEau()); R.v = v; cache.set(this.sites, R); } return R; },
   /** Le fleuve qui baigne ce lieu, ou null. */
   riverOf(i) { const R = this.riverNet(), n = R.at.get(i); return n == null ? null : R.noms[n]; },
