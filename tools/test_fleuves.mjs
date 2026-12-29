@@ -15,6 +15,8 @@ ok(L && R && L.len < R.len && L.len < L.km / 5, `en aval ${L?.km | 0} km pèsent
 ok(g.route(a.index, b.index, 'mu').path.join() === String(b.index), 'la route choisit la barge');
 const u = g.garrisonUnits(a).find((x) => x.cls !== 'ship') || (await (async () => null)());
 if (u) { const f = g.createForce('mu', [u.id], a.index); const eta = g.marchEta(f, [b.index]).m; g.orderMove(f.id, b.index); let n = 0; while (f.at !== b.index && n < 12) { g.moveForces([]); n++; } ok(f.at === b.index && n === eta, `arrivée en ${n} mois (annoncé ${eta})`); }
+const M = g.tradeMap(a.index, 'mu'), P = g.tradePath(M, b.index);
+ok(g.riverBonus(P) > 0.2, `les marchands descendent le fleuve : +${Math.round(100 * g.riverBonus(P))} % de volume`);
 const autre = g.alivePolities ? null : Object.keys(g.polities).find((p) => p !== 'mu');
 mid.owner = autre; mid.lv.def = 2; g.atWar = (x, y) => (x === 'mu' && y === autre) || (y === 'mu' && x === autre);
 ok(g.riverFrom(a.index).get(b.index).devant.includes(mid.index) && !g.riverLeg('mu', a.index, b.index), `${mid.name} ennemie et fortifiée barre le fleuve`);

@@ -34,6 +34,7 @@ export const trade = {
       const [d, u] = H.pop(); if (d > D[u]) continue; if (d > FAR) break; const at = u % n, s = S[at];
       if (u < n) {
         for (const e of this.adj[at]) { if (e.kind !== 'land') continue; const t = S[e.to], x = info(t.owner); if (!x.ok) continue; const k = this.edgeKm(at, e.to, e) * (1 - 0.3 * (e.vk || 0)) * this.crowdRoad(at, e.to), f = t.owner && t.owner !== s.owner && t.owner !== pid ? 1 - x.r : 1; go(u, e.to, d + k * (1 + 4 * x.r) + (f < 1 ? 900 * x.r : 0), e.km, f, wet[u]); }
+        for (const e of this.riverNbrs(pid, at, true)) { const t = S[e.to], x = info(t.owner), f = t.owner && t.owner !== s.owner && t.owner !== pid ? 1 - x.r : 1; go(u, e.to, d + this.fretFluvial(e) * (1 + 4 * x.r) + (f < 1 ? 900 * x.r : 0), e.km, f, wet[u]); }
         if (s.lv.port > 0) go(u, u + n, d + 180 + this.crowdPort(at), 0, 1, 1);
       } else {
         for (const e of sea[at]) { if (e.ocean && !cap) continue; let c = e.km * 0.6 * (1 - 0.3 * (e.vk || 0)), f = 1, shut = false; for (const x of e.st || []) { const h = hold.get(x); if (!h || h === pid) continue; if (this.atWar(h, pid)) { shut = true; break; } const r = this.tollRate(h, pid); f *= 1 - r; c += 900 * r; } if (!shut) go(u, e.to + n, d + c, e.km, f, 1); }
@@ -68,7 +69,7 @@ export const trade = {
   tradeFrom(pid, a, n = 4, K = this.tradeMarket()) {
     const A = this.sites[a]; if (A.owner !== pid || !A.res || A.lv.res < 1 || this.routesOf(pid).some((r) => r.a === a)) return []; const M = this.tradeMap(a, pid), L = [], seen = {};
     for (const B of this.sites) { const b = B.index; if (b === a || B.region === A.region || M.D[b] > FAR || !this.isMarket(pid, B) || (B.res === A.res && B.lv.res > 0)) continue; const g = this.tradeGross(pid, a, b, M.km[b], M.wet[b], K), v = g * M.keep[b] * (1 - this.duty(pid, B)); if (v >= 2) L.push({ a, b, res: A.res, g, v, km: Math.round(M.km[b]), sea: M.wet[b], cost: this.tradeCost(v) }); }
-    L.push(...this.farFrom(pid, a, M)); L.sort((x, y) => y.v - x.v); const out = L.filter((x) => { const k = x.mk || this.sites[x.b].region; return seen[k] ? false : (seen[k] = 1); }).slice(0, n); for (const x of out) { x.path = this.tradePath(M, x.u ?? x.b); delete x.u; x.jam = this.jamOf(x.path, x.g); x.v *= x.jam.k * (1 + this.roadBonus(x.path)); } return out;
+    L.push(...this.farFrom(pid, a, M)); L.sort((x, y) => y.v - x.v); const out = L.filter((x) => { const k = x.mk || this.sites[x.b].region; return seen[k] ? false : (seen[k] = 1); }).slice(0, n); for (const x of out) { x.path = this.tradePath(M, x.u ?? x.b); delete x.u; x.jam = this.jamOf(x.path, x.g); x.v *= x.jam.k * (1 + this.roadBonus(x.path)) * (1 + this.riverBonus(x.path)); } return out;
   },
   /** Idées de routes du royaume : les produits les plus précieux d'abord. */
   tradeIdeas(pid, n = 5, tries = 10) {
@@ -100,7 +101,7 @@ export const trade = {
         if (s.owner && s.owner !== last && s.owner !== pid && (i < r.path.length - 1 || s.owner !== B.owner)) cut(s.owner, this.tollRate(s.owner, pid)); if (s.owner) last = s.owner;
       } else if (w >= n) for (const x of this.tradeSea()[w % n].find((e) => e.to === at)?.st || []) { const h = (this.straitHold || {})[x]; if (h && h !== pid) cut(h, this.tollRate(h, pid)); }
     }
-    cut(B.owner, this.duty(pid, B)); out.v = v * Math.max(0.3, 1 + (out.net = (B.owner ? this.netRoute(pid, B.owner) : 0) + this.holdRoute(pid, r.a, r.b))) * (1 + (out.voie = this.voieBonus(r.path)).b) * (1 + (out.road = this.roadBonus(r.path))); out.raw = out.g; if (r.jam && r.jam.k < 1) { out.jam = r.jam; out.v *= r.jam.k; out.g *= r.jam.k; for (const x of out.pay) x[1] *= r.jam.k; } return out;
+    cut(B.owner, this.duty(pid, B)); out.v = v * Math.max(0.3, 1 + (out.net = (B.owner ? this.netRoute(pid, B.owner) : 0) + this.holdRoute(pid, r.a, r.b))) * (1 + (out.voie = this.voieBonus(r.path)).b) * (1 + (out.road = this.roadBonus(r.path))) * (1 + (out.river = this.riverBonus(r.path))); out.raw = out.g; if (r.jam && r.jam.k < 1) { out.jam = r.jam; out.v *= r.jam.k; out.g *= r.jam.k; for (const x of out.pay) x[1] *= r.jam.k; } return out;
   },
   /** Or du commerce de tous les royaumes : p.tradeR (ses routes), p.tollIn (péages et droits reçus). */
   tradeFlows() {

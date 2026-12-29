@@ -5,6 +5,8 @@ const NAVIGABLES = new Set(['Gange', 'Yamuna', 'Ghaghara', 'Brahmapoutre', 'Indu
 /** En barge, l'armée va tant de fois plus vite qu'à pied : à la remonte, puis au fil du courant. */
 export const FLUVIAL = { amont: 4, aval: 6 };
 export const QUAI = { cost: 100, months: 2 };
+/** Marchands : ce que pèse un kilomètre de fleuve face à un kilomètre de route, et le surcroît de volume d'une route tout en barges. */
+const FRET = 0.35, VOLUME = 0.4;
 const PAS = 10, FUSION = 9, RIVE = 22;   // km
 const km = (a, b) => { const R = Math.PI / 180, x = (b[1] - a[1]) * R * Math.cos((a[0] + b[0]) * R / 2), y = (b[0] - a[0]) * R; return 6371 * Math.hypot(x, y); };
 const cache = new WeakMap();   // par liste de lieux : la géographie ne change pas pendant la partie
@@ -83,18 +85,29 @@ export const fleuves = {
   },
   /** Le voyage en barge de i à j pour ce royaume, ou null. km : vrais kilomètres ; len : ce qu'ils pèsent à la marche.
       On ne passe pas sous les canons d'une ville ennemie fortifiée. */
-  riverLeg(pid, i, j) {
+  riverLeg(pid, i, j, marchand = false) {
     if (!this.hasQuai(i) || !this.hasQuai(j)) return null; const x = this.riverFrom(i).get(j); if (!x) return null;
     const barre = (k) => { const s = this.sites[k]; return s.owner && (s.lv.def > 0 || s.wall > 0) && this.atWar(pid, s.owner); };
-    if (x.devant.some(barre) || barre(j) || !this.canEnter(pid, this.sites[j].owner)) return null;
+    if (x.devant.some(barre) || barre(j) || !(marchand ? this.canTrade(pid, this.sites[j].owner) : this.canEnter(pid, this.sites[j].owner))) return null;
     return { km: x.aval + x.amont, len: Math.max(1, x.aval / FLUVIAL.aval + x.amont / FLUVIAL.amont) };
   },
   /** Les embarcadères que l'on peut atteindre d'ici en barge. */
-  riverNbrs(pid, i) {
+  riverNbrs(pid, i, marchand = false) {
     if (!this.hasQuai(i)) return [];
-    const L = []; for (const j of this.riverFrom(i).keys()) { const l = this.riverLeg(pid, i, j); if (l) L.push({ to: j, kind: 'river', ...l }); }
+    const L = []; for (const j of this.riverFrom(i).keys()) { const l = this.riverLeg(pid, i, j, marchand); if (l) L.push({ to: j, kind: 'river', ...l }); }
     return L;
   },
+  /** Ce qu'une route marchande gagne à voyager en barge : jusqu'à +40 % de volume. */
+  riverBonus(path) {
+    const n = this.sites.length; let eau = 0, tout = 0;
+    for (let k = 1; k < path.length; k++) {
+      const u = path[k - 1], v = path[k]; if (u >= n || v >= n) continue;
+      const x = this.hasQuai(u) && this.hasQuai(v) && this.riverFrom(u).get(v), e = this.adj[u].find((q) => q.to === v && q.kind === 'land');
+      if (x) { eau += x.aval + x.amont; tout += x.aval + x.amont; } else tout += e?.km || 0;
+    }
+    return tout ? VOLUME * eau / tout : 0;
+  },
+  fretFluvial(l) { return l.km * FRET; },
   /** Le tracé d'une barge sur la carte. */
   riverPts(i, j) { const x = this.riverFrom(i).get(j); return x ? x.line.map((n) => this.riverNet().P[n]) : null; },
 };
