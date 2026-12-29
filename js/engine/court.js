@@ -188,6 +188,14 @@ export const court = {
     const f = this.forces.get(fid), g = this.gen.get(gid); if (!f || !g || g.owner !== f.owner || f.at == null || (g.force !== fid && !this.isIdle(g))) return false; if (g.force === fid) return true;
     if (f.general) this.vacate(this.gen.get(f.general), 1); f.general = gid; g.force = fid; g.since = this.t; this.emit(false); return true;
   },
+  /** Les armées sans général, les plus grosses d'abord (les renforts en route n'en ont pas besoin). */
+  headless(pid = this.player) { return [...this.forces.values()].filter((f) => f.owner === pid && !f.general && !this.isFleet(f) && !this.isRenfort(f)).sort((a, b) => this.forceMen(b) - this.forceMen(a)); },
+  /** Un général pour chaque armée qui n'en a pas : le meilleur libre à la plus grosse. Une armée entre deux lieux attendra d'arriver. */
+  fillGenerals(pid = this.player) {
+    let n = 0;
+    for (const f of this.headless(pid)) { if (f.at == null) continue; const x = this.idleOf(pid, 'war')[0]; if (!x) break; if (this.assignGeneral(f.id, x.id)) n++; }
+    return n;
+  },
   setGovernor(pid, region, vid) {
     const cfg = this.regionCfg(pid, region), v = vid ? this.gen.get(vid) : null; if (vid && (cfg.gov === vid || !v || v.owner !== pid || !this.isIdle(v))) return cfg.gov === vid;
     if (cfg.gov) { const o = this.gen.get(cfg.gov); if (o) this.vacate(o, REST); } cfg.gov = vid || null; if (v) { v.region = region; v.since = this.t; } this.emit(false); return true;

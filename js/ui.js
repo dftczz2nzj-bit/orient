@@ -476,7 +476,12 @@ export class UI {
     const U = g.mergeGroups().filter((L) => !g.isFleet(L[0]) && !L.some((f) => g.isRenfort(f))).map((L) => this.uniteBtn(L)).join('');
     const gather = land.length || g.sites.some((s) => s.owner === g.player && s.garrison.length) ? '<div class="btns"><button data-act="rallyOpen">Rassembler les troupes…</button><button data-act="provMap">Carte des provinces</button></div>' : '';
     const mc = g.mercIds(), merc = mc.length ? `<div class="btns"><button data-act="demob" data-merc="1">Démobiliser les mercenaires · −${n0(g.upkeepOf(mc))} or/mois</button></div>` : '';
-    return '<div class="btns"><button data-act="cits">Citadelles</button><button data-act="quotas">Places et quotas</button></div>' + musterHtml(this) + formingAll(this) + gather + (land.length ? retourHtml(this) : '') + merc + groupsHtml(this) + this.massArmyHtml() + (U ? `<div class="btns col ords">${U}</div>` : '') + (land.length ? `<h4>Armées <small class="muted">${land.length}</small></h4>${land.map((f) => this.forceRow(f)).join('')}` : '<p class="muted">Aucune armée en campagne.</p>') + this.renfortsHtml() + this.rearmAllHtml() + this.garsHtml();
+    return '<div class="btns"><button data-act="cits">Citadelles</button><button data-act="quotas">Places et quotas</button></div>' + musterHtml(this) + formingAll(this) + gather + (land.length ? retourHtml(this) : '') + merc + groupsHtml(this) + this.massArmyHtml() + (U ? `<div class="btns col ords">${U}</div>` : '') + (land.length ? `<h4>Armées <small class="muted">${land.length}</small></h4>${this.genAllBtn()}${land.map((f) => this.forceRow(f)).join('')}` : '<p class="muted">Aucune armée en campagne.</p>') + this.renfortsHtml() + this.rearmAllHtml() + this.garsHtml();
+  }
+  genAllBtn() {
+    const g = this.g, L = g.headless(); if (!L.length) return '';
+    const libres = g.idleOf(g.player).length, ici = L.filter((f) => f.at != null).length, n = Math.min(ici, libres);
+    return `<div class="btns"><button data-act="genAll" class="${n ? 'primary' : 'dis'}" ${n ? '' : `data-why="${libres ? 'Ces armées sont en route : nommez-les à leur arrivée' : 'Personne de libre à la cour'}"`}>Nommer des généraux partout<br><small>${L.length} armée${L.length > 1 ? 's' : ''} sans général · ${libres} personne${libres > 1 ? 's' : ''} libre${libres > 1 ? 's' : ''} à la cour</small></button></div>`;
   }
   /** Les renforts en route, à part des armées, avec les mois qui restent. */
   renfortsHtml() {
@@ -1647,6 +1652,7 @@ export class UI {
       },
       callCand(d) { const L = g.callCandidates(d.k); this.gFlt = {}; this.toast(`${L.length} candidats arrivent`); this.renderSheet(); },
       recruitCourt() { this.gF = 'libre'; this.tab = 'gens'; this.open('cour'); },
+      genAll(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const n = g.fillGenerals(), r = g.headless().length; this.toast(`${pl(n, 'général nommé', 'généraux nommés')}${r ? ` · ${pl(r, 'armée')} attend${r > 1 ? 'ent' : ''} encore` : ''}`); this.renderSheet(); },
       cdtFill() { const n = g.fillCommanders(); this.toast(n ? `${pl(n, 'commandant nommé', 'commandants nommés')}` : 'Personne de libre à la cour'); this.renderSheet(); },
       camp(d) { g.setDepot([Number(d.i)], !!d.v); this.renderSheet(); this.renderer.requestDraw(); },
       camps(d) { const n = g.setDepot(this.multi, !!d.v); this.toast(`${pl(n, 'ville')} : ${d.v ? 'camp de réserve' : 'plus de camp'}`); this.renderSheet(); this.renderer.requestDraw(); },
