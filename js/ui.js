@@ -1880,8 +1880,8 @@ export class UI {
   showStart(canContinue) {
     const md = $('modal'); md.hidden = false; this.view = null; $('sheet').classList.remove('on');
     md.innerHTML = `<div class="dlg start">${band('titre')}<h1>Orient</h1><p class="muted">De Suez au Japon · 1498–1914<br><small>Version ${VERSION} · publiée le ${publiee()}</small></p>
-      <h3>Choisissez une époque</h3><div class="eras">${ERAS.map((e) => `<button data-act="pickEra" data-e="${e.id}"><b>${e.name}</b><small>${e.span}</small></button>`).join('')}</div>
-      ${canContinue ? '<div class="btns"><button data-act="continueSave">Reprendre la partie</button></div>' : ''}
+      ${canContinue ? '<div class="btns"><button class="primary" data-act="continueSave">▶ Reprendre la partie</button></div>' : ''}
+      <h3>${canContinue ? 'Ou nouvelle partie' : 'Choisissez une époque'}</h3><div class="eras">${ERAS.map((e) => `<button data-act="pickEra" data-e="${e.id}"><b>${e.name}</b><small>${e.span}</small></button>`).join('')}</div>
       <div class="btns"><button data-act="refresh">↻ Forcer la dernière version</button></div>
       ${canContinue ? '<div class="btns"><button data-act="exportSave">⇪ Exporter la partie (JSON)</button></div>' : ''}</div>`;
   }
