@@ -188,7 +188,13 @@ export class UI {
   vRang() {
     if (this.rangMany) return this.vRangs();
     const s = this.g.sites[this.rangSite];
-    return { title: esc(s.name), sub: `<button class="mini" data-act="goSite" data-i="${s.index}">Ouvrir la ville ›</button><button class="mini" data-act="goArmy" data-i="${s.index}">Armée, recruter ›</button><button class="mini" data-act="rangPlus">Plusieurs villes…</button>`, body: this.rangHtml(s) };
+    return { title: esc(s.name), sub: `<button class="mini" data-act="goSite" data-i="${s.index}">Ouvrir la ville ›</button><button class="mini" data-act="goArmy" data-i="${s.index}">Armée, recruter ›</button><button class="mini" data-act="rangPlus">Plusieurs villes…</button>`, body: this.rangArmees(s) + this.rangHtml(s) };
+  }
+  /** Depuis la carte stratégique : lever une armée et voir celles qui sont là, sans repasser par la ville. */
+  rangArmees(s) {
+    const g = this.g; if (s.owner !== g.player) return '';
+    const ici = [...g.forces.values()].filter((f) => f.owner === g.player && f.at === s.index && !f.edge);
+    return musterHtml(this, s.index) + formingCity(this, s) + (ici.length ? `<h4>Armées sur place <small class="muted">${ici.length}</small></h4>${ici.map((f) => this.forceRow(f)).join('')}` : '');
   }
   /** Le même rang pour toutes les villes cochées. */
   vRangs() {
