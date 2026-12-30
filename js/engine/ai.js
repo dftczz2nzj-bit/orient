@@ -530,7 +530,7 @@ export const ai = {
       sites: this.sites.map((s) => { const o = {}; for (const k of SF) o[k] = s[k]; return o; }),
       asks: this.asks, askLast: this.askLast, askNext: this.askNext || [], dry: this.dry, dryLast: this.dryLast, demands: this.demands || [], armyGroups: this.armyGroups || [], polities: this.polities, units: [...this.units.values()], forces: [...this.forces.values()],
       gen: [...this.gen.values()], pairs: [...this.pairs.values()],
-      vis: this.vis ? [...this.vis] : null, known: this.known, history: this.history, terres: this.terres, canaux: this.canaux_, gcs: this.gcs || [], projets: (this.projets_ || []).map(({ M, B, traits, ...p }) => p), fondees: this.fondees, liens: this.liens, fondations: this.fondations, reports: this.reports.slice(0, 10), chron: this.chron || [], nets: this.nets, netHold: this.netHold, netInv: this.netInv, quarts: this.quarts, noms: this.noms, roadUp: this.roadUp, voies: this.voies, over: this.over, embV: this.embV || 0, straitHold: this.straitHold || {}, fn: 1, warsPast: this.warsPast || [], pop2: 1,
+      vis: this.vis ? [...this.vis] : null, known: this.known, history: this.history, terres: this.terres, canaux: this.canaux_, gcs: this.gcs || [], projets: (this.projets_ || []).map(({ M, B, traits, ...p }) => p), brouillon: this.brouillon || null, fondees: this.fondees, liens: this.liens, fondations: this.fondations, reports: this.reports.slice(0, 10), chron: this.chron || [], nets: this.nets, netHold: this.netHold, netInv: this.netInv, quarts: this.quarts, noms: this.noms, roadUp: this.roadUp, voies: this.voies, over: this.over, embV: this.embV || 0, straitHold: this.straitHold || {}, fn: 1, warsPast: this.warsPast || [], pop2: 1,
     };
   },
   save() {
@@ -549,7 +549,7 @@ export const ai = {
     this.start(d.era, d.player, d.seed);
     for (const f of d.fondees || []) this.ajouterLieu(f);
     this.fondations = d.fondations || [];
-    this.liens = d.liens || []; this.gcs = d.gcs || []; this.projets_ = d.projets || [];
+    this.liens = d.liens || []; this.gcs = d.gcs || []; this.projets_ = d.projets || []; this.brouillon = d.brouillon || null;
     d.sites.forEach((o, i) => { for (const k in o) if (o[k] !== undefined) this.sites[i][k] = o[k]; }); this._ov++; this._lc = null;
     if (!d.pop2) for (const s of this.sites) { s.pop *= 2; s.food *= 2; s.reserve = Math.round(s.pop * 0.15); }
     this.asks = d.asks || []; this.askLast = d.askLast || {}; this.askNext = d.askNext || []; this.dry = d.dry || {}; this.dryLast = d.dryLast || {}; this.demands = d.demands || []; this.polities = d.polities; this.nextId = d.nextId; this.noCore = d.noCore; this.endless = !!d.endless; this.hadCore = d.hadCore; this.t = d.t; this.evDone = new Set(d.evDone || []); this.knownReg = new Set(d.knownReg || []); this.fogVer = (this.fogVer || 0) + 1;

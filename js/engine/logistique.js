@@ -38,7 +38,7 @@ export const logistique = {
     const terre = (u, v, km, l) => { const a = S[u], b = S[v], r = plus.relais?.get(u) ?? (a.relais && a.owner && (mar || a.owner === pid || this.friendly(pid, a.owner)) ? a.relais : 0); return km * (this.isRough(a) || this.isRough(b) ? 1.5 : 1) * ROAD[l].k * (arme === 'art' ? ROAD[l].gun : 1) / (mar ? Math.sqrt(RELAY_MUL[r]) : RELAY_MUL[r]) / V * lent(u, v, 0); };
     const go = (u, v, t, w) => { if (t < T[v]) { T[v] = t; prev[v] = u; via[v] = w; H.push(t, v); } };
     const q0 = (plus.quais || []).map((i) => S[i].quai), arcs = new Map(); for (const i of plus.quais || []) S[i].quai ||= true;
-    for (const [u, v, t, w] of plus.arcs || []) for (const [x, y] of [[u, v], [v, u]]) (arcs.get(x) || arcs.set(x, []).get(x)).push([y, t, w]);
+    const so = this._socle; for (const [u, v, t, w] of so && so.arcs !== plus.arcs ? [...(plus.arcs || []), ...so.arcs] : plus.arcs || []) for (const [x, y] of [[u, v], [v, u]]) (arcs.get(x) || arcs.set(x, []).get(x)).push([y, t, w]);
     try {
       for (const i of de) { T[i] = 0; H.push(0, i); }
       while (H.size) {
@@ -50,7 +50,7 @@ if (arcs.size) for (const [v, x, w] of arcs.get(at) || []) if (ok(S[v].owner)) g
           if (sea && port(S[at])) go(u, u + n, t + (mar ? MARCHAND.port / V : 0), 3);
         } else {
           for (const e of sea[at]) if (!e.ocean || loin) go(u, e.to + n, t + (mar ? e.km * MARCHAND.mer / V : e.km / CLASSES.ship.speed) * lent(at, e.to, 1), 3);
-          for (const [a, b, km] of plus.mer || []) if (at === a || at === b) go(u, (at === a ? b : a) + n, t + (mar ? km * MARCHAND.mer : km / CLASSES.ship.speed * V) / V, 3);
+          for (const [a, b, km] of so && so.mer !== plus.mer ? [...(plus.mer || []), ...so.mer] : plus.mer || []) if (at === a || at === b) go(u, (at === a ? b : a) + n, t + (mar ? km * MARCHAND.mer : km / CLASSES.ship.speed * V) / V, 3);
           if (port(S[at])) go(u, at, t + (mar ? MARCHAND.port / V : 0), 3);
         }
       }
