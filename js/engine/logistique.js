@@ -124,17 +124,19 @@ if (arcs.size) for (const [v, x, w] of arcs.get(at) || []) if (ok(S[v].owner)) g
     while (H.size) { const [k, u] = H.pop(), D = dist.get(u); if (k > D.km + 1e-6 || k > 900) continue; for (const [v, l] of R.adj[u]) { const km = D.km + l; if (km < (dist.get(v)?.km ?? Infinity)) { const c = R.cn.has(`${u}|${v}`), a = R.prof[v] < R.prof[u]; dist.set(v, { km, aval: D.aval + (!c && a ? l : 0), amont: D.amont + (!c && !a ? l : 0), can: D.can + (c ? l : 0) }); H.push(km, v); } } }
     return { dist };
   },
-  /** Refait le calcul comme si l'ouvrage était achevé. */
-  logiEssai(de, o, c, pid = this.player) {
-    const rn = this._rn; if (c.plus?.quais || c.eaux) this._rn = null; if (!c.eaux) { try { return this.logiDe(de, o, c.plus, pid); } finally { this._rn = rn; } }
-    const v = this._cnV, L = this.canaux_; this.canaux_ = [...(L || []), { ...c.eaux, reste: 0 }]; this._cnV = `essai ${c.nom}`; try { return this.logiDe(de, o, c.plus, pid); } finally { this.canaux_ = L; this._cnV = v; this._rn = rn; }
+  /** Fait fn() comme si l'ouvrage était achevé (eaux et embarcadères), puis remet tout en place. */
+  commeSi(c, fn) {
+    const S = this.sites, Q = c.plus?.quais || [], q0 = Q.map((i) => S[i].quai), rn = this._rn, v = this._cnV, L = this.canaux_; if (Q.length || c.eaux) this._rn = null; for (const i of Q) S[i].quai = true;
+    if (c.eaux) { this.canaux_ = [...(L || []), { ...c.eaux, reste: 0 }]; this._cnV = `essai ${c.nom}`; }
+    try { return fn(); } finally { Q.forEach((i, k) => { S[i].quai = q0[k]; }); if (c.eaux) { this.canaux_ = L; this._cnV = v; } this._rn = rn; }
   },
+  logiEssai(de, o, c, pid = this.player) { return this.commeSi(c, () => this.logiDe(de, o, c.plus, pid)); },
   /** Trie, élague et chiffre les ouvrages ; juge(c) → ce qu'il apporte vraiment, ou null. */
-  logiChoix(C, juge, tri, pid = this.player) {
+  logiChoix(C, juge, tri, pid = this.player, part = 1) {
     const S = this.sites, R = [], N = {}, pris = [], pres = (a, b) => Math.hypot(S[a].x - S[b].x, S[a].y - S[b].y) * KM < 160, MAXI = { canal: 9, lien: 8, cite: 8, fleuve: 7, quai: 7, relais: 8, route: 8, itineraire: 5, isthme: 2, port: 9 }, voisin = (c) => ['lien', 'canal'].includes(c.k) && pris.some(([k, a, b]) => k === c.k && ((pres(a, c.q.i) && pres(b, c.q.j)) || (pres(a, c.q.j) && pres(b, c.q.i))));
     C.sort((a, b) => b.est - a.est);
     for (const c of C) {
-      if (!(c.est > 0) || (N[c.sorte] || 0) >= MAXI[c.sorte] || voisin(c)) continue; const Q = this.ouvragePlan(c.k, c.q, pid); if (!Q.ok && !/or insuffisant|technologie/i.test(Q.reason || '')) continue;
+      if (!(c.est > 0) || (N[c.sorte] || 0) >= Math.ceil(MAXI[c.sorte] * part) || voisin(c)) continue; const Q = this.ouvragePlan(c.k, c.q, pid); if (!Q.ok && !/or insuffisant|technologie/i.test(Q.reason || '')) continue;
       N[c.sorte] = (N[c.sorte] || 0) + 1; if (['lien', 'canal'].includes(c.k)) pris.push([c.k, c.q.i, c.q.j]); const x = juge(c); if (x) R.push({ ...c, ...x, cost: Q.cost, months: Q.months, ok: Q.ok, why: Q.reason });
     }
     return R.sort((a, b) => b[tri] - a[tri]);
@@ -164,24 +166,29 @@ if (arcs.size) for (const [v, x, w] of arcs.get(at) || []) if (ok(S[v].owner)) g
   logiAttraits(pid = this.player) {   // un canal ne se vante pas de ce que feraient deux embarcadères
     const S = this.sites, o = { arme: 'mar', eau: true, mer: true }, X = [], n = S.length, V = MARCHAND.allure, tr = (i) => (this.traffic?.get(i) || 0) + (this.seaTr?.get(i) || 0), d = (a, b) => Math.hypot(S[a].x - S[b].x, S[a].y - S[b].y) * KM, rn = this._rn; this._rn = new Map();
     try {
-      for (const p of Object.values(this.polities)) if (p.alive && this.canTrade(p.id, pid)) for (const r of p.routes || []) if (!r.stop) X.push({ r, p: p.id, tm: this.tempsMarchand(r.path) / V, chez: r.path.some((u) => u < n && S[u].owner === pid), taux: p.id === pid ? 0 : this.tollRate(pid, p.id) });
+      for (const p of Object.values(this.polities)) if (p.alive && this.canTrade(p.id, pid)) for (const r of p.routes || []) if (!r.stop) X.push({ r, p: p.id, tm: this.tempsMarchand(r.path) / V, w: (r.g || 0) / (r.jam?.k || 1), deja: this.surPath(r.path), but: r.path[r.path.length - 1], chez: r.path.some((u) => u < n && S[u].owner === pid), taux: p.id === pid ? 0 : this.tollRate(pid, p.id) });
       const villes = S.filter((s) => s.owner === pid && s.kind === 'ville').sort((a, b) => tr(b.index) - tr(a.index) || b.pop - a.pop).slice(0, 130).map((s) => s.index), att = (i, j, t) => X.reduce((a, x) => a + (x.r.g || 0) * Math.max(0, x.tm - (Math.min(d(x.r.a, i) + d(j, x.r.b), d(x.r.a, j) + d(i, x.r.b)) * 0.75 / V + t)), 0);
       const chemins = [...X].filter((x) => x.chez).sort((a, b) => (b.r.g || 0) - (a.r.g || 0)).slice(0, 12).map((x) => { const P = x.r.path.filter((u) => u < n && S[u].owner === pid); return { a: P[0], b: P[P.length - 1], L: this.pathRoads(x.r.path) }; });
-      const C = this.logiOuvrages(o, { villes, poids: tr, chemins, pid }), base = new Map();
+      const C = this.logiOuvrages(o, { villes, poids: tr, chemins, pid });
       // ports et routes engorgés : ce qu'un agrandissement laisserait passer en plus
       const passe = (c) => { let or = 0; for (const x of X) { const j = x.r.jam; if (!j || !(j.k < 0.97)) continue; let k = 0; if (c.sorte === 'port' && j.p === c.i) k = (this.portCap(c.i) + 120) / this.portCap(c.i); else if (c.sorte === 'route' && j.r && cle(...j.r) === cle(...c.vue)) { const r = this.roadAt(...c.vue); k = ROAD[r.l + 1].cap / ROAD[r.l].cap; } if (k > 1) or += (Math.min(1, j.k * k) / j.k - 1) * (x.p === pid ? x.r.v || 0 : x.chez ? (x.r.g || 0) * x.taux : 0); } return or; };
       for (const s of S) if (s.owner === pid && s.lv.port > 0 && !s.siege && (this.portLoad?.get(s.index) || 0) > this.portCap(s.index)) C.push({ k: 'lot', sorte: 'port', q: { L: [[s.index, 'port']] }, i: s.index, plus: {}, arcs: [], nom: `Agrandir le port de ${s.name}`, sub: 'port saturé : des marchandises restent à quai', vue: [s.index] });
       for (const c of C) { c.est = c.sorte === 'port' ? 1e6 : c.sorte === 'relais' ? tr(c.i) * 0.05 : 0; c.passe = c.sorte === 'port' || c.sorte === 'route' ? passe(c) : 0; if (c.sorte === 'route') c.est += c.passe * 100; if (c.sorte !== 'relais') for (const [u, v, t] of c.arcs) c.est += att(u, v, t); if (c.sorte === 'cite') c.est /= Math.max(1, c.arcs.length / 3); }
       return this.logiChoix(C, (c) => {
         if (c.sorte === 'port') return c.passe >= 0.3 ? { or: c.passe, n: 0, miens: X.filter((x) => x.p === pid && x.r.jam?.p === c.i).length } : null;
-        const L = this.logiEssai([c.i], o, c, pid), Z = c.k === 'canal' ? this.logiEssai([c.i], o, { plus: { quais: c.plus.quais } }, pid) : base.get(c.i) || base.set(c.i, this.logiDe([c.i], o, {}, pid)).get(c.i); let or = c.passe, neufs = 0, miens = 0;
-        for (const x of X) {
-          const cout = x.p === pid || x.chez ? 0 : 900 * x.taux / V, t = L.T[x.r.a] + L.T[x.r.b] + cout, ref = Math.min(x.tm, Z.T[x.r.a] + Z.T[x.r.b] + cout); if (!(t < ref * 0.98)) continue;
-          const vite = (m) => this.rapidite(x.r.res, x.r.a, x.r.b, m * V, !!x.r.mk), v = vite(t - cout) / vite(x.tm), v0 = vite(ref) / vite(x.tm), deja = x.chez || ref < x.tm;
-          if (x.p === pid) { or += (x.r.v || 0) * (v - v0); miens++; } else if (deja) or += (x.r.g || 0) * x.taux * (v - v0); else { or += (x.r.g || 0) * x.taux * v; neufs++; }
-        }
+        // on ne refait le choix que des courants qui pourraient y gagner, comme ils le feront eux-mêmes : temps, péages, engorgement
+        const L = this.logiEssai([c.i], o, c, pid), T = X.filter((x) => L.T[x.r.a] + L.T[x.r.b] < x.tm * 0.98).sort((a, b) => (b.r.g || 0) - (a.r.g || 0)).slice(0, 14); let or = c.passe, neufs = 0, miens = 0; if (!T.length && !(or > 0)) return null;
+        const arcs = c.eaux ? null : c.arcs.map(([u, v, t]) => [u, v, t * V]), ch = (P) => P.some((u) => u < n && S[u].owner === pid);
+        for (const x of T) x.sans ||= (() => { const Z = this.vautMieux(x.p, x.r, this.tradeMap(x.r.a, x.p, x.w, x.deja, null, x.but), x.deja); return Z.x > 1.03 ? { x: Z.x, chez: ch(Z.path) } : { x: 1, chez: x.chez }; })();
+        this.commeSi(c.k === 'canal' ? { plus: { quais: c.plus.quais } } : {}, () => { for (const x of T) x.ref = c.k === 'canal' ? (() => { const Z = this.vautMieux(x.p, x.r, this.tradeMap(x.r.a, x.p, x.w, x.deja, null, x.but), x.deja); return Z.x > Math.max(1.03, x.sans.x) ? { x: Z.x, chez: ch(Z.path) } : x.sans; })() : x.sans; });
+        this.commeSi(c, () => {
+          for (const x of T) {
+            const Z = this.vautMieux(x.p, x.r, this.tradeMap(x.r.a, x.p, x.w, x.deja, arcs, x.but), x.deja); if (!(Z.x > x.ref.x * 1.005 && Z.x > 1.03)) continue; const la = ch(Z.path);
+            if (x.p === pid) { or += (x.r.v || 0) * (Z.x - x.ref.x); miens++; } else { or += (x.r.g || 0) * x.taux * ((la ? Z.x : 0) - (x.ref.chez ? x.ref.x : 0)); if (la && !x.ref.chez) neufs++; }
+          }
+        });
         return or >= 0.3 ? { or, n: neufs, miens } : null;
-      }, 'or', pid);
+      }, 'or', pid, 0.6);
     } finally { this._rn = rn; }
   },
 };

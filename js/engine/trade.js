@@ -13,7 +13,7 @@ export const TOLLS = [['Légers', 0.04], ['Moyens', 0.09], ['Lourds', 0.18]], OW
 const ROUTE_MIN = 4, ROUTE_OPEN = 6;   // or par mois : en dessous on ferme ; on n'ouvre qu'au-dessus
 const PRICE = [5, 9, 15, 25], FAR = 9000;   // vivres, catégories 1 à 3
 // La rapidité : un trajet pèse d'ordinaire 1,5 fois la ligne droite. Plus vite, on vend mieux ; plus c'est précieux, plus cela compte.
-const USUEL = 1.5, HATE = [0.35, 0.4, 0.7, 1], PORT = 180, MER = 0.6, ALLURE = 400, BASE = 1.15;   // hâte : vivres, catégories 1 à 3 ; escale ; un km de mer ; un marchand fait 400 « km de piste » par mois
+const USUEL = 1.5, HATE = [0.5, 0.6, 1, 1.35], DETOUR = 0.12, PORT = 180, MER = 0.6, ALLURE = 400, BASE = 1.15;   // hâte : vivres, catégories 1 à 3 ; escale ; un km de mer ; un marchand fait 400 « km de piste » par mois
 export const MARCHAND = { port: PORT, mer: MER, allure: ALLURE };
 const price = (r) => PRICE[RESOURCES[r].food ? 0 : RESOURCES[r].cat];
 const seg = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy, t = l ? clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / l, 0, 1) : 0; return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy); };
@@ -23,26 +23,28 @@ export const trade = {
   tollRate(o, pid) { if (!o || o === pid) return 0; const p = this.pair(o, pid); if (p.lord || (p.open?.by === pid && p.open.end > this.t)) return 0; const r = TOLLS[this.polities[o]?.toll ?? 1][1]; return p.alliance ? r / 2 : r; },
   /** Les marchands de pid peuvent-ils traverser les terres de o ? */
   canTrade(pid, o) { if (!o || o === pid) return true; const p = this.pair(pid, o); return !p.war && p.rel > -45; },
-  /** Voies de mer, avec les détroits que chacune franchit. */
+  /** Voies de mer, avec les détroits que chacune franchit. Le réseau refait (un canal s'ouvre) les reçoit de nouveau, avec les grandes routes de mer. */
   tradeSea() {
-    const net = this.seaNet(); if (this._ts) return net; this._ts = true; const st = this.straitList(), S = this.sites;
-    net.forEach((l, u) => { for (const e of l) { const x = st.filter((s) => seg(s, S[u], S[e.to]) < 1.6).map((s) => s.index); if (x.length) e.st = x; } }); return net;
+    const net = this.seaNet(); if (this._ts === net) return net; const neuf = !!this._ts; this._ts = net; const st = this.straitList(), S = this.sites;
+    net.forEach((l, u) => { for (const e of l) { const x = st.filter((s) => seg(s, S[u], S[e.to]) < 1.6).map((s) => s.index); if (x.length) e.st = x; } }); if (neuf) this.voieNet(); return net;
   },
   /** Meilleurs trajets depuis un lieu : tableaux indexés par lieu (à terre) puis par lieu + n (en mer). */
-  tradeMap(src, pid) {
+  /** charge : ce que ce courant ajouterait ; deja : là où il passe déjà (`surPath`) ; arcs : raccourcis à l'essai [lieu, lieu, durée] ; but : s'arrêter une fois là. */
+  tradeMap(src, pid, charge = 0, deja = null, arcs = null, but = -1) {
     const S = this.sites, n = S.length, sea = this.tradeSea(), cap = this.oceanCapable(pid), D = new Float64Array(2 * n).fill(Infinity), km = new Float64Array(2 * n), keep = new Float64Array(2 * n).fill(1), wet = new Uint8Array(2 * n), prev = new Int32Array(2 * n).fill(-1), tm = new Float64Array(2 * n), H = new Heap();
     const ok = new Map(), info = (o) => { let v = ok.get(o); if (!v) ok.set(o, v = { ok: this.canTrade(pid, o), r: this.tollRate(o, pid) }); return v; }, hold = new Map(this.straitList().map((s) => [s.index, (this.straitHold || {})[s.index] || null]));
-    const go = (u, v, d, k, f, w, t) => { if (d < D[v]) { D[v] = d; km[v] = km[u] + k; keep[v] = keep[u] * f; wet[v] = w; prev[v] = u; tm[v] = tm[u] + t; H.push(d, v); } };
+    const go = (u, v, d0, k, f, w, t) => { const d = d0 + DETOUR * k; /* à durée proche, le plus direct */ if (d < D[v]) { D[v] = d; km[v] = km[u] + k; keep[v] = keep[u] * f; wet[v] = w; prev[v] = u; tm[v] = tm[u] + t; H.push(d, v); } };
     D[src] = 0; H.push(0, src);
     while (H.size) {
-      const [d, u] = H.pop(); if (d > D[u]) continue; if (d > FAR) break; const at = u % n, s = S[at];
+      const [d, u] = H.pop(); if (d > D[u]) continue; if (d > FAR || u === but) break; const at = u % n, s = S[at];
       if (u < n) {
-        for (const e of this.adj[at]) { if (e.kind !== 'land') continue; const t = S[e.to], x = info(t.owner); if (!x.ok) continue; const l = this.pasTerre(at, e), k = l * this.crowdRoad(at, e.to), f = t.owner && t.owner !== s.owner && t.owner !== pid ? 1 - x.r : 1; go(u, e.to, d + k * (1 + 4 * x.r) + (f < 1 ? 900 * x.r : 0), e.km, f, wet[u], l); }
+        for (const e of this.adj[at]) { if (e.kind !== 'land') continue; const t = S[e.to], x = info(t.owner); if (!x.ok) continue; const l = this.pasTerre(at, e), k = l + this.crowdRoad(at, e.to, charge, deja), f = t.owner && t.owner !== s.owner && t.owner !== pid ? 1 - x.r : 1; go(u, e.to, d + k * (1 + 4 * x.r) + (f < 1 ? 900 * x.r : 0), e.km, f, wet[u], l); }
         for (const e of this.riverNbrs(pid, at, true)) { const t = S[e.to], x = info(t.owner), f = t.owner && t.owner !== s.owner && t.owner !== pid ? 1 - x.r : 1; go(u, e.to, d + this.fretFluvial(e) * (1 + 4 * x.r) + (f < 1 ? 900 * x.r : 0), e.km, f, wet[u], this.fretFluvial(e)); }
-        if (s.lv.port > 0) go(u, u + n, d + PORT + this.crowdPort(at), 0, 1, 1, PORT);
+        for (const [a, b, l] of arcs || []) if (at === a || at === b) { const v = at === a ? b : a, t = S[v], x = info(t.owner), f = t.owner && t.owner !== s.owner && t.owner !== pid ? 1 - x.r : 1; if (x.ok) go(u, v, d + l * (1 + 4 * x.r) + (f < 1 ? 900 * x.r : 0), l, f, wet[u], l); }
+        if (s.lv.port > 0) go(u, u + n, d + PORT + this.crowdPort(at, charge, deja), 0, 1, 1, PORT);
       } else {
         for (const e of sea[at]) { if (e.ocean && !cap) continue; const l = e.km * MER * (1 - 0.3 * (e.vk || 0)); let c = l, f = 1, shut = false; for (const x of e.st || []) { const h = hold.get(x); if (!h || h === pid) continue; if (this.atWar(h, pid)) { shut = true; break; } const r = this.tollRate(h, pid); f *= 1 - r; c += 900 * r; } if (!shut) go(u, e.to + n, d + c, e.km, f, 1, l); }
-        if (s.lv.port > 0 && info(s.owner).ok) { const x = info(s.owner), f = s.owner && s.owner !== pid ? 1 - x.r : 1; go(u, at, d + PORT + this.crowdPort(at) + 900 * (1 - f), 0, f, 1, PORT); }
+        if (s.lv.port > 0 && info(s.owner).ok) { const x = info(s.owner), f = s.owner && s.owner !== pid ? 1 - x.r : 1; go(u, at, d + PORT + this.crowdPort(at, charge, deja) + 900 * (1 - f), 0, f, 1, PORT); }
       }
     }
     return { D, km, keep, wet, prev, tm, n };
@@ -61,8 +63,24 @@ export const trade = {
   /** Mois de voyage d'un marchand. */
   moisMarchand(tm) { return tm / ALLURE; },
   droit(a, b) { const A = this.sites[a], B = this.sites[b]; return Math.max(150, Math.hypot(A.x - B.x, A.y - B.y) * KM); },
-  /** Ce que la rapidité ajoute ou retire à la vente : 1 pour un trajet ordinaire, de 0,55 à 1,6. */
-  rapidite(res, a, b, tm, loin = false) { return clamp((USUEL * this.droit(a, b) / Math.max(100, tm)) ** (HATE[RESOURCES[res].food ? 0 : RESOURCES[res].cat] * (loin ? 0.5 : 1)), 0.55, 1.6); },
+  /** Ce que la rapidité ajoute ou retire à la vente : 1 pour un trajet ordinaire, de 0,45 à 1,9. */
+  rapidite(res, a, b, tm, loin = false) { return clamp((USUEL * this.droit(a, b) / Math.max(100, tm)) ** (HATE[RESOURCES[res].food ? 0 : RESOURCES[res].cat] * (loin ? 0.5 : 1)), 0.45, 1.9); },
+  /** Un marchand ne fait pas un tour insensé pour livrer à côté. */
+  insense(a, b, km) { return km > 3.5 * this.droit(a, b) + 700; },
+  /** Vaut-il mieux passer autrement ? Rapidité, péages, barges et engorgement compris : le trajet de M, et le rapport entre ce qu'il vaudrait et ce que vaut l'actuel. */
+  vautMieux(pid, r, M, deja = this.surPath(r.path)) {
+    const u = r.path[r.path.length - 1]; if (!(M.D[u] < FAR)) return { x: 0 }; const path = this.tradePath(M, u), g = (r.g || 0) / (r.jam?.k || 1), v = (P, tm, plus) => this.rapidite(r.res, r.a, r.b, tm, !!r.mk) * this.jamOf(P, plus, deja).k * this.resteApres(pid, r, P) * (1 + this.riverBonus(P));
+    return { path, tm: M.tm[u], x: v(path, M.tm[u], g) / v(r.path, this.tempsMarchand(r.path), 0) };
+  },
+  /** Ce qui reste des marchandises après les péages du chemin (droits d'arrivée à part, les mêmes partout). */
+  resteApres(pid, r, path) {
+    const S = this.sites, n = S.length, B = S[r.b]; let v = 1, last = pid;
+    for (let i = 0; i < path.length; i++) {
+      const u = path[i], at = u % n, s = S[at], w = i ? path[i - 1] : -1;
+      if (u < n) { if (s.owner && s.owner !== last && s.owner !== pid && (i < path.length - 1 || s.owner !== B.owner)) v *= 1 - this.tollRate(s.owner, pid); if (s.owner) last = s.owner; }
+      else if (w >= n) for (const x of this.tradeSea()[w % n].find((e) => e.to === at)?.st || []) { const h = (this.straitHold || {})[x]; if (h && h !== pid) v *= 1 - this.tollRate(h, pid); }
+    } return v;
+  },
   tradePath(M, b) { const p = []; for (let v = b; v >= 0; v = M.prev[v]) p.unshift(v); return p; },
 
   // ---------- valeur ----------
@@ -88,7 +106,7 @@ export const trade = {
   /** Meilleurs débouchés d'une exploitation. */
   tradeFrom(pid, a, n = 4, K = this.tradeMarket()) {
     const A = this.sites[a]; if (A.owner !== pid || !A.res || A.lv.res < 1 || this.routesOf(pid).some((r) => r.a === a)) return []; const M = this.tradeMap(a, pid), L = [], seen = {};
-    for (const B of this.sites) { const b = B.index; if (b === a || B.region === A.region || M.D[b] > FAR || !this.isMarket(pid, B) || (B.res === A.res && B.lv.res > 0)) continue; const g = this.tradeGross(pid, a, b, M.tm[b], M.wet[b], K), v = g * M.keep[b] * (1 - this.duty(pid, B)); if (v >= 2) L.push({ a, b, res: A.res, g, v, km: Math.round(M.km[b]), tm: M.tm[b], sea: M.wet[b], cost: this.tradeCost(v) }); }
+    for (const B of this.sites) { const b = B.index; if (b === a || B.region === A.region || M.D[b] > FAR || this.insense(a, b, M.km[b]) || !this.isMarket(pid, B) || (B.res === A.res && B.lv.res > 0)) continue; const g = this.tradeGross(pid, a, b, M.tm[b], M.wet[b], K), v = g * M.keep[b] * (1 - this.duty(pid, B)); if (v >= 2) L.push({ a, b, res: A.res, g, v, km: Math.round(M.km[b]), tm: M.tm[b], sea: M.wet[b], cost: this.tradeCost(v) }); }
     L.push(...this.farFrom(pid, a, M)); L.sort((x, y) => y.v - x.v); const out = L.filter((x) => { const k = x.mk || this.sites[x.b].region; return seen[k] ? false : (seen[k] = 1); }).slice(0, n); for (const x of out) { x.path = this.tradePath(M, x.u ?? x.b); delete x.u; x.jam = this.jamOf(x.path, x.g); x.v *= x.jam.k * BASE * (1 + this.riverBonus(x.path)); } return out;
   },
   /** Idées de routes du royaume : les produits les plus précieux d'abord. */
@@ -160,14 +178,14 @@ export const trade = {
         if (A.owner !== p.id || A.res !== r.res || A.lv.res < 1) return lost('plus rien à vendre'); const x = this.tradeRun(p.id, r, K);
         // une route coupée cherche un détour ; les autres revoient leur trajet une fois l'an, ou dès qu'un ouvrage neuf peut les raccourcir
         if (!this.destStop(p.id, r) && calc > 0 && ((x.stop && !x.snow && (this.t + k) % 3 === 0) || r.revoir || (this.t + r.a) % 12 === 0)) {
-          calc--; const M = this.tradeMap(r.a, p.id), u = r.path[r.path.length - 1], neuf = r.revoir; delete r.revoir;
-          if (M.D[u] < FAR) {
+          calc--; const deja = this.surPath(r.path), M = this.tradeMap(r.a, p.id, (r.g || 0) / (r.jam?.k || 1), deja), u = r.path[r.path.length - 1], neuf = r.revoir; delete r.revoir; const Z = x.stop && !x.snow ? { x: M.D[u] < FAR ? 9 : 0, path: null } : this.vautMieux(p.id, r, M, deja);
+          if (Z.x > 1.03) {   // on ne change d'habitudes que si l'on y gagne
             const chez = (P0) => P0.some((q) => q < n && S[q].owner === this.player), avant = !me && chez(r.path); r.path = this.tradePath(M, u); r.km = Math.round(M.km[u]); r.sea = M.wet[u];
             if (!me && neuf && !avant && chez(r.path)) { const y = this.tradeRun(p.id, r, K), g = y.pay.reduce((q, z) => q + (z[0] === this.player ? z[1] : 0), 0); if (!y.stop) attires.push({ r, p: p.id, g, i: r.path.find((q) => q < n && S[q].owner === this.player) }); }
           }
         }
         if (x.stop && !x.snow) { r.off = (r.off || 0) + 1; if (me && r.off === 1) notes.push({ type: 'gold', site: r.a, text: `Route ${A.name} – ${this.destName(r)} coupée : ${x.stop}` }); if (r.off >= 12) return lost(x.stop); } else r.off = 0;
-        if (!me && !x.stop && x.v < 2.5 && this.rand() < 0.1) return false; if (!x.stop && B.owner && B.owner !== p.id) { const q = this.pair(p.id, B.owner); q.rel = clamp(q.rel + 0.08, -100, 100); }
+        if (!me && !x.stop && ((x.v < 2.5 && this.rand() < 0.1) || (!r.mk && (this.t + r.a) % 12 === 0 && this.insense(r.a, r.b, r.km)))) return false; if (!x.stop && B.owner && B.owner !== p.id) { const q = this.pair(p.id, B.owner); q.rel = clamp(q.rel + 0.08, -100, 100); }
         return true;
       });
     }

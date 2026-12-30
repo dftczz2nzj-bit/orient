@@ -16,7 +16,7 @@ export const ROAD = [
   { name: 'Grande route', cap: 1000, k: 0.78, men: 30000, loss: 0.0015, gun: 1, cost: 280, m: 12 },
 ];
 export const ROAD_KEEP = 0.35, FOOD_W = 0.5, CONV_W = 2, NET_WAIT = 36;   // entretien par 100 km et par niveau ajouté ; charge d'un vivre au marché, puis en convoi d'armée
-const K = 4096, HIST = new Set(ROUTES_HIST.flatMap((R) => R.routes)), key = (a, b) => Math.min(a, b) * K + Math.max(a, b);
+const ENGORGE = 2500, K = 4096, HIST = new Set(ROUTES_HIST.flatMap((R) => R.routes)), key = (a, b) => Math.min(a, b) * K + Math.max(a, b);
 
 export const routes = {
   // ---------- niveaux ----------
@@ -43,15 +43,18 @@ export const routes = {
     for (const f of this.forces.values()) if (f.conv?.path && f.conv.q) for (const r of this.pathRoads(f.conv.path)) add(M, key(r.a, r.b), f.conv.q * CONV_W);
     for (const x of all) { for (const r of this.pathRoads(x.path)) add(L, key(r.a, r.b), x.w); for (const i of this.pathPorts(x.path)) add(P, i, x.w); }
   },
-  /** Part des marchandises qui passe, de 0,35 à 1, et l'endroit qui coince : { k, r (tronçon) ou p (port) }. */
-  jamOf(path, more = 0) {
-    let out = { k: 1 }; for (const r of this.pathRoads(path)) { const x = key(r.a, r.b), l = (this.roadLoad?.get(x) || 0) + more; if (!l) continue; const k = clamp((ROAD[r.l].cap - (this.convLoad?.get(x) || 0)) / l, 0.35, 1); if (k < out.k) out = { k, r: [r.a, r.b] }; }
-    for (const i of this.pathPorts(path)) { const l = (this.portLoad?.get(i) || 0) + more; if (!l) continue; const k = clamp(this.portCap(i) / l, 0.35, 1); if (k < out.k) out = { k, p: i }; } return out;
+  /** Part des marchandises qui passe, de 0,35 à 1, et l'endroit qui coince : { k, r (tronçon) ou p (port) }. more : charge ajoutée, sauf là où la route passe déjà (deja). */
+  jamOf(path, more = 0, deja = null) {
+    let out = { k: 1 }; for (const r of this.pathRoads(path)) { const x = key(r.a, r.b), l = (this.roadLoad?.get(x) || 0) + (deja?.has(x) ? 0 : more); if (!l) continue; const k = clamp((ROAD[r.l].cap - (this.convLoad?.get(x) || 0)) / l, 0.35, 1); if (k < out.k) out = { k, r: [r.a, r.b] }; }
+    for (const i of this.pathPorts(path)) { const l = (this.portLoad?.get(i) || 0) + (deja?.has(`p${i}`) ? 0 : more); if (!l) continue; const k = clamp(this.portCap(i) / l, 0.35, 1); if (k < out.k) out = { k, p: i }; } return out;
   },
+  /** Les tronçons et les ports qu'un trajet charge déjà. */
+  surPath(path) { return new Set([...this.pathRoads(path).map((r) => key(r.a, r.b)), ...this.pathPorts(path).map((i) => `p${i}`)]); },
   roadUse(r) { const k = key(r.a, r.b), l = (this.roadLoad?.get(k) || 0) + (this.convLoad?.get(k) || 0); return { l, cap: ROAD[r.l].cap, u: l / ROAD[r.l].cap }; },
-  /** Les marchands contournent ce qui est encombré : surcoût d'un tronçon, puis d'un port. */
-  crowdRoad(a, b) { const x = key(a, b), l = this.roadLoad?.get(x); return l ? 1 + 0.6 * clamp(l / ROAD[this._re.get(x).l].cap - 1, 0, 1.5) : 1; },
-  crowdPort(i) { const l = this.portLoad?.get(i); return l ? 350 * clamp(l / this.portCap(i) - 1, 0, 2) : 0; },
+  /** Ce que coûte, en temps ressenti, un passage engorgé : autant que les marchandises qui n'y passeraient pas. */
+  gene(l, cap) { return l > cap ? ENGORGE * Math.min(1.05, Math.log(l / Math.max(1, cap))) : 0; },
+  crowdRoad(a, b, more = 0, deja = null) { const x = key(a, b), r = this._re.get(x), l = (this.roadLoad?.get(x) || 0) + (deja?.has(x) ? 0 : more); return r && l ? this.gene(l, ROAD[r.l].cap - (this.convLoad?.get(x) || 0)) : 0; },
+  crowdPort(i, more = 0, deja = null) { const l = (this.portLoad?.get(i) || 0) + (deja?.has(`p${i}`) ? 0 : more); return l ? this.gene(l, this.portCap(i)) : 0; },
   /** Tronçons encombrés, les pires d'abord ; pid : ceux qu'il peut élargir. */
   jams(pid = null) { const L = []; for (const k of new Set([...(this.roadLoad?.keys() || []), ...(this.convLoad?.keys() || [])])) { const r = this._re.get(k), x = this.roadUse(r); if (x.u > 1 && (!pid || this.sites[r.a].owner === pid || this.sites[r.b].owner === pid)) L.push([r, x]); } return L.sort((a, b) => b[1].l - b[1].cap - a[1].l + a[1].cap); },
   /** Vivres de convoi qui peuvent encore passer ce mois-ci sur ce trajet ; les autres armées servies avant ont pris leur part. */

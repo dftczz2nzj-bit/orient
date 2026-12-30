@@ -176,11 +176,11 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 
 ## 25. Marchands et rapidité (v2.509)
 - `tempsMarchand(path)` : durée d'un trajet (relief, niveau de route, grande route animée, relais à la racine de leur effet militaire, barges, mer, 180 par escale), en « km de piste » ; 400 par mois. `tradeMap` choisit le plus rapide, péages et encombrement compris (`tm` = durée pure).
-- `rapidite(res, a, b, tm)` : 1 pour 1,5 fois la ligne droite, de 0,55 à 1,6 ; exposant selon le prix (`HATE`). Elle remplace l'ancien bonus d'état des routes ; la distance payée est celle à vol d'oiseau, un raccourci ne fait donc plus perdre.
+- `rapidite(res, a, b, tm)` : 1 pour 1,5 fois la ligne droite, de 0,45 à 1,9 ; exposant selon le prix (`HATE`). À durée proche on prend le plus direct (`DETOUR`), et les tours insensés sont écartés (`insense`). Elle remplace l'ancien bonus d'état des routes ; la distance payée est celle à vol d'oiseau, un raccourci ne fait donc plus perdre.
 - Un ouvrage achevé appelle `voieNeuve(...)` ; `revoirRoutes` marque les courants proches, qui recalculent leur trajet dans les mois suivants. Le joueur est prévenu quand des étrangers passent désormais chez lui.
 
 ## 26. Aspect des villes et des routes (v2.510)
 - Plus d'encre rouge (refusée par le joueur). `detache` : ombre (défaut), halo, socle, liseré à la couleur du pays, ou rien ; intensité `reliefK`. Le flou passe par `shadowBlur` hors champ, car Safari ne connaît pas `ctx.filter`.
 - Routes « au trait » par défaut (`tracerRoutes`) : pointillé, tirets, trait, double trait, double trait doré selon le niveau ; largeur `routeK`, netteté `routeA`. Les routes en sprites restent au choix (`routeV = 'dessin'`), leurs textures ne se chargent que là.
 - Réglages : panneau `#villesBox`, onglets Villes et Routes (js/main.js).
-
+- v2.511 : `vautMieux` compare le trajet possible au trajet actuel (rapidité, péages, barges, **engorgement** : `gene`, `surPath`) ; on ne change que pour gagner 3 %. `logiAttraits` rejoue ce même choix pour chiffrer un ouvrage. `tradeSea` remet détroits et grandes routes quand le réseau de mer est refait (bug : ils disparaissaient à l'ouverture d'un canal). Canaux à 70 or le km.

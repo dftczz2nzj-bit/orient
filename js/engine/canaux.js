@@ -4,7 +4,7 @@ import { isLandAt } from '../terrain.js';
 import { RIVERS } from '../data/relief.js';
 import { project } from '../geo.js';
 
-export const CANAL = { or: 100, kmMois: 25, max: 400, vitesse: 2.5 };
+export const CANAL = { or: 70, kmMois: 25, max: 400, vitesse: 2.5 };
 /** Aménager un cours d'eau (draguer, faire sauter les rochers, poser des écluses) pour que les barges y passent. */
 export const LIT = { or: 60, kmMois: 40, rive: 22, loin: 300, doigt: 60 };
 /** Les grands ouvrages : sans eux, aucun navire ne passe (la liaison par mer n'existe pas). */
