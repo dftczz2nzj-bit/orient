@@ -67,7 +67,7 @@ export const projets = {
     const S = this.sites, mar = o.arme === 'mar', V = mar ? MARCHAND.allure : CLASSES[o.arme || 'inf'].speed, W = mar ? null : this.logiMeteo(o.mois ?? null);
     for (const [i, l] of w.q.R) { const v = S[i].relais; if ((v || 0) < l) { S[i].relais = l; defaire.push(() => { S[i].relais = v; }); } }
     for (const [i, l] of w.q.Q || []) { if (typeof i === 'object') continue; const v = S[i].quai; if ((v === true ? 1 : v || 0) < l) { S[i].quai = l; defaire.push(() => { S[i].quai = v; }); } }
-    for (const [a, b] of w.q.L) {
+    for (const [a, b] of w.q.L.flatMap(([u, v]) => this.tronconsDe(u, v))) {
       const x = this.roadAt(a, b), mul = (RELAY_MUL[S[a].relais || 0] + RELAY_MUL[S[b].relais || 0]) / 2;
       if (x) { const l = this.roadMax(x), l0 = x.l, E = [[a, b], [b, a]].flatMap(([u, v]) => this.adj[u].filter((e) => e.kind === 'land' && e.to === v)); if (l0 >= l) continue; x.l = l; for (const e of E) e.rl = l; defaire.push(() => { x.l = l0; for (const e of E) e.rl = l0; }); }
       else { const dur = this.isRough(S[a]) || this.isRough(S[b]), D = ROAD[dur ? 3 : 4]; arcs.push([a, b, d(S[a], S[b]) * (dur ? 1.5 : 1) * D.k * (o.arme === 'art' ? D.gun : 1) / (mar ? Math.sqrt(mul) : mul) / V * (mar ? 1 : (W[a][0] + W[b][0]) / 2), 1]); }
@@ -89,7 +89,7 @@ export const projets = {
   /** Ce qui peut s'y ouvrir maintenant (cost, months, L, R, N) et ce qu'il reste à payer jusqu'au bout (total, duree). */
   voiePlan(q, pid = this.player) {
     const S = this.sites, X = { L: [], R: [], N: [], cost: 0, months: 0, total: 0, duree: 0, cours: 0, why: '' };
-    for (const [a, b] of q.L) {
+    for (const [a, b] of q.L.flatMap(([u, v]) => this.tronconsDe(u, v))) {
       const r = this.roadAt(a, b); let t = 0;
       if (!r) { const l = (this.liens || []).find((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a)), dur = this.isRough(S[a]) || this.isRough(S[b]), k = d(S[a], S[b]), max = dur ? 3 : 4, l0 = this.logiNeuve(S[a], S[b]); for (let v = l0 + 1; v <= max; v++) { X.total += this.roadCost({ km: k, rough: dur }, v); t += ROAD[v].m; } if (l) { X.cours = Math.max(X.cours, l.reste); t += l.reste; } else { const P = this.lienPlan(a, b, pid); X.total += P.cost || 0; t += P.months || 0; if (P.ok) { X.N.push([a, b]); X.cost += P.cost; X.months = Math.max(X.months, P.months); } else X.why ||= P.reason; } }
       else { const u = this.roadUp[Math.min(a, b) * 4096 + Math.max(a, b)]?.left || 0, max = this.roadMax(r); for (let v = r.l + (u ? 2 : 1); v <= max; v++) { X.total += this.roadCost(r, v); t += ROAD[v].m; } if (u) { X.cours = Math.max(X.cours, u); t += u; } else if (r.l < max) { const w = this.roadWhy(r, pid); if (w) X.why ||= w; else { X.L.push([a, b]); X.cost += this.roadCost(r); X.months = Math.max(X.months, ROAD[r.l + 1].m); } } }

@@ -106,7 +106,7 @@ export const routes = {
   },
   canRoad(a, b, pid = this.player) { const r = this.roadAt(a, b), S = this.sites; if (r && S[a].owner !== pid && S[b].owner !== pid) return 'Aucun bout de cette route n’est à vous'; const w = this.roadWhy(r, pid); return w || (this.polities[pid].gold < this.roadCost(r) ? `Or insuffisant (${this.roadCost(r)})` : null); },
   roadMonths(r) { return ROAD[r.l + 1]?.m || 1; },
-  startRoad(r, by) { const k = key(r.a, r.b), u = (this.roadUp[k] ||= { n: 0 }); u.left = ROAD[r.l + 1].m; u.by = by; },
+  startRoad(r, by) { if (this.polities[by]) this.prendrePied([r.a, r.b], by);   /* les ponts sans maître au bout de la route reviennent à qui la bâtit */ const k = key(r.a, r.b), u = (this.roadUp[k] ||= { n: 0 }); u.left = ROAD[r.l + 1].m; u.by = by; },
   buildRoad(a, b, pid = this.player) { const w = this.canRoad(a, b, pid); if (w) return { ok: false, reason: w }; const r = this.roadAt(a, b); this.polities[pid].gold -= this.roadCost(r); this.startRoad(r, pid); this.recompute(); this.emit(false); return { ok: true, left: ROAD[r.l + 1].m }; },
   /** Confrérie qui tient au moins la moitié des comptoirs du trajet (deux au minimum). */
   pathNet(path) { const n = this.sites.length, c = {}; let t = 0; for (const i of new Set(path.map((u) => u % n))) { const k = this.portHolder(i); if (k) { t++; c[k] = (c[k] || 0) + 1; } } const k = Object.keys(c).sort((a, b) => c[b] - c[a])[0]; return k && c[k] >= 2 && c[k] * 2 >= t ? k : null; },

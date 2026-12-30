@@ -561,8 +561,9 @@ export const ai = {
     this.rng = ((s) => () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; })(d.seed * 31 + d.t);
     for (const s of this.sites) s.building = displayBuilding(s);
     for (const p of Object.values(this.polities)) delete p.convoys; for (const p of this.pairs.values()) delete p.trade; this.straitHold = d.straitHold || {};
-    this.canaux_ = d.canaux || []; this.eauxChangees(); this._fmT = this._strT = this._cfT = null; this.roadUp = d.roadUp || {}; this.initRoads(); for (const l of this.liens) if (!(l.reste > 0)) this.ajouterRoute(l.a, l.b);
+    this.canaux_ = d.canaux || []; this.eauxChangees(); this._fmT = this._strT = this._cfT = null; this.roadUp = d.roadUp || {}; this.initRoads(); for (const l of this.liens) if (!(l.reste > 0)) { const P = [l.a, ...(l.ponts || []), l.b]; for (let k = 1; k < P.length; k++) this.ajouterRoute(P[k - 1], P[k]); }
     if (d.voies) { this.voies = d.voies; for (const v of Object.values(this.voies)) if (!v.tex && v.ink == null) this.voieLook(v); this.voieNet(); }
+    this.poserPonts();
     this.refreshNat(); if (d.embV) this.embV = d.embV; else this.initEmbassies(); this.peuplesCtx(); for (const [k, p] of Object.entries(this.polities)) if (p.alive && !p.ch) this.fillCharges(k);   // sauvegarde d'avant les ambassades
     this.noteTerres();   // ancienne sauvegarde : la mémoire des frontières commence ici
     this.recompute(); this.emit(true);

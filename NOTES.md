@@ -203,3 +203,7 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 ## 29. Maître d'œuvre (v2.517)
 - `js/engine/oeuvre.js`, écran `js/ui_oeuvre.js` (Travaux → Maître d'œuvre). `polities[pid].oeuvre` = { id, O: { type: niveau visé }, budget, garde, neuf, pause, prio, caisse, log }. Types : urb, res, rel, port, route, relais, quai, et `def|rang`, `wall|rang` (rang : cit, fort, bast, '' ordinaire, pont). Personne : `x.oe`, poste `oeuvre`.
 - `oeuvreMois` à chaque fin de tour : priorité d'abord, puis à tour de rôle ; il garde son budget non dépensé pour un ouvrage plus cher, n'entame pas la réserve, attend si `net` < 0.
+
+## 30. Ponts des routes neuves (v2.518)
+- `ouvrirLien(l)` : à la fin d'une route neuve, chaque fleuve franchi (`passages`) donne un vrai lieu `pont` (dans `fondees`, avec `kind: 'pont'`) au bâtisseur ; la route est découpée de pont en pont, `l.ponts` garde leurs numéros, `tronconsDe(i, j)` rend les tronçons. `poserPonts` convertit les routes des anciennes sauvegardes.
+- `startRoad` donne au bâtisseur les ponts sans maître aux bouts du tronçon.

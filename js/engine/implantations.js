@@ -1,9 +1,11 @@
 // Peupler le pays : défricher de nouvelles terres autour d'une ville, ou fonder une ville de toutes pièces.
-import { project } from '../geo.js';
+import { project, unproject } from '../geo.js';
+import { RIVERS } from '../data/relief.js';
 import { isLandAt } from '../terrain.js';
 import { KM } from './util.js';
 import { NATIONS, LOCAUX, peupleLieu } from '../data/noms_villes.js';
 
+const TRACE = new WeakMap();   // les fleuves, en coordonnées de la carte
 export const DEFR = { max: 3, or: [300, 600, 1200], colons: [100, 200, 300], mois: [6, 9, 12], vivres: 4, place: 1500 };
 export const VILLE = { or: 5000, colons: 200, mois: 24, pres: 25, hab: 600, routes: 200 };
 /** La cité fluviale : un comptoir de bateliers au bord de l'eau, sans colons, avec son embarcadère. */
@@ -136,7 +138,8 @@ export const implantations = {
     if (!a || !b || i === j || a.kind === 'mer' || b.kind === 'mer') return no('Choisissez deux lieux');
     if (!this.aMoi(a, pid) || !this.aMoi(b, pid)) return no('Les deux bouts doivent être à vous');
     if (this.adj[i].some((e) => e.to === j && e.kind === 'land')) return no('Une route les relie déjà');
-    if ((this.liens || []).some((l) => (l.a === i && l.b === j) || (l.a === j && l.b === i))) return no('Cette route est déjà en chantier');
+    if ((this.liens || []).some((l) => l.reste > 0 && ((l.a === i && l.b === j) || (l.a === j && l.b === i)))) return no('Cette route est déjà en chantier');
+    if (this.tronconsDe(i, j).length > 1) return no('Une route les relie déjà');
     const d = km(a, b), chez = this.traverse(a, b, pid); if (chez) return no(chez);
     for (let k = 1, n = Math.ceil(d / 15); k < n - 0; k++) if (k > 1 && k < n - 1 && !isLandAt(a.lat + (b.lat - a.lat) * k / n, a.lon + (b.lon - a.lon) * k / n)) return no('Le tracé passe par la mer');
     const rude = this.isRough(a) || this.isRough(b), cost = Math.max(100, Math.round(d * LIEN.or / 100 * (rude ? 2 : 1) / 10) * 10), months = Math.max(2, Math.ceil(d / LIEN.kmMois));
@@ -154,8 +157,45 @@ export const implantations = {
     for (const l of this.liens || []) {
       if (!(l.reste > 0) || !this.gcFeu(l, l.reste)) continue; const a = this.sites[l.a], b = this.sites[l.b];
       if (a.owner !== l.owner || b.owner !== l.owner || a.siege || b.siege || --l.reste > 0) continue; this.voieNeuve(l.a, l.b);
-      this.ajouterRoute(l.a, l.b);
-      if (l.owner === this.player) notes.push({ type: 'build', site: l.a, text: `La route ${a.name} – ${b.name} est ouverte` });
+      const P = this.ouvrirLien(l);
+      if (l.owner === this.player) notes.push({ type: 'build', site: l.a, text: `La route ${a.name} – ${b.name} est ouverte${P.length ? ` ; vous y avez bâti ${P.map((s) => s.name).join(' et ')}` : ''}` });
+    }
+  },
+  /** Les fleuves que coupe une ligne droite entre deux lieux, dans l'ordre : [{ lat, lon }]. Rien tout près des deux bouts : la ville tient déjà le passage. */
+  passages(i, j) {
+    const a = this.sites[i], b = this.sites[j], o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]), A = [a.x, a.y], B = [b.x, b.y], x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y), X = [];
+    for (const r of RIVERS) {
+      if (!r.name) continue; const P = TRACE.get(r) || (TRACE.set(r, r.pts.map(([la, lo]) => project(la, lo))), TRACE.get(r));
+      for (let k = 1; k < P.length; k++) { const c = P[k - 1], d = P[k]; if (Math.max(c[0], d[0]) < x0 || Math.min(c[0], d[0]) > x1 || Math.max(c[1], d[1]) < y0 || Math.min(c[1], d[1]) > y1) continue; const d3 = o(A, B, c), d4 = o(A, B, d); if (o(c, d, A) > 0 === o(c, d, B) > 0 || d3 > 0 === d4 > 0) continue; const t = d3 / (d3 - d4), x = c[0] + (d[0] - c[0]) * t, y = c[1] + (d[1] - c[1]) * t, [lat, lon] = unproject(x, y); X.push({ x, y, lat, lon, t: Math.hypot(x - a.x, y - a.y) }); }
+    }
+    const R = []; for (const p of X.sort((u, v) => u.t - v.t)) if (Math.hypot(p.x - a.x, p.y - a.y) * KM > 12 && Math.hypot(p.x - b.x, p.y - b.y) * KM > 12 && !R.some((q) => Math.hypot(p.x - q.x, p.y - q.y) * KM < 20)) R.push(p); return R.slice(0, 4);
+  },
+  /** Ouvre une route achevée. À chaque fleuve franchi naît un pont, un vrai lieu, à celui qui a bâti la route ; un pont déjà là sert de passage, et lui revient s'il n'avait pas de maître. */
+  ouvrirLien(l) {
+    const S0 = this.sites, a = S0[l.a], b = S0[l.b], N = [], neufs = []; let bout = l.a;
+    for (const p of this.passages(l.a, l.b)) {
+      const la = this.sites.find((s) => s.kind === 'pont' && s.index !== l.a && s.index !== l.b && !N.includes(s.index) && Math.hypot(s.x - p.x, s.y - p.y) * KM < 20); let s = la;
+      if (la && la.owner && la.owner !== l.owner) continue;   // le pont d'un autre : la route passe à côté
+      if (!la) {
+        if (this.sites.some((q) => q.kind !== 'mer' && Math.hypot(q.x - p.x, q.y - p.y) * KM < 8)) continue; const court = (q) => q.name.replace(/^(Pont|Passage|Gué) d(e |u |’)/, ''), [u, v] = Math.hypot(p.x - a.x, p.y - a.y) <= Math.hypot(p.x - b.x, p.y - b.y) ? [a, b] : [b, a], pris = new Set(this.sites.map((q) => q.name)), nom = [`Pont de ${court(u)}`, `Pont de ${court(v)}`, `Pont ${court(u)} – ${court(v)}`].find((q) => !pris.has(q)) || `Pont ${court(u)} – ${court(v)} ${N.length + 2}`;
+        s = this.ajouterLieu({ id: `f${(this.fondees || []).length + 1}`, kind: 'pont', tier: Math.min(a.tier || 4, b.tier || 4), name: nom, lat: Math.round(p.lat * 1000) / 1000, lon: Math.round(p.lon * 1000) / 1000, coastal: false, voisins: [bout] }); s.tech = a.tech; s.content = 65; s.building = 'none';
+      }
+      if (!s.owner && this.polities[l.owner]) s.owner = l.owner; this.ajouterRoute(bout, s.index); N.push(s.index); neufs.push(s); bout = s.index;
+    }
+    l.ponts = N; this.ajouterRoute(bout, l.b); this._ov++; return neufs;
+  },
+  /** Les tronçons d'une route bâtie en cours de partie, de pont en pont ; [[i, j]] si elle va tout droit, ou n'existe pas. */
+  tronconsDe(i, j) { const l = !this.roadAt(i, j) && (this.liens || []).find((x) => x.ponts?.length && !(x.reste > 0) && ((x.a === i && x.b === j) || (x.a === j && x.b === i))); if (!l) return [[i, j]]; const P = [l.a, ...l.ponts, l.b]; return P.slice(1).map((v, k) => [P[k], v]); },
+  /** Routes ouvertes avant que les ponts ne soient des lieux : on les y pose, avec le niveau de la route, et l'on corrige les trajets en cours. */
+  poserPonts() {
+    for (const l of this.liens || []) {
+      if (l.reste > 0 || l.ponts) continue; const k = Math.min(l.a, l.b) * 4096 + Math.max(l.a, l.b), u = this.roadUp[k]; if (!this.passages(l.a, l.b).length) { l.ponts = []; continue; }
+      this.roads = this.roads.filter((r) => !(r.kind === 'land' && ((r.a === l.a && r.b === l.b) || (r.a === l.b && r.b === l.a)))); this.adj = this.adj.map((L, i) => (i === l.a ? L.filter((e) => !(e.kind === 'land' && e.to === l.b)) : i === l.b ? L.filter((e) => !(e.kind === 'land' && e.to === l.a)) : L));
+      this.ouvrirLien(l); if (!l.ponts.length) continue; const P = [l.a, ...l.ponts, l.b];
+      if (u) { for (let q = 1; q < P.length; q++) this.roadUp[Math.min(P[q - 1], P[q]) * 4096 + Math.max(P[q - 1], P[q])] = { n: u.n || 0, by: u.by, left: u.left || 0 }; delete this.roadUp[k]; }
+      const refaire = (T, de = null) => { for (let q = de == null ? 1 : 0; q < T.length; q++) { const x = q ? T[q - 1] : de, y = T[q]; if (x === l.a && y === l.b) { T.splice(q, 0, ...l.ponts); q += l.ponts.length; } else if (x === l.b && y === l.a) { T.splice(q, 0, ...[...l.ponts].reverse()); q += l.ponts.length; } } };
+      for (const p of Object.values(this.polities)) for (const r of p.routes || []) refaire(r.path); for (const v of Object.values(this.voies || {})) if (Array.isArray(v.path)) refaire(v.path); for (const f of this.forces.values()) if (f.route?.length && f.at != null) refaire(f.route, f.edge ? null : f.at);
+      this._re = null; this.initRoads();
     }
   },
   ajouterRoute(i, j) {
@@ -171,8 +211,8 @@ export const implantations = {
     const avant = this.sites.length, i = avant, [x, y] = project(d.lat, d.lon);
     const pres = this.sites.filter((s) => s.kind !== 'mer' && s.kind !== 'pont').reduce((a, s) => (km(d, s) < km(d, a) ? s : a));
     const s = {
-      id: d.id, name: d.name, lat: d.lat, lon: d.lon, kind: 'ville', coastal: d.coastal, port: false, spec: null, polity: null, building: 'village', tier: 4, index: i, x, y, foundee: 1,
-      owner: null, culture: pres.culture, resource: null, res: null, slots: d.fluv ? 1 : 2, lv: { res: 0, urb: 0, def: 0, rel: 0, port: 0 }, wall: 0,
+      id: d.id, name: d.name, lat: d.lat, lon: d.lon, kind: d.kind || 'ville', coastal: d.coastal, port: false, spec: null, polity: null, building: d.kind === 'pont' ? 'none' : 'village', tier: d.tier || 4, index: i, x, y, foundee: 1,
+      owner: null, culture: pres.culture, resource: null, res: null, slots: d.fluv || d.kind === 'pont' ? 1 : 2, lv: { res: 0, urb: 0, def: 0, rel: 0, port: 0 }, wall: 0,
       pop: 0, content: 60, food: 0, reserve: 0, vets: 0, tech: pres.tech, techPts: 0, queue: [], garrison: [], region: pres.region, conquered: 0, comptoir: null, siege: null, gold: 0, foodNet: 0, order: 0, seenBy: null,
     };
     (this.fondees ||= []).push(d);
