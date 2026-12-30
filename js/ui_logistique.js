@@ -1,10 +1,11 @@
 // La vue logistique : une carte simplifiée, colorée selon le temps qu'il faut depuis un point, tous les chemins possibles, et les ouvrages qui rapprocheraient le plus.
-import { openCarte } from './carte.js';
+import { openCarte, epingle } from './carte.js';
 import { scene } from './carte_detail.js';
 import { ARMES } from './engine/logistique.js';
 import { importance } from './frontieres.js';
 import { pointsRoute } from './traces.js';
-import { project } from './geo.js';
+import { project, unproject } from './geo.js';
+import { KM } from './engine/util.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -21,9 +22,9 @@ export const LOGI_UI = {
     const g = this.g, me = g.player, S = g.sites, n = S.length; g.refreshNat?.();
     const A = this.logi = { de: [depart ?? g.capitalOf(me)], arme, eau: true, mer: true, mois: null, vers: null, idees: null, vue: null }; let C = scene(g), M = null, B = null, P = PALIERS[0], quais = [];
     const o = () => ({ arme: A.arme, eau: A.eau, mer: A.mer, mois: A.mois });
-    const mar = () => A.arme === 'mar', idees = () => (mar() ? g.logiAttraits() : g.logiIdees(A.de, o())); let flux = null, carte = null;
+    const mar = () => A.arme === 'mar', idees = () => (mar() ? g.logiAttraits() : g.logiIdees(A.de, o())); let flux = null, carte = null, ech = 30;
     /** L'étude prend un instant : on le dit, puis on affiche. */
-    const etudier = () => { A.idees = 'calcul'; A.vue = null; setTimeout(() => { if (this.logi !== A || A.idees !== 'calcul') return; A.idees = idees(); carte?.redraw(); }, 60); };
+    const etudier = () => { A.idees = 'calcul'; A.vue = null; setTimeout(() => { if (this.logi !== A || A.idees !== 'calcul') return; A.idees = idees(); for (const i of A.idees) if (i.sorte === 'cite') poser(i, i.q.lat, i.q.lon); carte?.redraw(); }, 60); };
     const calcul = () => { M = g.logiDe(A.de, o()); B = g.logiBilan(M); const q = B.loin.length ? M.T[B.loin[Math.floor(B.loin.length * 0.1)].index] : 1; P = PALIERS.find((p) => q <= p[5] * 1.1) || PALIERS[2]; flux = null; if (A.idees) etudier(); quais = S.filter((s) => s.owner === me && g.hasQuai(s.index)).map((s) => s.index); };
     calcul(); const teinte = (t) => (!(t < Infinity) ? HORS : TEINTES[P.findIndex((p) => t <= p)] || TEINTES[6]), mien = (s) => s.owner === me && s.kind !== 'mer', btn = (k, t, on = false, cls = '') => `<button data-cact="${k}" class="${cls} ${on ? 'on' : ''}">${t}</button>`;
     const nomDe = () => (A.de.length > 1 ? 'la citadelle la plus proche' : S[A.de[0]].name);
@@ -33,7 +34,7 @@ export const LOGI_UI = {
       if (p.via === 2) { const x = g.riverFrom(u).get(v); if (x?.line) return [[S[u].x, S[u].y], ...x.line.map((k) => project(...g.riverNet().P[k])), [S[v].x, S[v].y]]; } return [[S[u].x, S[u].y], [S[v].x, S[v].y]];
     };
     const couche = (ctx, V) => {
-      const { x: X, y: Y, e, W, H } = V, sx = (x) => X + x * e, sy = (y) => Y + y * e, dans = (q) => sx(q.x1) > -20 && sx(q.x0) < W + 20 && sy(q.y1) > -20 && sy(q.y0) < H + 20, ligne = (L) => { ctx.beginPath(); L.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](sx(x), sy(y))); };
+      const { x: X, y: Y, e, W, H } = V; ech = e; const sx = (x) => X + x * e, sy = (y) => Y + y * e, dans = (q) => sx(q.x1) > -20 && sx(q.x0) < W + 20 && sy(q.y1) > -20 && sy(q.y0) < H + 20, ligne = (L) => { ctx.beginPath(); L.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](sx(x), sy(y))); };
       ctx.lineCap = ctx.lineJoin = 'round';
       if (A.mer) { ctx.setLineDash([5, 6]); ctx.strokeStyle = 'rgba(30,78,130,.6)'; ctx.lineWidth = 1.4; for (const r of g.roads) if (r.kind !== 'land') { ligne(pointsRoute(r, S[r.a], S[r.b])); ctx.stroke(); } ctx.setLineDash([]); }
       // routes : plus elles sont bonnes, plus elles sont larges ; halo rouge si elles sont encombrées, orange pendant les travaux
@@ -54,7 +55,7 @@ export const LOGI_UI = {
       if (A.vue) {
         const i = A.vue, v = i.vue, bleu = ['canal', 'fleuve', 'cite', 'quai', 'isthme'].includes(i.sorte), c = bleu ? '#0f6fc4' : '#c21f1a', pts = (a, b) => C.routes.find((q) => (q.r.a === a && q.r.b === b) || (q.r.a === b && q.r.b === a))?.pts || [a, b].map((k) => [S[k].x, S[k].y]);
         if (i.fleuve) for (const L of g.tracesCanal({ brins: i.eaux.brins })) fort(L, c); else if (i.voie) for (const [a, b] of i.voie) fort(pts(a, b), c); else if (v.length > 1) fort(i.sorte === 'route' ? pts(v[0], v[1]) : v.map((k) => [S[k].x, S[k].y]), c);
-        for (const [x, y] of i.pt ? [i.pt] : v.map((k) => [S[k].x, S[k].y])) { ctx.beginPath(); ctx.arc(sx(x), sy(y), 13, 0, 7); ctx.strokeStyle = '#fffaf0'; ctx.lineWidth = 6; ctx.stroke(); ctx.strokeStyle = c; ctx.lineWidth = 3; ctx.stroke(); }
+        if (!i.pt) for (const [x, y] of v.map((k) => [S[k].x, S[k].y])) { ctx.beginPath(); ctx.arc(sx(x), sy(y), 13, 0, 7); ctx.strokeStyle = '#fffaf0'; ctx.lineWidth = 6; ctx.stroke(); ctx.strokeStyle = c; ctx.lineWidth = 3; ctx.stroke(); }
       }
       // lieux : un point selon l'importance, puis le temps, puis le nom s'il reste de la place
       const pris = [], libre = (x, y, w, h) => !pris.some((q) => Math.abs(q[0] - x) < (q[2] + w) / 2 && Math.abs(q[1] - y) < (q[3] + h) / 2), L = [], fixes = new Set([A.vers, ...(A.de.length > 1 ? [] : A.de)]);
@@ -70,6 +71,7 @@ export const LOGI_UI = {
         if (t) { if (!libre(q.x, q.y - 13, w, h) && !grand) continue; pris.push([q.x, q.y - 13, w, h]); ctx.beginPath(); ctx.roundRect(q.x - w / 2, q.y - 13 - h / 2, w, h, 5); ctx.fillStyle = grand ? '#c21f1a' : 'rgba(255,250,240,.93)'; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(42,26,16,.6)'; ctx.stroke(); ctx.fillStyle = grand ? '#fff' : '#1c120a'; ctx.fillText(t, q.x, q.y - 12.5); }
         ctx.font = `700 ${grand || dep ? 14 : 11.5}px Georgia, serif`; const wn = ctx.measureText(q.s.name).width + 4, yn = q.y + (dep ? 19 : 12); if (libre(q.x, yn, wn, 13) || (grand && (A.de.length < 2 || i === A.vers))) { pris.push([q.x, yn, wn, 13]); ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(255,250,238,.95)'; ctx.strokeText(q.s.name, q.x, yn); ctx.fillStyle = '#1c120a'; ctx.fillText(q.s.name, q.x, yn); }
       }
+      if (A.vue?.pt) { const i = A.vue; epingle(ctx, sx(i.pt[0]), sy(i.pt[1]), i.q.nom, [S[i.plan.mere], ...g.voisinsNeufs(i.q.lat, i.q.lon, i.plan.mere)].map((s) => [sx(s.x), sy(s.y)])); }
     };
     const legende = () => `<div class="lg-leg">${TEINTES.map((c, i) => `<span><i style="background:rgb(${c})"></i>${i < 6 ? `${P[i] < 1 ? `${Math.round(P[i] * 30)} j` : `${vir(P[i])} m`}` : '+'}</span>`).join('')}</div>`;
     const reglages = () => `<div class="chips lg-ch">${Object.entries(ARMES).map(([k, t]) => btn(`a:${k}`, t, A.arme === k)).join('')}${btn('eau', '≈ Fleuves', A.eau)}${btn('mer', '⚓ Mer', A.mer)}${mar() ? '' : btn('mois', A.mois == null ? 'Année moyenne' : 'Ce mois-ci', A.mois != null)}</div>`;
@@ -78,9 +80,11 @@ export const LOGI_UI = {
       const R = som(1).map((x) => g.roadAt(x.u, x.v)).filter(Boolean), km = R.reduce((a, r) => a + r.km, 0), Q = R.filter((r) => r.l < g.roadMax(r)), chemin = A.de.length === 1 || E.length ? [E[0]?.u, ...E.map((x) => x.v)] : [], ouvert = E.length && som(1).length ? Math.round(12 * g.openShare(chemin)) : 12, PL = Q.length ? g.ouvragePlan('route', { L: Q.map((r) => [r.a, r.b]) }) : null;
       return `<h3>${esc(s.name)} : ${tempsDe(t)}</h3><p class="small muted">${E.length ? `Depuis ${esc(S[E[0].u].name)}. ${[dire(1, 'Par la route'), dire(2, 'en barge'), dire(3, 'en mer')].filter(Boolean).join(' · ')}${km ? ` · ${n0(km)} km de route` : ''}.${ouvert < 12 ? ` Un col est fermé par la neige ${12 - ouvert} mois par an.` : ''}` : t < Infinity ? 'C’est le point de départ.' : A.mer ? 'Aucun chemin ouvert : il manque une route, un port ou un droit de passage.' : 'Aucun chemin par terre. Essayez avec la mer.'}</p><div class="btns">${btn('ici', 'Partir d’ici', false, 'primary')}${PL?.ok ? `<button data-act="fin" data-at="1" data-k="route" data-q="${esc(JSON.stringify({ L: Q.map((r) => [r.a, r.b]), nom: `Route vers ${s.name}` }))}">Refaire ce chemin<br><small>${pl(PL.n, 'tronçon')} · ${n0(PL.cost)} or</small></button>` : ''}${btn('fiche', 'Fiche')}${btn('fermer', '‹ Retour')}</div>`;
     };
+    /** Pose la cité proposée à l'endroit exact du fleuve, avec son nom. */
+    const poser = (i, lat, lon, doigt) => { const P = g.citePlan(lat, lon, me, doigt); if (P.mere == null) return P.reason; const nom = g.nomVille(P.lat, P.lon, P.cote, me, { fluv: true, k: i.nk || 0 }); i.plan = P; i.q = { lat: P.lat, lon: P.lon, nom }; i.pt = project(P.lat, P.lon); i.nom = `${nom}, cité fluviale sur ${P.fleuve}`; i.sub = `près de ${S[P.mere].name}, une ville de plus`; return ''; };
     const ligneIdee = (i) => {
       const k = A.idees.indexOf(i), effet = mar() ? `<span class="pos">+${i.or < 9.5 ? vir(Math.round(i.or * 10) / 10) : n0(i.or)} or par mois</span>${i.n ? ` · ${i.n > 1 ? `${i.n} courants étrangers attirés` : 'un courant étranger attiré'}` : ''}${i.miens ? ` · ${pl(i.miens, 'route')} à vous` : ''}` : `<span class="pos">${i.gain < 0.017 ? 'moins d’un jour gagné' : `−${tempsDe(i.gain)}`} en moyenne</span> · ${pl(i.n, 'lieu').replace(/s$/, 'x')} · jusqu’à −${tempsDe(i.max)}`;
-      return `<div class="row lg-id ${A.vue === i ? 'on' : ''}"><button class="lg-nom" data-cact="v:${k}"><b>${esc(i.nom)}</b>${i.sub ? `<small>${esc(i.sub)}</small>` : ''}<small>${effet}</small></button><button class="mini ${i.ok ? '' : 'dis'}" ${i.ok ? '' : `data-why="${esc(i.why)}"`} data-act="fin" data-at="1" data-k="${i.k}" data-q="${esc(JSON.stringify(i.q))}">${n0(i.cost)} or<br><small>${i.months} mois</small></button></div>`;
+      return `<div class="row lg-id ${A.vue === i ? 'on' : ''}"><button class="lg-nom" data-cact="v:${k}"><b>${esc(i.nom)}</b>${i.sub ? `<small>${esc(i.sub)}</small>` : ''}<small>${i.calcul ? 'Vos ingénieurs étudient cet endroit…' : effet}</small>${A.vue === i && i.sorte === 'cite' ? '<small>L’épingle montre l’endroit exact : touchez le fleuve pour la déplacer.</small>' : ''}</button><button class="mini ${i.ok ? '' : 'dis'}" ${i.ok ? '' : `data-why="${esc(i.why)}"`} data-act="fin" data-at="1" data-k="${i.k}" data-q="${esc(JSON.stringify(i.q))}">${n0(i.cost)} or<br><small>${i.months} mois</small></button></div>`;
     };
     const pIdees = () => {
       const L = A.idees, but = mar() ? 'Gain estimé par mois : péages des étrangers qui passeraient chez vous, et vos ventes plus rapides.' : `Depuis ${esc(nomDe())}, ${ARMES[A.arme].toLowerCase()}. Touchez une ligne pour la voir sur la carte.`;
@@ -97,7 +101,8 @@ export const LOGI_UI = {
     const noyau = S.filter((s) => mien(s) && s.kind !== 'pont'), d0 = S[A.de[0]], pres = [...noyau].sort((a, b) => Math.hypot(a.x - d0.x, a.y - d0.y) - Math.hypot(b.x - d0.x, b.y - d0.y)).slice(0, Math.max(3, Math.ceil(noyau.length * 0.7)));
     carte = openCarte(g, { focus: [d0, ...pres],
       title: 'Logistique', hint: () => (A.de.length > 1 ? 'Depuis la citadelle la plus proche' : `Depuis ${S[A.de[0]].name}`) + ' (j : jours, m : mois)', couche,
-      owner: (s) => (mien(s) ? teinte(M.T[s.index]) : AUTRUI), dots: () => S.filter((s) => mien(s) && s.kind !== 'pont').map((s) => ({ i: s.index })),
+      owner: (s) => (mien(s) ? teinte(M.T[s.index]) : AUTRUI), dots: () => (A.vue?.sorte === 'cite' ? [] : S.filter((s) => mien(s) && s.kind !== 'pont').map((s) => ({ i: s.index }))),
+      tapPoint: (x, y) => { const i = A.vue; if (i?.sorte !== 'cite') return; const w = poser(i, ...unproject(x, y), Math.max(20, 30 / ech * KM)); if (w) { this.toast(/Touchez/.test(w) ? 'Touchez un fleuve navigable, en bleu' : w, 2600); return; } i.calcul = true; const cle = `${i.q.lat} ${i.q.lon}`; setTimeout(() => { if (this.logi !== A || A.vue !== i || cle !== `${i.q.lat} ${i.q.lon}`) return; const N = (mar() ? g.logiAttraits(me, i.q) : g.logiIdees(A.de, { ...o(), seul: i.q }))[0]; Object.assign(i, N ? { gain: N.gain, n: N.n, max: N.max, or: N.or, miens: N.miens } : { gain: 0, n: 0, max: 0, or: 0, miens: 0 }); const Q = g.ouvragePlan('cite', i.q); Object.assign(i, { calcul: false, cost: Q.cost, months: Q.months, ok: Q.ok, why: Q.reason }); carte.redraw(); }, 60); },
       tapSite: (i) => { A.vers = i; A.vue = null; A.idees = null; },
       panel: () => (A.idees ? '' : reglages()) + legende() + (A.idees ? pIdees() : A.vers != null ? pVers() : pBilan()),
       act: (k) => {
@@ -106,7 +111,7 @@ export const LOGI_UI = {
         else if (k === 'ici') { A.de = [A.vers]; A.vers = null; calcul(); } else if (k === 'fermer') { A.vers = A.idees = A.vue = null; }
         else if (k === 'cit') { const L = g.citadels().map((x) => x.s.index); if (A.de.length < 2 && L.length < 2) this.toast('Il faut au moins deux citadelles'); else { A.de = A.de.length > 1 ? [g.capitalOf(me)] : L; A.vers = null; calcul(); } }
         else if (k === 'idees') { A.vers = null; etudier(); }
-        else if (c === 'v') { const i = A.idees[+v]; A.vue = A.vue === i ? null : i; if (A.vue) carte.vers(i.pt ? [{ x: i.pt[0], y: i.pt[1] }] : i.vue.map((x) => S[x]), i.vue.length > 1 ? 60 : 30); }
+        else if (c === 'v') { const i = A.idees[+v]; A.vue = A.vue === i ? null : i; if (A.vue) carte.vers(i.pt ? [{ x: i.pt[0], y: i.pt[1] }] : i.vue.map((x) => S[x]), i.vue.length > 1 ? 60 : i.pt ? 70 : 30); }
         else if (k === 'fiche') { const i = A.vers; $('carte').remove(); this.goSite(i); }
       },
       onClose: () => { this.logi = null; this.renderSheet(); this.renderer.requestDraw(); },

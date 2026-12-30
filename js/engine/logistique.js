@@ -17,6 +17,7 @@ import { MARCHAND } from './trade.js';
 const cle = (a, b) => Math.min(a, b) * 4096 + Math.max(a, b);
 export const ARMES = { inf: 'À pied', cav: 'À cheval', art: 'Canons', mar: 'Marchands' };
 
+const d2 = ([la, lo], q) => (la - q.lat) ** 2 + (lo - q.lon) ** 2;
 export const logistique = {
   /** Météo d'un lieu : lenteur du mois m, ou de l'année moyenne si m est null. */
   logiMeteo(m) {
@@ -105,9 +106,9 @@ if (arcs.size) for (const [v, x, w] of arcs.get(at) || []) if (ok(S[v].owner)) g
         const sans = rive.filter((i) => !this.hasQuai(i)); C.push({ k: 'fleuve', sorte: 'fleuve', grand: 1, q: { nom: r.name, vers: null }, i: rive[0], plus: { quais: sans }, eaux: { lit: r.name, brins: F.brins, vers: null }, arcs: rive.slice(1).map((j, k) => [rive[k], j, tE(rive[k], j, { aval: 0, amont: 0, can: d(S[rive[k]], S[j]) }), 2]), nom: `Rendre navigable : ${r.name}`, sub: `${Math.round(F.km)} km${sans.length ? `, puis ${sans.length} embarcadère${sans.length > 1 ? 's' : ''} (${sans.slice(0, 3).map(n).join(', ')}${sans.length > 3 ? '…' : ''})` : ''}`, vue: rive, fleuve: r.name });
       }
       // cités fluviales : tous les 80 km environ, le long des fleuves navigables qui traversent vos terres
-      const R = this.riverNet(), pose = [];
+      const R = this.riverNet(), pose = [], seul = o.seul ? R.P.reduce((a, q, x) => (d2(q, o.seul) < d2(R.P[a], o.seul) ? x : a), 0) : -1;
       for (let x = 0; x < R.P.length; x++) {
-        const [la, lo] = R.P[x], [px, py] = project(la, lo), ici = { x: px, y: py }; if (pose.some((q) => d(q, ici) < 80) || !P.some((s) => d(s, ici) < 120)) continue; const F = this.citePlan(la, lo, pid); if (!F.fleuve || F.mere == null) continue; pose.push(ici);
+        const [la, lo] = R.P[x], [px, py] = project(la, lo), ici = { x: px, y: py }; if (seul >= 0 ? x !== seul : pose.some((q) => d(q, ici) < 80) || !P.some((s) => d(s, ici) < 120)) continue; const F = this.citePlan(la, lo, pid); if (!F.fleuve || F.mere == null) continue; pose.push(ici);
         const sol = (s) => [0.2, 0.35, 0.5, 0.65, 0.8].every((t) => isLandAt(la + (s.lat - la) * t, lo + (s.lon - lo) * t)), pr = S.filter((s) => s.kind !== 'mer' && s.index !== F.mere && d(s, ici) <= VILLE.routes && sol(s)).sort((a, b) => d(a, ici) - d(b, ici)).slice(0, 2), V2 = [S[F.mere], ...pr].map((s) => [s.index, tT(s.index, s.index, d(s, ici), this.logiNeuve(s, { tier: 4, lat: la, lon: lo }))]);
         const { dist } = this.riverDepuis(x), Q = []; for (const [m, l] of dist) for (const j of R.villes.get(m) || []) if (this.hasQuai(j)) Q.push([j, l.km, l]); Q.sort((a, b) => a[1] - b[1]);
         const A = []; for (const [v, t] of V2) { for (const [w, u] of V2) if (v < w) A.push([v, w, t + u, 1]); for (const [j, , l] of Q.slice(0, 8)) if (j !== v) A.push([v, j, t + tE(v, j, l), 2]); }
@@ -115,6 +116,7 @@ if (arcs.size) for (const [v, x, w] of arcs.get(at) || []) if (ok(S[v].owner)) g
       }
     }
     if (o.mer) for (const [k, G] of Object.entries(ISTHMES)) { const a = this.byId.get(G.a), b = this.byId.get(G.b); if (mien(a) && mien(b)) C.push({ k: 'isthme', sorte: 'isthme', grand: 1, q: { k }, i: a.index, plus: { mer: [[a.index, b.index, G.km]] }, arcs: [[a.index, b.index, 0.6, 3]], nom: G.nom, sub: 'les navires passent d’une mer à l’autre', vue: [a.index, b.index] }); }
+    if (o.seul) C.splice(0, C.length, ...C.filter((c) => c.k === 'cite'));
     for (const c of C) if (['lien', 'canal', 'cite'].includes(c.k)) c.plus = { ...c.plus, arcs: c.arcs };
     return C;
   },
@@ -163,8 +165,8 @@ if (arcs.size) for (const [v, x, w] of arcs.get(at) || []) if (ok(S[v].owner)) g
    * Pour les marchands : les ouvrages qui rapporteraient le plus, par les péages des courants étrangers attirés et par vos ventes plus rapides.
    * Ceux qui viendraient de toute façon, en revoyant leur trajet, ne comptent pas. Renvoie en plus : or (gain mensuel estimé), n (courants étrangers attirés), miens.
    */
-  logiAttraits(pid = this.player) {   // un canal ne se vante pas de ce que feraient deux embarcadères
-    const S = this.sites, o = { arme: 'mar', eau: true, mer: true }, X = [], n = S.length, V = MARCHAND.allure, tr = (i) => (this.traffic?.get(i) || 0) + (this.seaTr?.get(i) || 0), d = (a, b) => Math.hypot(S[a].x - S[b].x, S[a].y - S[b].y) * KM, rn = this._rn; this._rn = new Map();
+  logiAttraits(pid = this.player, seul = null) {   // un canal ne se vante pas de ce que feraient deux embarcadères
+    const S = this.sites, o = { arme: 'mar', eau: true, mer: true, seul }, X = [], n = S.length, V = MARCHAND.allure, tr = (i) => (this.traffic?.get(i) || 0) + (this.seaTr?.get(i) || 0), d = (a, b) => Math.hypot(S[a].x - S[b].x, S[a].y - S[b].y) * KM, rn = this._rn; this._rn = new Map();
     try {
       for (const p of Object.values(this.polities)) if (p.alive && this.canTrade(p.id, pid)) for (const r of p.routes || []) if (!r.stop) X.push({ r, p: p.id, tm: this.tempsMarchand(r.path) / V, w: (r.g || 0) / (r.jam?.k || 1), deja: this.surPath(r.path), but: r.path[r.path.length - 1], chez: r.path.some((u) => u < n && S[u].owner === pid), taux: p.id === pid ? 0 : this.tollRate(pid, p.id) });
       const villes = S.filter((s) => s.owner === pid && s.kind === 'ville').sort((a, b) => tr(b.index) - tr(a.index) || b.pop - a.pop).slice(0, 130).map((s) => s.index), att = (i, j, t) => X.reduce((a, x) => a + (x.r.g || 0) * Math.max(0, x.tm - (Math.min(d(x.r.a, i) + d(j, x.r.b), d(x.r.a, j) + d(i, x.r.b)) * 0.75 / V + t)), 0);
@@ -172,7 +174,7 @@ if (arcs.size) for (const [v, x, w] of arcs.get(at) || []) if (ok(S[v].owner)) g
       const C = this.logiOuvrages(o, { villes, poids: tr, chemins, pid });
       // ports et routes engorgés : ce qu'un agrandissement laisserait passer en plus
       const passe = (c) => { let or = 0; for (const x of X) { const j = x.r.jam; if (!j || !(j.k < 0.97)) continue; let k = 0; if (c.sorte === 'port' && j.p === c.i) k = (this.portCap(c.i) + 120) / this.portCap(c.i); else if (c.sorte === 'route' && j.r && cle(...j.r) === cle(...c.vue)) { const r = this.roadAt(...c.vue); k = ROAD[r.l + 1].cap / ROAD[r.l].cap; } if (k > 1) or += (Math.min(1, j.k * k) / j.k - 1) * (x.p === pid ? x.r.v || 0 : x.chez ? (x.r.g || 0) * x.taux : 0); } return or; };
-      for (const s of S) if (s.owner === pid && s.lv.port > 0 && !s.siege && (this.portLoad?.get(s.index) || 0) > this.portCap(s.index)) C.push({ k: 'lot', sorte: 'port', q: { L: [[s.index, 'port']] }, i: s.index, plus: {}, arcs: [], nom: `Agrandir le port de ${s.name}`, sub: 'port saturé : des marchandises restent à quai', vue: [s.index] });
+      for (const s of S) if (s.owner === pid && s.lv.port > 0 && !s.siege && !seul && (this.portLoad?.get(s.index) || 0) > this.portCap(s.index)) C.push({ k: 'lot', sorte: 'port', q: { L: [[s.index, 'port']] }, i: s.index, plus: {}, arcs: [], nom: `Agrandir le port de ${s.name}`, sub: 'port saturé : des marchandises restent à quai', vue: [s.index] });
       for (const c of C) { c.est = c.sorte === 'port' ? 1e6 : c.sorte === 'relais' ? tr(c.i) * 0.05 : 0; c.passe = c.sorte === 'port' || c.sorte === 'route' ? passe(c) : 0; if (c.sorte === 'route') c.est += c.passe * 100; if (c.sorte !== 'relais') for (const [u, v, t] of c.arcs) c.est += att(u, v, t); if (c.sorte === 'cite') c.est /= Math.max(1, c.arcs.length / 3); }
       return this.logiChoix(C, (c) => {
         if (c.sorte === 'port') return c.passe >= 0.3 ? { or: c.passe, n: 0, miens: X.filter((x) => x.p === pid && x.r.jam?.p === c.i).length } : null;

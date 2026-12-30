@@ -54,8 +54,8 @@ export const chantiers = {
       else if (k === 'lit') { P = this.litPlan(q.i, q.j, pid); nom = `Aménager ${P.nom || 'le fleuve'}, ${n(q.i)} – ${n(q.j)}`; i = q.i; }
       else if (k === 'fleuve') { P = this.fleuvePlan(q.nom, q.vers ?? null, pid); nom = `${q.nom} navigable${q.vers != null ? ` jusqu’à ${n(q.vers)}` : ''}`; i = P.mere; }
       else if (k === 'lien') { P = this.lienPlan(q.i, q.j, pid); nom = `Route ${n(q.i)} – ${n(q.j)}`; i = q.i; }
-      else if (k === 'ville') { P = this.fondPlan(q.lat, q.lon, pid); nom = P.ok ? `Fonder ${this.nomVille(q.lat, q.lon, P.cote, pid)}` : 'Fonder une ville'; i = P.mere; }
-      else if (k === 'cite') { P = this.citePlan(q.lat, q.lon, pid); nom = P.ok ? `Fonder ${this.nomVille(P.lat, P.lon, P.cote, pid)}` : 'Cité fluviale'; i = P.mere; }
+      else if (k === 'ville') { P = this.fondPlan(q.lat, q.lon, pid); nom = P.ok ? `Fonder ${q.nom || this.nomVille(q.lat, q.lon, P.cote, pid)}` : 'Fonder une ville'; i = P.mere; }
+      else if (k === 'cite') { P = this.citePlan(q.lat, q.lon, pid); nom = P.ok ? `Fonder ${q.nom || this.nomVille(P.lat, P.lon, P.cote, pid, { fluv: true })}` : 'Cité fluviale'; i = P.mere; }
       else if (k === 'monument') { P = this.canMonument(q.i, pid); nom = `${this.monumentName(S[q.i])} de ${n(q.i)}`; i = q.i; }
       else if (k === 'faubourg') { P = this.faubourgPlan(q.i, pid); nom = `Quartier neuf à ${n(q.i)}`; i = q.i; }
       else if (k === 'lot') {

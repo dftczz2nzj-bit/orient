@@ -2,6 +2,7 @@
 import { project } from '../geo.js';
 import { isLandAt } from '../terrain.js';
 import { KM } from './util.js';
+import { NATIONS, LOCAUX, peupleLieu } from '../data/noms_villes.js';
 
 export const DEFR = { max: 3, or: [300, 600, 1200], colons: [100, 200, 300], mois: [6, 9, 12], vivres: 4, place: 1500 };
 export const VILLE = { or: 5000, colons: 200, mois: 24, pres: 25, loin: 150, hab: 600, routes: 200 };
@@ -12,36 +13,24 @@ export const LIEN = { or: 200, kmMois: 40, max: 400 };
 const km = (a, b) => { const R = Math.PI / 180, x = (b.lon - a.lon) * R * Math.cos((a.lat + b.lat) * R / 2), y = (b.lat - a.lat) * R; return 6371 * Math.hypot(x, y); };
 const terre = (a, b) => [0.2, 0.35, 0.5, 0.65, 0.8].every((t) => isLandAt(a.lat + (b.lat - a.lat) * t, a.lon + (b.lon - a.lon) * t));
 
-// Noms des villes nouvelles : [débuts], [fins], à la mode du peuple fondateur ; « cote » remplace les fins au bord de la mer.
-const NOMS = {
-  mu: [['Fateh', 'Shah', 'Alam', 'Nur', 'Aziz', 'Daulat', 'Akbar', 'Sultan', 'Murad', 'Salim'], ['abad', 'pur', 'ganj', 'nagar']],
-  hi: [['Vijaya', 'Raja', 'Rama', 'Jaya', 'Deva', 'Indra', 'Surya', 'Lakshmi', 'Krishna', 'Shiva'], ['pur', 'nagar', 'garh', 'gram'], ['patnam', 'pattinam']],
-  sk: [['Guru ', 'Fateh ', 'Anand ', 'Amrit ', 'Har '], ['garh', 'pur', 'sar', 'kot']],
-  pe: [['Nur', 'Shah', 'Aliya', 'Farah', 'Sultan', 'Mehr', 'Khosrow'], ['abad', 'shahr', ' Kala'], ['Bandar Nur', 'Bandar Shah', 'Bandar Mehr', 'Bandar Farah']],
-  tr: [['Yeni ', 'Ak ', 'Kara ', 'Altın ', 'Kızıl ', 'Ulu '], ['şehir', 'kent', 'saray', 'hisar']],
-  ar: [['Madinat al-', 'Qasr al-', 'Dar al-'], ['Nasr', 'Salam', 'Amal', 'Nur', 'Fath', 'Rahma'], ['Mina al-']],
-  af: [['Addis ', 'Debre ', 'Dar '], ['Selam', 'Berhan', 'Alem', 'Sina']],
-  zh: [['Xin', 'An', 'Yong', 'Tai', 'Fu', 'Chang', 'Guang', 'He'], ['an', 'ning', 'le', 'ping', 'feng', 'cheng', 'yang'], ['Haian', 'Haiping', 'Haining', 'Haifeng']],
-  ja: [['Shin', 'Ima', 'Taka', 'Matsu', 'Fuji', 'Yoshi', 'Naga'], ['mura', 'gawa', 'machi', 'da', 'shiro'], ['hama', 'zaki', 'minato']],
-  ko: [['Sin', 'Yeong', 'Gwang', 'Chang', 'An', 'Dong'], ['ju', 'seong', 'cheon', 'won'], ['po', 'jin']],
-  bu: [['Aung', 'Shwe', 'Thiri', 'Mingala', 'Yadana'], ['myo', ' Daung', 'bon']],
-  ma: [['Kota ', 'Kampung ', 'Tanjung '], ['Jaya', 'Raya', 'Baharu', 'Sentosa', 'Indah', 'Makmur'], ['Bandar ', 'Kuala ']],
-  no: [['Khara ', 'Kuku ', 'Sain ', 'Bayan '], ['Balgas', 'Khoto', 'Khüree', 'Uul']],
-  eu: [['Saint-Louis', 'Saint-Georges', 'Fort-Royal', 'Nova Goa', 'Sainte-Marie', 'Santa Cruz', 'Nieuw Haarlem', 'Georgetown', 'Port-Louis', 'San Felipe'], [''], ['']],
-};
-
 export const implantations = {
-  /** Le nom que recevra la ville : toujours le même pour un même emplacement, jamais un nom déjà pris. */
-  nomVille(lat, lon, cote, pid = this.player) {
-    const N = NOMS[this.cultOf(pid)] || NOMS.mu, A = N[0], B = N[1], pris = new Set([...this.sites.map((s) => s.name), ...(this.fondations || []).map((f) => f.nom)]);
-    let h = Math.abs(Math.round(lat * 1000) * 31 + Math.round(lon * 1000) * 17);
-    for (let k = 0; k < 400; k++, h += 13) {
-      const a = A[h % A.length], fins = cote && N[2] ? N[2] : B, b = fins[Math.floor(h / A.length) % fins.length];
-      // au bord de la mer, certaines langues mettent le port en tête (« Bandar », « Mina al- »)
-      const port = cote && N[2], nom = port && this.cultOf(pid) === 'pe' ? N[2][h % N[2].length] : port && /[ -]$/.test(N[2][0]) ? N[2][h % N[2].length] + B[Math.floor(h / 7) % B.length] : a + b;
-      if (!pris.has(nom)) return nom;
+  /**
+   * Le nom que recevra la ville : toujours le même pour un même emplacement, jamais un nom déjà pris. o.fluv : cité fluviale, bâtie par les gens du pays ; sinon des colons, qui donnent un nom de chez eux.
+   * o.style : 'pays' ou 'colons' pour forcer ; o.k : le k-ième nom suivant.
+   */
+  nomVille(lat, lon, cote, pid = this.player, o = {}) {
+    const pays = o.style ? o.style === 'pays' : !!o.fluv, eau = !!o.fluv, pris = new Set([...this.sites.map((s) => s.name), ...(this.fondations || []).map((f) => f.nom)]), lieu = (s) => peupleLieu(this.regions[s.region]?.name, s.lat, s.lon), cap = this.sites[this.capitalOf(pid)]; let rive = 0;
+    const h = Math.abs(Math.round(lat * 1000) * 31 + Math.round(lon * 1000) * 17), E = !pays && (NATIONS[pid] || (this.cultOf(pid) === 'eu' ? NATIONS.gb : null)); let L;
+    if (E) L = eau || cote ? [...E[1], ...E[0]] : E[0];
+    else {
+      const ici = { lat, lon }, v = this.sites.filter((s) => s.kind !== 'mer').reduce((a, s) => (km(ici, s) < km(ici, a) ? s : a)), P = LOCAUX[pays || !cap ? peupleLieu(this.regions[v.region]?.name, lat, lon) : lieu(cap)], fins = (eau && P[2]) || (cote && P[3]) || P[1]; L = []; rive = eau && P[2] ? P[0].length * P[2].length : 0;
+      for (const f of [...fins, ...(eau || cote ? P[1] : [])]) for (const d of P[0]) L.push(/[ -]$/.test(d) ? d + f : d + (d.endsWith(f[0]) && /[aeiou]/.test(f[0]) ? f.slice(1) : f));
     }
-    return `Ville neuve ${(this.fondees || []).length + 1}`;
+    // chaque emplacement parcourt la liste à sa façon : deux villes voisines n'ont pas des noms voisins
+    const n = L.length; let pas = 7 + (h % 23); const pgcd = (a, b) => (b ? pgcd(b, a % b) : a); while (pgcd(pas, n) !== 1) pas++; let reste = o.k || 0;
+    const ordre = Array.from({ length: n }, (_, k) => (h + k * pas) % n).sort((a, b) => (a >= rive) - (b >= rive));   // au bord d'un fleuve, les noms de rivière d'abord
+    for (const k of ordre) if (!pris.has(L[k]) && reste-- <= 0) return L[k];
+    if (o.k) return this.nomVille(lat, lon, cote, pid, { ...o, k: 0 }); return `${L[h % n]} ${E ? 'II' : 'Nau'}`;
   },
   renommerVille(i, nom) {
     const s = this.sites[i], n = String(nom || '').replace(/[<>&"]/g, '').trim().slice(0, 30), d = this.fondees?.find((q) => q.id === s?.id);
@@ -84,10 +73,10 @@ export const implantations = {
     return { ...P, ok: true };
   },
   /** Une cité fluviale près de (lat, lon) : on la pose sur le cours navigable le plus proche. */
-  citePlan(lat, lon, pid = this.player) {
+  citePlan(lat, lon, pid = this.player, doigt = CITE.rive) {
     const p = this.polities[pid], P = { lat, lon, cost: CITE.or, colons: 0, months: CITE.mois, fluv: true }, no = (reason) => ({ ...P, ok: false, reason });
-    const R = this.riverNet(); let best = null, v = CITE.rive;
-    for (let n = 0; n < R.P.length; n++) { if (Math.abs(R.P[n][0] - lat) > 0.3) continue; const d = km({ lat, lon }, { lat: R.P[n][0], lon: R.P[n][1] }); if (d < v) { v = d; best = n; } }
+    const R = this.riverNet(); let best = null, v = doigt;
+    for (let n = 0; n < R.P.length; n++) { if (Math.abs(R.P[n][0] - lat) > doigt / 60) continue; const d = km({ lat, lon }, { lat: R.P[n][0], lon: R.P[n][1] }); if (d < v) { v = d; best = n; } }
     if (best == null) return no('Touchez un fleuve navigable (en bleu foncé)');
     const [la, lo] = R.P[best]; if (isLandAt(la, lo) && !this.isRough({ lat: la, lon: lo })) { P.lat = la; P.lon = lo; }
     const ici = { lat: P.lat, lon: P.lon }; P.fleuve = R.noms[best];
@@ -104,7 +93,7 @@ export const implantations = {
   },
   fonderCite(lat, lon, nom, pid = this.player) {
     const P = this.citePlan(lat, lon, pid); if (!P.ok) return P;
-    const n = String(nom || '').replace(/[<>&"]/g, '').trim().slice(0, 30) || this.nomVille(P.lat, P.lon, P.cote, pid);
+    const n = String(nom || '').replace(/[<>&"]/g, '').trim().slice(0, 30) || this.nomVille(P.lat, P.lon, P.cote, pid, { fluv: true });
     this.polities[pid].gold -= P.cost;
     (this.fondations ||= []).push({ lat: P.lat, lon: P.lon, nom: n, owner: pid, mere: P.mere, cote: P.cote, reste: P.months, fluv: true }); this.emit(); return { ...P, nom: n };
   },
@@ -127,10 +116,12 @@ export const implantations = {
       if (f.owner === this.player) notes.push({ type: 'build', site: s.index, text: `La ville de ${s.name} est fondée` });
     }
   },
+  /** Les deux lieux, outre la ville d'origine, auxquels une ville neuve sera reliée. */
+  voisinsNeufs(lat, lon, mere) { const ici = { lat, lon }; return this.sites.filter((s) => s.kind !== 'mer' && s.index !== mere && km(ici, s) <= VILLE.routes && terre(ici, s)).sort((a, b) => km(ici, a) - km(ici, b)).slice(0, 2); },
   /** La ville sort de terre : un hameau relié aux chemins voisins. */
   naissance(f) {
     const ici = { lat: f.lat, lon: f.lon }, mere = this.sites[f.mere];
-    const V = this.sites.filter((s) => s.kind !== 'mer' && s.index !== f.mere && km(ici, s) <= VILLE.routes && terre(ici, s)).sort((a, b) => km(ici, a) - km(ici, b)).slice(0, 2);
+    const V = this.voisinsNeufs(f.lat, f.lon, f.mere);
     const d = { id: `f${(this.fondees || []).length + 1}`, name: f.nom, lat: Math.round(f.lat * 1000) / 1000, lon: Math.round(f.lon * 1000) / 1000, coastal: !!f.cote, voisins: [f.mere, ...V.map((s) => s.index)], ...(f.fluv ? { fluv: 1 } : {}) };
     const s = this.ajouterLieu(d), c = this.cultOf(f.owner);
     s.owner = f.owner; s.pop = VILLE.hab; s.content = 65; s.lv.urb = 1; s.reserve = Math.round(s.pop * 0.15); s.tech = mere.tech;
