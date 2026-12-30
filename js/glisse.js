@@ -49,9 +49,9 @@ export const GLISSE = {
   },
   /** Dessine ailleurs que sur l'écran, puis remet tout en place. */
   ailleurs(ctx, cam, dpr, fn) {
-    const o = this.overlayObj, A = this.annexe ||= { fog: neuve(), terr: neuve() }, g = [this.ctx, this.cam, this.dpr, this.terrTmp, o.cam, o.hits, o.fog];
-    [this.ctx, this.cam, this.dpr, this.terrTmp, o.cam, o.fog] = [ctx, cam, dpr, A.terr, cam, A.fog]; this.enFab = true; this.calerAlpha(ctx); ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    try { return fn(o); } finally { ctx.restore(); [this.ctx, this.cam, this.dpr, this.terrTmp, o.cam, o.hits, o.fog] = g; this.enFab = false; }
+    const o = this.overlayObj, A = this.annexe ||= neuve(), g = [this.ctx, this.cam, this.dpr, this.terrTmp, o.cam, o.hits];
+    [this.ctx, this.cam, this.dpr, this.terrTmp, o.cam] = [ctx, cam, dpr, A, cam]; this.enFab = true; this.calerAlpha(ctx); ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    try { return fn(o); } finally { ctx.restore(); [this.ctx, this.cam, this.dpr, this.terrTmp, o.cam, o.hits] = g; this.enFab = false; }
   },
   /** Le fond d'un mois en 2 × 4 petits dessins, pour ne jamais bloquer le doigt. */
   etapesFond(p) {

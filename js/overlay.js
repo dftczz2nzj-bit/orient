@@ -16,7 +16,6 @@ const RES_COL = { 1: '#7cae5b', 2: '#d6a032', 3: '#b84db0' };
 export class Overlay {
   constructor(game, renderer, camera, ui) {
     this.game = game; this.r = renderer; this.cam = camera; this.ui = ui;
-    this.fog = document.createElement('canvas');
     this.hits = [];
     this.layer = 'politique';
     this.fogOn = true;
@@ -39,7 +38,6 @@ export class Overlay {
     if (!plan) {
       if (this.layer === 'provinces') this.drawProvinces(ctx);
       tracerFrontieres(this, ctx);
-      if (this.fogOn) this.drawFog(ctx);
     }
     if (this.layer === 'provinces') this.drawRegions(ctx);
     this.drawForces(ctx);
@@ -268,32 +266,6 @@ export class Overlay {
     }
     ctx.restore();
   }
-  /** Image du brouillard par province : terres inconnues voilées, mer libre sauf une frange le long des côtes inconnues. */
-  fogImage() {
-    const g = this.game;
-    if (this.fi && this.fiVer === g.fogVer) return this.fi;
-    const { W, H, reg, land } = this.regionGrid();
-    const known = g.knownReg || new Set();
-    const F = new Float32Array(W * H);
-    for (let i = 0; i < W * H; i++) if (land[i] && !known.has(reg[i])) F[i] = 1;
-    const blur = (src, r) => {
-      const tmp = new Float32Array(W * H), out = new Float32Array(W * H);
-      for (let j = 0; j < H; j++) { let a = 0; for (let i = -r; i <= r; i++) a += src[j * W + Math.max(0, Math.min(W - 1, i))];
-        for (let i = 0; i < W; i++) { tmp[j * W + i] = a / (2 * r + 1); a += src[j * W + Math.min(W - 1, i + r + 1)] - src[j * W + Math.max(0, i - r)]; } }
-      for (let i = 0; i < W; i++) { let a = 0; for (let j = -r; j <= r; j++) a += tmp[Math.max(0, Math.min(H - 1, j)) * W + i];
-        for (let j = 0; j < H; j++) { out[j * W + i] = a / (2 * r + 1); a += tmp[Math.min(H - 1, j + r + 1) * W + i] - tmp[Math.max(0, j - r) * W + i]; } }
-      return out;
-    };
-    const near = blur(blur(F, 2), 2), far = blur(blur(F, 5), 5);
-    if (!this.fiCv) { this.fiCv = document.createElement('canvas'); this.fiCv.width = W; this.fiCv.height = H; }
-    const c = this.fiCv.getContext('2d'), im = c.createImageData(W, H);
-    for (let i = 0; i < W * H; i++) {
-      const a = land[i] ? Math.min(1, near[i] * 1.15) * 0.2 : Math.min(0.55, Math.max(0, far[i] * 1.5 - 0.12));
-      im.data[i * 4] = 226; im.data[i * 4 + 1] = 211; im.data[i * 4 + 2] = 172; im.data[i * 4 + 3] = Math.round(a * 255);
-    }
-    c.putImageData(im, 0, 0);
-    this.fiVer = g.fogVer; return (this.fi = this.fiCv);
-  }
   /** Masque (alpha) des terres inconnues : sert à cacher territoires et frontières hors de la zone explorée. */
   unknownMask() {
     const g = this.game;
@@ -304,98 +276,6 @@ export class Overlay {
     for (let i = 0; i < W * H; i++) { im.data[i * 4 + 3] = land[i] && !known.has(reg[i]) ? 255 : 0; }
     c.putImageData(im, 0, 0);
     this.umVer = g.fogVer; return (this.um = this.umCv);
-  }
-  /** Masque (grille du territoire) des terres tenues par nous et nos alliés : le brouillard s'y dissipe entièrement. */
-  heldMask() {
-    const g = this.game, ter = this.r.terr; if (!ter) return null;
-    const mine = g.allies(g.player).join(','), key = `${mine}|${g.version}`;
-    if (this._hm && this._hmKey === key && this._hmTer === ter) return this._hm;
-    const ids = new Set(g.allies(g.player)), ok = [false, ...POLITY_IDS.map((p) => ids.has(p))];
-    const cv = this._hm || (this._hm = document.createElement('canvas')); cv.width = ter.w; cv.height = ter.h;
-    const c = cv.getContext('2d'), im = c.createImageData(ter.w, ter.h);
-    for (let i = 0; i < ter.owner.length; i++) if (ok[ter.owner[i]]) im.data[i * 4 + 3] = 255;
-    c.putImageData(im, 0, 0); this._hmKey = key; this._hmTer = ter; return cv;
-  }
-  /** Cases (cycles de routes terrestres) dont tous les sommets sont à nous ou à nos alliés : la carte entre les routes est dégagée. */
-  heldFaces() {
-    const g = this.game, key = `${g.version}|${g.fogVer || 0}|${g.fogN || 0}|${g.t}`;
-    if (this._hf && this._hfKey === key) return this._hf;
-    const mine = new Set(g.allies(g.player)), S = g.sites, n = S.length;
-    const held = (i) => S[i].owner && mine.has(S[i].owner);
-    const nb = Array.from({ length: n }, () => []);
-    for (const r of g.roads) if (r.kind !== 'sea' && r.kind !== 'ocean' && S[r.a].kind !== 'mer' && S[r.b].kind !== 'mer') { nb[r.a].push(r.b); nb[r.b].push(r.a); }
-    for (let i = 0; i < n; i++) nb[i].sort((p, q) => Math.atan2(S[p].y - S[i].y, S[p].x - S[i].x) - Math.atan2(S[q].y - S[i].y, S[q].x - S[i].x));
-    const seen = new Set(), out = [];
-    for (let u = 0; u < n; u++) for (const v0 of nb[u]) {
-      const k0 = u * 100000 + v0; if (seen.has(k0)) continue;
-      const poly = []; let a = u, b = v0, ok = true, guard = 0;
-      while (!seen.has(a * 100000 + b) && guard++ < 300) {
-        seen.add(a * 100000 + b); poly.push(a); if (!held(a)) ok = false;
-        const l = nb[b], j = l.indexOf(a); const c = l[(j - 1 + l.length) % l.length]; a = b; b = c;
-      }
-      if (!ok || guard >= 300 || poly.length < 3 || a !== u) continue;
-      let ar = 0; for (let i = 0; i < poly.length; i++) { const p = S[poly[i]], q = S[poly[(i + 1) % poly.length]]; ar += p.x * q.y - q.x * p.y; }
-      if (ar < 0) continue;   // face extérieure ou trop vaste
-      out.push(poly);
-    }
-    this._hfKey = key; return (this._hf = out);
-  }
-  drawFog(ctx) {
-    const g = this.game, cam = this.cam, dpr = this.r.dpr || 1;
-    const W = Math.round(cam.w * dpr), H = Math.round(cam.h * dpr);
-    for (const c of [this.fog]) if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
-    const f = this.fog.getContext('2d');
-    f.setTransform(dpr, 0, 0, dpr, 0, 0);
-    f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, cam.w, cam.h);
-    const [ox, oy] = cam.toScreen(0, 0), ww = WORLD_W * cam.scale, hh = WORLD_H * cam.scale;
-    f.imageSmoothingEnabled = true; f.imageSmoothingQuality = 'high';
-    f.drawImage(this.fogImage(), ox, oy, ww, hh);
-    f.globalCompositeOperation = 'destination-out';
-    const kr = Math.max(26, cam.scale * 0.8);
-    for (const s of g.sites) {
-      if (g.vis[s.index] < 1) continue;
-      const [x, y] = cam.toScreen(s.x, s.y);
-      if (x < -kr || y < -kr || x > cam.w + kr || y > cam.h + kr) continue;
-      const gr = f.createRadialGradient(x, y, kr * 0.35, x, y, kr);
-      gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      f.fillStyle = gr; f.beginPath(); f.arc(x, y, kr, 0, 7); f.fill();
-    }
-    // routes entre lieux connus : le brouillard s'ouvre le long du chemin ; les cases fermées par des routes toutes tenues sont dégagées
-    {
-      const R = kr * 1.5, vis = g.vis, S = g.sites, K = cam.scale;
-      const onS = (a, b) => !((a.x < -R && b.x < -R) || (a.y < -R && b.y < -R) || (a.x > cam.w + R && b.x > cam.w + R) || (a.y > cam.h + R && b.y > cam.h + R));
-      f.lineCap = 'round'; f.lineJoin = 'round';
-      const segs = [];
-      for (const r of g.roads) {
-        if (r.kind === 'sea' || r.kind === 'ocean') continue;
-        if (vis[r.a] < 1 || vis[r.b] < 1) continue;
-        const A = cam.toScreen(S[r.a].x, S[r.a].y), B = cam.toScreen(S[r.b].x, S[r.b].y);
-        const a = { x: A[0], y: A[1] }, b = { x: B[0], y: B[1] }; if (onS(a, b)) segs.push([a, b]);
-      }
-      for (const [w, al] of [[R * 1.25, 0.32], [R * 0.8, 0.7], [R * 0.5, 1]]) {
-        f.lineWidth = w; f.strokeStyle = `rgba(0,0,0,${al})`; f.beginPath();
-        for (const [a, b] of segs) { f.moveTo(a.x, a.y); f.lineTo(b.x, b.y); }
-        f.stroke();
-      }
-      const hm = this.heldMask();
-      if (hm) { f.imageSmoothingEnabled = true; f.drawImage(hm, ox, oy, ww, hh); }
-      f.fillStyle = 'rgba(0,0,0,1)';
-      for (const poly of this.heldFaces()) {
-        let xs = 1e9, xe = -1e9, ys = 1e9, ye = -1e9; const pts = poly.map((i) => cam.toScreen(S[i].x, S[i].y));
-        for (const [x, y] of pts) { xs = Math.min(xs, x); xe = Math.max(xe, x); ys = Math.min(ys, y); ye = Math.max(ye, y); }
-        if (xe < 0 || ye < 0 || xs > cam.w || ys > cam.h) continue;
-        f.beginPath(); pts.forEach(([x, y], i) => (i ? f.lineTo(x, y) : f.moveTo(x, y))); f.closePath(); f.fill();
-      }
-    }
-    f.fillStyle = 'rgba(0,0,0,.9)';
-    for (const [sx, sy, r] of g.sources || []) {
-      const [x, y] = cam.toScreen(sx, sy), R = r * cam.scale;
-      if (x < -R || y < -R || x > cam.w + R || y > cam.h + R) continue;
-      f.beginPath(); f.arc(x, y, R * 0.85, 0, 7); f.fill();
-    }
-    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(this.fog, 0, 0);
-    ctx.restore();
   }
   /** Classe dominante (par effectifs pondérés par la force) d'une force : sert à choisir son sprite. */
   mainClass(f) {

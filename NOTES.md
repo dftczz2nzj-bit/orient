@@ -155,3 +155,4 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - Pendant un geste, `bouger()` ne redessine rien : il fait glisser `grand` (2 × 2 écrans, tout compris), sur `monde` (carte entière en petit) pour les bords. Les gestes appellent `renderer.bouger()`, jamais `requestDraw`.
 - `requestDraw()` = le contenu a changé (`rev`) ; `redessine()` = même contenu. Tout se prépare au repos par étapes courtes (`enchainer`) : mois suivant, puis `grand`, puis `monde`. Un geste interrompt la série.
 - `drawPennant` garde une image par drapeau et par taille.
+- Brouillard (v2.502) : plus aucun voile dessiné sur la carte normale (c'était 45 % du temps de dessin). Un lieu inconnu, ses routes, ses armées, ses frontières et sa couleur ne sont simplement pas dessinés (`siteShown`, `visibleForces`, `unknownMask`).
