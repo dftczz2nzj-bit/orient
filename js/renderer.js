@@ -6,7 +6,7 @@ import { seaCurve, traceRoute } from './traces.js';
 import { embouchures, tracerEmbouchure } from './embouchures.js';
 import { DEV_SWAP } from './data/placement2.js';
 import { BORDS } from './data/bords.js';
-import { buildRoadSprites, drawRoadSprites, buildRoadside, drawRoadside } from './roadsprites.js';
+import { roadPoints, buildRoadSprites, drawRoadSprites, buildRoadside, drawRoadside } from './roadsprites.js';
 import { surPC } from './pc.js';
 import { LAND_RINGS, BBOX } from './data/land.js';
 import { RIVERS, MOUNTS } from './data/relief.js';
@@ -989,6 +989,28 @@ export class MapRenderer {
     ctx.restore();
   }
 
+  /** Les routes de terre au trait, comme sur les vieilles cartes : le niveau se lit à la forme (pointillé, tireté, trait plein, double trait, double trait large). */
+  tracerRoutes(s, vis) {
+    const { ctx, game } = this, cle = `${this.voieKey()}|${this.fogKey()}|${game.roadVer}|${game.sites.length}`;
+    if (this._trK !== cle) {
+      this._trK = cle; this._tr = []; const S = game.sites, G = new Map();
+      for (const rd of game.roads) {
+        if (rd.kind !== 'land') continue; const a = S[rd.a], b = S[rd.b]; if (a.kind === 'mer' || b.kind === 'mer' || !this.siteShown(a) || !this.siteShown(b)) continue; const pts = roadPoints(rd, a, b); if (pts.length < 2) continue;
+        // par niveau, par importance des lieux desservis, et par grands carrés : on ne trace que ce qui est à l'écran
+        const l = game.roadAt?.(rd.a, rd.b)?.l ?? 1, d = Math.max(siteLevel(a), siteLevel(b)), i = Math.floor(pts[0][0] / 16), j = Math.floor(pts[0][1] / 16), k = `${l}|${d}|${i}|${j}`; let g = G.get(k); if (!g) { g = { l, d, p: new Path2D(), x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }; G.set(k, g); this._tr.push(g); }
+        pts.forEach(([x, y], n) => { if (n) g.p.lineTo(x, y); else g.p.moveTo(x, y); if (x < g.x0) g.x0 = x; if (x > g.x1) g.x1 = x; if (y < g.y0) g.y0 = y; if (y > g.y1) g.y1 = y; });
+      }
+      this._tr.sort((a, b) => a.l - b.l);
+    }
+    const v = this.vueMonde(), V = this._tr.filter((g) => g.x1 > v[0] && g.x0 < v[2] && g.y1 > v[1] && g.y0 < v[3]), z = clamp(s / REF, 0.42, 2.4) * (this.routeK || 1) / s, a0 = ctx.globalAlpha, net = this.routeA ?? 1;
+    ctx.save(); ctx.lineJoin = 'round';
+    const passe = (l0, l1, larg, col, tiret, bout = 'round') => { ctx.lineWidth = larg * z; ctx.strokeStyle = col; ctx.lineCap = bout; ctx.setLineDash(tiret ? tiret.map((x) => x * z) : []); for (const g of V) if (g.l >= l0 && g.l <= l1) { const loin = g.d > vis; if (loin && g.l < 2 && s < 14) continue; ctx.globalAlpha = a0 * net * (loin ? 0.45 : 1); ctx.stroke(g.p); } };
+    // un voile clair détache le trait du relief, puis l'encre, puis le cœur clair des grandes routes
+    passe(0, 1, 4.6, 'rgba(255,248,226,.6)'); passe(2, 2, 6, 'rgba(255,248,226,.7)'); passe(3, 3, 8.4, 'rgba(255,248,226,.65)'); passe(4, 4, 10, 'rgba(255,248,226,.65)');
+    passe(0, 0, 2, '#4a2d16', [0.1, 5]); passe(1, 1, 2, '#4a2d16', [7, 5], 'butt'); passe(2, 2, 2.8, '#4a2d16');
+    passe(3, 3, 5, '#3a2110'); passe(4, 4, 6.6, '#3a2110'); passe(3, 3, 2.6, '#f7e7b9'); passe(4, 4, 3.8, '#f0b93e');
+    ctx.restore();
+  }
   drawRoads(world, screen, s) {
     const { ctx } = this;
     const vis = visibleLevel(s);
@@ -996,6 +1018,7 @@ export class MapRenderer {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     const base = clamp(1.1 + s * 0.012, 1.3, 2.6) * (this.style.roadScale || 1);
+    if (this.routeV !== 'dessin') { this.tracerRoutes(s, vis); world(); } else {
     // liseré clair pour détacher le chemin du papier (routes en sprites : déjà cuites dans le fond)
     if (this.useSprites && !this._rtl) { this._rtl = true; this.loadRoadTex().then(() => { this.roadSprites = null; this.roadSide = null; this.requestDraw(); }).catch(() => {}); }
     const T = this.roadTex, tex = this.useSprites && T && s >= 9;
@@ -1033,6 +1056,7 @@ export class MapRenderer {
       ctx.lineWidth = (faded ? base * 0.6 : base) / s;
       ctx.strokeStyle = g.color === '-' ? 'rgba(112,86,52,0.85)' : this.darker(g.color);
       ctx.stroke(g.path);
+    }
     }
     ctx.globalAlpha = 1;
     // routes maritimes
@@ -1168,8 +1192,8 @@ export class MapRenderer {
           const w = this.spriteW(site), h = w * im.naturalHeight / im.naturalWidth;
           ctx.save(); ctx.translate(sx, sy);
           if (selected) { ctx.beginPath(); ctx.ellipse(0, 0, w * 0.55, w * 0.22, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#1b1a17'; ctx.stroke(); }
-          { const [E, z] = this.encre(bk, im, w, h, (this.encreE || 1.5) * cam.scale / REF); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(E, -E.width / 2 / z, -h * 0.86 - (E.height / z - h) / 2, E.width / z, E.height / z); }
-          { const lvN = site.kind === 'pont' ? 0 : site.kind === 'ville' ? site.lv.urb : site.lv.res; if (lvN > 0 && cam.scale >= 32 && w >= 20) drawLevelBadge(ctx, lvN, -w / 2, -h * 0.86, w, h); }
+          { const [E, z] = this.detache(bk, im, w, h, color); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(E, -E.width / 2 / z, -h * 0.86 - (E.height / z - h) / 2, E.width / z, E.height / z); }
+          { const lvN = site.kind === 'pont' ? 0 : site.kind === 'ville' ? site.lv.urb : site.lv.res; if (lvN > 0 && w >= 32) drawLevelBadge(ctx, lvN, -w / 2, -h * 0.86, w, h); }
           ctx.restore();
           continue;
         }
@@ -1201,14 +1225,21 @@ export class MapRenderer {
     }
   }
 
-  /** Le dessin d'un lieu, préparé pour quelques tailles : cerné d'un trait d'encre rouge (this.encreV, épaisseur this.encreE au zoom REF), sinon avec une ombre légère. Renvoie l'image et son échelle par rapport à l'écran. */
-  encre(key, im, w, h, trait) {
-    const z = this.dpr || 1, on = this.encreV !== false, M = this._encre ||= new Map(), W = Math.min(900, Math.round(2 ** (Math.ceil(Math.log2(Math.max(8, w * z)) * 2) / 2))), f = W / w, ep = on ? Math.max(0.6, trait * f) : 0, k = `${key}|${W}|${ep.toFixed(1)}`; let c = M.get(k); if (c) return [c, f];
-    const H = Math.round(h * f), e = ep, p = Math.ceil(on ? e : W * 0.1) + 1, s = this.softImg(key, im, W / z); c = document.createElement('canvas'); c.width = W + 2 * p; c.height = H + 2 * p; const q = c.getContext('2d'); q.imageSmoothingQuality = 'high';
-    if (on) {
-      const t = document.createElement('canvas'); t.width = c.width; t.height = c.height; const x = t.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(s, p, p, W, H); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#b01f14'; x.fillRect(0, 0, t.width, t.height);
-      for (let d = e; d > 0; d -= 3) { const n = Math.min(48, Math.max(12, Math.ceil(d * 5))); for (let i = 0; i < n; i++) q.drawImage(t, Math.cos(i * 2 * Math.PI / n) * d, Math.sin(i * 2 * Math.PI / n) * d); }
-    } else { q.shadowColor = 'rgba(30,20,10,0.45)'; q.shadowBlur = W * 0.06; q.shadowOffsetY = W * 0.02; }
+  /**
+   * Le dessin d'un lieu, préparé pour quelques tailles, avec ce qui le détache de la carte (this.relief : ombre, halo, socle, liseré ou rien ; this.reliefK : intensité).
+   * coul : la couleur du maître, pour le liseré. Renvoie l'image, son échelle et sa marge.
+   */
+  detache(key, im, w, h, coul) {
+    const z = this.dpr || 1, st = this.reliefV || 'ombre', K = this.reliefK ?? 1, M = this._encre ||= new Map(), W = Math.min(900, Math.round(2 ** (Math.ceil(Math.log2(Math.max(8, w * z)) * 2) / 2))), f = W / w, k = `${key}|${W}|${st}|${K}|${st === 'lisere' ? coul : ''}`; let c = M.get(k); if (c) return [c, f];
+    const H = Math.round(h * f), p = Math.ceil(W * 0.45) + 2, s = this.softImg(key, im, W / z); c = document.createElement('canvas'); c.width = W + 2 * p; c.height = H + 2 * p; const q = c.getContext('2d'); q.imageSmoothingQuality = 'high';
+    // une silhouette unie du dessin, floutée ou décalée
+    const forme = (col) => { const t = document.createElement('canvas'); t.width = c.width; t.height = c.height; const x = t.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(s, p, p, W, H); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, t.width, t.height); return t; };
+    // le flou passe par l'ombre portée du canevas (Safari n'a pas de filtre) : la forme est dessinée hors champ, seule son ombre tombe ici
+    const flou = (col, r, dx, dy, fois = 1) => { q.save(); q.shadowColor = col; q.shadowBlur = r; q.shadowOffsetX = c.width * 2 + dx; q.shadowOffsetY = dy; for (let i = 0; i < fois; i++) q.drawImage(s, p - c.width * 2, p, W, H); q.restore(); };
+    if (st === 'ombre') { const a = Math.min(1, 0.55 * K); flou(`rgba(24,12,4,${a})`, W * 0.2, W * 0.05, W * 0.06, K > 1 ? 2 : 1); flou(`rgba(24,12,4,${Math.min(1, 0.7 * K)})`, W * 0.07, W * 0.05, W * 0.05); }
+    else if (st === 'halo') { flou(`rgba(255,248,226,${Math.min(1, 0.9 * K)})`, W * 0.22, 0, 0, Math.max(1, Math.round(2 * K))); flou(`rgba(255,250,236,${Math.min(1, K)})`, W * 0.07, 0, 0, 2); }
+    else if (st === 'socle') { const cx = p + W / 2, cy = p + H * 0.84, rx = W * 0.56, ry = W * 0.24, g = q.createRadialGradient(0, 0, 0, 0, 0, 1); q.save(); q.globalAlpha = Math.min(1, K); q.translate(cx, cy); q.scale(rx * 1.35, ry * 1.5); g.addColorStop(0.55, 'rgba(24,12,4,.55)'); g.addColorStop(1, 'rgba(24,12,4,0)'); q.fillStyle = g; q.beginPath(); q.arc(0, 0.12, 1, 0, 7); q.fill(); q.restore(); q.save(); q.globalAlpha = Math.min(1, K); q.beginPath(); q.ellipse(cx, cy, rx, ry, 0, 0, 7); q.fillStyle = '#f3e4bd'; q.fill(); q.lineWidth = Math.max(1, W * 0.035); q.strokeStyle = '#4a2f17'; q.stroke(); q.restore(); }
+    else if (st === 'lisere') { const e = Math.max(1, W * 0.045 * K); for (const [d, col] of [[e * 1.55, 'rgba(255,250,236,.95)'], [e, coul]]) { const t = forme(col), n = Math.max(14, Math.ceil(d * 5)); for (let i = 0; i < n; i++) q.drawImage(t, Math.cos(i * 2 * Math.PI / n) * d, Math.sin(i * 2 * Math.PI / n) * d); } }
     q.drawImage(s, p, p, W, H); if (M.size > 300) M.clear(); M.set(k, c); return [c, f];
   }
 
