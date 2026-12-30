@@ -9,6 +9,7 @@ import { NAVS, navOf, CLASSES, TECH_ART_MIN } from '../data/troops.js';
 import { TROOP_NAMES, ART_NAMES, SHIP_NAMES, tierOf } from '../data/cultures.js';
 import { weatherOfSite } from '../climat.js';
 import { clamp } from './util.js';
+import { IRRIG } from './desseins.js';
 
 const AFG = new Set(['kaboul', 'ghazni', 'jalalabad', 'bamiyan', 'faizabad', 'panjshir', 'logar', 'sar_e_sang']);
 const TIER_W = [4, 3, 2, 1];
@@ -64,6 +65,7 @@ export const economy = {
       { const mt = this.metroNat(id); if (mt) out.techPts = (out.techPts || 0) + mt; }
       { const fg = this.facGifts(id, have); for (const k in fg) out[k] = (out[k] || 0) + fg[k]; }   // factions de cour qui prospèrent
       { const lg = this.legacyBonus(id); for (const k in lg) out[k] = (out[k] || 0) + lg[k]; }   // héritage des grands personnages
+      { const cf = this.confNat(id), xp = this.expeNat(id); for (const k in cf) out[k] = (out[k] || 0) + cf[k]; for (const k in xp) out[k] = (out[k] || 0) + xp[k]; }
       out._have = have;
       this.nat[id] = out;
     }
@@ -101,7 +103,7 @@ export const economy = {
       if (r.food) P.farm = FOOD_PROD[s.lv.res] * cf * this.harvestMul(s); else P.resGold = GOLD_MULT[r.cat] * s.lv.res * cf * adm;
       P.resBase = s.lv.res * (1 + 0.05 * Math.max(0, s.tech - 1)) * cf * adm;
     }
-    if (owner) { const k = 1 + this.govFood(owner, s.region); P.base *= k; P.farm *= k; }
+    if (owner) { const k = 1 + this.govFood(owner, s.region) + nat('farm') / 100 + (s.irr ? IRRIG.gain / 100 : 0); P.base *= k; P.farm *= k; }
     if (travail > 1) for (const k of ['craft', 'taxCity', 'taxRural', 'port', 'resGold', 'resBase', 'farm', 'base']) P[k] *= travail;
     if (s.lv.rel > 0) { P.relCost = s.lv.rel * 2; P.relFood = s.lv.rel * Math.min(1, s.pop / 3000); }
     if (s.comptoir) P.comptoir = 6 + 2 * s.lv.port;
@@ -239,7 +241,7 @@ export const economy = {
   // ---------- construction ----------
   buildCostOf(polity, cat, lv, site) {
     const base = cat === 'wall' ? WALL_COST[lv] : cat === 'relais' ? RELAY_COST[lv] : cat === 'quai' ? QUAI.cost[lv] : cat === 'port' ? PORT_COST[lv] : cat === 'def' ? DEF_COST[lv] : COST[lv];
-    const bonus = this.nv(polity, 'buildCost') - this.govBonus(polity, site.region, 'build') * 2;
+    const bonus = this.nv(polity, 'buildCost') - this.govBonus(polity, site.region, 'build') * 2 - (cat === 'relais' || cat === 'quai' ? 0 : this.confBatir(site));
     return Math.max(10, Math.round(base * (1 + bonus / 100)));
   },
   /** Retourne { ok, reason, cost, months } pour construire ou améliorer. */
@@ -467,6 +469,7 @@ export const economy = {
           if (owner === this.player) notes.push({ type: 'build', site: s.index, fait: q.cat, text: `${s.name} : ${this.slotLabel(s, q.cat)} terminé` });
         } else if (q.kind === 'monument') { this.finishMonument(s, notes);
         } else if (q.kind === 'faubourg') { this.finirFaubourg(s, notes);
+        } else if (q.kind === 'irrig') { s.irr = 1; if (s.owner === this.player) notes.push({ type: 'build', site: s.index, text: `${s.name} : l’eau arrive dans les champs` });
         } else if (q.kind === 'recruit') {
           const vet = s.vets >= q.men ? 1 : 0; if (vet) s.vets -= q.men;
           const u = this.makeUnit(owner, q.cls, s, { vet, cult: q.cult }); if (!vet && q.xp) this.addXp(u, q.xp);

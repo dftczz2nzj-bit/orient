@@ -223,3 +223,12 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - Un projet a en plus `caisse` (l'avance pas encore dépensée), `men`, `viv`, `corvee` : ses bras vont au premier chantier entamé (`aiderProjet`). À la fermeture, `rendreCaisse` rend l'avance ; celle d'une concession réduit la part cédée.
 - Une seule fenêtre (`finOuvre`, dans `ui_chantiers.js`), ouverte par `openFin` (ouvrage neuf), `openFinSuite` (chantier ouvert) et `openFinProjet` (projet, tronçons). Une seule carte dans Travaux (`carteTravaux`).
 - Le maître d'œuvre garde son budget à lui : c'est celui d'une personne, pas d'un ouvrage.
+
+## 33. Prisonniers, congrès, expéditions, autres grands projets, rôle des confréries
+
+- `js/engine/prisonniers.js` : `polities[pid].capt` = groupes { from, cult, n, civ }. Pris sur les pertes de bataille (`capturer`), dans les places qui tombent, et par razzia. Ils pèsent au score (`captPts`, dans `warGap` et `warGroup`), la paix les rend. Ils travaillent par `c.pris` sur un chantier (fenêtre de financement). Razzias ouvertes à tous ; `RAZZIEURS` liste les royaumes qui en vivaient, choisis sur leur histoire (steppe, Corne de l'Afrique, Marathes, Cosaques, Portugais…), pas sur un peuple ; toujours payées en relation, réputation et motif de guerre.
+- `js/engine/congres.js` : `g.cong` { q, h, L: lieux, O: or }. `congresAvis` dit ce que chacun attend (score × part de puissance) et reçoit ; `congresProjet` est la proposition de l'hôte. `mediation(a, b)` pour deux autres cours.
+- `js/engine/expeditions.js` : `polities[me].expes`. Étapes, un choix à certaines (`E`), puis carte, contact (`pair.contact` ouvre l'accès aux ambassades), plantes (`PLANTES`, avantage `farm`, `trade`…) et débouchés (`expeNat`).
+- `js/engine/desseins.js` : projets avec `genre` (défense, province, irrigation, capitale, ports), même moteur que `projets_`. Ouvrages neufs : `niv` (lieux menés à un niveau, vague après vague), `rte`, `irrig` (`s.irr`, +25 % de vivres). Les projets à `genre` sont ignorés par la logistique.
+- `js/engine/confreries.js` : rang 0 à 4 (confiance, demandes satisfaites `serv`, charte), demandes tirées de la situation réelle (`confTrouver`), missions, maison mère. Mêmes règles pour les onze.
+- Écrans dans `js/ui_monde.js`. Test : `tools/test_monde.mjs`.

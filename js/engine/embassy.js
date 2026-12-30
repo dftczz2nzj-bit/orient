@@ -34,7 +34,7 @@ export const embassy = {
     return A.size > 0 && this.coastIdx().some((i) => this.sites[i].owner === b && this.sites[i].lv.port > 0 && c[i] >= 0 && A.has(c[i]));
   },
   /** 'terre', 'mer' ou null. */
-  embAccess(a, b) { return this.landReach(a).has(b) ? 'terre' : this.seaReach(a, b) ? 'mer' : null; },
+  embAccess(a, b) { return this.landReach(a).has(b) ? 'terre' : this.seaReach(a, b) ? 'mer' : this.pair(a, b).contact ? 'terre' : null; },   // une expédition ou une confrérie peut avoir ouvert la porte
 
   // ---------- coût ----------
   embCost(from, to) {

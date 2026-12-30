@@ -9,7 +9,7 @@ export const coalition = {
     const friends = Object.keys(this.polities).filter((x) => x !== me && !foes.includes(x) && this.polities[x].alive && foes.some((e) => this.atWar(x, e) && gidOf(this.pair(x, e)) === gid));
     const lead = foes.find((x) => this.pair(me, x).lead) || [...foes].sort((a, b) => this.power(b) - this.power(a))[0];
     let mine = 0, theirs = 0;
-    for (const x of [me, ...friends]) for (const e of foes) { const p = this.pair(x, e); if (x !== me && !(p.war && gidOf(p) === gid)) continue; mine += p.sc?.[x] || 0; theirs += p.sc?.[e] || 0; }
+    for (const x of [me, ...friends]) for (const e of foes) { const p = this.pair(x, e); if (x !== me && !(p.war && gidOf(p) === gid)) continue; mine += (p.sc?.[x] || 0) + this.captPts(x, e); theirs += (p.sc?.[e] || 0) + this.captPts(e, x); }
     return { gid, lead, foes: [lead, ...foes.filter((x) => x !== lead)], friends, mine, theirs, gap: mine - theirs };
   },
   /** Les guerres du joueur, une par conflit. */

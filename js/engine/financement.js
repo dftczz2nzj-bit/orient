@@ -26,7 +26,7 @@ export const financement = {
   /** Finance un projet adopté et lance les tronçons `tr`. F : comme `financer`, plus budget et garde. */
   financerProjet(id, F, pid = this.player) {
     const p = (this.projets_ || []).find((x) => x.id === id); if (!p) return { ok: false, reason: 'Projet fermé' }; const tr = F.tr || [], a = Math.round(this.resteProjet(p, tr) * (F.part || 0)), r = this.lever(a, F, p.nom, pid, p.id); if (!r.ok) return r;
-    p.caisse = (p.caisse || 0) + a; for (const k of tr) p.tr[k].on = true; for (const k of ['budget', 'garde', 'men', 'viv', 'corvee']) if (F[k] !== undefined) p[k] = F[k];
+    p.caisse = (p.caisse || 0) + a; for (const k of tr) p.tr[k].on = true; for (const k of ['budget', 'garde', 'men', 'viv', 'corvee', 'pris']) if (F[k] !== undefined) p[k] = F[k];
     const L = this.avancerProjet(p); this.recompute(); this.emit(false); return { ok: true, nom: p.nom, ouverts: L };
   },
   /** Change les moyens d'un chantier ouvert, et avance une part de ce qui manque. */
@@ -36,17 +36,17 @@ export const financement = {
   },
   /** Le versement du tour pour un chantier seul. */
   payerMois(c) { const v = Math.min(this.bourseMois(c), c.cost - c.fait); if (v > 0) { this.verser(c, v); c.fait += v; } return Math.max(0, v); },
-  solder(c) { c.fait = c.cost; const n = this.rendreBras(c); c.corvee = false; c.viv = 0; return n; },
+  solder(c) { c.fait = c.cost; const n = this.rendreBras(c); c.corvee = false; c.viv = 0; c.pris = 0; return n; },
   /** Les bras du projet vont au premier chantier entamé qui n'est pas soldé ; les autres n'en gardent pas. */
   aiderProjet(p) {
     const G = this.gcsProjet(p), t = p.pause ? null : G.find((c) => p.tr[c.tr]?.on && c.fait < c.cost);
     for (const c of G) {
-      if (c !== t) { if (c.men.length) this.rendreBras(c); c.viv = 0; c.corvee = false; continue; }
-      const n = this.gcMen(c), v = p.men || 0; if (n < v * 0.9) this.enrolerBras(c, v); else if (n > v) this.rendreBras(c, v); c.viv = p.viv || 0; c.corvee = !!p.corvee;
+      if (c !== t) { if (c.men.length) this.rendreBras(c); c.viv = 0; c.corvee = false; c.pris = 0; continue; }
+      const n = this.gcMen(c), v = p.men || 0; if (n < v * 0.9) this.enrolerBras(c, v); else if (n > v) this.rendreBras(c, v); c.viv = p.viv || 0; c.corvee = !!p.corvee; c.pris = Math.min(p.pris || 0, this.captLibres(p.owner, c));
     }
     return !!t;
   },
-  aides(p) { return !!(p.men || p.viv || p.corvee); },
+  aides(p) { return !!(p.men || p.viv || p.corvee || (p.pris && this.captLibres(p.owner))); },
   /** Le projet se ferme : l'avance qui reste revient au trésor, sauf celle d'une concession, dont la part baisse d'autant. */
   rendreCaisse(p) {
     let x = p.caisse || 0; p.caisse = 0; const T = this.polities[p.owner];

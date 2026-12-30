@@ -35,7 +35,7 @@ export const projets = {
   surPlace(k, q, pid = this.player) { if (k !== 'canal' || (typeof q.i !== 'object' && typeof q.j !== 'object')) return q; const i = this.neeIci(q.i, pid), j = this.neeIci(q.j, pid); return i == null || j == null ? null : { ...q, i, j }; },
   /** Les ouvrages des tronçons déjà lancés de vos projets : partout où l'on cherche des améliorations, ils comptent comme achevés. */
   engages(pid = this.player) {
-    const R = []; for (const p of this.projets_ || []) if (p.owner === pid) for (const w of p.L) {
+    const R = []; for (const p of this.projets_ || []) if (p.owner === pid && !p.genre) for (const w of p.L) {
       if (!p.tr[w.tr].on) continue; if (!['fleuve', 'lit'].includes(w.k) || w.eaux) { R.push(w); continue; }
       let e = EAUX.get(w); if (e === undefined) { if (w.k === 'fleuve') { const P = this.fleuvePlan(w.q.nom, w.q.vers ?? null, pid); e = P.brins ? { brins: P.brins } : null; } else { const P = this.litPlan(w.q.i, w.q.j, pid); e = P.pts ? { nom: P.nom, pts: P.pts } : null; } EAUX.set(w, e); }
       if (e) R.push({ ...w, eaux: e });   // sinon il est déjà en chantier, donc déjà compté
@@ -374,7 +374,7 @@ export const projets = {
   // ---------- le projet adopté ----------
   /** Où en est un ouvrage : 'fait', 'cours', 'pret' ou 'attend' (il lui manque quelque chose), avec la raison, ce qui s'ouvrirait (cost) et ce qu'il reste à payer (tot). */
   etatOuvrage(w, pid = this.player) {
-    const S = this.sites, q = w.q, X = this.canaux_ || [], de = (c) => (c ? { e: c.reste > 0 ? 'cours' : 'fait', reste: c.reste, tot: 0 } : null), [qi, qj] = w.k === 'canal' ? [this.neeIci(q.i, pid), this.neeIci(q.j, pid)] : [q.i, q.j], meme = (c) => qi != null && qj != null && ((c.a === qi && c.b === qj) || (c.a === qj && c.b === qi)); let r = null;
+    const S = this.sites, q = w.q, X = this.canaux_ || [], de = (c) => (c ? { e: c.reste > 0 ? 'cours' : 'fait', reste: c.reste, tot: 0 } : null), [qi, qj] = ['niv', 'rte', 'irrig', 'faubourg', 'monument'].includes(w.k) ? [null, null] : w.k === 'canal' ? [this.neeIci(q.i, pid), this.neeIci(q.j, pid)] : [q.i, q.j], meme = (c) => qi != null && qj != null && ((c.a === qi && c.b === qj) || (c.a === qj && c.b === qi)); let r = this.etatDessein(w, pid); if (r) return r;
     if (w.k === 'voie') { const P = this.sansCompter(() => this.voiePlan(q, pid), pid)[0]; return P.cours && !P.ok ? { e: 'cours', reste: P.cours, tot: P.total } : P.ok ? { e: 'pret', cost: P.cost, months: P.months, tot: P.total, vague: P.cours > 0 } : P.total > 0 ? { e: 'attend', why: P.reason, cost: P.total, tot: P.total } : { e: 'fait', tot: 0 }; }
     if (w.k === 'canal' || w.k === 'lit') r = de(X.find(meme)); else if (w.k === 'fleuve') r = de(X.find((c) => c.brins && c.lit === q.nom && (c.vers == null || enCle(c.vers) === enCle(q.vers ?? null)))); else if (w.k === 'isthme') r = de(X.find((c) => c.grand === q.k));
     else if (w.k === 'lot') { const s = S[q.L[0][0]], t = s.queue.find((x) => x.cat === 'quai'); r = s.quai || this.hasQuai(s.index) ? { e: 'fait', tot: 0 } : t ? { e: 'cours', reste: t.left, tot: 0 } : null; }
@@ -389,7 +389,7 @@ export const projets = {
   },
   /** Adopte le projet et lance ces tronçons (tous par défaut). F : { garde: réserve, budget: or par mois, ou null pour aller au plus vite, tr: [numéros] }. */
   adopterProjet(p, F = {}, pid = this.player) {
-    const x = { id: this.newId('g'), nom: p.nom, owner: pid, garde: F.garde ?? 5000, budget: F.budget ?? null, pause: false, tr: p.tr.map(({ lot, ...t }, k) => ({ ...t, on: F.tr ? F.tr.includes(k) : true })), L: p.L.map(({ k, q, sorte, nom, cost, vue, tr, fleuve, pt, mere, ligne }) => ({ k, q, sorte, nom, cost, vue, tr, ...(fleuve ? { fleuve } : {}), ...(pt ? { pt, mere } : {}), ...(ligne ? { ligne } : {}) })), avant: p.avant, apres: p.apres, or: p.or, ...(p.vers != null ? { vers: p.vers } : {}) };
+    const x = { id: this.newId('g'), nom: p.nom, owner: pid, garde: F.garde ?? 5000, budget: F.budget ?? null, pause: false, tr: p.tr.map(({ lot, ...t }, k) => ({ ...t, on: F.tr ? F.tr.includes(k) : true })), L: p.L.map(({ k, q, sorte, nom, cost, vue, tr, fleuve, pt, mere, ligne }) => ({ k, q, sorte, nom, cost, vue, tr, ...(fleuve ? { fleuve } : {}), ...(pt ? { pt, mere } : {}), ...(ligne ? { ligne } : {}) })), avant: p.avant, apres: p.apres, or: p.or, ...(p.vers != null ? { vers: p.vers } : {}), ...(p.genre ? { genre: p.genre, effet: p.effet } : {}) };
     (this.projets_ ||= []).push(x); const L = this.avancerProjet(x); this.recompute(); this.emit(false); return { ok: true, p: x, ouverts: L };
   },
   /** Ce que le projet peut encore dépenser ce mois-ci : son avance, et ce que donne le trésor. */
@@ -413,7 +413,7 @@ export const projets = {
   },
   /** F : { garde, budget, pause, tr: [numéro, lancé ?], stop }. À l'arrêt définitif, ce qui est entamé devient un grand chantier ordinaire. */
   projetRegler(id, F) {
-    const p = (this.projets_ || []).find((x) => x.id === id); if (!p) return []; for (const k of ['garde', 'budget', 'pause', 'men', 'viv', 'corvee']) if (F[k] !== undefined) p[k] = F[k]; if (F.tr) p.tr[F.tr[0]].on = F.tr[1]; let L = [];
-    if (F.stop) { for (const c of this.gcsProjet(p)) { this.rendreBras(c); c.viv = 0; c.corvee = false; c.budget = 0; c.garde = p.garde; delete c.pj; delete c.tr; } this.rendreCaisse(p); this.projets_.splice(this.projets_.indexOf(p), 1); } else L = this.avancerProjet(p); this.recompute(); this.emit(false); return L;
+    const p = (this.projets_ || []).find((x) => x.id === id); if (!p) return []; for (const k of ['garde', 'budget', 'pause', 'men', 'viv', 'corvee', 'pris']) if (F[k] !== undefined) p[k] = F[k]; if (F.tr) p.tr[F.tr[0]].on = F.tr[1]; let L = [];
+    if (F.stop) { for (const c of this.gcsProjet(p)) { this.rendreBras(c); c.viv = 0; c.corvee = false; c.pris = 0; c.budget = 0; c.garde = p.garde; delete c.pj; delete c.tr; } this.rendreCaisse(p); this.projets_.splice(this.projets_.indexOf(p), 1); } else L = this.avancerProjet(p); this.recompute(); this.emit(false); return L;
   },
 };

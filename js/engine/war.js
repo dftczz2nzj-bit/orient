@@ -543,7 +543,7 @@ export const war = {
     const pr = this.pair(winner, loser);
     pr.sc = pr.sc || {}; pr.sc[winner] = (pr.sc[winner] || 0) + pts;
   },
-  warGap(a, b) { const pr = this.pair(a, b); return ((pr.sc && pr.sc[a]) || 0) - ((pr.sc && pr.sc[b]) || 0); },
+  warGap(a, b) { const pr = this.pair(a, b); return ((pr.sc && pr.sc[a]) || 0) - ((pr.sc && pr.sc[b]) || 0) + this.captPts(a, b) - this.captPts(b, a); },
   applyLosses(us, rate) {
     let total = 0;
     for (const u of us) {
@@ -608,14 +608,16 @@ export const war = {
   },
   finishBattle(res, b, notes) {
     const { rep, attWins, loseF, winF } = res;
+    const vq = attWins ? rep.att : rep.def, vc = attWins ? rep.def : rep.att; if (!b.near) this.capturer(rep, winF, loseF, vq, vc);
     this.reports.unshift(rep); this.reports.length = Math.min(this.reports.length, 40); this.warBattle(rep, { site: b.site, near: b.near, sea: !!b.near || !!(winF && this.isFleet(winF)) || !!(loseF && this.isFleet(loseF)) });
     if (b.site) this.hot.set(b.site.index, this.t);
     const name = b.site ? b.site.name : b.near ? `en mer (${b.near.name})` : 'en route'; if (b.near) this.hot.set(b.near.index, this.t);
-    const text = `Bataille ${b.site ? 'à ' + name : name} : ${this.polityName(rep.att)} ${attWins ? 'l’emporte sur' : 'est battu par'} ${this.polityName(rep.def)} (pertes ${rep.casA} / ${rep.casD})${rep.broken ? ' — armée brisée !' : ''}${rep.ambush ? ' — embuscade' : ''}${rep.fleuve ? ' — l’attaquant avait un fleuve à franchir' : ''}`;
+    const text = `Bataille ${b.site ? 'à ' + name : name} : ${this.polityName(rep.att)} ${attWins ? 'l’emporte sur' : 'est battu par'} ${this.polityName(rep.def)} (pertes ${rep.casA} / ${rep.casD})${rep.broken ? ' — armée brisée !' : ''}${rep.cap ? ` — ${rep.cap.n} prisonniers` : ''}${rep.ambush ? ' — embuscade' : ''}${rep.fleuve ? ' — l’attaquant avait un fleuve à franchir' : ''}`;
     if (rep.att === this.player || rep.def === this.player) notes.push({ type: 'battle', site: b.site ? b.site.index : b.near ? b.near.index : null, text, won: (rep.att === this.player) === !!attWins, bt: { lieu: name, contre: rep.att === this.player ? rep.def : rep.att, moi: rep.att === this.player ? rep.casA : rep.casD, eux: rep.att === this.player ? rep.casD : rep.casA }, sea: !!(winF && this.isFleet(winF)) || !!(loseF && this.isFleet(loseF)) });
     if (loseF && this.forces.has(loseF.id)) {
       if (b.site && b.site.siege && loseF.owner !== b.site.owner) b.site.siege = null;
-      this.retreat(loseF);
+      const m = b.near || this.isFleet(loseF) ? 0 : this.forceMen(loseF), cu = m ? this.cultDe(this.forceUnits(loseF), vc) : null; this.retreat(loseF);
+      if (m && !this.forces.has(loseF.id)) this.prendre(vq, vc, cu, m * 0.6);   // cernée, l'armée se rend
     }
     if (winF && b.site && winF.owner !== b.site.owner && this.atWar(winF.owner, b.site.owner)) {
       const g = this.garrisonUnits(b.site);
@@ -693,7 +695,7 @@ export const war = {
   capture(f, s, notes, assault) {
     this.lastCapT = this.t;
     const was = s.owner;
-    if (was) { this.kinFear(f.owner, was); this.pair(f.owner, was).act = this.t; if (s.kind !== 'pont') this.warTake(f.owner, was, s); this.addScore(f.owner, was, 3 * this.weight(s) + (assault ? 2 : 0)); }
+    if (was) { this.kinFear(f.owner, was); this.pair(f.owner, was).act = this.t; if (s.kind !== 'pont') this.warTake(f.owner, was, s); this.addScore(f.owner, was, 3 * this.weight(s) + (assault ? 2 : 0)); this.capturerPlace(f, s); }
     { const to = this.giveSite(s, f.owner, { calm: 24, flee: f.pillage ? 0.1 : 0.03 }); if (to && to.owner === this.player && s.pop > 400) notes.push({ type: 'gov', site: to.index, p: [to.owner], text: `Des réfugiés de ${s.name} trouvent asile à ${to.name}` }); }
     if (assault && s.lv.def > 1 && this.rand() < 0.5) s.lv.def--;
     if (assault && s.lv.urb > 1 && this.rand() < 0.3) s.lv.urb--;

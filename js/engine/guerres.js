@@ -11,7 +11,7 @@ export const guerres = {
   /** Une bataille, une sortie ou un assaut. site : lieu ; near : lieu le plus proche en mer. */
   warBattle(rep, { site = null, near = null, sea = false } = {}) {
     const a = rep.att, d = rep.def, W = a && d && this.warLog(a, d); if (!W) return; const win = rep.winner === 'att' ? a : d; W.n++; plus(W.win, win, 1);
-    for (const [k, n] of [[a, rep.casA], [d, rep.casD]]) { const m = Math.round(n * DEADSHARE); plus(W.dead, k, m); plus(W.hurt, k, n - m); }
+    for (const [k, n] of [[a, rep.casA], [d, rep.casD]]) { const m = Math.max(0, Math.round(n * DEADSHARE) - (rep.cap && k !== rep.cap.by ? rep.cap.n : 0)); plus(W.dead, k, m); plus(W.hurt, k, n - m); }
     this.warNote(W, a, d, { k: rep.assault ? 'a' : 'b', s: (site || near)?.index ?? null, sea: sea ? 1 : 0, by: a, win, c: { [a]: rep.casA, [d]: rep.casD } });
   },
   /** Un lieu change de mains par les armes. */

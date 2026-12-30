@@ -2,6 +2,7 @@
 // Un chantier non soldé avance au rythme de ce qui y est apporté : l'ouvrage (canal, route, ville, fort…) porte `gc`, le numéro de son chantier.
 import { GRAIN_PRICE } from './grain.js';
 import { clamp } from './util.js';
+import { CAPT } from './prisonniers.js';
 import { ISTHMES } from './canaux.js';
 
 export const GC = {
@@ -58,6 +59,9 @@ export const chantiers = {
       else if (k === 'cite') { P = this.citePlan(q.lat, q.lon, pid); nom = P.ok ? `Fonder ${q.nom || this.nomVille(P.lat, P.lon, P.cote, pid, { fluv: true })}` : 'Cité fluviale'; i = P.mere; }
       else if (k === 'monument') { P = this.canMonument(q.i, pid); nom = `${this.monumentName(S[q.i])} de ${n(q.i)}`; i = q.i; }
       else if (k === 'faubourg') { P = this.faubourgPlan(q.i, pid); nom = `Quartier neuf à ${n(q.i)}`; i = q.i; }
+      else if (k === 'irrig') { P = this.irrigPlan(q.i, pid); nom = `Irrigation à ${n(q.i)}`; i = q.i; }
+      else if (k === 'niv') { const N = this.nivPlan(q, pid); P = N.L.length ? { ok: true, cost: N.L.reduce((a, x) => a + x[2].cost, 0), months: Math.max(...N.L.map((x) => x[2].months)), L: N.L.map(([a, c]) => [a, c]) } : { ok: false, reason: N.why || (N.cours ? 'Chantiers en cours' : 'Déjà fait') }; nom = `${q.L.length} lieux au niveau ${q.to}`; i = (N.L[0] || q.L[0])[0]; }
+      else if (k === 'rte') { const N = this.rtePlan(q, pid); P = N.L.length ? { ok: true, cost: N.L.reduce((a, r) => a + this.roadCost(r), 0), months: Math.max(...N.L.map((r) => this.roadMonths(r))), L: N.L.map((r) => [r.a, r.b]) } : { ok: false, reason: N.why || (N.cours ? 'Chantiers en cours' : 'Déjà fait') }; nom = 'Routes'; const r = N.L[0]; i = r ? (S[r.a].owner === pid ? r.a : r.b) : q.L[0][0]; }
       else if (k === 'lot') {
         const L = q.L.map(([a, c]) => [a, c, this.canBuild(a, c, this.lvOf(S[a], c) + 1, pid)]).filter((x) => x[2].ok);
         P = L.length ? { ok: true, cost: L.reduce((a, x) => a + x[2].cost, 0), months: Math.max(...L.map((x) => x[2].months)), n: L.length, L: L.map(([a, c]) => [a, c]) } : { ok: false, reason: q.L.length === 1 ? this.canBuild(q.L[0][0], q.L[0][1], this.lvOf(S[q.L[0][0]], q.L[0][1]) + 1, pid).reason : 'Rien à bâtir' };
@@ -83,6 +87,9 @@ export const chantiers = {
     if (k === 'voie') return this.voieLancer(q, pid);
     if (k === 'monument') return this.buildMonument(q.i, pid) && dernier(S[q.i].queue);
     if (k === 'faubourg') return this.faubourg(q.i, pid).ok && dernier(S[q.i].queue);
+    if (k === 'irrig') return this.irriguer(q.i, pid).ok && dernier(S[q.i].queue);
+    if (k === 'niv') return this.lancerOuvrage('lot', { L: this.nivPlan(q, pid).L.map(([a, c]) => [a, c]) }, pid);
+    if (k === 'rte') return this.lancerOuvrage('route', { L: this.rtePlan(q, pid).L.map((r) => [r.a, r.b]) }, pid);
     if (k === 'lot') return q.L.map(([i, c]) => (this.build(i, c, pid) ? S[i].queue[S[i].queue.length - 1] : null)).filter(Boolean);
     if (k === 'route') { const R = q.L.map(([a, b]) => this.roadAt(a, b)).filter(Boolean), X = this.bulkPlan(R, pid); this.buildBulk(R, pid); return X.L.map((r) => this.roadUp[Math.min(r.a, r.b) * 4096 + Math.max(r.a, r.b)]); }
     return null;
@@ -117,7 +124,7 @@ export const chantiers = {
   financer(k, q, F, pid = this.player) {
     const P = this.ouvragePlan(k, q, pid), p = this.polities[pid], no = (reason) => ({ ok: false, reason }); if (!P.ok) return no(P.reason);
     const part = clamp(F.part ?? 1, 0, 1), a = Math.round(P.cost * part), men = part < 1 ? F.men || 0 : 0, viv = part < 1 ? F.viv || 0 : 0, corvee = part < 1 && !!F.corvee, mois = part < 1 && F.budget !== undefined && F.budget !== 0; let conc = null;
-    if (part < 1 && !(men > 0 || viv > 0 || corvee || mois)) return no('Il faut de l’or ou des bras pour ce qui n’est pas payé');
+    const pris = part < 1 ? Math.min(F.pris || 0, this.captLibres(pid)) : 0; if (part < 1 && !(men > 0 || viv > 0 || corvee || mois || pris > 0)) return no('Il faut de l’or ou des bras pour ce qui n’est pas payé');
     if (a > 0 && F.par === 'conc') { conc = this.concession20(k, a, pid); if (!conc.ok) return conc; }
     else if (a > 0 && F.par === 'credit') { const r = this.emprunter(F.de, a, F.ans, pid); if (!r.ok) return r; p.gold -= a; }
     else if (a > 0) { if (p.gold < a) return no(`Or insuffisant (${a})`); p.gold -= a; }
@@ -126,7 +133,7 @@ export const chantiers = {
     if (conc) { (p.conc ||= []).push({ net: conc.net, pc: conc.pc, reste: GC.ans * 12, nom: P.nom, a }); this.shiftOp?.(conc.net, pid, 5); }
     for (const o of L) if (o.cost != null) o.cost = part >= 1 && F.par !== 'conc' ? o.cost : 0;   // on ne rembourse que ce qui fut payé comptant
     if (part < 1) {
-      const c = { id: this.newId('c'), k, nom: P.nom, site: P.site, owner: pid, cost: P.cost, mois: P.months, fait: a, men: [], viv, corvee, t: this.t, budget: F.budget === undefined ? 0 : F.budget, garde: F.garde || 0 };
+      const c = { id: this.newId('c'), k, nom: P.nom, site: P.site, owner: pid, cost: P.cost, mois: P.months, fait: a, men: [], viv, corvee, pris, t: this.t, budget: F.budget === undefined ? 0 : F.budget, garde: F.garde || 0 };
       (this.gcs ||= []).push(c);
       for (const o of L) { o.gc = c.id; o.m0 = o.reste ?? o.left; }
       this.payerMois(c); if (c.fait >= c.cost - 0.5) this.solder(c); else if (men > 0) this.enrolerBras(c, men);
@@ -160,7 +167,7 @@ export const chantiers = {
   /** Ce qui entre dans le chantier ce mois-ci, en or de travaux. */
   gcApport(c) {
     const p = this.polities[c.owner], men = this.gcMen(c) / 1000 * GC.soldat, viv = Math.min(c.viv || 0, Math.max(0, p.granary || 0)), cor = c.corvee ? this.corveeOr(c.site, c.owner) : 0;
-    return { men, viv: viv * GC.vivre, cor, vivres: viv, total: men + viv * GC.vivre + cor };
+    const pris = Math.min(c.pris || 0, this.captTotal(c.owner)) / 1000 * CAPT.bras; return { men, viv: viv * GC.vivre, cor, pris, vivres: viv, total: men + viv * GC.vivre + cor + pris };
   },
   /** Mois restants, au mieux. */
   gcReste(c) {
@@ -196,7 +203,7 @@ export const chantiers = {
   gcRegler(id, F) {
     const c = (this.gcs || []).find((x) => x.id === id); if (!c) return false;
     if (F.men != null) { const n = this.gcMen(c); if (F.men > n) this.enrolerBras(c, F.men); else this.rendreBras(c, F.men); }
-    if (F.viv != null) c.viv = Math.max(0, F.viv); if (F.corvee != null) c.corvee = !!F.corvee;
+    if (F.viv != null) c.viv = Math.max(0, F.viv); if (F.corvee != null) c.corvee = !!F.corvee; if (F.pris != null) c.pris = Math.min(F.pris, this.captLibres(c.owner, c));
     this.recompute(); this.emit(false); return true;
   },
   /** Payer ce qui manque : comptant (tout ce qu'on peut), ou à crédit. */
@@ -232,6 +239,6 @@ export const chantiers = {
     const p = this.polities[pid]; if (p.palaceQ) add({ sorte: 'bati', nom: 'Palais', reste: p.palaceQ.left, site: this.capitalOf(pid), palais: p.palaceQ.k });
     return L.sort((a, b) => a.reste - b.reste);
   },
-  travailNom(s, q) { return q.kind === 'monument' ? this.monumentName(s) : q.kind === 'faubourg' ? 'Quartier neuf' : q.cat === 'wall' ? `Enceinte niveau ${q.lv}` : `${this.slotLabel(s, q.cat)}${q.lv > 1 ? `, niveau ${q.lv}` : ''}`; },
+  travailNom(s, q) { return q.kind === 'monument' ? this.monumentName(s) : q.kind === 'faubourg' ? 'Quartier neuf' : q.kind === 'irrig' ? 'Canaux d’arrosage' : q.cat === 'wall' ? `Enceinte niveau ${q.lv}` : `${this.slotLabel(s, q.cat)}${q.lv > 1 ? `, niveau ${q.lv}` : ''}`; },
   prixVivre: GRAIN_PRICE,
 };

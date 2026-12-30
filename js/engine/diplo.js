@@ -155,7 +155,7 @@ export const diplo = {
     // paix séparée : abandonner son allié en pleine guerre coûte cher
     if (p.calls) { const C = p.calls; p.calls = null; for (const q of Object.keys(C)) { const en = q === a ? b : a, al = C[q].ally; if (!this.polities[al]?.alive || !this.atWar(al, en) || !this.pair(q, al).alliance) continue; if (this.pactLast(q, en, p, C[q]) > 0) { const r = this.pair(q, al); r.rel = clamp(r.rel - 10, -100, 100); this.polities[q].rep = clamp(this.polities[q].rep - 3, 0, 100); } else { this.leaveAlliance(q, al); notes.push({ type: 'diplo', p: [q, al], text: `${this.polityName(q)} abandonne ${this.polityName(al)} : leur alliance est rompue` }); } } }
     if (cede > 0) this.cedeSites(a, b, cede, notes);
-    this.warOver(a, b, 'paix'); p.war = false; if (a === this.player || b === this.player) this.sendHome(notes); p.truce = 24; p.rel = Math.max(p.rel, -15);
+    this.rendreCaptifs(a, b, notes); this.warOver(a, b, 'paix'); p.war = false; if (a === this.player || b === this.player) this.sendHome(notes); p.truce = 24; p.rel = Math.max(p.rel, -15);
     if (tribute > 0) { const g = Math.min(tribute, this.polities[b].gold); this.polities[b].gold -= g; this.polities[a].gold += g; }
     this.polities[a].weary = 0; this.polities[b].weary = 0;
     for (const f of this.forces.values()) if ((f.owner === a || f.owner === b) && f.mode === 'siege') { f.mode = 'hold'; const s = this.sites[f.at]; if (s) s.siege = null; }
