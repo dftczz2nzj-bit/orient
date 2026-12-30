@@ -30,6 +30,13 @@ export const places = {
     while (file.length) for (const e of this.adj[file.pop()]) { const n = this.sites[e.to]; if (e.kind !== 'land' || vus.has(e.to)) continue; if (n.owner === pid && n.kind !== 'pont') return true; vus.add(e.to); if (n.kind === 'pont' && (!n.owner || n.owner === pid)) file.push(e.to); }
     return false;
   },
+  /** Peut-on y bâtir ? Chez soi, partout : villes, fermes, mines, salines, ponts… et sur un pont sans maître au bord de ses terres, dont le chantier prend possession. */
+  aMoi(s, pid = this.player) {
+    if (!s || s.kind === 'mer') return false; if (s.owner) return s.owner === pid; if (s.kind !== 'pont') return false;
+    const k = `${this.t}|${this._ov}|${pid}`; if (this._pl?.k !== k) this._pl = { k, L: new Set(this.sites.filter((x) => x.kind === 'pont' && !x.owner && this.claimable(x, pid)).map((x) => x.index)) }; return this._pl.L.has(s.index);
+  },
+  /** Le chantier s'installe : un pont sans maître devient à vous. */
+  prendrePied(L, pid = this.player) { for (const i of L) { const s = this.sites[i]; if (s && !s.owner && s.kind === 'pont') this.occuper([i], pid); } },
   /** Occuper le lieu libre où l'on se trouve : sans frais. */
   prendreLibre(i, pid = this.player) {
     if (!this.claimable(this.sites[i], pid)) return false;

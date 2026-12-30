@@ -73,17 +73,17 @@ export const projets = {
       else { const dur = this.isRough(S[a]) || this.isRough(S[b]), D = ROAD[dur ? 3 : 4]; arcs.push([a, b, d(S[a], S[b]) * (dur ? 1.5 : 1) * D.k * (o.arme === 'art' ? D.gun : 1) / (mar ? Math.sqrt(mul) : mul) / V * (mar ? 1 : (W[a][0] + W[b][0]) / 2), 1]); }
     }
   },
-  relaisMax(i) { const s = this.sites[i]; let l = 0; if (s.kind !== 'pont' && s.kind !== 'mer') while (l < 3 && this.effTech(s) >= RELAY_TECH[l + 1]) l++; return l; },
+  relaisMax(i) { const s = this.sites[i]; let l = 0; if (s.kind !== 'mer') while (l < 3 && this.effTech(s) >= RELAY_TECH[l + 1]) l++; return l; },
   quaiMax(i) { const s = this.sites[typeof i === 'object' ? i.mere : i]; let l = 1; while (l < 3 && this.effTech(s) >= QUAI.tech[l + 1]) l++; return l; },
   /** Des embarcadères au meilleur niveau dans ces villes : on y hale les barges d'étape en étape. null si tout y est. */
   halageDe(L, nom, pid = this.player) {
-    const S = this.sites, Q = L.filter((i) => typeof i === 'object' || (S[i].owner === pid && !S[i].siege && this.quaiLv(i) < this.quaiMax(i))).map((i) => [i, this.quaiMax(i)]); if (!Q.length) return null;
+    const S = this.sites, Q = L.filter((i) => typeof i === 'object' || (this.aMoi(S[i], pid) && !S[i].siege && this.quaiLv(i) < this.quaiMax(i))).map((i) => [i, this.quaiMax(i)]); if (!Q.length) return null;
     const q = { L: [], R: [], Q, nom }, X = this.voiePlan(q, pid); return { k: 'voie', sorte: Q.length > 1 ? 'halage' : 'quai', q, nom, vue: [...new Set(Q.map(([e]) => (typeof e === 'object' ? e.mere : e)))], cost: X.total, months: X.duree, est: 0 };
   },
   /** Une grande route par ces lieux ([a, b, c…]) : { k: 'voie', q: { L: tronçons, R: relais voulus } }, ou null si tout y est déjà au mieux. */
   voieDe(P, pid = this.player) {
     const S = this.sites, L = [], R = []; for (let i = 1; i < P.length; i++) { const x = this.roadAt(P[i - 1], P[i]); if (x && this.roadWhy(x, pid) && x.l < this.roadMax(x) && !/Travaux/.test(this.roadWhy(x, pid))) continue; L.push([P[i - 1], P[i]]); }
-    for (const i of P) if (S[i].owner === pid && !S[i].siege && (S[i].relais || 0) < this.relaisMax(i)) R.push([i, this.relaisMax(i)]); if (!L.length) return null;
+    for (const i of P) if (this.aMoi(S[i], pid) && !S[i].siege && (S[i].relais || 0) < this.relaisMax(i)) R.push([i, this.relaisMax(i)]); if (!L.length) return null;
     const q = { L, R, nom: `Grande route ${S[P[0]].name} – ${S[P[P.length - 1]].name}` }, X = this.voiePlan(q, pid); return X.total > 0 ? { k: 'voie', sorte: 'voie', q, nom: q.nom, vue: P, cost: X.total, months: X.duree, est: 0 } : null;
   },
   /** Ce qui peut s'y ouvrir maintenant (cost, months, L, R, N) et ce qu'il reste à payer jusqu'au bout (total, duree). */
@@ -106,11 +106,13 @@ export const projets = {
     for (const [a, b] of P.L) { const x = this.roadAt(a, b); this.startRoad(x, pid); O.push(this.roadUp[Math.min(a, b) * 4096 + Math.max(a, b)]); }
     for (const [i, cat] of P.R) if (this.build(i, cat, pid)) O.push(S[i].queue[S[i].queue.length - 1]); return O;
   },
-  /** Vos villes devant lesquelles passe une ligne droite de i à j, dans l'ordre : l'ouvrage s'y arrêtera. null si elle frôle la ville d'un autre. */
-  etapesEntre(i, j, pid = this.player) {
+  /** Vos lieux (villes, fermes, mines, ponts…) devant lesquels passe une ligne droite de i à j, dans l'ordre : l'ouvrage s'y arrêtera. null si elle frôle la ville d'un autre. */
+  etapesEntre(i, j, pid = this.player, prof = 0) {
     const S = this.sites, a = this.lieuP(i), b = this.lieuP(j), l = d(a, b), E = [];
-    for (const s of S) { if (s.kind !== 'ville' || s.index === i || s.index === j || Math.min(d(a, s), d(b, s)) < 40) continue; const t = ((s.x - a.x) * (b.x - a.x) + (s.y - a.y) * (b.y - a.y)) * KM * KM / (l * l); if (t < 0.12 || t > 0.88) continue; const e = d(s, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }); if (s.owner !== pid) { if (e < 12) return null; continue; } if (e < PROJET.arret) E.push([t, s.index, e]); }
-    E.sort((x, y) => x[0] - y[0]); const R = []; for (const x of E) { const p = R[R.length - 1]; if (p && d(S[p[1]], S[x[1]]) < 45) { if (x[2] < p[2]) R[R.length - 1] = x; } else R.push(x); } return R.map((x) => x[1]);
+    for (const s of S) { if (s.kind === 'mer' || s.index === i || s.index === j || Math.min(d(a, s), d(b, s)) < 40) continue; const t = ((s.x - a.x) * (b.x - a.x) + (s.y - a.y) * (b.y - a.y)) * KM * KM / (l * l); if (t <= 0 || t >= 1) continue; const e = d(s, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }); if (!this.aMoi(s, pid)) { if (e < 12 && s.kind === 'ville') return null; continue; } if (e < (s.kind === 'ville' ? PROJET.arret : 25)) E.push([t, s.index, e - (s.kind === 'ville' ? 12 : 0)]); }   // à distance proche, la ville d'abord
+    E.sort((x, y) => x[0] - y[0]); const R = []; for (const x of E) { const p = R[R.length - 1]; if (p && d(S[p[1]], S[x[1]]) < 45) { if (x[2] < p[2]) R[R.length - 1] = x; } else R.push(x); }
+    const T = R.map((x) => x[1]); if (!T.length || prof > 2) return T; const U = [i, ...T, j]; return U.slice(1).flatMap((y, k) => [...(this.etapesEntre(U[k], y, pid, prof + 1) || []), y]).slice(0, -1).filter((x, k, A) => x !== i && x !== j && A.indexOf(x) === k);   // d'une étape à l'autre, on regarde encore
+
   },
   /** Les passages qu'ouvrent des cités à naître : par leurs chemins, par l'eau, et d'une cité à l'autre. */
   arcsCites(C, o, pid = this.player) {
@@ -155,17 +157,17 @@ export const projets = {
     // ce qui passe par chaque lieu dans les trajets d'aujourd'hui : là où un raccourci sert le plus
     const sert = new Float64Array(2 * n), T0 = [], base = mesure([]); this.avecOuvrages([], o, () => { for (const h of H) { const L = this.logiDe([h], o, {}, pid); T0.push(L.T); for (const i of M) if (L.T[i] < Infinity) for (let v = i; v >= 0; v = L.prev[v]) sert[v]++; } }, pid);
     yield 0.02;
-    const villes = M.filter((i) => S[i].kind === 'ville').sort((a, b) => sert[b] + sert[b + n] - sert[a] - sert[a + n] || S[b].pop - S[a].pop), poids = (i) => sert[i] + sert[i + n];
+    const villes = S.filter((s) => this.aMoi(s, pid) && !s.siege).map((s) => s.index).sort((a, b) => sert[b] + sert[b + n] - sert[a] - sert[a + n] || S[b].pop - S[a].pop), poids = (i) => sert[i] + sert[i + n];
     // les cours d'eau pas encore navigables de vos terres, et vos villes qui les bordent
     const rives = new Map(); for (const i of villes) if (!this.isRough(S[i])) for (const nom of this.coursDe(i)) (rives.get(nom) || rives.set(nom, []).get(nom)).push(i);
     const vb = CLASSES[o.arme === 'mar' ? 'inf' : o.arme].speed;
     /** Un endroit où une cité pourrait naître, avec les temps pour y aller aujourd'hui. */
     const tete = (lat, lon, mere, eau) => { const [x, y] = project(lat, lon), t = d({ x, y }, S[mere]) / vb; return { lat, lon, x, y, mere, eau, T: T0.map((T) => Math.min(T[mere] + t, PROJET.loin)) }; };
-    const tetes = (nom, pres) => { const R = this.riverNet(), X = []; for (let x = 0; x < R.P.length && X.length < 40; x++) { if (nom && R.noms[x] !== nom) continue; const [la, lo] = R.P[x], [px, py] = project(la, lo), ici = { x: px, y: py }; if ((pres && !pres(ici)) || X.some((q) => d(q, ici) < 70) || !M.some((i) => d(S[i], ici) < 110) || S.some((s) => s.kind === 'ville' && d(s, ici) < 40)) continue; const P = this.sansCompter(() => this.citePlan(la, lo, pid), pid)[0]; if (P.ok) X.push(tete(P.lat, P.lon, P.mere, P.fleuve)); } return X; };
+    const tetes = (nom, pres) => { const R = this.riverNet(), X = []; for (let x = 0; x < R.P.length && X.length < 40; x++) { if (nom && R.noms[x] !== nom) continue; const [la, lo] = R.P[x], [px, py] = project(la, lo), ici = { x: px, y: py }; if ((pres && !pres(ici)) || X.some((q) => d(q, ici) < 70) || !M.some((i) => d(S[i], ici) < 110) || S.some((s) => (s.kind === 'ville' ? d(s, ici) < 40 : this.aMoi(s, pid) && d(s, ici) < 22))) continue; const P = this.sansCompter(() => this.citePlan(la, lo, pid), pid)[0]; if (P.ok) X.push(tete(P.lat, P.lon, P.mere, P.fleuve)); } return X; };
     /** Les canaux qui, partant de ces endroits, rapprocheraient le plus : vers une ville, ou vers une autre cité à naître. */
     const neufs = (A, V, max) => {
       const B = [...V.map((i) => ({ i, x: S[i].x, y: S[i].y, lat: S[i].lat, lon: S[i].lon, T: T0.map((T) => Math.min(T[i], PROJET.loin)), p: poids(i) })), ...A.map((a) => ({ ...a, p: poids(a.mere) }))], X = [];
-      A.forEach((a, k) => B.forEach((b, m) => { if (m >= V.length && m - V.length <= k) return; const l = d(a, b); if (l < 50 || l > 330 || (b.eau && b.eau === a.eau && l < 200)) return; const t = l / 3.2 / vb; let e = 0; a.T.forEach((x, h) => { e += Math.max(0, Math.abs(x - b.T[h]) - t); }); if (e > 0) X.push([e * (1 + b.p + poids(a.mere)), a, b]); }));
+      A.forEach((a, k) => B.forEach((b, m) => { if (m >= V.length && m - V.length <= k) return; const l = d(a, b); if (l < 50 || l > 550 || (b.eau && b.eau === a.eau && l < 200)) return; const t = l / 3.2 / vb; let e = 0; a.T.forEach((x, h) => { e += Math.max(0, Math.abs(x - b.T[h]) - t); }); if (e > 0) X.push([e * (1 + b.p + poids(a.mere)), a, b]); }));
       const Y = [], de = (z) => (z.i != null ? z.i : { lat: z.lat, lon: z.lon, mere: z.mere, eau: z.eau });
       for (const [est, a, b] of X.sort((x, y) => y[0] - x[0]).slice(0, 60)) {
         if (Y.length >= max) break; if (Y.some((q) => q.fin === b && d(q.deb, a) < 120)) continue; const u = de(a), v = de(b), E = this.etapesEntre(u, v, pid); if (!E) continue;
@@ -175,7 +177,7 @@ export const projets = {
     };
     /** Tout ce qu'on peut faire de plus une fois ces ouvrages achevés : fleuves à aménager, canaux, cités, embarcadères. */
     const vivier = (faits, pres = null) => this.avecOuvrages(faits, o, () => {
-      const V = villes.filter((i) => !pres || pres(S[i])).slice(0, pres ? 45 : 110), C = this.logiOuvrages(o, { villes: V, poids: () => 0, pid }).filter((c) => ['canal', 'cite', 'quai', 'isthme'].includes(c.sorte) && (!pres || c.k === 'isthme' || pres(c.pt ? { x: c.pt[0], y: c.pt[1] } : S[c.i])));
+      const V = villes.filter((i) => !pres || pres(S[i])).slice(0, pres ? 50 : 120), C = this.logiOuvrages(o, { villes: V, poids: () => 0, pid }).filter((c) => ['canal', 'cite', 'quai', 'isthme'].includes(c.sorte) && (!pres || c.k === 'isthme' || pres(c.pt ? { x: c.pt[0], y: c.pt[1] } : S[c.i])));
       const eauT = (i, j) => d(S[i], S[j]) * 1.25 / 5 / vb;
       for (const [nom, L0] of rives) {
         const L = L0.filter((i) => !pres || pres(S[i])); if (!L.length || !L0.some((i) => !this.riverOf(i))) continue; const A = this.arretsDe(nom).filter((i) => L.includes(i)), n1 = A.length, arcs = (B) => B.slice(1).map((j, k) => [B[k], j, eauT(B[k], j), 2]);
@@ -198,7 +200,7 @@ export const projets = {
         const cat = c.combo ? 'combo' : c.neuf ? 'canalN' : c.sorte; if (!(c.est > 0) || (N[cat] || 0) >= MAXI[cat] || X.some((x) => cleDe(x) === cleDe(c))) continue;
         if (c.neuf) { N[cat] = (N[cat] || 0) + 1; X.push(c); continue; }
         if (c.combo) { const P = this.ouvragePlan('fleuve', c.q, pid); if (!P.ok) continue; const w = this.enOuvrage(c, P); w.suite = c.suite; w.cost += c.suite.cost; N[cat] = (N[cat] || 0) + 1; X.push(w); continue; }
-        if (c.k === 'cite' && S.some((s) => s.kind === 'ville' && Math.hypot(s.x - c.pt[0], s.y - c.pt[1]) * KM < 40)) continue;   // une ville est déjà là : un embarcadère suffit
+        if (c.k === 'cite' && S.some((s) => Math.hypot(s.x - c.pt[0], s.y - c.pt[1]) * KM < (s.kind === 'ville' ? 40 : this.aMoi(s, pid) ? 22 : 0))) continue;   // un lieu est déjà là : un embarcadère suffit
         if (c.sorte === 'quai' && c.k === 'lot') { const w = this.halageDe([c.q.L[0][0]], `Embarcadère à ${S[c.q.L[0][0]].name}`, pid); if (!w || X.some((x) => cleDe(x) === cleDe(w))) continue; Object.assign(c, w, { est: c.est, pret: 1 }); }
         if (c.pret) { const { arcs, i, est0, pret, plus, ...w } = c; N[c.sorte] = (N[c.sorte] || 0) + 1; X.push(w); continue; }
         let P = this.ouvragePlan(c.k, c.q, pid); if (!P.ok) continue;
@@ -266,9 +268,9 @@ export const projets = {
   // ---------- le projet qu'on dessine soi-même ----------
   /** Ce qu'il y a sous le doigt pour ce projet : une de vos villes, une cité déjà prévue, ou un endroit d'un fleuve navigable où en fonder une. r : portée du doigt, en km. */
   boutTrace(lat, lon, L, o, r, pid = this.player) {
-    const e = { lat, lon }; let b = null, v = Math.min(60, Math.max(8, r)); for (const s of this.sites) if (s.owner === pid && s.kind === 'ville' && Math.abs(s.lat - lat) < 1) { const k = kmL(s, e); if (k < v) { v = k; b = s.index; } }
+    const e = { lat, lon }; let b = null, v = Math.min(60, Math.max(8, r)); for (const s of this.sites) if (Math.abs(s.lat - lat) < 1 && this.aMoi(s, pid)) { const k = kmL(s, e); if (k < v) { v = k; b = s.index; } }
     for (const w of [...this.engages(pid), ...L]) if (w.k === 'cite') { const k = kmL(w.q, e); if (k < v) { v = k; b = { lat: w.q.lat, lon: w.q.lon, mere: w.mere, eau: w.eau }; } } if (b != null) return { e: b };
-    return this.avecOuvrages(L, o, () => { const P = this.sansCompter(() => this.citePlan(lat, lon, pid, Math.max(CITE.rive, Math.min(60, r))), pid)[0]; return P.ok ? { e: { lat: P.lat, lon: P.lon, mere: P.mere, eau: P.fleuve } } : { why: /Touchez/.test(P.reason) ? 'Touchez une de vos villes ou un fleuve navigable' : P.reason }; }, pid);
+    return this.avecOuvrages(L, o, () => { const P = this.sansCompter(() => this.citePlan(lat, lon, pid, Math.max(CITE.rive, Math.min(60, r))), pid)[0]; return P.ok ? { e: { lat: P.lat, lon: P.lon, mere: P.mere, eau: P.fleuve } } : { why: /Touchez/.test(P.reason) ? 'Touchez un de vos lieux ou un fleuve navigable' : P.reason }; }, pid);
   },
   /** Le point d'un cours d'eau le plus proche. */
   surCours(nom, lat, lon) { let b = null, v = Infinity; for (const x of RIVERS) if (x.name === nom) for (let k = 1; k < x.pts.length; k++) { const [a, c] = [x.pts[k - 1], x.pts[k]], n = Math.max(1, Math.ceil(kmL({ lat: a[0], lon: a[1] }, { lat: c[0], lon: c[1] }) / 6)); for (let j = 0; j <= n; j++) { const q = { lat: a[0] + (c[0] - a[0]) * j / n, lon: a[1] + (c[1] - a[1]) * j / n }, z = kmL(q, { lat, lon }); if (z < v) { v = z; b = q; } } } return b; },
@@ -287,17 +289,17 @@ export const projets = {
     }, pid);
     if (outil === 'fleuve') {
       const F = this.fleuveA(a.lat, a.lon); if (!F) return non('Touchez un cours d’eau'); if (F.deja) return non(`${F.nom} est déjà navigable`); if (L.some((w) => w.fleuve === F.nom)) return non(`${F.nom} est déjà dans le projet : retirez-le pour changer son arrêt`);
-      const c = this.surCours(F.nom, a.lat, a.lon); let vers = null, v = 30; for (const s of S) if (s.owner === pid && s.kind === 'ville' && this.coursDe(s.index).includes(F.nom)) { const k = kmL(s, c); if (k < v) { v = k; vers = s.index; } } vers ??= { lat: Math.round(c.lat * 1000) / 1000, lon: Math.round(c.lon * 1000) / 1000 };
+      const c = this.surCours(F.nom, a.lat, a.lon); let vers = null, v = 30; for (const s of S) if (this.aMoi(s, pid) && this.coursDe(s.index).includes(F.nom)) { const k = kmL(s, c); if (k < v) { v = k; vers = s.index; } } vers ??= { lat: Math.round(c.lat * 1000) / 1000, lon: Math.round(c.lon * 1000) / 1000 };
       const q = { nom: F.nom, vers }, P = this.ouvragePlan('fleuve', q, pid); if (!P.ok) return non(P.reason); const w = this.enOuvrage({ k: 'fleuve', q, sorte: 'fleuve', nom: `${F.nom} navigable${typeof vers === 'object' ? '' : ` jusqu’à ${S[vers].name}`}`, vue: [] }, P);
-      this.avecOuvrages([...L, w], o, () => { w.vue = S.filter((s) => s.owner === pid && s.kind === 'ville' && this.riverOf(s.index) && this.coursDe(s.index).includes(F.nom)).map((s) => s.index); if (typeof vers === 'object') { const C = this.sansCompter(() => this.citePlan(vers.lat, vers.lon, pid, 25), pid)[0]; if (C.ok) { w.suite = { k: 'canal', etapes: [{ lat: C.lat, lon: C.lon, mere: C.mere, eau: C.fleuve }], cost: CITE.or, q: {} }; w.cost += CITE.or; w.q = { nom: F.nom, vers: { lat: C.lat, lon: C.lon } }; } } }, pid);
+      this.avecOuvrages([...L, w], o, () => { w.vue = S.filter((s) => this.aMoi(s, pid) && this.riverOf(s.index) && this.coursDe(s.index).includes(F.nom)).map((s) => s.index); if (typeof vers === 'object') { const C = this.sansCompter(() => this.citePlan(vers.lat, vers.lon, pid, 25), pid)[0]; if (C.ok) { w.suite = { k: 'canal', etapes: [{ lat: C.lat, lon: C.lon, mere: C.mere, eau: C.fleuve }], cost: CITE.or, q: {} }; w.cost += CITE.or; w.q = { nom: F.nom, vers: { lat: C.lat, lon: C.lon } }; } } }, pid);
       if (!w.vue.length) w.vue = [P.mere]; return { w };
     }
     if (outil === 'halage') return this.avecOuvrages(L, o, () => {
       const R = this.riverNet(); let x = -1, v = Math.max(25, Math.min(60, r)); R.P.forEach((p, n) => { const k = kmL({ lat: p[0], lon: p[1] }, a); if (k < v) { v = k; x = n; } }); if (x < 0) return non('Touchez un fleuve ou un canal navigable'); const nom = R.noms[x], deja = quaisDe(L);
-      const T = S.filter((s) => s.owner === pid && s.kind === 'ville' && this.riverOf(s.index) === nom && !deja.has(s.index)).map((s) => s.index), w = T.length ? this.halageDe(T, `Halage sur ${/^Canal/.test(nom) ? 'le canal' : nom}`, pid) : null; return w ? { w } : non('Vos embarcadères y sont déjà au meilleur niveau');
+      const T = S.filter((s) => this.aMoi(s, pid) && this.riverOf(s.index) === nom && !deja.has(s.index)).map((s) => s.index), w = T.length ? this.halageDe(T, `Halage sur ${/^Canal/.test(nom) ? 'le canal' : nom}`, pid) : null; return w ? { w } : non('Vos embarcadères y sont déjà au meilleur niveau');
     }, pid);
     // une grande route : par le chemin qui existe, ou tout droit s'il fait un trop long détour
-    if (typeof a === 'object' || typeof b === 'object') return non('Une route va d’une de vos villes à une autre'); if (a === b) return non('Choisissez une autre ville');
+    if (typeof a === 'object' || typeof b === 'object') return non('Une route va d’un de vos lieux à un autre'); if (a === b) return non('Choisissez un autre lieu');
     const X = this.landPath(a, b), P = [a]; let k = 0; for (const x of X) { const u = P[P.length - 1]; P.push(x.a === u ? x.b : x.a); k += x.km; } const l = d(S[a], S[b]), D = !X.length || k > 1.5 * l ? this.sansCompter(() => this.lienPlan(a, b, pid), pid)[0] : null; if (!X.length && !D.ok) return non(D.reason);
     let w = this.voieDe(D?.ok ? [a, ...(this.etapesEntre(a, b, pid) || []), b] : P, pid); if (!w) return non('Cette route est déjà au meilleur niveau');
     const pris = L.filter((x) => x.k === 'voie').flatMap((x) => x.q.L.map(([u, v]) => [u, v].sort((m, n) => m - n).join())), rel = new Set(L.filter((x) => x.k === 'voie').flatMap((x) => x.q.R.map((y) => y[0])));
@@ -336,7 +338,7 @@ export const projets = {
     const cites = w.k === 'cite' ? [] : H0.map((e) => ({ k: 'cite', sorte: 'cite', q: { lat: e.lat, lon: e.lon, nom: '' }, pt: project(e.lat, e.lon), mere: e.mere, eau: e.eau, cote: false, vue: [e.mere], cost: CITE.or, months: CITE.mois, nom: 'Cité' }));
     const { suite, ...w0 } = w, P = suite ? [{ ...w0, cost: w.cost - suite.cost }, ...cites, ...legs(suite.etapes)] : w.etapes ? [...cites, ...legs(w.etapes)] : [w0]; if (w.k === 'cite') H0[0] = { ...w.q, mere: w.mere };
     if (['canal', 'fleuve', 'lit', 'cite'].includes(w.k)) {   // toutes les villes que l'eau atteint reçoivent un embarcadère, au meilleur niveau, tout le long de l'ouvrage
-      w.sans ||= w.k === 'cite' ? [] : this.avecOuvrages([...L, ...P], o, () => S.filter((s) => s.owner === pid && s.kind === 'ville' && !s.siege && this.riverOf(s.index) && !this.hasQuai(s.index)).map((s) => s.index), pid).filter((i) => !this.riverOf(i));
+      w.sans ||= w.k === 'cite' ? [] : this.avecOuvrages([...L, ...P], o, () => S.filter((s) => this.aMoi(s, pid) && !s.siege && this.riverOf(s.index) && !this.hasQuai(s.index)).map((s) => s.index), pid).filter((i) => !this.riverOf(i));
       const deja = quaisDe(L), T = [...new Set([...(w.k === 'cite' ? [] : w.suite ? [...w.vue.filter((i) => w.sans.includes(i)), ...w.suite.etapes] : w.etapes || (w.k === 'canal' ? [w.q.i, w.q.j] : w.vue.filter((i) => w.sans.includes(i) || this.riverOf(i)))).filter((e) => typeof e !== 'object'), ...w.sans])].filter((i) => !deja.has(i)).concat(H0.map((e) => ({ lat: e.lat, lon: e.lon, mere: e.mere }))), h = this.halageDe(T, `Embarcadères ${['', 'I', 'II', 'III'][Math.max(1, ...T.map((i) => this.quaiMax(i)))]} et halage`, pid); if (h) P.push({ ...h, sorte: 'halage' });
     }
     if (w.sorte === 'halage' || w.sorte === 'quai') { const deja = quaisDe(L), Q = w.q.Q.filter(([i]) => !deja.has(i)); if (Q.length < w.q.Q.length) { const h = this.halageDe(Q.map((x) => x[0]), w.nom, pid); if (h) P[0] = { ...h, sorte: w.sorte }; } }

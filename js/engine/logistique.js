@@ -19,6 +19,7 @@ export const ARMES = { inf: 'À pied', cav: 'À cheval', art: 'Canons', mar: 'Ma
 
 const d2 = ([la, lo], q) => (la - q.lat) ** 2 + (lo - q.lon) ** 2;
 let essais = 0;
+const IDEES = 550;   // ce que les ingénieurs cherchent d'eux-mêmes ; à la main, aucune limite
 export const logistique = {
   /** Météo d'un lieu : lenteur du mois m, ou de l'année moyenne si m est null. */
   logiMeteo(m) {
@@ -76,7 +77,7 @@ if (arcs.size) for (const [v, x, w] of arcs.get(at) || []) if (ok(S[v].owner)) g
    * villes : là où l'on cherche des liaisons neuves ; poids(i) : ce qui passe par un lieu ; chemins : listes de tronçons à refaire d'un bloc.
    */
   logiOuvrages(o, { villes, poids, chemins = [], pid = this.player }) {
-    const S = this.sites, mar = o.arme === 'mar', V = mar ? MARCHAND.allure : CLASSES[o.arme || 'inf'].speed, W = mar ? null : this.logiMeteo(o.mois ?? null), C = [], n = (i) => S[i].name, d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) * KM, mien = (s) => s.owner === pid && s.kind !== 'mer' && !s.siege;
+    const S = this.sites, mar = o.arme === 'mar', V = mar ? MARCHAND.allure : CLASSES[o.arme || 'inf'].speed, W = mar ? null : this.logiMeteo(o.mois ?? null), C = [], n = (i) => S[i].name, d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) * KM, mien = (s) => this.aMoi(s, pid) && !s.siege;
     const lent = (u, v) => (mar ? 1 : (W[u][0] + W[v][0]) / 2), relais = (i) => { const k = RELAY_MUL[S[i].relais || 0]; return mar ? Math.sqrt(k) : k; };
     const tT = (u, v, km, l) => km * (this.isRough(S[u]) || this.isRough(S[v]) ? 1.5 : 1) * ROAD[l].k * (o.arme === 'art' ? ROAD[l].gun : 1) / (relais(u) + relais(v)) * 2 / V * lent(u, v), tE = (u, v, x) => (mar ? this.fretFluvial({ km: x.aval + x.amont + x.can }) : Math.max(1, x.aval / FLUVIAL.aval + x.amont / FLUVIAL.amont + x.can / CANAL.vitesse)) * this.halage(u, v, x.aval + x.amont + x.can, mar) / V * lent(u, v);
     // tronçons et itinéraires entiers
@@ -85,7 +86,7 @@ if (arcs.size) for (const [v, x, w] of arcs.get(at) || []) if (ok(S[v].owner)) g
     for (const { L, a, b } of chemins) { const R = L.filter(haut); if (R.length < 3) continue; C.push({ k: 'route', sorte: 'itineraire', grand: 1, q: { L: R.map((r) => [r.a, r.b]), nom: `Grande voie ${n(a)} – ${n(b)}` }, i: a, plus: { route: new Map(R.map((r) => [cle(r.a, r.b), r.l + 1])) }, arcs: R.map((r) => [r.a, r.b, tT(r.a, r.b, r.km, r.l + 1), 1]), nom: `Grande voie ${n(a)} – ${n(b)}`, sub: `${R.length} tronçons refaits d’un niveau`, vue: [a, b], voie: R.map((r) => [r.a, r.b]) }); }
     // relais et embarcadères
     for (const s of S) {
-      if (!mien(s) || s.kind === 'pont') continue; const i = s.index, l = s.relais || 0;
+      if (!mien(s)) continue; const i = s.index, l = s.relais || 0;
       if (l < 3 && poids(i) > 0) C.push({ k: 'lot', sorte: 'relais', q: { L: [[i, 'relais']] }, i, plus: { relais: new Map([[i, l + 1]]) }, arcs: this.adj[i].filter((e) => e.kind === 'land').map((e) => [i, e.to, tT(i, e.to, e.km, e.rl ?? 1) * (mar ? Math.sqrt(RELAY_MUL[l] / RELAY_MUL[l + 1]) : RELAY_MUL[l] / RELAY_MUL[l + 1]), 1]), nom: `Relais d’étape ${['', 'I', 'II', 'III'][l + 1]} à ${s.name}`, vue: [i] });
       if (o.eau && !this.hasQuai(i) && this.riverOf(i)) { const Q = [...this.riverFrom(i)].filter(([j]) => this.hasQuai(j)).sort((a, b) => a[1].line.length - b[1].line.length).slice(0, 6); if (Q.length) C.push({ k: 'lot', sorte: 'quai', q: { L: [[i, 'quai']] }, i, plus: { quais: [i] }, arcs: Q.map(([j, x]) => [i, j, tE(i, j, x), 2]), nom: `Embarcadère à ${s.name}`, vue: [i] }); }
       const h = o.eau && this.hasQuai(i) ? this.quaiLv(i) : 0; if (h && h < 3 && this.effTech(s) >= QUAI.tech[h + 1]) { const Q = [...this.riverFrom(i)].filter(([j]) => this.hasQuai(j)).sort((a, b) => a[1].line.length - b[1].line.length).slice(0, 5); if (Q.length) C.push({ k: 'lot', sorte: 'quai', q: { L: [[i, 'quai']] }, i, plus: { halte: [[i, h + 1]] }, arcs: Q.map(([j, x]) => [i, j, tE(i, j, x) * (1 + QUAI.mul[h] / QUAI.mul[h + 1]) / 2, 2]), nom: `${QUAI.nom[h + 1]} à ${s.name}`, sub: `embarcadère ${['', 'I', 'II', 'III'][h + 1]}`, vue: [i] }); }
@@ -93,9 +94,9 @@ if (arcs.size) for (const [v, x, w] of arcs.get(at) || []) if (ok(S[v].owner)) g
     // liaisons neuves entre deux de vos villes que le réseau relie mal : une route, ou un canal
     const P = villes.map((i) => S[i]).filter(mien);
     for (const a of P) {
-      const pr = P.filter((b) => b.index !== a.index && d(a, b) <= CANAL.max * 1.02); if (!pr.length) continue; const L = this.logiDe([a.index], { ...o, max: 1100 / V }, {}, pid);
+      const pr = P.filter((b) => b.index !== a.index && d(a, b) <= IDEES); if (!pr.length) continue; const L = this.logiDe([a.index], { ...o, max: 1500 / V }, {}, pid);
       for (const b of pr) {
-        const km = d(a, b), vieux = L.T[b.index]; if (a.index < b.index && km <= LIEN.max) { const t = tT(a.index, b.index, km, this.logiNeuve(a, b)); if (vieux > t * 1.25) C.push({ k: 'lien', sorte: 'lien', q: { i: a.index, j: b.index }, i: a.index, arcs: [[a.index, b.index, t, 1]], nom: `Route neuve ${a.name} – ${b.name}`, vue: [a.index, b.index] }); }
+        const km = d(a, b), vieux = L.T[b.index]; if (a.index < b.index && km <= IDEES) { const t = tT(a.index, b.index, km, this.logiNeuve(a, b)); if (vieux > t * 1.25) C.push({ k: 'lien', sorte: 'lien', q: { i: a.index, j: b.index }, i: a.index, arcs: [[a.index, b.index, t, 1]], nom: `Route neuve ${a.name} – ${b.name}`, vue: [a.index, b.index] }); }
         if (o.eau && km > 25 && !(this.riverOf(a.index) && this.riverOf(a.index) === this.riverOf(b.index)) && (this.riverOf(a.index) || a.lv.port > 0) && (a.index < b.index || !(this.riverOf(b.index) || b.lv.port > 0))) { const t = tE(a.index, b.index, { aval: 0, amont: 0, can: km }); if (vieux > t * 1.15) C.push({ k: 'canal', sorte: 'canal', grand: 1, q: { i: a.index, j: b.index }, i: a.index, plus: { quais: [a.index, b.index] }, arcs: [[a.index, b.index, t, 2]], nom: `Canal ${a.name} – ${b.name}`, sub: `${Math.round(km)} km${this.riverOf(a.index) && this.riverOf(b.index) && this.riverOf(a.index) !== this.riverOf(b.index) ? `, joint ${this.riverOf(a.index)} et ${this.riverOf(b.index)}` : ''}`, vue: [a.index, b.index] }); }
       }
     }
@@ -104,7 +105,7 @@ if (arcs.size) for (const [v, x, w] of arcs.get(at) || []) if (ok(S[v].owner)) g
       const vus = new Set();
       for (const r of RIVERS) {
         if (!r.name || vus.has(r.name)) continue; vus.add(r.name); if (!r.pts.some(([la, lo]) => { const [x, y] = project(la, lo); return P.some((s) => Math.abs(s.x - x) < 0.5 && Math.abs(s.y - y) < 0.5); })) continue;
-        const F = this.fleuvePlan(r.name, null, pid); if (!F.brins || F.mere == null) continue; const rive = S.filter((s) => mien(s) && s.kind === 'ville' && !this.isRough(s) && this.coursDe(s.index).includes(r.name)).map((s) => s.index); if (!rive.length) continue;
+        const F = this.fleuvePlan(r.name, null, pid); if (!F.brins || F.mere == null) continue; const rive = S.filter((s) => mien(s) && !this.isRough(s) && this.coursDe(s.index).includes(r.name)).map((s) => s.index); if (!rive.length) continue;
         const sans = rive.filter((i) => !this.hasQuai(i)); C.push({ k: 'fleuve', sorte: 'fleuve', grand: 1, q: { nom: r.name, vers: null }, i: rive[0], plus: { quais: sans }, eaux: { lit: r.name, brins: F.brins, vers: null }, arcs: rive.slice(1).map((j, k) => [rive[k], j, tE(rive[k], j, { aval: 0, amont: 0, can: d(S[rive[k]], S[j]) }), 2]), nom: `Rendre navigable : ${r.name}`, sub: `${Math.round(F.km)} km${sans.length ? `, puis ${sans.length} embarcadère${sans.length > 1 ? 's' : ''} (${sans.slice(0, 3).map(n).join(', ')}${sans.length > 3 ? '…' : ''})` : ''}`, vue: rive, fleuve: r.name });
       }
       // cités fluviales : tous les 80 km environ, le long des fleuves navigables qui traversent vos terres
@@ -154,7 +155,7 @@ if (arcs.size) for (const [v, x, w] of arcs.get(at) || []) if (ok(S[v].owner)) g
     try {
       const L = this.logiDe(de, o, {}, pid), n = L.n, B = this.logiBilan(L, pid), sert = new Float64Array(2 * n), M = [...B.loin, ...B.hors], total = Math.max(1, B.loin.length), T = (i) => Math.min(L.T[i], 40);
       for (const s of B.loin) for (let v = s.index; v >= 0; v = L.prev[v]) sert[v]++;
-      const gros = M.filter((s) => s.kind === 'ville').sort((a, b) => sert[b.index] - sert[a.index] || b.pop - a.pop), loin = gros.filter((s) => (s.tier || 4) <= 2 && L.T[s.index] < Infinity).sort((a, b) => L.T[b.index] - L.T[a.index]).slice(0, 10);
+      const gros = S.filter((s) => this.aMoi(s, pid)).sort((a, b) => sert[b.index] - sert[a.index] || b.pop - a.pop), loin = gros.filter((s) => s.kind === 'ville' && (s.tier || 4) <= 2 && L.T[s.index] < Infinity).sort((a, b) => L.T[b.index] - L.T[a.index]).slice(0, 10);
       const chemins = de.length > 1 ? [] : loin.map((s) => ({ a: de[0], b: s.index, L: this.logiPas(L, s.index).filter((p) => p.via === 1).map((p) => this.roadAt(p.u, p.v)).filter(Boolean) }));
       const C = this.logiOuvrages(o, { villes: gros.slice(0, 160).map((s) => s.index), poids: (i) => sert[i] + sert[i + n], chemins, pid });
       for (const c of C) { c.est = 0; for (const [u, v, t] of c.arcs) { c.est += Math.max(0, T(v) - T(u) - t) * Math.max(1, sert[v]) + Math.max(0, T(u) - T(v) - t) * Math.max(1, sert[u]); } }
@@ -171,7 +172,7 @@ if (arcs.size) for (const [v, x, w] of arcs.get(at) || []) if (ok(S[v].owner)) g
     const S = this.sites, o = { arme: 'mar', eau: true, mer: true, seul }, X = [], n = S.length, V = MARCHAND.allure, tr = (i) => (this.traffic?.get(i) || 0) + (this.seaTr?.get(i) || 0), d = (a, b) => Math.hypot(S[a].x - S[b].x, S[a].y - S[b].y) * KM, rn = this._rn; this._rn = new Map();
     try {
       for (const p of Object.values(this.polities)) if (p.alive && this.canTrade(p.id, pid)) for (const r of p.routes || []) if (!r.stop) X.push({ r, p: p.id, tm: this.tempsMarchand(r.path) / V, w: (r.g || 0) / (r.jam?.k || 1), deja: this.surPath(r.path), but: r.path[r.path.length - 1], chez: r.path.some((u) => u < n && S[u].owner === pid), taux: p.id === pid ? 0 : this.tollRate(pid, p.id) });
-      const villes = S.filter((s) => s.owner === pid && s.kind === 'ville').sort((a, b) => tr(b.index) - tr(a.index) || b.pop - a.pop).slice(0, 130).map((s) => s.index), att = (i, j, t) => X.reduce((a, x) => a + (x.r.g || 0) * Math.max(0, x.tm - (Math.min(d(x.r.a, i) + d(j, x.r.b), d(x.r.a, j) + d(i, x.r.b)) * 0.75 / V + t)), 0);
+      const villes = S.filter((s) => this.aMoi(s, pid)).sort((a, b) => tr(b.index) - tr(a.index) || b.pop - a.pop).slice(0, 130).map((s) => s.index), att = (i, j, t) => X.reduce((a, x) => a + (x.r.g || 0) * Math.max(0, x.tm - (Math.min(d(x.r.a, i) + d(j, x.r.b), d(x.r.a, j) + d(i, x.r.b)) * 0.75 / V + t)), 0);
       const chemins = [...X].filter((x) => x.chez).sort((a, b) => (b.r.g || 0) - (a.r.g || 0)).slice(0, 12).map((x) => { const P = x.r.path.filter((u) => u < n && S[u].owner === pid); return { a: P[0], b: P[P.length - 1], L: this.pathRoads(x.r.path) }; });
       const C = this.logiOuvrages(o, { villes, poids: tr, chemins, pid });
       // ports et routes engorgés : ce qu'un agrandissement laisserait passer en plus

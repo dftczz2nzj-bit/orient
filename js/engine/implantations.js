@@ -5,11 +5,11 @@ import { KM } from './util.js';
 import { NATIONS, LOCAUX, peupleLieu } from '../data/noms_villes.js';
 
 export const DEFR = { max: 3, or: [300, 600, 1200], colons: [100, 200, 300], mois: [6, 9, 12], vivres: 4, place: 1500 };
-export const VILLE = { or: 5000, colons: 200, mois: 24, pres: 25, loin: 150, hab: 600, routes: 200 };
+export const VILLE = { or: 5000, colons: 200, mois: 24, pres: 25, hab: 600, routes: 200 };
 /** La cité fluviale : un comptoir de bateliers au bord de l'eau, sans colons, avec son embarcadère. */
-export const CITE = { or: 800, mois: 6, hab: 300, pres: 20, loin: 250, rive: 20 };
+export const CITE = { or: 800, mois: 6, hab: 300, pres: 20, rive: 20 };
 /** Une route neuve entre deux de ses lieux qui n'en avaient pas. */
-export const LIEN = { or: 200, kmMois: 40, max: 400 };
+export const LIEN = { or: 200, kmMois: 40 };
 const km = (a, b) => { const R = Math.PI / 180, x = (b.lon - a.lon) * R * Math.cos((a.lat + b.lat) * R / 2), y = (b.lat - a.lat) * R; return 6371 * Math.hypot(x, y); };
 const terre = (a, b) => [0.2, 0.35, 0.5, 0.65, 0.8].every((t) => isLandAt(a.lat + (b.lat - a.lat) * t, a.lon + (b.lon - a.lon) * t));
 
@@ -65,7 +65,7 @@ export const implantations = {
     const L = this.sites.filter((s) => s.kind !== 'mer').map((s) => [km(ici, s), s]).sort((a, b) => a[0] - b[0]);
     if (L[0][0] < VILLE.pres || (this.fondations || []).some((f) => km(ici, f) < VILLE.pres)) return no(`Trop près d’un autre lieu (${VILLE.pres} km au moins)`);
     if (L[0][1].owner && L[0][1].owner !== pid) return no('Vous n’êtes pas chez vous ici');
-    const mere = L.find(([d, s]) => d <= VILLE.loin && s.owner === pid && s.kind === 'ville'); if (!mere) return no(`Aucune ville à vous à moins de ${VILLE.loin} km`);
+    const mere = L.find(([, s]) => s.owner === pid && s.kind === 'ville'); if (!mere) return no('Il vous faut une ville d’où partent les colons');
     P.mere = mere[1].index;
     P.cote = Array.from({ length: 8 }, (_, k) => k * Math.PI / 4).some((a) => !isLandAt(lat + 0.11 * Math.sin(a), lon + 0.11 * Math.cos(a)));
     if ((p.col || 0) < P.colons) return no(`Il faut ${P.colons} colons (${Math.floor(p.col || 0)} volontaires pour l’instant)`);
@@ -85,7 +85,7 @@ export const implantations = {
     const L = this.sites.filter((s) => s.kind !== 'mer').map((s) => [km(ici, s), s]).sort((a, b) => a[0] - b[0]);
     if (L[0][0] < CITE.pres || (this.fondations || []).some((f) => km(ici, f) < CITE.pres)) return no(`Trop près d’un autre lieu (${CITE.pres} km au moins)`);
     if (L[0][1].owner && L[0][1].owner !== pid) return no('Vous n’êtes pas chez vous ici');
-    const mere = L.find(([d, s]) => d <= CITE.loin && s.owner === pid && s.kind === 'ville'); if (!mere) return no(`Aucune ville à vous à moins de ${CITE.loin} km`);
+    const mere = L.find(([, s]) => s.owner === pid && s.kind !== 'pont'); if (!mere) return no('Il vous faut au moins un lieu à vous');
     P.mere = mere[1].index;
     P.cote = Array.from({ length: 8 }, (_, k) => k * Math.PI / 4).some((a) => !isLandAt(P.lat + 0.11 * Math.sin(a), P.lon + 0.11 * Math.cos(a)));
     if (p.gold < P.cost) return no(`Or insuffisant (${P.cost})`);
@@ -133,11 +133,11 @@ export const implantations = {
   // ---------- routes neuves ----------
   lienPlan(i, j, pid = this.player) {
     const a = this.sites[i], b = this.sites[j], no = (reason) => ({ ok: false, reason });
-    if (!a || !b || i === j || a.kind === 'mer' || b.kind === 'mer') return no('Choisissez deux villes');
-    if (a.owner !== pid || b.owner !== pid) return no('Les deux villes doivent être à vous');
+    if (!a || !b || i === j || a.kind === 'mer' || b.kind === 'mer') return no('Choisissez deux lieux');
+    if (!this.aMoi(a, pid) || !this.aMoi(b, pid)) return no('Les deux bouts doivent être à vous');
     if (this.adj[i].some((e) => e.to === j && e.kind === 'land')) return no('Une route les relie déjà');
     if ((this.liens || []).some((l) => (l.a === i && l.b === j) || (l.a === j && l.b === i))) return no('Cette route est déjà en chantier');
-    const d = km(a, b); if (d > LIEN.max) return no(`Trop loin : ${Math.round(d)} km (${LIEN.max} au plus)`);
+    const d = km(a, b), chez = this.traverse(a, b, pid); if (chez) return no(chez);
     for (let k = 1, n = Math.ceil(d / 15); k < n - 0; k++) if (k > 1 && k < n - 1 && !isLandAt(a.lat + (b.lat - a.lat) * k / n, a.lon + (b.lon - a.lon) * k / n)) return no('Le tracé passe par la mer');
     const rude = this.isRough(a) || this.isRough(b), cost = Math.max(100, Math.round(d * LIEN.or / 100 * (rude ? 2 : 1) / 10) * 10), months = Math.max(2, Math.ceil(d / LIEN.kmMois));
     const P = { km: d, cost, months, rude };
@@ -145,7 +145,7 @@ export const implantations = {
     return { ...P, ok: true };
   },
   relier(i, j, pid = this.player) {
-    const p = this.lienPlan(i, j, pid); if (!p.ok) return p;
+    const p = this.lienPlan(i, j, pid); if (!p.ok) return p; this.prendrePied([i, j], pid);
     this.polities[pid].gold -= p.cost; (this.liens ||= []).push({ a: i, b: j, owner: pid, reste: p.months }); this.emit(); return p;
   },
   abandonnerLien(a, b) { const l = (this.liens || []).find((q) => q.a === a && q.b === b && q.reste > 0); if (!l) return false; this.liens.splice(this.liens.indexOf(l), 1); this.emit(); return true; },

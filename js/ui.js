@@ -338,7 +338,7 @@ export class UI {
       const nxt = s.wall < 3 ? g.canBuild(s.index, 'wall', s.wall + 1) : null;
       b += `<div class="row"><span>${catIcon('wall', 'hi', s.wall)} Enceinte : ${s.wall ? wallName(s.wall) : 'aucune'}${s.wall ? ` <button class="mini bad" data-act="raze" data-cat="wall">Raser</button>` : ''}${s.wall < 3 ? `<br><small class="fx nx">↑ ${esc(g.effectText(s, 'wall', s.wall, s.wall + 1))}</small>` : ''}</span>${nxt ? `${nxt.ok ? `<button class="mini" data-act="build" data-cat="wall">↑ ${n0(nxt.cost)} or</button>` : `<small class="why">${esc(nxt.reason)}</small>`}` : ''}</div>`;
     }
-    if (s.kind !== 'pont') {
+    {
       const n = s.relais || 0, nxt = n < 3 ? g.canBuild(s.index, 'relais', n + 1) : null, fois = (v) => String(RELAY_MUL[v]).replace('.', ',');
       b += `<div class="row"><span>Relais d’étape : ${n ? `niveau ${n}` : 'aucun'}${n ? ` <button class="mini bad" data-act="raze" data-cat="relais">Raser</button>` : ''}<br><small class="fx">${n ? `les armées qui partent d’ici vont ×${fois(n)}` : 'bœufs frais et magasins pour les armées en marche'}${n < 3 ? ` <span class="nx">↑ ×${fois(n + 1)}</span>` : ''}</small></span>${nxt ? (nxt.ok ? `<button class="mini" data-act="build" data-cat="relais">↑ ${n0(nxt.cost)} or</button>` : `<small class="why">${esc(nxt.reason)}</small>`) : ''}</div>`;
     }

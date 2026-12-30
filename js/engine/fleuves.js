@@ -62,7 +62,7 @@ function lits(sites, amenages) {
     if (v > 150) { const sud = noms[out] === 'Volga' || noms[out] === 'Ural'; out = ends.reduce((a, n) => ((sud ? P[n][0] < P[a][0] : P[n][1] - P[n][0] < P[a][1] - P[a][0]) ? n : a), ends[0]); }
     for (const [n, d] of chemins(adj, out).dist) prof[n] = d;
   }
-  const pres = sites.map((s) => { if (s.kind === 'pont' || s.kind === 'mer') return null; const n = proche([s.lat, s.lon], RIVE); return n < 0 ? null : [n, km(P[n], [s.lat, s.lon])]; });
+  const pres = sites.map((s) => { if (s.kind === 'mer') return null; const n = proche([s.lat, s.lon], RIVE); return n < 0 ? null : [n, km(P[n], [s.lat, s.lon])]; });
   return { P, adj, noms, prof, G, pres };
 }
 function reseau(sites, rude, canaux) {
@@ -79,7 +79,7 @@ function reseau(sites, rude, canaux) {
   // les villes riveraines
   const at = new Map(), villes = new Map();
   for (const s of sites) {
-    if (s.kind === 'pont' || s.kind === 'mer' || (rude(s) && !PORTS_ESCARPES.has(s.id) && !bords.has(s.index))) continue; let n = bords.get(s.index);
+    if (s.kind === 'mer' || (rude(s) && !PORTS_ESCARPES.has(s.id) && !bords.has(s.index))) continue; let n = bords.get(s.index);
     if (n == null) { const b = B.pres[s.index], q = [s.lat, s.lon]; n = b ? b[0] : -1; let v = b ? b[1] : RIVE; for (let k = n0; k < P.length; k++) if (Math.abs(P[k][0] - s.lat) < 0.3) { const x = km(P[k], q); if (x < v) { v = x; n = k; } } }
     if (n < 0) continue; at.set(s.index, n); (villes.get(n) || villes.set(n, []).get(n)).push(s.index);
   }
@@ -143,7 +143,7 @@ export const fleuves = {
       On ne passe pas sous les canons d'une ville ennemie fortifiée. */
   riverLeg(pid, i, j, marchand = false, libre = false) {   // libre : on sait qu'aucune place ennemie ne tient ces fleuves
     if (!this.hasQuai(i) || !this.hasQuai(j)) return null; const x = this.riverFrom(i).get(j); if (!x) return null;
-    const barre = (k) => { const s = this.sites[k]; return s.owner && (s.lv.def > 0 || s.wall > 0) && this.atWar(pid, s.owner); };
+    const barre = (k) => { const s = this.sites[k]; return s.owner && s.kind !== 'pont' && (s.lv.def > 0 || s.wall > 0) && this.atWar(pid, s.owner); };
     if ((!libre && x.devant.some(barre)) || barre(j) || !(marchand ? this.canTrade(pid, this.sites[j].owner) : this.canEnter(pid, this.sites[j].owner))) return null;
     const km = x.aval + x.amont + x.can; return { km, fk: km * this.halage(i, j, km, true), len: Math.max(1, (x.aval / FLUVIAL.aval + x.amont / FLUVIAL.amont + x.can / CANAL.vitesse) * this.halage(i, j, km, false, pid)) };
   },
@@ -151,7 +151,7 @@ export const fleuves = {
   riverNbrs(pid, i, marchand = false) {
     if (!this.hasQuai(i)) return [];
     const k = this._rn && `${pid}|${i}|${marchand}`; if (k && this._rn.has(k)) return this._rn.get(k);
-    const kb = `b|${pid}`; let libre = this._rn?.get(kb); if (libre === undefined) { libre = ![...this.riverNet().at.keys()].some((q) => { const s = this.sites[q]; return s.owner && (s.lv.def > 0 || s.wall > 0) && this.atWar(pid, s.owner); }); this._rn?.set(kb, libre); }
+    const kb = `b|${pid}`; let libre = this._rn?.get(kb); if (libre === undefined) { libre = ![...this.riverNet().at.keys()].some((q) => { const s = this.sites[q]; return s.owner && s.kind !== 'pont' && (s.lv.def > 0 || s.wall > 0) && this.atWar(pid, s.owner); }); this._rn?.set(kb, libre); }
     const L = []; for (const j of this.riverFrom(i).keys()) { const l = this.riverLeg(pid, i, j, marchand, libre); if (l) L.push({ to: j, kind: 'river', ...l }); }
     if (k) this._rn.set(k, L);
     return L;

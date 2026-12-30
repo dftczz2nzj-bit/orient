@@ -4,9 +4,9 @@ import { isLandAt } from '../terrain.js';
 import { RIVERS } from '../data/relief.js';
 import { project } from '../geo.js';
 
-export const CANAL = { or: 70, kmMois: 25, max: 400, vitesse: 2.5 };
+export const CANAL = { or: 70, kmMois: 25, vitesse: 2.5 };   // aucune limite de longueur
 /** Aménager un cours d'eau (draguer, faire sauter les rochers, poser des écluses) pour que les barges y passent. */
-export const LIT = { or: 60, kmMois: 40, rive: 22, loin: 300, doigt: 60 };
+export const LIT = { or: 60, kmMois: 40, rive: 22, doigt: 60 };
 /** Les grands ouvrages : sans eux, aucun navire ne passe (la liaison par mer n'existe pas). */
 export const ISTHMES = {
   suez: { nom: 'Canal de Suez', a: 'suez', b: 'damiette', cout: 150000, mois: 48, tech: 25, km: 170 },
@@ -74,7 +74,7 @@ export const canaux = {
   arretsDe(nom) {
     const C = coursNomme(nom); if (!C.P.length) return [];
     const bas = aval(C, nom, this.sites);
-    return this.sites.filter((s) => s.kind === 'ville' && this.coursDe(s.index).includes(nom)).map((s) => { const n = pres(C, s, LIT.rive), c = n < 0 ? null : chemin(C, bas, n); return c && { i: s.index, km: c.km }; }).filter((x) => x && x.km > 40).sort((a, b) => a.km - b.km).map((x) => x.i);
+    return this.sites.filter((s) => (s.kind === 'ville' || (s.kind !== 'mer' && !this.isRough(s))) && this.coursDe(s.index).includes(nom)).map((s) => { const n = pres(C, s, LIT.rive), c = n < 0 ? null : chemin(C, bas, n); return c && { i: s.index, km: c.km }; }).filter((x) => x && x.km > 40).sort((a, b) => a.km - b.km).map((x) => x.i);
   },
   /** Rendre navigable tout un fleuve, ou de son aval jusqu'à la ville « vers ». */
   fleuvePlan(nom, vers = null, pid = this.player) {
@@ -84,17 +84,17 @@ export const canaux = {
     let brins;
     if (vers == null) brins = RIVERS.filter((r) => r.name === nom).map((r) => r.pts);
     else { const n = pres(C, vers.lat != null ? vers : this.sites[vers], LIT.rive), c = n < 0 ? null : chemin(C, aval(C, nom, this.sites), n); if (!c) return no('Cette ville n’est pas sur ce fleuve'); brins = [c.pts]; }
-    let long = 0, prix = 0, rude = false, mere = null, v = LIT.loin;
-    const villes = this.sites.filter((s) => s.kind === 'ville' && s.owner === pid);
+    let long = 0, prix = 0, rude = false, mere = null, v = Infinity;
+    const villes = this.sites.filter((s) => s.kind !== 'mer' && s.owner === pid);
     for (const P of brins) for (let k = 0; k < P.length; k++) {
       const a = { lat: P[k][0], lon: P[k][1] };
-      for (const s of villes) { if (Math.abs(s.lat - a.lat) > 3) continue; const x = km(a, s); if (x < v) { v = x; mere = s.index; } }
+      for (const s of villes) { if (Math.abs(s.lat - a.lat) * 111 > v) continue; const x = km(a, s); if (x < v) { v = x; mere = s.index; } }
       if (!k) continue;
       const b = { lat: P[k - 1][0], lon: P[k - 1][1] }, l = km(a, b), dur = this.isRough({ lat: (a.lat + b.lat) / 2, lon: (a.lon + b.lon) / 2 });
       long += l; prix += l * LIT.or * (dur ? 2 : 1); rude ||= dur;
     }
     const P = { nom, vers, brins, km: long, cost: Math.max(100, Math.round(prix / 100) * 100), months: Math.max(1, Math.ceil(long / LIT.kmMois)), rude, mere };
-    if (mere == null) return { ...P, ok: false, reason: `Il vous faut une ville à moins de ${LIT.loin} km du fleuve` };
+    if (mere == null) return { ...P, ok: false, reason: 'Il vous faut au moins un lieu à vous' };
     if (this.polities[pid].gold < P.cost) return { ...P, ok: false, reason: `Or insuffisant (${P.cost})` };
     return { ...P, ok: true };
   },
@@ -108,8 +108,8 @@ export const canaux = {
   /** Peut-on rendre le fleuve navigable de i à j ? */
   litPlan(i, j, pid = this.player) {
     const a = this.sites[i], b = this.sites[j], no = (reason) => ({ ok: false, reason });
-    if (!a || !b || i === j || [a, b].some((s) => s.kind === 'pont' || s.kind === 'mer')) return no('Choisissez deux villes');
-    if (a.owner !== pid || b.owner !== pid) return no('Les deux villes doivent être à vous');
+    if (!a || !b || i === j || [a, b].some((s) => s.kind === 'mer')) return no('Choisissez deux lieux');
+    if (!this.aMoi(a, pid) || !this.aMoi(b, pid)) return no('Les deux bouts doivent être à vous');
     let best = null; for (const nom of this.coursDe(i)) { if (!this.coursDe(j).includes(nom)) continue; const p = this.portion(nom, i, j); if (p && (!best || p.km < best.km)) best = { ...p, nom }; }
     if (!best) return no('Aucun cours d’eau ne relie ces deux villes');
     if (this.canauxDe(i).some((c) => c.a === j || c.b === j)) return no('Des travaux les relient déjà');
@@ -120,7 +120,7 @@ export const canaux = {
     return { ...P, ok: true };
   },
   amenager(i, j, pid = this.player) {
-    const p = this.litPlan(i, j, pid); if (!p.ok) return p;
+    const p = this.litPlan(i, j, pid); if (!p.ok) return p; this.prendrePied([i, j], pid);
     this.polities[pid].gold -= p.cost; (this.canaux_ ||= []).push({ a: i, b: j, owner: pid, reste: p.months, mois: p.months, lit: p.nom, pts: p.pts }); this.emit(); return p;
   },
   /** Le tracé d'un ouvrage sur la carte, en coordonnées du monde. */
@@ -130,17 +130,24 @@ export const canaux = {
   /** Peut-on relier ces deux villes ? { ok, reason, km, cost, months } */
   canalPlan(i, j, pid = this.player, sec = false) {   // sec : le terrain seul compte, l'eau viendra d'un autre ouvrage
     const a = this.sites[i], b = this.sites[j], no = (reason) => ({ ok: false, reason });
-    if (!a || !b || i === j || [a, b].some((s) => s.kind === 'pont' || s.kind === 'mer')) return no('Choisissez deux villes');
-    if (a.owner !== pid || b.owner !== pid) return no('Les deux villes doivent être à vous');
-    if (!sec && !(this.riverOf(i) || a.lv.port > 0)) return no(`Il faut partir d’un fleuve ou d’un port`);
+    if (!a || !b || i === j || [a, b].some((s) => s.kind === 'mer')) return no('Choisissez deux lieux');
+    if (!this.aMoi(a, pid) || !this.aMoi(b, pid)) return no('Les deux bouts doivent être à vous');
+    if (!sec && ![i, j].some((x) => this.riverOf(x) || this.sites[x].lv.port > 0)) return no('Un des bouts doit toucher un fleuve ou un port');
     if (this.canauxDe(i).some((c) => c.a === j || c.b === j)) return no('Ce canal existe déjà');
-    const P = this.canalTerrain(a, b); if (!P.ok) return P; const { km: d, cost, months } = P;
+    const P = this.canalTerrain(a, b); if (!P.ok) return P; const chez = this.traverse(a, b, pid); if (chez) return no(chez); const { km: d, cost, months } = P;
     if (this.polities[pid].gold < cost) return { ok: false, reason: `Or insuffisant (${cost})`, km: d, cost, months };
     return { ok: true, km: d, cost, months };
   },
+  /** Un long tracé ne coupe pas les terres d'un autre sans son accord (le même que pour les routes) : la raison, ou null. */
+  traverse(a, b, pid = this.player) {
+    const d = km(a, b), n = Math.ceil(d / 25), N = {}; if (d < 300) return null;
+    const P = this.sites.filter((s) => s.owner && s.kind === 'ville' && s.lat > Math.min(a.lat, b.lat) - 2 && s.lat < Math.max(a.lat, b.lat) + 2 && s.lon > Math.min(a.lon, b.lon) - 2 && s.lon < Math.max(a.lon, b.lon) + 2);
+    for (let k = 1; k < n; k++) { const q = { lat: a.lat + (b.lat - a.lat) * k / n, lon: a.lon + (b.lon - a.lon) * k / n }; let o = null, v = 120; for (const s of P) { if (Math.abs(s.lat - q.lat) * 111 > v) continue; const x = km(s, q); if (x < v) { v = x; o = s.owner; } } if (o && o !== pid) N[o] = (N[o] || 0) + 1; }
+    for (const o in N) if (N[o] >= 3) { const w = this.voieAccord(pid, o); if (w) return `Le tracé coupe les terres de ${this.polityName(o)} : ${w}`; } return null;
+  },
   /** Le terrain permet-il un canal entre ces deux points ? */
   canalTerrain(a, b) {
-    const no = (reason) => ({ ok: false, reason }), d = km(a, b); if (d > CANAL.max) return no(`Trop loin : ${Math.round(d)} km (${CANAL.max} au plus)`);
+    const no = (reason) => ({ ok: false, reason }), d = km(a, b);
     const n = Math.max(1, Math.ceil(d / 15));
     for (let k = 0; k <= n; k++) {
       const lat = a.lat + (b.lat - a.lat) * k / n, lon = a.lon + (b.lon - a.lon) * k / n;
@@ -150,7 +157,7 @@ export const canaux = {
     return { ok: true, km: d, cost: Math.round(d * CANAL.or / 100) * 100, months: Math.max(1, Math.ceil(d / CANAL.kmMois)) };
   },
   creuser(i, j, pid = this.player) {
-    const p = this.canalPlan(i, j, pid); if (!p.ok) return p;
+    const p = this.canalPlan(i, j, pid); if (!p.ok) return p; this.prendrePied([i, j], pid);
     this.polities[pid].gold -= p.cost; (this.canaux_ ||= []).push({ a: i, b: j, owner: pid, reste: p.months, mois: p.months }); this.emit(); return p;
   },
   isthmePlan(k, pid = this.player) {

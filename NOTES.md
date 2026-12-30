@@ -194,3 +194,8 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - Embarcadères à trois niveaux (`QUAI` : I, II halage ×1,4, III grand halage ×1,8, jusqu'à 150 km de chacun ; `halage(i, j, km)`). À niveau égal un canal bat la meilleure route et ses relais. Un embarcadère I reste `quai: true` dans les sauvegardes, au-delà c'est un nombre.
 - Grands projets : un canal peut partir d'une cité à naître (`q.i` ou `q.j` = `{ lat, lon }`, voir `lieuP`, `neeIci`, `surPlace`), y compris sur un fleuve qu'on aménage jusque-là (`suite`). `fleuvePlan` accepte un point comme arrêt. `viables` écarte ce qui ne pourrait jamais s'ouvrir.
 - Projet dessiné : `ouvrageTrace(outil, a, b, L, …)` → `composer` (ouvrage + embarcadères) → `monterProjet` (tronçons, noms, prix ; `perdus` = ce qui dépendait d'un ouvrage retiré). `mesurer` donne le temps moyen cumulé. Interface : `A.ed` dans `ui_logistique.js` ; brouillon gardé dans `g.brouillon` ; « Enregistrer » = `adopterProjet` sans tronçon lancé.
+
+## 28. Bâtir partout, sans limite de distance (v2.516)
+- `aMoi(s)` (places.js) : tout lieu à vous (ville, ferme, mine, saline, plantation, pont…) et les ponts sans maître au bord de vos terres ; `prendrePied` les occupe quand un chantier s'y ouvre. Routes, canaux, fleuves, relais et embarcadères s'y bâtissent.
+- Plus de longueur maximale pour canaux, routes neuves, fleuves, cités, villes. `traverse` : au-delà de 300 km, un tracé qui coupe les terres d'un autre demande son accord (`voieAccord`). Les ingénieurs cherchent d'eux-mêmes jusqu'à 550 km (`IDEES`).
+- Un canal peut être alimenté par l'un ou l'autre de ses bouts.

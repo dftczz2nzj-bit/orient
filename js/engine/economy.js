@@ -86,7 +86,7 @@ export const economy = {
   // ---------- rapport économique du royaume ----------
   siteParts(s) {
     const P = { craft: 0, taxCity: 0, taxRural: 0, port: 0, resGold: 0, resBase: 0, comptoir: 0, relCost: 0, up: 0, farm: 0, base: 0, need: 0, relFood: 0, ransom: 0 };
-    if (s.kind === 'pont') { P.up = DEF_UP[s.lv.def] + WALL_UP[s.wall]; return P; }
+    if (s.kind === 'pont') { P.up = DEF_UP[s.lv.def] + WALL_UP[s.wall] + RELAY_UP[s.relais || 0] + QUAI.up[s.quai === true ? 1 : s.quai || 0]; return P; }
     const owner = s.owner, pol = owner ? this.polities[owner] : null, cult = owner ? this.cultOf(owner) : s.culture;   // un lieu libre se suffit à lui-même
     const taxF = pol ? [0.8, 1, 1.25][pol.tax] : 1, cf = s.content < 40 ? 0.75 : s.content > 70 ? 1.1 : 1;
     const nat = (k) => (owner ? this.nv(owner, k) : 0);
@@ -152,7 +152,7 @@ export const economy = {
   // ---------- économie d'un lieu ----------
   siteEco(s) {
     const out = { gold: 0, food: 0, up: 0, tech: 0 };
-    if (s.kind === 'pont') { out.up = DEF_UP[s.lv.def] + WALL_UP[s.wall]; return out; }
+    if (s.kind === 'pont') { out.up = DEF_UP[s.lv.def] + WALL_UP[s.wall] + RELAY_UP[s.relais || 0] + QUAI.up[s.quai === true ? 1 : s.quai || 0]; return out; }
     const owner = s.owner;
     const P = this.siteParts(s); out.gold = P.craft + P.taxCity + P.taxRural + P.port + P.resGold + P.resBase + P.comptoir + P.ransom - P.relCost; out.food = P.base + P.farm - P.need - P.relFood; out.up = P.up;
     if (s.lv.rel > 0) out.tech += s.lv.rel * (0.25 + s.pop / 50000) * (1 + (owner ? this.nv(owner, 'techPts') : 0) / 100);
@@ -246,7 +246,7 @@ export const economy = {
   canBuild(i, cat, lv, polity = this.player) {
     const s = this.sites[i];
     const no = (reason) => ({ ok: false, reason });
-    if (!s || s.owner !== polity) return no('Ce lieu n’est pas à vous');
+    if (!s || !(s.owner === polity || ((cat === 'quai' || cat === 'relais') && this.aMoi(s, polity)))) return no('Ce lieu n’est pas à vous');
     if (cat === 'wall') {
       if (s.lv.def < 1) return no('Il faut un bâtiment de défense');
       if (lv !== s.wall + 1 || lv > 3) return no('Niveau invalide');
@@ -256,7 +256,7 @@ export const economy = {
       if (lv <= this.quaiLv(i)) return no(s.quai ? 'Déjà bâti' : 'Le port en tient lieu'); if (lv !== this.quaiLv(i) + 1 || lv > 3) return no('Niveau invalide');
       if (this.effTech(s) < QUAI.tech[lv]) return no(`Technologie ${QUAI.tech[lv]} requise`);
     } else if (cat === 'relais') {
-      if (s.kind === 'pont' || s.kind === 'mer') return no('Il faut une ville');
+      if (s.kind === 'mer') return no('Il faut être à terre');
       if (lv !== (s.relais || 0) + 1 || lv > 3) return no('Niveau invalide');
       if (this.effTech(s) < RELAY_TECH[lv]) return no(`Technologie ${RELAY_TECH[lv]} requise`);
     } else {
@@ -281,7 +281,7 @@ export const economy = {
     if (!s) return false;
     const lv = this.lvOf(s, cat) + 1;
     const c = this.canBuild(i, cat, lv, polity);
-    if (!c.ok || this.polities[polity].gold < c.cost) return false;
+    if (!c.ok || this.polities[polity].gold < c.cost) return false; this.prendrePied([i], polity);
     this.polities[polity].gold -= c.cost;
     s.queue.push({ kind: 'build', cat, lv, left: c.months, cost: c.cost });
     this.recompute(); this.emit(false);
