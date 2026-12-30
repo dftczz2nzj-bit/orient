@@ -298,15 +298,6 @@ try { if (localStorage.getItem('inde2_pays') === '0') { renderer.sansPays = true
     const el = row.querySelector('input');
     el.oninput = () => { renderer.roadDecoW = +el.value; row.querySelector('b').textContent = (+el.value).toFixed(2); renderer.requestDraw(); try { localStorage.setItem('inde2_roaddeco', el.value); } catch (_) {} };
   }
-  { // courbes de niveau (0 = masquées)
-    let ca = 0.1; try { const v = localStorage.getItem('inde2_cont2'); if (v !== null) ca = +v; } catch (_) {}
-    renderer.contourA = ca;
-    const row = document.createElement('div'); row.style.margin = '6px 0 10px';
-    row.innerHTML = `<label>Courbes de niveau : <b>${ca.toFixed(2)}</b></label><input type="range" min="0" max="1" step="0.05" value="${ca}" style="width:100%">`;
-    box.insertBefore(row, box.firstChild);
-    const el = row.querySelector('input');
-    el.oninput = () => { renderer.contourA = +el.value; row.querySelector('b').textContent = (+el.value).toFixed(2); renderer.requestDraw(); try { localStorage.setItem('inde2_cont2', el.value); } catch (_) {} };
-  }
   document.getElementById('cfg').onclick = () => { box.style.display = box.style.display === 'none' ? 'block' : 'none'; };
   for (const [k] of defs) {
     const el = box.querySelector('#rg_' + k);

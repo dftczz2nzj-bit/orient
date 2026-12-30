@@ -449,7 +449,7 @@ export class MapRenderer {
       }
     } finally { [this.ctx, this.cam] = garde; this._mf = null; }
   }
-  cleFond() { const L = this.LA || {}; return [this.season, this.seasonYear, this.seasonA, this.contourA, L.fond, L.calques, L.scenes, this.style.id, this.fluide, !!window.__dev, this.dpr, this.cam.w, this.cam.h].join('|'); }
+  cleFond() { const L = this.LA || {}; return [this.season, this.seasonYear, this.seasonA, L.fond, L.calques, L.scenes, this.style.id, this.fluide, !!window.__dev, this.dpr, this.cam.w, this.cam.h].join('|'); }
   /** La photo du mois à poser sous la carte. Au changement de mois, celle qu'on a préparée d'avance prend la place de l'ancienne. */
   photoFond(s) {
     const { cam } = this, mois = this.seasonMonth(), an = this.anFond(), cle = this.cleFond(), t = performance.now();
@@ -575,11 +575,6 @@ export class MapRenderer {
     const LA = this.LA, withA = (f, fn) => { if (f >= 0.99) { fn(); return; } ctx.save(); this._am = f; ctx.globalAlpha = 1; fn(); this._am = 1; ctx.restore(); };
     ctx.save(); world(); ctx.beginPath(); ctx.rect(0, 0, WORLD_W, WORLD_H); ctx.clip();
 
-    // courbes de niveau : sous le décor illustré, réglables
-    if (this.layers.relief && this.contourA > 0) {
-      if (this.contourImg === undefined) { this.contourImg = null; const im = new Image(); im.onload = () => { this.contourImg = im; this.fondNeuf(); }; im.src = 'assets/v2/contours.webp?v=1'; }
-      if (this.contourImg) { ctx.save(); world(); ctx.imageSmoothingQuality = 'high'; ctx.globalAlpha = this.contourA; ctx.drawImage(this.contourImg, 0, 0, WORLD_W, WORLD_H); ctx.restore(); }
-    }
     // neige au sol du mois, sous les décors (la teinte de saison, elle, n'est que dans les reliefs et la végétation : js/calques.js)
     const mois = this.seasonMonth(), sA = Math.min(1.6, this.seasonA ?? 1);
     if (mois >= 0 && this.useSprites) {
