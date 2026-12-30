@@ -1,6 +1,7 @@
 // Déplacement fluide de la carte. Pendant le geste, on ne redessine rien : on fait glisser une grande image déjà prête
 // (deux écrans de large et de haut), préparée par petits morceaux dès que la carte est au repos.
 import { WORLD_W, WORLD_H } from './geo.js';
+import { carreauxPrets } from './carreaux.js';
 
 const camera = (cx, cy, s, w, h) => ({ cx, cy, w, h, scale: s, toScreen: (x, y) => [(x - cx) * s + w / 2, (y - cy) * s + h / 2], toWorld: (x, y) => [(x - w / 2) / s + cx, (y - h / 2) / s + cy] });
 const toile = (c, W, H) => { if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.clearRect(0, 0, W, H); return x; };
@@ -76,6 +77,8 @@ export const GLISSE = {
   },
   /** Après chaque dessin : dès que la carte est au repos, on prépare la suite. */
   apprete() {
+    // les carreaux du mois suivant, dès que ceux du mois sont là : la saison changera d'un coup
+    if (!this.geste && this.season === -1 && this.carreauxOk && this.parCarreaux()) carreauxPrets((this.seasonMonth() + 1) % 12, this.cam.scale * this.dpr, this.vueMonde(0.12));
     const p = this.photos?.[0]; if (p && !p.sale && this._imK !== `${p.mois}|${p.cx}|${p.cy}|${p.s}` && !(this.season >= 0)) { this._imK = `${p.mois}|${p.cx}|${p.cy}|${p.s}`; this.attente = 4; this.imagesMois(p, (p.mois + 1) % 12, p.an + (p.mois === 11 ? 1 : 0)); }
     clearTimeout(this._tGrand); this._tGrand = setTimeout(() => this.faireGrand(), 300);
   },
@@ -84,25 +87,33 @@ export const GLISSE = {
     const k = this.cleVue(), G = this.grand, s = cam.scale, strat = this.overlayObj.layer === 'strategique';
     if (!this.monde && !this.flou) return this.faireMonde(k, strat);
     if (G && !G.court && !G.sale && G.k === k && G.rev === this.rev && G.s === s && Math.abs(G.cx - cam.cx) * s < cam.w * 0.15 && Math.abs(G.cy - cam.cy) * s < cam.h * 0.15) return this.faireMonde(k, strat);
-    if (!this.flou && !this.vieux && this.photos?.[0] && this.couvre(this.photos[0]) && this.moisSuivant(() => this.faireGrand())) return;
-    if (!strat && !this.flou && !this.vieux && this.attente > 0 && this.photos?.[1]?.mois !== (this.seasonMonth() + 1) % 12) { this.attente--; this._tGrand = setTimeout(() => this.faireGrand(), 200); return; }   // les saisons d'abord
+    const car = !strat && this.parCarreaux();
+    if (car && !carreauxPrets(this.seasonMonth(), s * dpr, this.vueMonde(0.5), () => { if (!this.enCours) this.apprete(); }) && (this.essais = (this.essais || 0) + 1) < 12) { this._tGrand = setTimeout(() => this.faireGrand(), 400); return; }
+    this.essais = 0;
+    if (!car && !this.flou && !this.vieux && this.photos?.[0] && this.couvre(this.photos[0]) && this.moisSuivant(() => this.faireGrand())) return;
+    if (!strat && !car && !this.flou && !this.vieux && this.attente > 0 && this.photos?.[1]?.mois !== (this.seasonMonth() + 1) % 12) { this.attente--; this._tGrand = setTimeout(() => this.faireGrand(), 200); return; }   // les saisons d'abord
     const court = !!this.flou && !strat, m = Math.max(1.15, Math.min(court ? 1.25 : 2, Math.sqrt(9e6 / (cam.w * cam.h * dpr * dpr)))), w = Math.ceil(cam.w * m / 2) * 2, h = Math.ceil(cam.h * m / 2) * 2, P = this.grandVieux || { img: neuve() }, C = camera(cam.cx, cam.cy, s, w, h);
     Object.assign(P, { cx: cam.cx, cy: cam.cy, s, w, h, k, court, sale: false, rev: this.rev }); const x = toile(P.img, Math.round(w * dpr), Math.round(h * dpr)), ici = (fn) => () => this.ailleurs(x, C, dpr, fn); this.grandVieux = P;
     const fond = () => { x.fillStyle = '#2a2118'; x.fillRect(0, 0, w, h); }, fini = () => { this.grandVieux = G || null; this.grand = P; if (this.flou || this.vieux) { this.vieux = false; this.finGeste = true; this.draw(); } else this.faireMonde(k, strat); };
     if (strat) return this.enchainer([ici((o) => { this.dessinStrategique(); P.hits = o.hits; })], fini);
+    const routes = () => { this.ailleurs(essai, C, dpr, () => this.dessusRoutes()); return this.tcRoad?.pending && ++tours < 60 ? 'encore' : 0; }, essai = toile(this.morceau2 ||= neuve(), 1, 1); let tours = 0;   // tuiles de routes, quelques-unes à la fois
+    const clip = (fn) => { x.save(); x.setTransform(dpr * s, 0, 0, dpr * s, dpr * (w / 2 - C.cx * s), dpr * (h / 2 - C.cy * s)); x.beginPath(); x.rect(0, 0, WORLD_W, WORLD_H); x.clip(); fn(); x.restore(); };
+    const dessus = [ici(() => this.dessusLieux()), ici((o) => { this.dessusForces(); P.hits = o.hits; })];
+    if (car) return this.enchainer([routes, ici(() => { fond(); clip(() => { this.fondBas(); this.pays(); this.fondHaut(); }); x.setTransform(dpr, 0, 0, dpr, 0, 0); this.dessusRoutes(); }), ...dessus], fini);
     // le fond : celui du mois est gardé, il resservira tel quel pour les dessins suivants
     const garde = this.photos?.[0], F = this.photoVieux || { bas: neuve(), haut: neuve() }, mois = this.seasonMonth(), an = this.anFond(); Object.assign(F, { cx: P.cx, cy: P.cy, s, w, h, mois, an, cle: this.cleFond(), sale: false, t: performance.now() }); this.photoVieux = F;
-    const clip = (fn) => { x.save(); x.setTransform(dpr * s, 0, 0, dpr * s, dpr * (w / 2 - C.cx * s), dpr * (h / 2 - C.cy * s)); x.beginPath(); x.rect(0, 0, WORLD_W, WORLD_H); x.clip(); fn(); x.restore(); };
-    const f = this.etapesFond(F), essai = toile(this.morceau2 ||= neuve(), 1, 1); let tours = 0;
+    const f = this.etapesFond(F);
     this.enchainer([
-      () => { this.ailleurs(essai, C, dpr, () => this.dessusRoutes()); return this.tcRoad?.pending && ++tours < 60 ? 'encore' : 0; },   // tuiles de routes, quelques-unes à la fois
-      ...f, ici(() => { fond(); clip(() => { this.poserPhoto(F.bas, F, s); this.pays(); }); }), ici(() => { clip(() => this.poserPhoto(F.haut, F, s)); this.dessusRoutes(); }), ici(() => this.dessusLieux()), ici((o) => { this.dessusForces(); P.hits = o.hits; }),
+      routes,
+      ...f, ici(() => { fond(); clip(() => { this.poserPhoto(F.bas, F, s); this.pays(); }); }), ici(() => { clip(() => this.poserPhoto(F.haut, F, s)); this.dessusRoutes(); }), ...dessus,
     ], () => { if (this.photos && this.fondFige()) { this.photoVieux = garde && this.photos[0] === garde ? garde : null; if (this.photoVieux) this.photos[0] = F; else this.photoVieux = F; } P.sale = F.sale; if (F.sale) this.vieux = true; const sale = F.sale; fini(); if (sale) { this.vieux = true; this.apprete(); } });
   },
   /** Le monde entier en petit : il bouche les bords si l'on va plus loin que la grande image. */
   faireMonde(k, strat) {
     if (this.monde?.k === k) return this.preparer();
-    const s = 1300 / WORLD_W, w = 1300, h = Math.round(WORLD_H * s), P = this.mondeVieux || { img: neuve() }, C = camera(WORLD_W / 2, WORLD_H / 2, s, w, h), x = toile(P.img, w, h), ici = (fn) => () => this.ailleurs(x, C, 1, () => { x.setTransform(s, 0, 0, s, 0, 0); fn(); });
+    const car = !strat && this.parCarreaux();
+    if (car && !carreauxPrets(this.seasonMonth(), 1300 / WORLD_W, [0, 0, WORLD_W, WORLD_H]) && (this.essaisM = (this.essaisM || 0) + 1) < 25) { clearTimeout(this._tGrand); this._tGrand = setTimeout(() => (this.monde ? this.faireMonde(this.cleVue(), this.overlayObj.layer === 'strategique') : this.faireGrand()), 250); return; }
+    this.essaisM = 0; const s = 1300 / WORLD_W, w = 1300, h = Math.round(WORLD_H * s), P = this.mondeVieux || { img: neuve() }, C = camera(WORLD_W / 2, WORLD_H / 2, s, w, h), x = toile(P.img, w, h), ici = (fn) => () => this.ailleurs(x, C, 1, () => { x.setTransform(s, 0, 0, s, 0, 0); fn(); });
     this.mondeVieux = P; Object.assign(P, { cx: C.cx, cy: C.cy, s, w, h, k, o: this.overlayObj.layer });
     const E = strat ? [ici(() => this.mondeStrategique())] : [ici(() => this.fondBas()), ici(() => { x.beginPath(); this.pays(); }), ici(() => this.fondHaut())];
     this.enchainer(E, () => { this.mondeVieux = this.monde || null; const neuf = !this.monde; this.monde = P; if (neuf) this.apprete(); else this.preparer(); }, true);

@@ -156,3 +156,8 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - `requestDraw()` = le contenu a changé (`rev`) ; `redessine()` = même contenu. Tout se prépare au repos par étapes courtes (`enchainer`) : mois suivant, puis `grand`, puis `monde`. Un geste interrompt la série.
 - `drawPennant` garde une image par drapeau et par taille.
 - Brouillard (v2.502) : plus aucun voile dessiné sur la carte normale (c'était 45 % du temps de dessin). Un lieu inconnu, ses routes, ses armées, ses frontières et sa couleur ne sont simplement pas dessinés (`siteShown`, `visibleForces`, `unknownMask`).
+
+## 22. Le fond en carreaux (v2.504)
+- Sur téléphone (`parCarreaux()`), mer, côtes, terre, relief, neige, forêts et fleuves viennent de `assets/v2/carreaux/<finesse>/<mois>/<col>_<lig>.webp` (480 px ; 20, 40, 80 pixels par unité). Au-delà de 90 pixels par unité, ou si les réglages de transparence ou de saison ont été changés, et sur ordinateur : ancien fond.
+- **À recuire dès que le fond, les calques, la côte, les fleuves ou le climat changent** : `tools/cuire_carreaux.mjs` puis `tools/couper_carreaux.py`, et augmenter `V` dans `js/carreaux.js`. Supprimer d'abord le dossier des planches.
+- Les pays teintent les carreaux en mode « multiply ». Le mois suivant se charge d'avance (`apprete`).

@@ -1,4 +1,5 @@
 import { GLISSE } from './glisse.js';
+import { FIN, poserCarreaux, carreauxPrets } from './carreaux.js';
 import { PLACED } from './data/placed.js';
 import { carteStrategique } from './frontieres.js';
 import { seaCurve, traceRoute } from './traces.js';
@@ -21,7 +22,7 @@ import { CULT_FONT } from './fonts.js';
 import { Toponymes } from './toponymes.js';
 import { teinteMois, riverState, RIVER_LOOK } from './saisons.js';
 import { drawSeasonSprites } from './saisonsprites.js';
-import { calquesView, calquesPrets, renderCalque, calqueSig } from './calques.js';
+import { calquesView, calquesPrets, oublierCalques, renderCalque, calqueSig } from './calques.js';
 import { TileCache, renderBase } from './livetiles.js';
 import { yearClimate, weather, regionAt } from './climat.js';
 import { siteBuildingKey, crossKey } from './icons.js';
@@ -488,6 +489,7 @@ export class MapRenderer {
   }
   /** Sous les pays : mer, côtes, terre nue et papier. */
   fondBas() {
+    if (this.parCarreaux()) { const n = poserCarreaux(this.ctx, this.seasonMonth(), this.cam.scale * this.dpr, this.vueMonde(), () => this.lotArrive()); if (!this.enFab) this.carreauxOk = !n; return; }
     const { ctx, cam, dpr } = this, w = cam.w, h = cam.h, s = cam.scale, tx = w / 2 - cam.cx * s, ty = h / 2 - cam.cy * s, st = this.style, bandPath = this.rive(s);
     const world = () => ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * tx, dpr * ty), screen = () => ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.save();
@@ -570,6 +572,7 @@ export class MapRenderer {
   }
   /** Sur les pays : relief, décor, saison, fleuves et trait de côte. */
   fondHaut() {
+    if (this.parCarreaux()) { if (window.__dev) { const { ctx, cam, dpr } = this, s = cam.scale; ctx.save(); this.avecAlpha(this.LA.scenes / 0.62, () => this.drawDevSprites(() => ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (cam.w / 2 - cam.cx * s), dpr * (cam.h / 2 - cam.cy * s)), s)); ctx.restore(); } return; }
     const { ctx, cam, dpr } = this, w = cam.w, h = cam.h, s = cam.scale, tx = w / 2 - cam.cx * s, ty = h / 2 - cam.cy * s, st = this.style, bandPath = this.rive(s);
     const world = () => ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * tx, dpr * ty), screen = () => ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const LA = this.LA, withA = (f, fn) => { if (f >= 0.99) { fn(); return; } ctx.save(); this._am = f; ctx.globalAlpha = 1; fn(); this._am = 1; ctx.restore(); };
@@ -664,7 +667,14 @@ export class MapRenderer {
   }
 
   // ---------- dessin ----------
-  fondFige() { return this.useSprites && this.layers.relief && this.baked && (this.fluide || this.cam.scale * this.dpr < 80); }
+  /** Le fond vient-il des carreaux cuits d'avance ? Sur téléphone, avec les réglages d'origine, sauf de très près. */
+  parCarreaux() { const L = this.LA || {}; return this.fluide && !this.sansCarreaux && this.useSprites && this.layers.relief && this.style.id === 'atlas' && this.cam.scale * this.dpr <= FIN && this.seasonMonth() >= 0 && L.fond === 0.62 && L.calques === 0.62 && (this.seasonA ?? 1) === 1 && (this.seasonYear || 'n') === 'n'; }
+  /** Les photos du fond ne servent plus : la mémoire est rendue. */
+  rendrePhotos() { for (const p of [...this.photos, this.photoVieux]) if (p) for (const c of [p.bas, p.haut]) { c.width = 0; c.height = 0; } this.photos = this.photoVieux = null; oublierCalques(); this.ltiles = null; }
+  /** Carreaux demandés et arrivés : on redessine une fois pour tout un lot. */
+  lotArrive() { if (!this._tLot) this._tLot = setTimeout(() => { this._tLot = 0; this.requestDraw(); }, 60); }
+  vueMonde(marge = 0) { const c = this.cam, a = c.w * (0.5 + marge) / c.scale, b = c.h * (0.5 + marge) / c.scale; return [c.cx - a, c.cy - b, c.cx + a, c.cy + b]; }
+  fondFige() { return !this.parCarreaux() && this.useSprites && this.layers.relief && this.baked && (this.fluide || this.cam.scale * this.dpr < 80); }
   dessinStrategique() { carteStrategique(this.overlayObj, this.ctx); this.overlayObj.draw(this.ctx); }
   draw() {
     const { ctx, cam, dpr, game } = this, w = cam.w, h = cam.h, s = cam.scale;
@@ -678,6 +688,7 @@ export class MapRenderer {
     ctx.fillRect(0, 0, w, h);
     calerAlpha(this, ctx);
     if (!this.LA) this.LA = { fond: 0.62, calques: 0.62, vivants: 1, scenes: 0.62, territoire: 0.62, routes: 0.62, noms: 1, lieux: 1 };
+    if (this.photos && this.parCarreaux()) this.rendrePhotos();
     // repère « monde » : (x,y) en unités de carte
     const photo = this.fondFige() ? this.photoFond(s) : null;
     ctx.save(); ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (w / 2 - cam.cx * s), dpr * (h / 2 - cam.cy * s)); ctx.beginPath(); ctx.rect(0, 0, WORLD_W, WORLD_H); ctx.clip();
@@ -723,7 +734,7 @@ export class MapRenderer {
       }
       const ov = this.overlayObj;
       if (ov && ov.fogOn) { tc.globalCompositeOperation = 'destination-out'; tc.imageSmoothingEnabled = true; tc.drawImage(ov.unknownMask(), 0, 0, WORLD_W, WORLD_H); tc.globalCompositeOperation = 'source-over'; }
-      base.save(); base.setTransform(1, 0, 0, 1, 0, 0); base.drawImage(T, 0, 0); base.restore();
+      base.save(); base.setTransform(1, 0, 0, 1, 0, 0); if (this.parCarreaux()) base.globalCompositeOperation = 'multiply'; base.drawImage(T, 0, 0); base.restore();
     }
     ctx.restore();
   }

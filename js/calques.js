@@ -113,6 +113,8 @@ function loadLayer(slug, m, v, redraw) {
   const p = LAY.get(LAST.get(slug)); if (p && p.ok) { p.f = lf; return p.im; }   // mois suivant pas encore chargé : on garde le précédent au lieu de laisser un trou
   return null;
 }
+/** Rend la mémoire des planches de saison (la carte est passée aux carreaux). */
+export function oublierCalques() { LAY.clear(); LAST.clear(); }
 const WN = 3, WM = 2;   // vue d'ensemble fine : 3×2 tuiles
 /** calques du mois à dessiner selon la densité d = pixels réels par unité : ensemble, ensemble fin, régions. view = [x0, y0, x1, y1]. */
 export function calquesView(m, yc, view, d, redraw, far = false) {
