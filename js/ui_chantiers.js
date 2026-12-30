@@ -20,6 +20,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const n0 = (v) => Math.round(v).toLocaleString('fr-FR'), pl = (n, w) => `${n0(n)} ${w}${n > 1 ? 's' : ''}`;
 const duree = (m) => (m == null ? 'à l’arrêt' : m < 24 ? `${m} mois` : `${Math.floor(m / 12)} ans${m % 12 ? ` et ${m % 12} mois` : ''}`);
 const json = (q) => esc(JSON.stringify(q));
+/** Sous ce prix, on paie comptant d'un toucher si l'or est là. */
+export const DIRECT = 1500;
 const PARTS = [[0, 'Rien'], [0.25, 'Un quart'], [0.5, 'La moitié'], [1, 'Tout']];
 
 export const CHANTIERS_UI = {
@@ -29,6 +31,9 @@ export const CHANTIERS_UI = {
   /** La même fenêtre pour tout ce qui se bâtit : un ouvrage neuf, un chantier ouvert, ou un grand projet. */
   openFin(k, q, apres = null) {
     const g = this.g, P = g.ouvragePlan(k, q); if (!P.ok) return this.toast(P.reason, 2800);
+    if (P.cost < DIRECT && this.me().gold >= P.cost && ['route', 'lien', 'lot'].includes(k)) {   // petites routes, petites commandes : on paie sans rien demander
+      const r = g.financer(k, q, { part: 1, par: 'or' }); this.toast(r.ok ? `${r.nom} : ${n0(r.paye)} or` : r.reason, 2400); if (r.ok) apres?.(); this.renderSheet(); this.renderer.requestDraw(); return;
+    }
     this.finOuvre({ t: 'ouvrage', k, q, apres, nom: P.nom, cost: P.cost, months: P.months, site: P.site, part: this.me().gold >= P.cost ? 1 : 0 });
   },
   /** Changer les moyens d'un chantier ouvert. */

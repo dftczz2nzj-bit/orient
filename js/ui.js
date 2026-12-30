@@ -59,7 +59,7 @@ import { famOf } from './evenements.js';
 import { GRADES } from './engine/elites.js';
 import { ULT } from './engine/canonniere.js';
 import { CARTES } from './ui_cartes.js';
-import { CHANTIERS_UI, actsChantiers, inpChantiers } from './ui_chantiers.js';
+import { DIRECT, CHANTIERS_UI, actsChantiers, inpChantiers } from './ui_chantiers.js';
 import { LOGI_UI, actsLogistique } from './ui_logistique.js';
 import { OEUVRE_UI, actsOeuvre, chgOeuvre } from './ui_oeuvre.js';
 import { PANEL, surPC } from './pc.js';
@@ -1567,7 +1567,7 @@ export class UI {
       goBat(d) { this.cityTab = 'bat'; this.goSite(Number(d.i)); },
       goGar(d) { this.cityTab = 'arm'; this.goSite(Number(d.i)); },
       batAll(d) { this.batAll = d.k; this.renderSheet(); },
-      build(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const i = d.i != null ? Number(d.i) : g.selected, c = g.canBuild(i, d.cat, g.lvOf(g.sites[i], d.cat) + 1); if (!c.ok) return this.toast(c.reason); if (c.cost >= 1500 || this.me().gold < c.cost) return this.openFin('lot', { L: [[i, d.cat]] }); g.build(i, d.cat); },
+      build(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const i = d.i != null ? Number(d.i) : g.selected, c = g.canBuild(i, d.cat, g.lvOf(g.sites[i], d.cat) + 1); if (!c.ok) return this.toast(c.reason); if (c.cost >= DIRECT || this.me().gold < c.cost) return this.openFin('lot', { L: [[i, d.cat]] }); g.build(i, d.cat); },
       raze(d) { if (d.k) { if (confirm(`Raser : ${PALACE[d.k].name} ?`)) g.razePalace(d.k); return; } const s = g.sites[g.selected]; const what = d.cat === 'wall' ? 'l’enceinte' : g.slotLabel(s, d.cat); if (!window.confirm(`Raser ${what} à ${s.name} ? Aucun remboursement.`)) return; if (g.demolish(s.index, d.cat)) this.toast('Rasé : emplacement libéré'); },
       recruit(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const s = g.sites[g.selected], c = s.qs?.length ? (this.recC && g.quarter(s, this.recC) ? this.recC : g.quarter(s, s.culture) ? s.culture : s.qs[0].c) : null; g.recruit(g.selected, d.cls, g.player, false, c); },
       cancelQ(d) { g.cancelQueue(g.selected, Number(d.k)); },
