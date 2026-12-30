@@ -48,8 +48,6 @@ export const routes = {
     let out = { k: 1 }; for (const r of this.pathRoads(path)) { const x = key(r.a, r.b), l = (this.roadLoad?.get(x) || 0) + more; if (!l) continue; const k = clamp((ROAD[r.l].cap - (this.convLoad?.get(x) || 0)) / l, 0.35, 1); if (k < out.k) out = { k, r: [r.a, r.b] }; }
     for (const i of this.pathPorts(path)) { const l = (this.portLoad?.get(i) || 0) + more; if (!l) continue; const k = clamp(this.portCap(i) / l, 0.35, 1); if (k < out.k) out = { k, p: i }; } return out;
   },
-  /** Bonne route, meilleures affaires : jusqu'à +28 % par terre, +25 % entre grands ports. */
-  roadBonus(path) { const L = this.pathRoads(path), P = this.pathPorts(path); let v = 0; for (const r of L) v += 0.07 * r.l; for (const i of P) v += 0.05 * this.sites[i].lv.port; return v / (L.length + P.length || 1); },
   roadUse(r) { const k = key(r.a, r.b), l = (this.roadLoad?.get(k) || 0) + (this.convLoad?.get(k) || 0); return { l, cap: ROAD[r.l].cap, u: l / ROAD[r.l].cap }; },
   /** Les marchands contournent ce qui est encombré : surcoût d'un tronçon, puis d'un port. */
   crowdRoad(a, b) { const x = key(a, b), l = this.roadLoad?.get(x); return l ? 1 + 0.6 * clamp(l / ROAD[this._re.get(x).l].cap - 1, 0, 1.5) : 1; },
@@ -147,7 +145,7 @@ export const routes = {
   // ---------- mois ----------
   roadsMonth(notes) {
     const S = this.sites, me = this.player; let dirty = false; const done = {};
-    for (const k in this.roadUp) { const u = this.roadUp[k]; if (!u.left || !this.gcFeu(u, u.left) || --u.left > 0) continue; delete u.gc; const r = this._re.get(+k); u.n++; u.left = 0; dirty = true; this.roadN = (this.roadN || 0) + 1; if (S[r.a].owner === me || S[r.b].owner === me) (done[u.by] ||= []).push(r); }
+    for (const k in this.roadUp) { const u = this.roadUp[k]; if (!u.left || !this.gcFeu(u, u.left) || --u.left > 0) continue; delete u.gc; const r = this._re.get(+k); u.n++; u.left = 0; dirty = true; this.voieNeuve(r.a, r.b); this.roadN = (this.roadN || 0) + 1; if (S[r.a].owner === me || S[r.b].owner === me) (done[u.by] ||= []).push(r); }
     if (dirty) this.roadSync();
     for (const by in done) { const L = done[by], r = L[0], who = by === me ? '' : `, payée par ${this.polities[by] ? this.polityName(by) : this.netName(by)}`; notes.push({ type: 'build', site: r.a, text: L.length === 1 ? `Route ${S[r.a].name} – ${S[r.b].name} refaite : ${ROAD[r.l].name.toLowerCase()}${who}` : `${L.length} tronçons de route refaits${who}` }); }
     // une fois l'an : confréries et royaumes élargissent ce qui les gêne

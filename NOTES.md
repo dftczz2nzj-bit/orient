@@ -172,3 +172,9 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - `js/engine/logistique.js` : `logiDe` (temps depuis un ou plusieurs lieux, routes + fleuves + mer, mêmes vitesses que les armées avec un commandant), `logiEtapes`, `logiBilan`, `logiIdees` (essaie routes, relais, embarcadères, routes neuves ; estime puis recalcule vraiment). Test : `tools/test_logistique.mjs`.
 - `js/ui_logistique.js` : `openLogi`, ouverte par `data-act="logi"` ; `openCarte` a une option `couche(ctx, V)` pour dessiner sa propre carte.
 - v2.508 : fanions à taille fixe **à l'écran** (`drawFanions`, `fanionK`), villes fixées sur la carte ; sprites de lieux en couleurs d'origine (plus de voile parchemin).
+- Idées (v2.509) : `logiOuvrages` dresse tous les ouvrages possibles (canaux, fleuves à aménager, cités fluviales, isthmes, grandes voies ; routes, relais, embarcadères), `logiChoix` les trie et les essaie vraiment (`logiEssai`). `logiIdees` juge en temps gagné, `logiAttraits` en or des marchands.
+
+## 25. Marchands et rapidité (v2.509)
+- `tempsMarchand(path)` : durée d'un trajet (relief, niveau de route, grande route animée, relais à la racine de leur effet militaire, barges, mer, 180 par escale), en « km de piste » ; 400 par mois. `tradeMap` choisit le plus rapide, péages et encombrement compris (`tm` = durée pure).
+- `rapidite(res, a, b, tm)` : 1 pour 1,5 fois la ligne droite, de 0,55 à 1,6 ; exposant selon le prix (`HATE`). Elle remplace l'ancien bonus d'état des routes ; la distance payée est celle à vol d'oiseau, un raccourci ne fait donc plus perdre.
+- Un ouvrage achevé appelle `voieNeuve(...)` ; `revoirRoutes` marque les courants proches, qui recalculent leur trajet dans les mois suivants. Le joueur est prévenu quand des étrangers passent désormais chez lui.

@@ -166,12 +166,12 @@ export const canaux = {
     for (const c of this.canaux_ || []) {
       if (!(c.reste > 0) || !this.gcFeu(c, c.reste)) continue;
       if (c.brins) {
-        const m = this.sites[c.mere]; if (m.owner !== c.owner || m.siege || --c.reste > 0) continue;
+        const m = this.sites[c.mere]; if (m.owner !== c.owner || m.siege || --c.reste > 0) continue; this.voieNeuve(c.mere, c.vers);
         this.eauxChangees(); if (c.owner === this.player) notes.push({ type: 'build', site: c.mere, text: `${this.nomCanal(c)} est ouvert` });
         continue;
       }
       const a = this.sites[c.a], b = this.sites[c.b];
-      if (a.owner !== c.owner || b.owner !== c.owner || a.siege || b.siege || --c.reste > 0) continue;
+      if (a.owner !== c.owner || b.owner !== c.owner || a.siege || b.siege || --c.reste > 0) continue; this.voieNeuve(c.a, c.b);
       if (!c.grand) a.quai = b.quai = true;
       this.eauxChangees();
       if (c.owner === this.player) notes.push({ type: 'build', site: c.a, text: `${this.nomCanal(c)} est ouvert` });

@@ -23,7 +23,7 @@ export const marches = {
   farFrom(pid, a, M) {
     const A = this.sites[a], n = this.sites.length, L = [], F = this.farSales(); if (RESOURCES[A.res].food) return L;
     for (const k in MARKETS) for (const b of this.gatesOf(k)) {
-      const u = MARKETS[k].sea ? b + n : b, B = this.sites[b]; if (!(M.D[u] < 9000) || b === a || this.destStop(pid, { b, mk: k })) continue; const g = this.farGross(pid, a, k, F, false), v = g * M.keep[u] * (1 - this.duty(pid, B)); if (v >= 2) L.push({ a, b, mk: k, res: A.res, g, v, km: Math.round(M.km[u]), sea: M.wet[u], cost: this.tradeCost(v), u });
+      const u = MARKETS[k].sea ? b + n : b, B = this.sites[b]; if (!(M.D[u] < 9000) || b === a || this.destStop(pid, { b, mk: k })) continue; const g = this.farGross(pid, a, k, F, false) * this.rapidite(A.res, a, b, M.tm[u], true), v = g * M.keep[u] * (1 - this.duty(pid, B)); if (v >= 2) L.push({ a, b, mk: k, res: A.res, g, v, km: Math.round(M.km[u]), tm: M.tm[u], sea: M.wet[u], cost: this.tradeCost(v), u });
     } return L;
   },
   /** Tableau d'un marché : ses produits et leur prix du moment, pour le joueur. */

@@ -162,7 +162,7 @@ export const implantations = {
   liensMois(notes) {
     for (const l of this.liens || []) {
       if (!(l.reste > 0) || !this.gcFeu(l, l.reste)) continue; const a = this.sites[l.a], b = this.sites[l.b];
-      if (a.owner !== l.owner || b.owner !== l.owner || a.siege || b.siege || --l.reste > 0) continue;
+      if (a.owner !== l.owner || b.owner !== l.owner || a.siege || b.siege || --l.reste > 0) continue; this.voieNeuve(l.a, l.b);
       this.ajouterRoute(l.a, l.b);
       if (l.owner === this.player) notes.push({ type: 'build', site: l.a, text: `La route ${a.name} – ${b.name} est ouverte` });
     }

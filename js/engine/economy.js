@@ -460,7 +460,7 @@ export const economy = {
         if ((q.gc && !this.gcFeu(q, q.left)) || --q.left > 0) continue;
         s.queue.splice(k, 1);
         if (q.kind === 'build') {
-          if (q.cat === 'wall') s.wall = q.lv; else if (q.cat === 'relais') s.relais = q.lv; else if (q.cat === 'quai') s.quai = true; else s.lv[q.cat] = q.lv;
+          if (q.cat === 'wall') s.wall = q.lv; else if (q.cat === 'relais') s.relais = q.lv; else if (q.cat === 'quai') s.quai = true; else s.lv[q.cat] = q.lv; if (['relais', 'quai', 'port'].includes(q.cat)) this.voieNeuve(s.index);
           if (q.cat === 'rel' && q.lv === 1) s.relC = owner && this.shareOf(s, s.culture) < 0.999 ? this.cultOf(owner) : s.culture;
           s.building = displayBuilding(s);
           if (owner === this.player) notes.push({ type: 'build', site: s.index, fait: q.cat, text: `${s.name} : ${this.slotLabel(s, q.cat)} terminé` });
