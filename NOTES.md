@@ -171,3 +171,4 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 ## 24. Vue logistique (v2.507)
 - `js/engine/logistique.js` : `logiDe` (temps depuis un ou plusieurs lieux, routes + fleuves + mer, mêmes vitesses que les armées avec un commandant), `logiEtapes`, `logiBilan`, `logiIdees` (essaie routes, relais, embarcadères, routes neuves ; estime puis recalcule vraiment). Test : `tools/test_logistique.mjs`.
 - `js/ui_logistique.js` : `openLogi`, ouverte par `data-act="logi"` ; `openCarte` a une option `couche(ctx, V)` pour dessiner sa propre carte.
+- v2.508 : fanions à taille fixe **à l'écran** (`drawFanions`, `fanionK`), villes fixées sur la carte ; sprites de lieux en couleurs d'origine (plus de voile parchemin).

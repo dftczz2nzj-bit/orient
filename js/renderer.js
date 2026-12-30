@@ -153,9 +153,9 @@ export function siteLevel(site) {
   return rank >= 1 ? 2 : 3;
 }
 
-/** Tailles posées sur la carte comme le fond, en pixels au zoom REF, par importance (1 grande ville … 4 hameau, 5 ferme, mine ou pont) : largeur du dessin, rayon du fanion, nom. */
+/** Tailles posées sur la carte comme le fond, en pixels au zoom REF, par importance (1 grande ville … 4 hameau, 5 ferme, mine ou pont) : largeur du dessin, nom ; f : rayon du fanion, fixe à l'écran. */
 const REF = 50;
-const LIEU = { 1: { w: 46, f: 11, n: 14 }, 2: { w: 36, f: 10, n: 12.5 }, 3: { w: 28, f: 9, n: 11.5 }, 4: { w: 22, f: 8, n: 10.5 }, 5: { w: 20, f: 7, n: 10.5 } };
+const LIEU = { 1: { w: 46, f: 9.5, n: 14 }, 2: { w: 36, f: 8, n: 12.5 }, 3: { w: 28, f: 7, n: 11.5 }, 4: { w: 22, f: 6, n: 10.5 }, 5: { w: 20, f: 5.5, n: 10.5 } };
 const rangLieu = (s) => (s.kind === 'ville' ? Math.max(1, Math.min(4, s.tier || 4)) : 5);
 
 /** La transparence générale (this._am) s'applique à tout ce qu'on dessine dans ce contexte. */
@@ -742,7 +742,7 @@ export class MapRenderer {
     if (this.layers.roads) this.avecAlpha(this.LA.routes / 0.62, () => { this.drawRoads(world, screen, s); this.drawBridges(world, s); });
   }
   dessusVilles() { this.drawCompass(); this.avecAlpha(this.LA.lieux, () => this.drawSites()); }
-  dessusNoms() { if (this.layers.labels) this.avecAlpha(this.LA.noms, () => this.drawSiteLabels()); }
+  dessusNoms() { this.drawFanions(); if (this.layers.labels) this.avecAlpha(this.LA.noms, () => this.drawSiteLabels()); }
   dessusLignes() { this.overlayObj?.dessous(this.ctx); this.drawFrame(); }
   dessusForces() { this.overlayObj?.dessus(this.ctx); }
 
@@ -1127,8 +1127,13 @@ export class MapRenderer {
   /** Largeur (px écran) du sprite d'un lieu : suit le zoom, l'importance (tier) et le curseur de taille. */
   /** Largeur d'un lieu : fixe sur la carte, elle grandit et rapetisse avec le fond. */
   spriteW(site) { return LIEU[rangLieu(site)].w * (this.citySize || 1) * this.cam.scale / REF; }
-  /** Rayon de la pastille au drapeau : suit la ville. */
-  fanionR(site) { return LIEU[rangLieu(site)].f * (this.citySize || 1) * this.cam.scale / REF; }
+  /** Rayon de la pastille au drapeau : la même à l'écran à tous les zooms. */
+  fanionR(site) { return LIEU[rangLieu(site)].f * (this.fanionK || 1); }
+  /** Les fanions, au coin des villes, les plus importantes par-dessus ; ils ne grossissent pas avec la carte. */
+  drawFanions() {
+    const { ctx, cam } = this, L = this.lieuxVus(); this.vus = new Set(L.map((s) => s.index)); if (!this.enFab) this.aVoir = this.vus;
+    for (const s of L.sort((a, b) => rangLieu(b) - rangLieu(a) || a.y - b.y)) { if (s.kind === 'mer') continue; const [x, y] = cam.toScreen(s.x, s.y), w = this.spriteW(s), f = this.fanionR(s), k = Math.max(0, w * 0.46 - f * 0.25); ctx.drawImage(flagDisc(s.owner, s.owner ? POLITIES[s.owner].css : NEUTRAL), x + k - f, y - f, f * 2, f * 2); }
+  }
   /** Les noms suivent aussi la carte, sans devenir illisibles de loin ni énormes de près. */
   nomPx(site) { return LIEU[rangLieu(site)].n * (this.nameSize || 1) * clamp(this.cam.scale / REF, 0.76, 1.9); }
   markerSize(site) { return this.spriteW(site) * 0.5; }
@@ -1140,7 +1145,7 @@ export class MapRenderer {
   }
   drawSites() {
     const { ctx, cam, game } = this;
-    const vus = this.lieuxVus(); this.vus = new Set(vus.map((x) => x.index)); if (!this.enFab) this.aVoir = this.vus;
+    const vus = this.lieuxVus();
     for (const site of vus.sort((a, b) => a.y - b.y)) {
       const [sx, sy] = cam.toScreen(site.x, site.y);
       if (site.kind === 'mer') {
@@ -1164,7 +1169,6 @@ export class MapRenderer {
           ctx.save(); ctx.translate(sx, sy);
           if (selected) { ctx.beginPath(); ctx.ellipse(0, 0, w * 0.55, w * 0.22, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#1b1a17'; ctx.stroke(); }
           { const [E, z] = this.encre(bk, im, w, h, (this.encreE || 1.5) * cam.scale / REF); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(E, -E.width / 2 / z, -h * 0.86 - (E.height / z - h) / 2, E.width / z, E.height / z); }
-          { const fr = this.fanionR(site); ctx.drawImage(flagDisc(site.owner, color), w * 0.46 - fr, -h * 0.02 - fr, fr * 2, fr * 2); }
           { const lvN = site.kind === 'pont' ? 0 : site.kind === 'ville' ? site.lv.urb : site.lv.res; if (lvN > 0 && cam.scale >= 32 && w >= 20) drawLevelBadge(ctx, lvN, -w / 2, -h * 0.86, w, h); }
           ctx.restore();
           continue;
@@ -1208,7 +1212,7 @@ export class MapRenderer {
     q.drawImage(s, p, p, W, H); if (M.size > 300) M.clear(); M.set(k, c); return [c, f];
   }
 
-  /** Version adoucie d'un sprite de lieu (voile parchemin, couleurs moins vives) pour mieux se fondre dans le fond de carte. */
+  /** Le sprite d'un lieu, réduit par étapes : couleurs d'origine, sans crénelage. */
   softImg(key, im, wpx = 9999) {
     this._soft = this._soft || new Map();
     let mips = this._soft.get(key);
@@ -1216,7 +1220,6 @@ export class MapRenderer {
       const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
       const x = c.getContext('2d');
       x.drawImage(im, 0, 0);
-      x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(206,184,140,0.26)'; x.fillRect(0, 0, c.width, c.height);
       mips = [c];
       // pyramide : réduction par moitiés successives (évite le crénelage d'une forte réduction directe)
       while (mips[mips.length - 1].width > 40) {

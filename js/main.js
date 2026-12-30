@@ -188,13 +188,13 @@ try { if (localStorage.getItem('inde2_pays') === '0') { renderer.sansPays = true
 // réglages des villes : taille fixe à l'écran (le fanion suit), noms, trait d'encre rouge ; le panneau reste ouvert pendant qu'on bouge la carte
 {
   const lu = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : +v; } catch (_) { return d; } }, garder = (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} };
-  renderer.citySize = lu('inde2_villes', 1) || 1; renderer.nameSize = lu('inde2_names', 1) || 1; renderer.encreV = lu('inde2_encre', 1) !== 0; renderer.encreE = lu('inde2_encreE', 1.5) || 1.5;
+  renderer.citySize = lu('inde2_villes', 1) || 1; renderer.fanionK = lu('inde2_fanions', 1) || 1; renderer.nameSize = lu('inde2_names', 1) || 1; renderer.encreV = lu('inde2_encre', 1) !== 0; renderer.encreE = lu('inde2_encreE', 1.5) || 1.5;
   const box = document.createElement('div'); box.id = 'villesBox'; box.style.display = 'none';
   const ligne = (id, nom, val, u, min, max) => `<label for="${id}">${nom} <b>${val.toFixed(2)}${u}</b></label><input id="${id}" type="range" min="${min}" max="${max}" step="0.05" value="${val}">`;
-  box.innerHTML = `<div class="vh"><b>Villes</b><button type="button" id="vFin" aria-label="Fermer">✕</button></div>${ligne('vTaille', 'Taille des villes et des fanions', renderer.citySize, '×', 0.3, 2.5)}${ligne('vNoms', 'Taille des noms', renderer.nameSize, '×', 0.6, 1.8)}<button type="button" id="vEncre"></button><div id="vEp">${ligne('vTrait', 'Épaisseur de l’encre', renderer.encreE, ' px', 0.5, 5)}</div>`;
+  box.innerHTML = `<div class="vh"><b>Villes</b><button type="button" id="vFin" aria-label="Fermer">✕</button></div>${ligne('vTaille', 'Taille des villes', renderer.citySize, '×', 0.3, 2.5)}${ligne('vFanion', 'Taille des fanions', renderer.fanionK, '×', 0.3, 2.5)}${ligne('vNoms', 'Taille des noms', renderer.nameSize, '×', 0.6, 1.8)}<button type="button" id="vEncre"></button><div id="vEp">${ligne('vTrait', 'Épaisseur de l’encre', renderer.encreE, ' px', 0.5, 5)}</div>`;
   document.body.appendChild(box);
   const q = (i) => box.querySelector(i), regle = (id, k, champ, u) => { q(id).oninput = (e) => { const v = +e.target.value; renderer[champ] = v; e.target.previousElementSibling.querySelector('b').textContent = v.toFixed(2) + u; garder(k, v); renderer.requestDraw(); }; };
-  regle('#vTaille', 'inde2_villes', 'citySize', '×'); regle('#vNoms', 'inde2_names', 'nameSize', '×'); regle('#vTrait', 'inde2_encreE', 'encreE', ' px');
+  regle('#vTaille', 'inde2_villes', 'citySize', '×'); regle('#vFanion', 'inde2_fanions', 'fanionK', '×'); regle('#vNoms', 'inde2_names', 'nameSize', '×'); regle('#vTrait', 'inde2_encreE', 'encreE', ' px');
   const etat = () => { const on = renderer.encreV; q('#vEncre').textContent = `Encre rouge autour des villes : ${on ? 'oui' : 'non'}`; q('#vEncre').classList.toggle('on', on); q('#vEncre').setAttribute('aria-pressed', on); q('#vEp').style.display = on ? '' : 'none'; };
   q('#vEncre').onclick = () => { renderer.encreV = !renderer.encreV; garder('inde2_encre', renderer.encreV ? 1 : 0); etat(); renderer.requestDraw(); }; etat();
   q('#vFin').onclick = () => { box.style.display = 'none'; };
