@@ -61,15 +61,16 @@ import { ULT } from './engine/canonniere.js';
 import { CARTES } from './ui_cartes.js';
 import { CHANTIERS_UI, actsChantiers, inpChantiers } from './ui_chantiers.js';
 import { LOGI_UI, actsLogistique } from './ui_logistique.js';
+import { OEUVRE_UI, actsOeuvre, chgOeuvre } from './ui_oeuvre.js';
 import { PANEL, surPC } from './pc.js';
 import { provinceEn } from './carte.js';
 /** Onglets : méthode qui les écrit, et bannière à défaut de la leur. */
-const TABF = { apercu: 'tApercu', stats: 'tStats', lieux: 'tLieux', libres: 'tLibres', chantiers: 'tChantiers', forces: 'tForces', gens: 'tGens', factions: 'tFactions', savoir: 'tSavoir', intrigue: 'tIntrigue', peuples: 'tPeuples', palais: 'tPalais', regions: 'tRegions', commerce: 'tCommerce', monde: 'tMonde', voies: 'tVoies', confreries: 'tConfreries', vivres: 'tVivres', mer: 'tMer', tresor: 'tTresor', eco: 'tEco', encours: 'tEncours', fonder: 'tFonder', dettes: 'tDettes', techno: 'tTechno', royaumes: 'tRoyaumes', guerres: 'tGuerres', achats: 'tAchats', grandes: 'tGrandes' };
-const PARENT = { intrigue: 'gens', factions: 'gens', savoir: 'gens', peuples: 'gens', monde: 'commerce', grandes: 'commerce', achats: 'commerce', confreries: 'commerce', vivres: 'commerce', voies: 'commerce', apercu: 'regions', dettes: 'tresor', techno: 'eco', encours: 'chantiers', fonder: 'chantiers' };
+const TABF = { apercu: 'tApercu', stats: 'tStats', lieux: 'tLieux', libres: 'tLibres', chantiers: 'tChantiers', forces: 'tForces', gens: 'tGens', factions: 'tFactions', savoir: 'tSavoir', intrigue: 'tIntrigue', peuples: 'tPeuples', palais: 'tPalais', regions: 'tRegions', commerce: 'tCommerce', monde: 'tMonde', voies: 'tVoies', confreries: 'tConfreries', vivres: 'tVivres', mer: 'tMer', tresor: 'tTresor', eco: 'tEco', encours: 'tEncours', oeuvre: 'tOeuvre', fonder: 'tFonder', dettes: 'tDettes', techno: 'tTechno', royaumes: 'tRoyaumes', guerres: 'tGuerres', achats: 'tAchats', grandes: 'tGrandes' };
+const PARENT = { intrigue: 'gens', factions: 'gens', savoir: 'gens', peuples: 'gens', monde: 'commerce', grandes: 'commerce', achats: 'commerce', confreries: 'commerce', vivres: 'commerce', voies: 'commerce', apercu: 'regions', dettes: 'tresor', techno: 'eco', encours: 'chantiers', oeuvre: 'chantiers', fonder: 'chantiers' };
 /** Le rangement des écrans : écran → rubriques [clé, nom, icône, onglets [[clé, nom]…]]. */
 const ARBRE = {
   royaume: [['apercu', 'Aperçu', 'apercu', [['apercu', 'À régler'], ['stats', 'Statistiques']]], ['prov', 'Provinces', 'provinces', [['regions', 'Provinces'], ['lieux', 'Lieux']]], ['peuples', 'Peuples', 'royaume', [['peuples', 'Peuples']]], ['or', 'Finances', 'finances', [['tresor', 'Trésor'], ['dettes', 'Emprunts'], ['eco', 'Comptes'], ['vivres', 'Vivres'], ['techno', 'Savoir']]]],
-  travaux: [['encours', 'En cours', '', [['encours', 'En cours']]], ['batir', 'À bâtir', '', [['libres', 'Nouveaux'], ['chantiers', 'Améliorer']]], ['voies', 'Routes', '', [['voies', 'Routes']]], ['fonder', 'Fonder', '', [['fonder', 'Fonder']]]],
+  travaux: [['encours', 'En cours', '', [['encours', 'En cours']]], ['oeuvre', 'Maître d’œuvre', '', [['oeuvre', 'Maître d’œuvre']]], ['batir', 'À bâtir', '', [['libres', 'Nouveaux'], ['chantiers', 'Améliorer']]], ['voies', 'Routes', '', [['voies', 'Routes']]], ['fonder', 'Fonder', '', [['fonder', 'Fonder']]]],
   monde: [['royaumes', 'Royaumes', '', [['royaumes', 'Royaumes']]], ['guerres', 'Guerres', '', [['guerres', 'Guerres']]], ['com', 'Commerce', '', [['commerce', 'Marchands'], ['achats', 'Achats'], ['monde', 'Au loin'], ['grandes', 'Grandes routes']]], ['confreries', 'Confréries', '', [['confreries', 'Confréries']]]],
   cour: [['gens', 'Personnes', '', [['gens', 'Personnes']]], ['factions', 'Factions', '', [['factions', 'Factions']]], ['savoir', 'Écoles', '', [['savoir', 'Écoles']]], ['intrigue', 'Intrigues', '', [['intrigue', 'Intrigues']]], ['palais', 'Palais', '', [['palais', 'Palais']]]],
 };
@@ -455,7 +456,7 @@ export class UI {
     const last = (this._last ||= {}); last[cur[0]] = this.tab; (this._lastV ||= {})[v] = this.tab;
     const n = { guerres: v === 'monde' ? g.warGroups().length : 0, encours: v === 'travaux' ? (g.gcs || []).length : 0, royaumes: (g.demands || []).length };
     const sub = `<div class="tabs grp">${G.map(([k, nom, ic, T]) => `<button data-act="tab" data-t="${last[k] || T[0][0]}" class="${k === cur[0] ? 'on' : ''}">${ic ? uiIcon(ic) : ''}${nom}${n[k] ? ` <i class="nb">${n[k]}</i>` : ''}</button>`).join('')}</div>${cur[3].length > 1 ? `<div class="tabs sub">${cur[3].map(([k, nom]) => `<button data-act="tab" data-t="${k}" class="${this.tab === k ? 'on' : ''}">${nom}</button>`).join('')}</div>` : ''}`;
-    const t = this.tab, par = PARENT[t], fam = famOf(me), nu = ['apercu', 'gens', 'royaumes', 'guerres', 'encours', 'fonder'].includes(t);
+    const t = this.tab, par = PARENT[t], fam = famOf(me), nu = ['apercu', 'gens', 'royaumes', 'guerres', 'encours', 'oeuvre', 'fonder'].includes(t);
     return { title: { royaume: esc(POLITIES[me].name), travaux: 'Travaux', monde: 'Le monde', cour: `Cour · ${esc(POLITIES[me].short)}` }[v], sub, body: (nu ? '' : band([`t_${t}_${fam}`, `t_${t}`, ...(par ? [`t_${par}_${fam}`, `t_${par}`] : [])])) + this[TABF[t]]() };
   }
   tRoyaumes() { return this.vDiplo().body; }
@@ -709,6 +710,7 @@ export class UI {
   loyTag(x) { const v = Math.round(x.loy); return `<span class="${v < 35 ? 'neg' : v > 65 ? 'pos' : ''}">loyauté ${v}</span>`; }
   postTxt(x) {
     const g = this.g, k = g.postOf(x); if (k === 'general' || k === 'amiral') { const f = g.forces.get(x.force); return `${k === 'amiral' ? (x.female ? 'Amirale' : 'Amiral') : (x.female ? 'Générale' : 'Général')} · ${esc(f ? f.name : '')}`; }
+    if (k === 'oeuvre') return x.female ? 'Maîtresse d’œuvre du royaume' : 'Maître d’œuvre du royaume';
     if (k === 'marechal') return `${x.female ? 'Maréchale' : 'Maréchal'} · ${esc(g.groupOf({ grp: x.mar })?.name || '')}`;
     if (k === 'commandant') return `${x.female ? 'Commandante' : 'Commandant'} · ${esc(g.sites[x.cdtAt].name)}`; if (k === 'gouverneur') return `${x.female ? 'Gouverneure' : 'Gouverneur'} · ${esc(g.regions[x.region].name)}`; if (k === 'ambassadeur') return `${x.female ? 'Ambassadrice' : 'Ambassadeur'} · ${esc(POLITIES[x.at].short)}`; if (k === 'charge') return esc(g.chargeTitle(x.owner, x.ch)); return k === 'voyage' ? `${x.stg ? esc(STAGES[x.stg].name) : 'En voyage'}, encore ${x.rest - g.t} mois` : x.stu ? `Élève · ${esc(PALACE[x.stu].name)}` : 'À la cour';
   }
@@ -736,7 +738,7 @@ export class UI {
   }
   /** Bonus laissés par les grands disparus, et palmarès du règne. */
   hallHtml(n = 8) {
-    const g = this.g, L = this.me().legs || [], PO = { general: 'général', amiral: 'amiral', gouverneur: 'gouverneur', ambassadeur: 'ambassadeur', charge: 'ministre', cour: 'conseiller' };
+    const g = this.g, L = this.me().legs || [], PO = { general: 'général', amiral: 'amiral', gouverneur: 'gouverneur', ambassadeur: 'ambassadeur', charge: 'ministre', oeuvre: 'maître d’œuvre', cour: 'conseiller' };
     return (L.length ? '<h4>Héritages durables</h4>' + [...L].reverse().map((l) => `<div class="row"><span><b>${esc(l.name)}</b> <small class="muted">${l.y}</small><br><small>${esc(l.txt)}</small></span><small class="fx">${natText(l.b)}</small></div>`).join('') : '') + '<h4>Grandes figures du règne</h4>' + g.hallOf(n).map((x, i) => `<div class="row">${this.pf('p', x)}<span class="grow"><b>${i + 1}. ${esc(x.name)}</b> <small>niv. ${x.lvl}</small><br><small class="muted">${esc(FACT[x.fam].name)} · ${PO[x.post] || x.post}${x.vt ? ` · ${x.vt} victoire${x.vt > 1 ? 's' : ''}` : ''}${x.ms ? ` · ${x.ms} mission${x.ms > 1 ? 's' : ''} réussie${x.ms > 1 ? 's' : ''}` : ''}<br>${x.y ? `${x.why === 'traître' ? 'a trahi' : `mort${x.female ? 'e' : ''} ${esc(x.why)}`} en ${x.y}` : 'en service'}</small></span><b>${x.g}</b></div>`).join('');
   }
   vPerson() {
@@ -1513,7 +1515,7 @@ export class UI {
   get acts() {
     const g = this.g;
     return {
-      ...actsChantiers(g), ...actsLogistique(),
+      ...actsChantiers(g), ...actsLogistique(), ...actsOeuvre(g),
       view(d) { const v = d.view; this.dropMulti(); if (this.view === v) return this.closeSheet(); this.g.selected = null; if (v === 'diplo') this.diploTarget = null; this.open(v); },
       close() { this.dropMulti(); this.closeSheet(); },
       tab(d) { if (d.t === 'mer') return this.acts.armTab.call(this, { t: 'marine' }); if (d.t === 'forces') return this.acts.armTab.call(this, { t: 'forces' }); this.tab = d.t; const v = VUE[d.t] || 'royaume'; if (this.view !== v) { g.selected = null; this.open(v); } else this.renderSheet(); $('sheetBody').scrollTop = 0; { const o = document.querySelector('.tabs.sub .on'); if (o) o.parentNode.scrollLeft = o.offsetLeft - 90; } this.renderer.requestDraw(); },
@@ -1869,6 +1871,7 @@ roadBulk(d) { this.openFin('route', { L: this.bulkRoads(d.k).map((r) => [r.a, r.
   get chg() {
     const g = this.g;
     return {
+      ...chgOeuvre(g),
       filter(d, v) { this.filter = v; this.renderSheet(); },
       iti(d, v) { this[d.k] = v === '' ? null : Number(v); this.renderSheet(); },
       provF(d, v) { this.provF = v === '' ? null : Number(v); this.renderSheet(); },
@@ -2091,4 +2094,4 @@ delete this.chSlider[key]; this.openFin('lot', { L: items.slice(0, n).map((it) =
   }
 }
 function lv0(lv, name) { return lv === 0 ? `${name} : nouveaux (niveau 1)` : `${name} niveau ${lv}`; }
-Object.assign(UI.prototype, CARTES, CHANTIERS_UI, LOGI_UI);
+Object.assign(UI.prototype, CARTES, CHANTIERS_UI, LOGI_UI, OEUVRE_UI);

@@ -199,3 +199,7 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - `aMoi(s)` (places.js) : tout lieu à vous (ville, ferme, mine, saline, plantation, pont…) et les ponts sans maître au bord de vos terres ; `prendrePied` les occupe quand un chantier s'y ouvre. Routes, canaux, fleuves, relais et embarcadères s'y bâtissent.
 - Plus de longueur maximale pour canaux, routes neuves, fleuves, cités, villes. `traverse` : au-delà de 300 km, un tracé qui coupe les terres d'un autre demande son accord (`voieAccord`). Les ingénieurs cherchent d'eux-mêmes jusqu'à 550 km (`IDEES`).
 - Un canal peut être alimenté par l'un ou l'autre de ses bouts.
+
+## 29. Maître d'œuvre (v2.517)
+- `js/engine/oeuvre.js`, écran `js/ui_oeuvre.js` (Travaux → Maître d'œuvre). `polities[pid].oeuvre` = { id, O: { type: niveau visé }, budget, garde, neuf, pause, prio, caisse, log }. Types : urb, res, rel, port, route, relais, quai, et `def|rang`, `wall|rang` (rang : cit, fort, bast, '' ordinaire, pont). Personne : `x.oe`, poste `oeuvre`.
+- `oeuvreMois` à chaque fin de tour : priorité d'abord, puis à tour de rôle ; il garde son budget non dépensé pour un ouvrage plus cher, n'entame pas la réserve, attend si `net` < 0.

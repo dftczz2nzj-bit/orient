@@ -454,7 +454,7 @@ export const ai = {
     this.monthEconomy(notes);
     this.metropoleMonth(notes);
     this.palaceMonth(notes); this.chargesMonth(); this.careersMonth(notes); this.furyMonth(notes); this.elitesMonth(notes); this.peuplesMonth(notes);
-    this.gcMois(notes); this.canauxMois(notes); this.liensMois(notes); this.implantMois(notes); this.roadsMonth(notes); this.gcFin(notes); this.projetsMois(notes); this.tradeMonth(notes); this.netMonth(notes);
+    this.gcMois(notes); this.canauxMois(notes); this.liensMois(notes); this.implantMois(notes); this.roadsMonth(notes); this.gcFin(notes); this.projetsMois(notes); this.oeuvreMois(notes); this.tradeMonth(notes); this.netMonth(notes);
     this.payMonth(notes);
     this.debtMonth(notes); this.nameMonth(notes);
     this.diploMonth(notes);
