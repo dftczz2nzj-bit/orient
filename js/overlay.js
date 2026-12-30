@@ -16,7 +16,7 @@ const RES_COL = { 1: '#7cae5b', 2: '#d6a032', 3: '#b84db0' };
 export class Overlay {
   constructor(game, renderer, camera, ui) {
     this.game = game; this.r = renderer; this.cam = camera; this.ui = ui;
-    this.fog = document.createElement('canvas'); this.dim = document.createElement('canvas');
+    this.fog = document.createElement('canvas');
     this.hits = [];
     this.layer = 'politique';
     this.fogOn = true;
@@ -343,16 +343,13 @@ export class Overlay {
   drawFog(ctx) {
     const g = this.game, cam = this.cam, dpr = this.r.dpr || 1;
     const W = Math.round(cam.w * dpr), H = Math.round(cam.h * dpr);
-    for (const c of [this.fog, this.dim]) if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
-    const f = this.fog.getContext('2d'), d = this.dim.getContext('2d');
-    f.setTransform(dpr, 0, 0, dpr, 0, 0); d.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (const c of [this.fog]) if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+    const f = this.fog.getContext('2d');
+    f.setTransform(dpr, 0, 0, dpr, 0, 0);
     f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, cam.w, cam.h);
     const [ox, oy] = cam.toScreen(0, 0), ww = WORLD_W * cam.scale, hh = WORLD_H * cam.scale;
     f.imageSmoothingEnabled = true; f.imageSmoothingQuality = 'high';
     f.drawImage(this.fogImage(), ox, oy, ww, hh);
-    d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, cam.w, cam.h);
-    d.save(); d.setTransform(dpr * cam.scale, 0, 0, dpr * cam.scale, dpr * ox, dpr * oy);
-    d.fillStyle = 'rgba(70,52,28,0)'; d.fill(this.r.landPath, 'evenodd'); d.restore();
     f.globalCompositeOperation = 'destination-out';
     const kr = Math.max(26, cam.scale * 0.8);
     for (const s of g.sites) {
@@ -381,7 +378,7 @@ export class Overlay {
         f.stroke();
       }
       const hm = this.heldMask();
-      if (hm) { f.imageSmoothingEnabled = true; f.drawImage(hm, ox, oy, ww, hh); this._hmDraw = [hm, ox, oy, ww, hh]; } else this._hmDraw = null;
+      if (hm) { f.imageSmoothingEnabled = true; f.drawImage(hm, ox, oy, ww, hh); }
       f.fillStyle = 'rgba(0,0,0,1)';
       for (const poly of this.heldFaces()) {
         let xs = 1e9, xe = -1e9, ys = 1e9, ye = -1e9; const pts = poly.map((i) => cam.toScreen(S[i].x, S[i].y));
@@ -390,18 +387,14 @@ export class Overlay {
         f.beginPath(); pts.forEach(([x, y], i) => (i ? f.lineTo(x, y) : f.moveTo(x, y))); f.closePath(); f.fill();
       }
     }
-    d.globalCompositeOperation = 'destination-out';
-    if (this._hmDraw) { d.save(); d.setTransform(dpr, 0, 0, dpr, 0, 0); d.drawImage(...this._hmDraw); d.restore(); }
+    f.fillStyle = 'rgba(0,0,0,.9)';
     for (const [sx, sy, r] of g.sources || []) {
-      const [x, y] = cam.toScreen(sx, sy); const R = r * cam.scale;
+      const [x, y] = cam.toScreen(sx, sy), R = r * cam.scale;
       if (x < -R || y < -R || x > cam.w + R || y > cam.h + R) continue;
-      const gr = d.createRadialGradient(x, y, R * 0.7, x, y, R);
-      gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      d.fillStyle = gr; d.beginPath(); d.arc(x, y, R, 0, 7); d.fill();
-      f.beginPath(); f.arc(x, y, R * 0.85, 0, 7); f.fillStyle = 'rgba(0,0,0,.9)'; f.fill();
+      f.beginPath(); f.arc(x, y, R * 0.85, 0, 7); f.fill();
     }
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(this.dim, 0, 0); ctx.drawImage(this.fog, 0, 0);
+    ctx.drawImage(this.fog, 0, 0);
     ctx.restore();
   }
   /** Classe dominante (par effectifs pondérés par la force) d'une force : sert à choisir son sprite. */

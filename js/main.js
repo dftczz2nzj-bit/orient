@@ -93,12 +93,21 @@ function startUp() {
 const pointers = new Map();
 let tapCandidate = null;
 let lastPinch = null;
+// élan : la carte continue un peu sur sa lancée quand le doigt la lâche
+const lance = { x: 0, y: 0, t: 0, raf: 0 };
+function arreter() { cancelAnimationFrame(lance.raf); lance.raf = 0; }
+function elancer() {
+  arreter(); let av = performance.now();
+  const suite = (t) => { const dt = Math.min(40, Math.max(1, t - av)); av = t; camera.panBy(lance.x * dt, lance.y * dt); const f = 0.9965 ** dt; lance.x *= f; lance.y *= f; renderer.bouger(); lance.raf = Math.hypot(lance.x, lance.y) > 0.04 ? requestAnimationFrame(suite) : 0; };
+  lance.raf = requestAnimationFrame(suite);
+}
 
 function resetGestures() { pointers.clear(); tapCandidate = null; lastPinch = null; }
 
 canvas.addEventListener('pointerdown', (e) => {
   // un doigt primaire = aucun autre doigt posé : on oublie les doigts fantômes (relâchement perdu)
   if (e.isPrimary) resetGestures();
+  arreter(); lance.x = lance.y = 0; lance.t = e.timeStamp;
   try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* ignoré */ }
   pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
   if (pointers.size === 1) {
@@ -114,6 +123,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (!p) return;
   const nx = e.offsetX;
   const ny = e.offsetY;
+  const dx = nx - p.x, dy = ny - p.y;
   if (pointers.size === 1) {
     camera.panBy(nx - p.x, ny - p.y);
     if (tapCandidate && Math.hypot(nx - tapCandidate.x, ny - tapCandidate.y) > 8) tapCandidate.moved = true;
@@ -127,11 +137,12 @@ canvas.addEventListener('pointermove', (e) => {
       if (lastPinch.dist > 0) camera.zoomAt(mid.x, mid.y, dist / lastPinch.dist);
     }
     lastPinch = { dist, mid };
-    renderer.requestDraw();
+    renderer.bouger();
     return;
   }
   p.x = nx; p.y = ny;
-  renderer.requestDraw();
+  { const dt = Math.max(1, e.timeStamp - lance.t), k = Math.min(1, dt / 40); lance.x += (dx / dt - lance.x) * k; lance.y += (dy / dt - lance.y) * k; lance.t = e.timeStamp; }
+  renderer.bouger();
 });
 
 function endPointer(e) {
@@ -140,8 +151,9 @@ function endPointer(e) {
   if (tapCandidate && pointers.size === 0 && e.type === 'pointerup') {
     const dt = performance.now() - tapCandidate.t;
     if (!tapCandidate.moved && dt < 600) {
-      ui.onTap(e.offsetX, e.offsetY);
+      renderer.poser(); ui.onTap(e.offsetX, e.offsetY);
     }
+    if (tapCandidate.moved && e.timeStamp - lance.t < 80 && Math.hypot(lance.x, lance.y) > 0.15) elancer();
   }
   tapCandidate = null;
 }
@@ -158,7 +170,7 @@ canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
   camera.zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * 0.0016));
-  renderer.requestDraw();
+  renderer.bouger();
 }, { passive: false });
 
 clavier(ui, camera, renderer);

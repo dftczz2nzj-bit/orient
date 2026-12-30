@@ -16,7 +16,7 @@ export function clavier(ui, camera, renderer) {
     // en AZERTY la rangée du haut donne & é " ' sans Maj : on lit la touche, pas le caractère
     const chiffre = /^(?:Digit|Numpad)([1-4])$/.exec(e.code)?.[1];
     const pan = { ArrowLeft: [1, 0], q: [1, 0], ArrowRight: [-1, 0], d: [-1, 0], ArrowUp: [0, 1], z: [0, 1], ArrowDown: [0, -1], s: [0, -1] }[k];
-    if (pan) { camera.panBy(pan[0] * 90, pan[1] * 90); renderer.requestDraw(); e.preventDefault(); }
+    if (pan) { camera.panBy(pan[0] * 90, pan[1] * 90); renderer.bouger(); e.preventDefault(); }
     else if (k === '+' || k === '=' || k === '-') { camera.zoomAt(camera.w / 2, camera.h / 2, k === '-' ? 1 / 1.3 : 1.3); renderer.requestDraw(); }
     else if (k === 'Enter' && !e.repeat && !e.target.closest?.('button')) ui.doEndTurn();
     else if (chiffre) [...document.querySelectorAll('#nav button:not(#endTurn)')][chiffre - 1]?.click();

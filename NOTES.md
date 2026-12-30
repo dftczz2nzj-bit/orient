@@ -150,3 +150,8 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - `renderer.photoFond` : le fond (tout sauf pays, routes, lieux) est figé en deux photos (`bas` sous les pays, `haut` dessus), un peu plus grandes que l'écran. Au repos, `preparer` charge, décode et dessine le mois suivant ; `endTurn` n'a plus qu'à échanger. Toute image du fond qui arrive doit passer par `majFond()` ou `fondNeuf()`, pas par `requestDraw`.
 - `assets/v2/saisons` : neige et mer de chaque mois, cuites par `tools/cuire_saisons.mjs` (à relancer si `climat.js` change).
 - L'affichage fluide garde maintenant le relief et les saisons.
+
+## 21. Déplacement de la carte (js/glisse.js)
+- Pendant un geste, `bouger()` ne redessine rien : il fait glisser `grand` (2 × 2 écrans, tout compris), sur `monde` (carte entière en petit) pour les bords. Les gestes appellent `renderer.bouger()`, jamais `requestDraw`.
+- `requestDraw()` = le contenu a changé (`rev`) ; `redessine()` = même contenu. Tout se prépare au repos par étapes courtes (`enchainer`) : mois suivant, puis `grand`, puis `monde`. Un geste interrompt la série.
+- `drawPennant` garde une image par drapeau et par taille.

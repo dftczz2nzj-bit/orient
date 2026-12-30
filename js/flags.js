@@ -84,9 +84,16 @@ export function flagURL(pid, fallback) {
 export const hasFlag = (pid) => pid in FLAGS || pid in POLITIES2;
 
 /** Petit fanion à queue d'hirondelle aux couleurs du royaume, planté sur une hampe (x,y = pied, h = hauteur). */
+const FANIONS = new Map();
 export function drawPennant(c, pid, x, y, h, color, ink = '#2b1d12') {
+  const m = c.getTransform(); if (m.b || m.c || m.a <= 0 || Math.abs(m.a - m.d) > 1e-6) return peindreFanion(c, pid, x, y, h, color, ink);
+  const T = pid && !OWN[pid] ? timedFlag(pid) : null, z = m.a, H = Math.round(h * z * 4) / 4, d = OWN[pid] || T || FLAGS[pid] || 0, k = `${pid}|${H}|${color}|${ink}`, P = 3; let q = FANIONS.get(k);
+  if (!q || q.d !== d) { const cv = document.createElement('canvas'); cv.width = Math.ceil(H * 0.7) + 2 * P; cv.height = Math.ceil(H * 1.1) + 2 * P; peindreFanion(cv.getContext('2d'), pid, P, cv.height - P, H, color, ink, z); if (FANIONS.size > 600) FANIONS.clear(); FANIONS.set(k, q = { cv, d }); }
+  c.drawImage(q.cv, x - P / z, y - (q.cv.height - P) / z, q.cv.width / z, q.cv.height / z);
+}
+function peindreFanion(c, pid, x, y, h, color, ink, z = 1) {
   const w = h * 0.7, ph = h * 0.38, top = y - h;
-  c.beginPath(); c.moveTo(x, y); c.lineTo(x, top - h * 0.04); c.strokeStyle = ink; c.lineWidth = 1; c.stroke();
+  c.beginPath(); c.moveTo(x, y); c.lineTo(x, top - h * 0.04); c.strokeStyle = ink; c.lineWidth = z; c.stroke();
   c.save(); c.beginPath();
   c.moveTo(x, top); c.quadraticCurveTo(x + w * 0.5, top - ph * 0.12, x + w, top + ph * 0.04);
   c.lineTo(x + w * 0.8, top + ph * 0.5); c.lineTo(x + w, top + ph * 0.96);
@@ -98,7 +105,7 @@ export function drawPennant(c, pid, x, y, h, color, ink = '#2b1d12') {
   c.moveTo(x, top); c.quadraticCurveTo(x + w * 0.5, top - ph * 0.12, x + w, top + ph * 0.04);
   c.lineTo(x + w * 0.8, top + ph * 0.5); c.lineTo(x + w, top + ph * 0.96);
   c.quadraticCurveTo(x + w * 0.5, top + ph * 0.8, x, top + ph); c.closePath();
-  c.lineWidth = 0.9; c.strokeStyle = ink; c.stroke();
+  c.lineWidth = 0.9 * z; c.strokeStyle = ink; c.stroke();
 }
 
 const discs = {};
