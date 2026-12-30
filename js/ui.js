@@ -59,6 +59,7 @@ import { GRADES } from './engine/elites.js';
 import { ULT } from './engine/canonniere.js';
 import { CARTES } from './ui_cartes.js';
 import { CHANTIERS_UI, actsChantiers, inpChantiers } from './ui_chantiers.js';
+import { LOGI_UI, actsLogistique } from './ui_logistique.js';
 import { PANEL, surPC } from './pc.js';
 import { provinceEn } from './carte.js';
 /** Onglets : méthode qui les écrit, et bannière à défaut de la leur. */
@@ -354,7 +355,7 @@ export class UI {
       const T = g.enTravaux().filter((o) => ['eau', 'route', 'ville'].includes(o.sorte) && (o.site === s.index || o.stop?.d.b === s.index)), W = g.canauxDe(s.index).filter((c) => !(c.reste > 0));
       b += `<h4>Routes et eaux</h4>` + T.map((o) => `<div class="row"><span class="grow">${esc(o.nom)}<br><small class="fx">${o.arret ? 'arrêté : il faut tenir les deux bouts, sans siège' : `en travaux, encore ${o.reste} mois`}</small></span>${o.gc ? '<button class="mini" data-act="tab" data-t="encours">Voir ›</button>' : o.stop ? `<button class="mini bad" data-act="${o.stop.k}" ${Object.entries(o.stop.d).map(([a, v]) => `data-${a}="${esc(v)}"`).join(' ')}>Abandonner</button>` : ''}</div>`).join('') + (W.length ? `<p class="small muted">En service : ${W.map((c) => esc(g.nomCanal(c))).join(', ')}.</p>` : '');
       for (const [k, G] of Object.entries(ISTHMES)) if ((s.id === G.a || s.id === G.b) && !g.canaux_.some((c) => c.grand === k)) b += ligne(esc(G.nom), `les navires passent d’une mer à l’autre · ${G.mois} mois`, fin('isthme', { k }, g.isthmePlan(k), 'Percer'));
-      b += `<div class="btns col"><button data-act="atlas" data-i="${s.index}">🗺 Choisir sur la carte<br><small>relier par une route ou un canal, aménager un fleuve, fonder une ville ou une cité fluviale</small></button></div>`;
+      b += `<div class="btns col"><button data-act="atlas" data-i="${s.index}">🗺 Choisir sur la carte<br><small>relier par une route ou un canal, aménager un fleuve, fonder une ville ou une cité fluviale</small></button><button data-act="logi" data-i="${s.index}">🧭 Temps de trajet depuis ici</button></div>`;
     }
     if (s.colony) b += `<div class="row"><span>${ICON.flag} <b>Colonie militaire</b><br><small class="fx">+1 emplacement · +5 vivres · garnison presque gratuite · 15 or par mois</small></span></div>`;
     else if (g.harsh(s) && s.slots < 4) { const cc = g.canColony(s.index); b += `<div class="row"><span>${ICON.flag} Colonie militaire<br><small class="fx nx">terre hostile : 200 volontaires ou 2 unités s’installent, +1 emplacement, 15 or par mois ; perdue après 6 mois sans solde</small></span>${cc.ok ? `<button class="mini" data-act="colony">Fonder · ${n0(cc.cost)} or</button>` : `<small class="why">${esc(cc.reason)}</small>`}</div>`; }
@@ -1509,7 +1510,7 @@ export class UI {
   get acts() {
     const g = this.g;
     return {
-      ...actsChantiers(g),
+      ...actsChantiers(g), ...actsLogistique(),
       view(d) { const v = d.view; this.dropMulti(); if (this.view === v) return this.closeSheet(); this.g.selected = null; if (v === 'diplo') this.diploTarget = null; this.open(v); },
       close() { this.dropMulti(); this.closeSheet(); },
       tab(d) { if (d.t === 'mer') return this.acts.armTab.call(this, { t: 'marine' }); if (d.t === 'forces') return this.acts.armTab.call(this, { t: 'forces' }); this.tab = d.t; const v = VUE[d.t] || 'royaume'; if (this.view !== v) { g.selected = null; this.open(v); } else this.renderSheet(); $('sheetBody').scrollTop = 0; { const o = document.querySelector('.tabs.sub .on'); if (o) o.parentNode.scrollLeft = o.offsetLeft - 90; } this.renderer.requestDraw(); },
@@ -2087,4 +2088,4 @@ delete this.chSlider[key]; this.openFin('lot', { L: items.slice(0, n).map((it) =
   }
 }
 function lv0(lv, name) { return lv === 0 ? `${name} : nouveaux (niveau 1)` : `${name} niveau ${lv}`; }
-Object.assign(UI.prototype, CARTES, CHANTIERS_UI);
+Object.assign(UI.prototype, CARTES, CHANTIERS_UI, LOGI_UI);

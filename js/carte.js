@@ -104,6 +104,7 @@ export function openCarte(g, o) {
     if (!o.detail) for (const q of dots) if (!q.small) { const s = S[q.i]; pris.push([view.x + s.x * e, view.y + s.y * e, 14, 14]); }
     dessinerScene(ctx, g, C, { x: view.x, y: view.y, e }, { W, H, dpr, pris, fond, sobre: !o.detail && !(o.strategic && !o.nu), sel: o.choix?.() || [], force: o.detail ? new Set(dots.filter((q) => q.on).map((q) => q.i)) : null, redraw: () => draw() });
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (o.couche) { o.couche(ctx, { x: view.x, y: view.y, e, W, H }); photo.width = cv.width; photo.height = cv.height; pctx.drawImage(cv, 0, 0); pv = { ...view }; return; }
     const trait = o.trait?.();
     if (trait) { ctx.beginPath(); for (const L of (Array.isArray(trait[0]?.[0]) ? trait : [trait])) L.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](view.x + x * e, view.y + y * e)); ctx.lineCap = ctx.lineJoin = 'round'; ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(251,244,222,.95)'; ctx.stroke(); ctx.setLineDash([9, 8]); ctx.lineWidth = 4.5; ctx.strokeStyle = '#e0483a'; ctx.stroke(); ctx.setLineDash([]); }
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -121,7 +122,7 @@ export function openCarte(g, o) {
     for (const [t, x, y, c] of prix) if (t !== null) texte(t, x, y, 11, c);
     const pin = o.pin?.();
     if (pin) { const x = view.x + pin[0] * e, y = view.y + pin[1] * e; ctx.beginPath(); ctx.moveTo(x, y); ctx.bezierCurveTo(x - 4, y - 10, x - 13, y - 14, x - 13, y - 25); ctx.arc(x, y - 25, 13, Math.PI, 0); ctx.bezierCurveTo(x + 13, y - 14, x + 4, y - 10, x, y); ctx.fillStyle = '#e0483a'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = PAPIER; ctx.stroke(); ctx.beginPath(); ctx.arc(x, y - 25, 4.5, 0, 7); ctx.fillStyle = PAPIER; ctx.fill(); }
-    const ordre = o.strategic || o.detail ? [] : [...centres].sort((a, b) => (o.sel?.(S[b.s]) ? 1 : 0) - (o.sel?.(S[a.s]) ? 1 : 0) || (o.can?.(S[b.s]) ? 1 : 0) - (o.can?.(S[a.s]) ? 1 : 0) || b.n - a.n);
+    const ordre = o.strategic || o.detail || o.couche ? [] : [...centres].sort((a, b) => (o.sel?.(S[b.s]) ? 1 : 0) - (o.sel?.(S[a.s]) ? 1 : 0) || (o.can?.(S[b.s]) ? 1 : 0) - (o.can?.(S[a.s]) ? 1 : 0) || b.n - a.n);
     for (const c of ordre) {
       const x = view.x + c.x * view.k, y = view.y + c.y * view.k; if (x < -40 || y < -20 || x > W + 40 || y > H + 20) continue;
       ctx.font = '700 13px Georgia, serif'; const w = ctx.measureText(c.name).width + 6;
@@ -148,7 +149,7 @@ export function openCarte(g, o) {
   const onSize = () => { taille(); draw(); }; addEventListener('resize', onSize);
 
   /** Cadre la carte sur des points, au-dessus du panneau. */
-  function cadrer(L, max = o.detail ? 60 / K : 5) {
+  function cadrer(L, max = o.detail || o.couche ? 60 / K : 5) {
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const s of L.length ? L : S) { x0 = Math.min(x0, s.x * K); x1 = Math.max(x1, s.x * K); y0 = Math.min(y0, s.y * K); y1 = Math.max(y1, s.y * K); }
     const bas = Math.min(foot.offsetHeight, H * 0.45), h = H - bas;

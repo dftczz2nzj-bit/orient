@@ -153,7 +153,8 @@ export function siteLevel(site) {
   return rank >= 1 ? 2 : 3;
 }
 
-/** Tailles fixes à l'écran, par importance (1 grande ville … 4 hameau, 5 ferme, mine ou pont) : largeur du dessin, rayon du fanion, nom. */
+/** Tailles posées sur la carte comme le fond, en pixels au zoom REF, par importance (1 grande ville … 4 hameau, 5 ferme, mine ou pont) : largeur du dessin, rayon du fanion, nom. */
+const REF = 50;
 const LIEU = { 1: { w: 46, f: 11, n: 14 }, 2: { w: 36, f: 10, n: 12.5 }, 3: { w: 28, f: 9, n: 11.5 }, 4: { w: 22, f: 8, n: 10.5 }, 5: { w: 20, f: 7, n: 10.5 } };
 const rangLieu = (s) => (s.kind === 'ville' ? Math.max(1, Math.min(4, s.tier || 4)) : 5);
 
@@ -693,7 +694,7 @@ export class MapRenderer {
     if (photo) this.poserPhoto(photo.haut, photo, s); else this.fondHaut();
     ctx.restore(); // fin du clip du cadre
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this.dessusRoutes(); this.dessusLignes(); this.garder('sol'); this.dessusLieux(); this.dessusForces();
+    this.dessusRoutes(); this.dessusLignes(); this.dessusVilles(); this.garder('sol'); this.dessusNoms(); this.dessusForces();
     this.garder(); if (this.style.vignette) this.drawVignette();
     this.apprete();
   }
@@ -740,7 +741,8 @@ export class MapRenderer {
     if (this.layers.relief && !this.useSprites) { this.drawShips(); this.drawDecor(); this.drawMountains(); }
     if (this.layers.roads) this.avecAlpha(this.LA.routes / 0.62, () => { this.drawRoads(world, screen, s); this.drawBridges(world, s); });
   }
-  dessusLieux() { this.drawCompass(); this.avecAlpha(this.LA.lieux, () => this.drawSites()); if (this.layers.labels) this.avecAlpha(this.LA.noms, () => this.drawSiteLabels()); }
+  dessusVilles() { this.drawCompass(); this.avecAlpha(this.LA.lieux, () => this.drawSites()); }
+  dessusNoms() { if (this.layers.labels) this.avecAlpha(this.LA.noms, () => this.drawSiteLabels()); }
   dessusLignes() { this.overlayObj?.dessous(this.ctx); this.drawFrame(); }
   dessusForces() { this.overlayObj?.dessus(this.ctx); }
 
@@ -1123,25 +1125,18 @@ export class MapRenderer {
   }
 
   /** Largeur (px écran) du sprite d'un lieu : suit le zoom, l'importance (tier) et le curseur de taille. */
-  /** Largeur d'un lieu à l'écran : fixe à tous les zooms, selon son importance seulement. */
-  spriteW(site) { return LIEU[rangLieu(site)].w * (this.citySize || 1); }
-  /** Rayon de la pastille au drapeau, fixe lui aussi. */
-  fanionR(site) { return LIEU[rangLieu(site)].f * (this.citySize || 1); }
+  /** Largeur d'un lieu : fixe sur la carte, elle grandit et rapetisse avec le fond. */
+  spriteW(site) { return LIEU[rangLieu(site)].w * (this.citySize || 1) * this.cam.scale / REF; }
+  /** Rayon de la pastille au drapeau : suit la ville. */
+  fanionR(site) { return LIEU[rangLieu(site)].f * (this.citySize || 1) * this.cam.scale / REF; }
+  /** Les noms suivent aussi la carte, sans devenir illisibles de loin ni énormes de près. */
+  nomPx(site) { return LIEU[rangLieu(site)].n * (this.nameSize || 1) * clamp(this.cam.scale / REF, 0.76, 1.9); }
   markerSize(site) { return this.spriteW(site) * 0.5; }
-  /** Les lieux à dessiner : ceux qu'une place plus importante cacherait presque entièrement attendent qu'on s'approche. */
+  /** Les lieux à dessiner dans la vue : plus on s'approche, plus il y en a. */
   lieuxVus() {
     const { cam, game } = this, vis = visibleLevel(cam.scale), L = [], sel = game.selected;
-    for (const s of game.sites) { if ((siteLevel(s) > vis && sel !== s.index) || !this.siteShown(s)) continue; const [x, y] = cam.toScreen(s.x, s.y); if (x < -60 || y < -60 || x > cam.w + 60 || y > cam.h + 60) continue; L.push({ s, x, y, w: this.spriteW(s), p: s.kind === 'mer' ? 1e9 : (sel === s.index ? 1e8 : 0) + (s.owner && game.polities[s.owner]?.capital === s.index ? 1e6 : 0) + (6 - rangLieu(s)) * 1e4 + Math.min(9e3, s.pop / 100) }); }
-    L.sort((a, b) => b.p - a.p || a.s.index - b.s.index); const C = new Map(), P = 48, out = [];
-    for (const q of L) {
-      if (q.s.kind !== 'mer') {
-        const i = Math.floor(q.x / P), j = Math.floor(q.y / P); let cache = false;
-        for (let a = -2; a <= 2 && !cache; a++) for (let b = -2; b <= 2 && !cache; b++) for (const o of C.get(`${i + a}|${j + b}`) || []) if (Math.abs(o.x - q.x) < 0.3 * (o.w + q.w) && Math.abs(o.y - q.y) < 0.26 * (o.w + q.w)) { cache = true; break; }
-        if (cache && q.p < 1e8) continue; const k = `${i}|${j}`, l = C.get(k); if (l) l.push(q); else C.set(k, [q]);
-      }
-      out.push(q.s);
-    }
-    return out;
+    for (const s of game.sites) { if ((siteLevel(s) > vis && sel !== s.index) || !this.siteShown(s)) continue; const [x, y] = cam.toScreen(s.x, s.y), m = 40 + this.spriteW(s); if (x < -m || y < -m || x > cam.w + m || y > cam.h + m) continue; L.push(s); }
+    return L;
   }
   drawSites() {
     const { ctx, cam, game } = this;
@@ -1168,7 +1163,7 @@ export class MapRenderer {
           const w = this.spriteW(site), h = w * im.naturalHeight / im.naturalWidth;
           ctx.save(); ctx.translate(sx, sy);
           if (selected) { ctx.beginPath(); ctx.ellipse(0, 0, w * 0.55, w * 0.22, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#1b1a17'; ctx.stroke(); }
-          { const E = this.encre(bk, im, w, h), z = this.dpr || 1; ctx.drawImage(E, -E.width / 2 / z, -h * 0.86 - (E.height / z - h) / 2, E.width / z, E.height / z); }
+          { const [E, z] = this.encre(bk, im, w, h, (this.encreE || 1.5) * cam.scale / REF); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(E, -E.width / 2 / z, -h * 0.86 - (E.height / z - h) / 2, E.width / z, E.height / z); }
           { const fr = this.fanionR(site); ctx.drawImage(flagDisc(site.owner, color), w * 0.46 - fr, -h * 0.02 - fr, fr * 2, fr * 2); }
           { const lvN = site.kind === 'pont' ? 0 : site.kind === 'ville' ? site.lv.urb : site.lv.res; if (lvN > 0 && cam.scale >= 32 && w >= 20) drawLevelBadge(ctx, lvN, -w / 2, -h * 0.86, w, h); }
           ctx.restore();
@@ -1202,15 +1197,15 @@ export class MapRenderer {
     }
   }
 
-  /** Le dessin d'un lieu, préparé une fois par taille : cerné d'un trait d'encre rouge (this.encreV, épaisseur this.encreE), sinon avec une ombre légère. */
-  encre(key, im, w, h) {
-    const z = this.dpr || 1, on = this.encreV !== false, ep = this.encreE || 1.5, M = this._encre ||= new Map(), k = `${key}|${Math.round(w * z)}|${on ? ep : 0}`; let c = M.get(k); if (c) return c;
-    const W = Math.round(w * z), H = Math.round(h * z), e = on ? ep * z : 0, p = Math.ceil(on ? e : 5 * z) + 1, s = this.softImg(key, im, w); c = document.createElement('canvas'); c.width = W + 2 * p; c.height = H + 2 * p; const q = c.getContext('2d'); q.imageSmoothingQuality = 'high';
+  /** Le dessin d'un lieu, préparé pour quelques tailles : cerné d'un trait d'encre rouge (this.encreV, épaisseur this.encreE au zoom REF), sinon avec une ombre légère. Renvoie l'image et son échelle par rapport à l'écran. */
+  encre(key, im, w, h, trait) {
+    const z = this.dpr || 1, on = this.encreV !== false, M = this._encre ||= new Map(), W = Math.min(900, Math.round(2 ** (Math.ceil(Math.log2(Math.max(8, w * z)) * 2) / 2))), f = W / w, ep = on ? Math.max(0.6, trait * f) : 0, k = `${key}|${W}|${ep.toFixed(1)}`; let c = M.get(k); if (c) return [c, f];
+    const H = Math.round(h * f), e = ep, p = Math.ceil(on ? e : W * 0.1) + 1, s = this.softImg(key, im, W / z); c = document.createElement('canvas'); c.width = W + 2 * p; c.height = H + 2 * p; const q = c.getContext('2d'); q.imageSmoothingQuality = 'high';
     if (on) {
       const t = document.createElement('canvas'); t.width = c.width; t.height = c.height; const x = t.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(s, p, p, W, H); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#b01f14'; x.fillRect(0, 0, t.width, t.height);
-      const n = Math.max(16, Math.ceil(e * 6)); for (let i = 0; i < n; i++) q.drawImage(t, Math.cos(i * 2 * Math.PI / n) * e, Math.sin(i * 2 * Math.PI / n) * e); if (e > 3) for (let i = 0; i < 12; i++) q.drawImage(t, Math.cos(i * Math.PI / 6) * e / 2, Math.sin(i * Math.PI / 6) * e / 2);
-    } else { q.shadowColor = 'rgba(30,20,10,0.45)'; q.shadowBlur = 4 * z; q.shadowOffsetY = z; }
-    q.drawImage(s, p, p, W, H); if (M.size > 400) M.clear(); M.set(k, c); return c;
+      for (let d = e; d > 0; d -= 3) { const n = Math.min(48, Math.max(12, Math.ceil(d * 5))); for (let i = 0; i < n; i++) q.drawImage(t, Math.cos(i * 2 * Math.PI / n) * d, Math.sin(i * 2 * Math.PI / n) * d); }
+    } else { q.shadowColor = 'rgba(30,20,10,0.45)'; q.shadowBlur = W * 0.06; q.shadowOffsetY = W * 0.02; }
+    q.drawImage(s, p, p, W, H); if (M.size > 300) M.clear(); M.set(k, c); return [c, f];
   }
 
   /** Version adoucie d'un sprite de lieu (voile parchemin, couleurs moins vives) pour mieux se fondre dans le fond de carte. */
@@ -1268,7 +1263,7 @@ export class MapRenderer {
     ctx.textAlign = 'center';
     ctx.lineJoin = 'round';
     for (const c of candidates) {
-      const size = LIEU[rangLieu(c.site)].n * (this.nameSize || 1);
+      const size = this.nomPx(c.site);
       const bold = c.priority >= 50;
       const L = this.style.label;
       const cf = CULT_FONT[c.site.culture];

@@ -165,4 +165,9 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 ## 23. Villes sur la carte (v2.505)
 - Taille fixe à l'écran à tous les zooms, selon l'importance : table `LIEU` de renderer.js (dessin, fanion, pastille de loin, nom). `citySize` multiplie villes et fanions, `nameSize` les noms ; `encreV`/`encreE` = trait d'encre rouge. Panneau `#villesBox` (js/main.js), ouvert depuis le menu des cartes.
 - Plus de nom de propriétaire sous les villes : le fanion suffit.
-- v2.506 : pendant un pincement, `glisser` n'étire que le sol (`sol` : fond, pays, routes, frontières) ; villes, noms et armées sont redessinés à taille fixe (`dessusLieux`, `dessusForces`). Mêmes dessins à tous les zooms, plus de pastilles. `lieuxVus` cache un lieu presque recouvert par une place plus importante.
+- v2.506 : pendant un pincement, `glisser` étire le sol et les villes (`sol`) ; noms et armées sont redessinés (`dessusNoms`, `dessusForces`). Mêmes dessins à tous les zooms, plus de pastilles.
+- v2.507 : la taille des villes et des fanions est **fixe sur la carte** (demande du joueur : « comme l'est le fond »), pas à l'écran : `LIEU` en pixels au zoom `REF`, multiplié par le zoom. Noms : pareil, bornés (`nomPx`). Armées : taille fixe à l'écran.
+
+## 24. Vue logistique (v2.507)
+- `js/engine/logistique.js` : `logiDe` (temps depuis un ou plusieurs lieux, routes + fleuves + mer, mêmes vitesses que les armées avec un commandant), `logiEtapes`, `logiBilan`, `logiIdees` (essaie routes, relais, embarcadères, routes neuves ; estime puis recalcule vraiment). Test : `tools/test_logistique.mjs`.
+- `js/ui_logistique.js` : `openLogi`, ouverte par `data-act="logi"` ; `openCarte` a une option `couche(ctx, V)` pour dessiner sa propre carte.

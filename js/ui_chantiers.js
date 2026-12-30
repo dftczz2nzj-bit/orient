@@ -81,7 +81,7 @@ export const CHANTIERS_UI = {
   },
   tEncours() {
     const g = this.g, L = g.enTravaux(), G = g.gcs || [], K = { eau: 'Fleuves et canaux', route: 'Routes', ville: 'Villes nouvelles', bati: 'Bâtiments et fortifications', terre: 'Terres nouvelles', garnison: 'Par vos garnisons, sans frais' }, conc = g.concessions();
-    let b = `<div class="btns col"><button class="primary" data-act="atlas">🗺 Ouvrir la carte des décisions<br><small>touchez une ville, une route ou un fleuve pour voir ce qu’on peut y faire</small></button></div>`;
+    let b = `<div class="btns col"><button class="primary" data-act="atlas">🗺 Ouvrir la carte des décisions<br><small>touchez une ville, une route ou un fleuve pour voir ce qu’on peut y faire</small></button><button data-act="logi">🧭 Vue logistique<br><small>temps de trajet dans tout le royaume, et ce qui les raccourcirait</small></button></div>`;
     if (G.length) b += `<h4>Grands chantiers <small class="muted">${G.length}</small></h4>${G.map((c) => this.gcCard(c)).join('')}`;
     const libres = L.filter((o) => !o.gc);
     for (const k in K) {

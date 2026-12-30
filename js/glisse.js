@@ -21,12 +21,12 @@ export const GLISSE = {
   couvre(p) { const { cam } = this, r = cam.scale / p.s; return Math.abs(cam.cx - p.cx) * cam.scale <= (p.w * r - cam.w) / 2 + 0.6 && Math.abs(cam.cy - p.cy) * cam.scale <= (p.h * r - cam.h) / 2 + 0.6; },
   /** Une image du décor arrive après coup : le fond est refait par petits morceaux, l'écran garde l'ancien en attendant. */
   fondTardif() { if (!this.monde || !this.net) return this.requestDraw(); if (this.grand) this.grand.sale = true; this.vieux = true; if (!this.geste) this.apprete(); },
-  /** Garde une copie de l'image qui vient d'être dessinée ; `sol` : avant les villes, les noms et les armées. */
+  /** Garde une copie de l'image qui vient d'être dessinée ; `sol` : avant les noms et les armées. */
   garder(quoi = 'img') {
     const c = this.canvas, N = this.net ||= { img: neuve(), sol: neuve() }, x = toile(N[quoi], c.width, c.height), { cam } = this; x.drawImage(c, 0, 0);
     if (quoi === 'img') Object.assign(N, { cx: cam.cx, cy: cam.cy, s: cam.scale, w: cam.w, h: cam.h, k: this.cleVue() });
   },
-  /** L'image d'un moment du geste. Sans changement de zoom, la grande image suffit. Sinon seul le sol est étiré : villes, noms et armées sont redessinés par-dessus, à leur taille fixe. */
+  /** L'image d'un moment du geste. Sans changement de zoom, la grande image suffit. Sinon le sol et les villes sont étirés avec la carte ; noms et armées sont redessinés par-dessus. */
   glisser() {
     const { ctx, cam, dpr } = this, k = this.cleVue(), strat = this.overlayObj?.layer === 'strategique', G = this.grand?.k === k ? this.grand : null, N = this.net?.k === k ? this.net : null, M = this.monde?.o === this.overlayObj?.layer ? this.monde : null;
     if (!G && !N) return this.draw();
@@ -35,7 +35,7 @@ export const GLISSE = {
     if (!seul && M) this.poserPhoto(M.img, M, cam.scale);
     if (G) this.poserPhoto(G[q], G, cam.scale);
     if (N && !frais) this.poserPhoto(N[q], N, cam.scale);
-    if (q === 'sol') { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = 1; this.dessusLieux(); this.dessusForces(); }
+    if (q === 'sol') { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = 1; this.dessusNoms(); this.dessusForces(); }
     if (this.style.vignette && !strat) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); this.drawVignette(); }
   },
   /** À l'arrêt après un simple déplacement, la grande image suffit : rien à redessiner. */
@@ -100,7 +100,7 @@ export const GLISSE = {
     if (strat) return this.enchainer([ici((o) => { this.dessinStrategique(); P.hits = o.hits; })], fini);
     const routes = () => { this.ailleurs(essai, C, dpr, () => this.dessusRoutes()); return this.tcRoad?.pending && ++tours < 60 ? 'encore' : 0; }, essai = toile(this.morceau2 ||= neuve(), 1, 1); let tours = 0;   // tuiles de routes, quelques-unes à la fois
     const clip = (fn) => { x.save(); x.setTransform(dpr * s, 0, 0, dpr * s, dpr * (w / 2 - C.cx * s), dpr * (h / 2 - C.cy * s)); x.beginPath(); x.rect(0, 0, WORLD_W, WORLD_H); x.clip(); fn(); x.restore(); };
-    const dessus = [ici(() => { this.dessusLignes(); toile(P.sol, P.img.width, P.img.height).drawImage(P.img, 0, 0); }), ici(() => this.dessusLieux()), ici((o) => { this.dessusForces(); P.hits = o.hits; })];
+    const dessus = [ici(() => { this.dessusLignes(); this.dessusVilles(); toile(P.sol, P.img.width, P.img.height).drawImage(P.img, 0, 0); }), ici(() => this.dessusNoms()), ici((o) => { this.dessusForces(); P.hits = o.hits; })];
     if (car) return this.enchainer([routes, ici(() => { fond(); clip(() => { this.fondBas(); this.pays(); this.fondHaut(); }); x.setTransform(dpr, 0, 0, dpr, 0, 0); this.dessusRoutes(); }), ...dessus], fini);
     // le fond : celui du mois est gardé, il resservira tel quel pour les dessins suivants
     const garde = this.photos?.[0], F = this.photoVieux || { bas: neuve(), haut: neuve() }, mois = this.seasonMonth(), an = this.anFond(); Object.assign(F, { cx: P.cx, cy: P.cy, s, w, h, mois, an, cle: this.cleFond(), sale: false, t: performance.now() }); this.photoVieux = F;
