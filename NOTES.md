@@ -207,3 +207,12 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 ## 30. Ponts des routes neuves (v2.518)
 - `ouvrirLien(l)` : à la fin d'une route neuve, chaque fleuve franchi (`passages`) donne un vrai lieu `pont` (dans `fondees`, avec `kind: 'pont'`) au bâtisseur ; la route est découpée de pont en pont, `l.ponts` garde leurs numéros, `tronconsDe(i, j)` rend les tronçons. `poserPonts` convertit les routes des anciennes sauvegardes.
 - `startRoad` donne au bâtisseur les ponts sans maître aux bouts du tronçon.
+
+## 31. Lacs navigables et bilan d'un droit de passage
+
+- `js/lacs.js` : un point au milieu de l'eau par lac ; la rive est la boucle du fond de carte (`LAND_RINGS`) qui l'entoure. `lacs()` maille l'eau, `lacPres(lat, lon, max)` donne la rive la plus proche, `surLaRive` un point à terre. Pas de retenues modernes ni de lacs que la carte ne dessine pas.
+- `fleuves.js` : ces mailles entrent dans le réseau (`R.lac`), sans courant (comptées avec la remonte, ×4), reliées aux cours navigables ou aménagés qui les touchent. Une ville à 35 km au plus de la rive y a son port (`auLac`), même en montagne ; un fleuve à portée passe avant le lac.
+- `citePlan` pose la cité fluviale sur la rive. `cote` ne compte plus les lacs comme la mer.
+- `js/engine/lacustre.js` : douze lieux de lacs fermés étaient « côtiers » (Gondar joignait Massaoua par mer). Ils ont un port fluvial ; au chargement, ports convertis, navires renvoyés à la mer, routes marchandes refaites.
+- Baher Dar déplacée à sa vraie place, au sud du lac Tana.
+- `js/engine/passage.js` : `passageBilan(q)` compare les trajets depuis la capitale et les cours joignables avec et sans l'accord. Affiché sur l'offre et dans la fiche du royaume. Le passage n'a aucun effet sur le commerce (`canTrade` n'en dépend pas).

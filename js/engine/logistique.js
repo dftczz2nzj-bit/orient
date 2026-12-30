@@ -12,6 +12,7 @@ import { FLUVIAL, QUAI } from './fleuves.js';
 import { RIVERS } from '../data/relief.js';
 import { project } from '../geo.js';
 import { isLandAt } from '../terrain.js';
+import { eauDite } from '../lacs.js';
 import { MARCHAND } from './trade.js';
 
 const cle = (a, b) => Math.min(a, b) * 4096 + Math.max(a, b);
@@ -115,7 +116,7 @@ if (arcs.size) for (const [v, x, w] of arcs.get(at) || []) if (ok(S[v].owner)) g
         const sol = (s) => [0.2, 0.35, 0.5, 0.65, 0.8].every((t) => isLandAt(la + (s.lat - la) * t, lo + (s.lon - lo) * t)), pr = S.filter((s) => s.kind !== 'mer' && s.index !== F.mere && d(s, ici) <= VILLE.routes && sol(s)).sort((a, b) => d(a, ici) - d(b, ici)).slice(0, 2), V2 = [S[F.mere], ...pr].map((s) => [s.index, tT(s.index, s.index, d(s, ici), this.logiNeuve(s, { tier: 4, lat: la, lon: lo }))]);
         const { dist } = this.riverDepuis(x), Q = []; for (const [m, l] of dist) for (const j of R.villes.get(m) || []) if (this.hasQuai(j)) Q.push([j, l.km, l]); Q.sort((a, b) => a[1] - b[1]);
         const A = []; for (const [v, t] of V2) { for (const [w, u] of V2) if (v < w) A.push([v, w, t + u, 1]); for (const [j, , l] of Q.slice(0, 8)) if (j !== v) A.push([v, j, t + tE(v, j, l), 2]); }
-        if (A.length) C.push({ k: 'cite', sorte: 'cite', grand: 1, q: { lat: la, lon: lo }, i: F.mere, arcs: A, plus: {}, nom: `Cité fluviale sur ${F.fleuve}`, sub: `près de ${n(F.mere)}, une ville de plus`, vue: [F.mere], pt: [px, py] });
+        if (A.length) C.push({ k: 'cite', sorte: 'cite', grand: 1, q: { lat: la, lon: lo }, i: F.mere, arcs: A, plus: {}, nom: `Cité fluviale sur ${eauDite(F.fleuve)}`, sub: `près de ${n(F.mere)}, une ville de plus`, vue: [F.mere], pt: [px, py] });
       }
     }
     if (o.mer) for (const [k, G] of Object.entries(ISTHMES)) { const a = this.byId.get(G.a), b = this.byId.get(G.b); if (mien(a) && mien(b)) C.push({ k: 'isthme', sorte: 'isthme', grand: 1, q: { k }, i: a.index, plus: { mer: [[a.index, b.index, G.km]] }, arcs: [[a.index, b.index, 0.6, 3]], nom: G.nom, sub: 'les navires passent d’une mer à l’autre', vue: [a.index, b.index] }); }
@@ -126,7 +127,7 @@ if (arcs.size) for (const [v, x, w] of arcs.get(at) || []) if (ok(S[v].owner)) g
   /** Distances par eau depuis un point du réseau fluvial : { dist: Map(nœud → { km, aval, amont, can }) }. */
   riverDepuis(x) {
     const R = this.riverNet(), dist = new Map([[x, { km: 0, aval: 0, amont: 0, can: 0 }]]), H = new Heap(); H.push(0, x);
-    while (H.size) { const [k, u] = H.pop(), D = dist.get(u); if (k > D.km + 1e-6 || k > 900) continue; for (const [v, l] of R.adj[u]) { const km = D.km + l; if (km < (dist.get(v)?.km ?? Infinity)) { const c = R.cn.has(`${u}|${v}`), a = R.prof[v] < R.prof[u]; dist.set(v, { km, aval: D.aval + (!c && a ? l : 0), amont: D.amont + (!c && !a ? l : 0), can: D.can + (c ? l : 0) }); H.push(km, v); } } }
+    while (H.size) { const [k, u] = H.pop(), D = dist.get(u); if (k > D.km + 1e-6 || k > 900) continue; for (const [v, l] of R.adj[u]) { const km = D.km + l; if (km < (dist.get(v)?.km ?? Infinity)) { const c = R.cn.has(`${u}|${v}`), a = R.prof[v] < R.prof[u] && !R.lac.has(u) && !R.lac.has(v); dist.set(v, { km, aval: D.aval + (!c && a ? l : 0), amont: D.amont + (!c && !a ? l : 0), can: D.can + (c ? l : 0) }); H.push(km, v); } } }
     return { dist };
   },
   /** Fait fn() comme si l'ouvrage était achevé (eaux et embarcadères), puis remet tout en place. */

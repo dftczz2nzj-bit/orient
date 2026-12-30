@@ -2,8 +2,10 @@
 // et chaque ville, chaque route, chaque fleuve sait répondre au doigt (voir `sousLeDoigt`).
 import { LAND_RINGS } from './data/land.js';
 import { RIVERS, MOUNTS } from './data/relief.js';
-import { project } from './geo.js';
+import { project, unproject } from './geo.js';
 import { NAVIGABLES } from './engine/fleuves.js';
+import { lacs, lacPres } from './lacs.js';
+import { KM } from './engine/util.js';
 import { POLITIES } from './data/polities.js';
 import { partage, lignes, aires, importance } from './frontieres.js';
 import { getLandMask } from './territory.js';
@@ -14,7 +16,7 @@ const col = (q, k = 1) => `rgb(${(POLITIES[q]?.rgb || [150, 140, 120]).map((v) =
 const ENCRE = '#2a1a10', PAPIER = '#fbf4de';
 export const TEINTE_ROUTE = ['#9a8262', '#86663f', '#7a4a24', '#94331f', '#b3261b'];
 
-let terre = null, eaux = null, monts = null;
+let etangs = null, terre = null, eaux = null, monts = null;
 function geographie() {
   if (terre) return;
   terre = new Path2D(); for (const r of LAND_RINGS) { r.forEach(([lon, lat], i) => terre[i ? 'lineTo' : 'moveTo'](...project(lat, lon))); terre.closePath(); }
@@ -24,6 +26,7 @@ function geographie() {
   const bouts = RIVERS.flatMap((r) => [r.pts[0], r.pts[r.pts.length - 1]].map((q) => [r.name, q, r]));
   for (const [n, a, r] of bouts) for (const [m, b, q] of bouts) if (n && n === m && r !== q && a[0] < b[0] && Math.hypot(a[0] - b[0], (a[1] - b[1]) * Math.cos(a[0] * Math.PI / 180)) * 111 < 45) lie(n, [project(...a), project(...b)]);
   eaux = [...N.values()].map((e) => { const p = new Path2D(); for (const B of e.brins) B.forEach((q, i) => p[i ? 'lineTo' : 'moveTo'](...q)); return { ...e, p, long: e.brins.reduce((a, B) => a + B.length, 0) }; });
+  etangs = lacs().map((l) => { const p = new Path2D(); l.r.forEach(([lon, lat], i) => p[i ? 'lineTo' : 'moveTo'](...project(lat, lon))); p.closePath(); const m = l.pts.reduce((a, q) => { const c = [(l.bb[0] + l.bb[1]) / 2, (l.bb[2] + l.bb[3]) / 2]; return Math.hypot(q[0] - c[0], q[1] - c[1]) < Math.hypot(a[0] - c[0], a[1] - c[1]) ? q : a; }); return { nom: l.nom, p, c: project(...m), l: project(l.bb[0], l.bb[3])[0] - project(l.bb[0], l.bb[2])[0] }; });
   monts = MOUNTS.map(([lon, lat, h]) => [...project(lat, lon), h]);
 }
 
@@ -40,7 +43,7 @@ export function scene(g) {
   return { pays, routes, villes, ameno: new Set(g.canauxEau().map((c) => c.nom)) };
 }
 /** Ce fleuve porte-t-il déjà les barges d'un bout à l'autre ? */
-export const portable = (g, nom) => NAVIGABLES.has(nom) || (g.canaux_ || []).some((c) => c.brins && c.lit === nom && c.vers == null && !(c.reste > 0));
+export const portable = (g, nom) => NAVIGABLES.has(nom) || lacs().some((l) => l.nom === nom) || (g.canaux_ || []).some((c) => c.brins && c.lit === nom && c.vers == null && !(c.reste > 0));
 
 /** Une petite ville gravée : toits à la couleur du maître. */
 export function dessinVille(ctx, x, y, h, s, cap, vide = false) {
@@ -92,6 +95,7 @@ export function dessinerScene(ctx, g, C, V, o) {
   for (const f of choisis('fleuve')) { const E = eaux.find((q) => q.nom === f.nom); if (E) { ctx.strokeStyle = 'rgba(244,190,40,.95)'; ctx.lineWidth = (wF + 9) * px; ctx.stroke(E.p); } }
   for (const E of eaux) { const nav = !!E.nom && portable(g, E.nom), w = wF * (E.major || nav ? 1.15 : 0.7); if (e < 8 && !E.major && !nav) continue; ctx.strokeStyle = 'rgba(250,246,230,.85)'; ctx.lineWidth = (w + 1.8) * px; ctx.stroke(E.p); ctx.strokeStyle = nav ? '#1f68a6' : '#8fb4c6'; ctx.lineWidth = w * px; ctx.stroke(E.p); }
   ctx.restore();
+  for (const l of etangs) { ctx.fillStyle = '#5b9cc9'; ctx.fill(l.p); ctx.strokeStyle = '#1f68a6'; ctx.lineWidth = 2.4 * px; ctx.stroke(l.p); }   // les lacs portent les barges
   for (const c of g.canaux_ || []) { ctx.beginPath(); for (const L of g.tracesCanal(c)) L.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](x, y)); ctx.setLineDash([]); ctx.lineWidth = (wF + 2) * px; ctx.strokeStyle = PAPIER; ctx.stroke(); ctx.setLineDash(c.reste > 0 ? [6 * px, 6 * px] : []); ctx.lineWidth = wF * px; ctx.strokeStyle = '#1b78b8'; ctx.stroke(); } ctx.setLineDash([]);
   ctx.strokeStyle = ENCRE; ctx.lineWidth = 1.2 * px; ctx.stroke(terre);
   if (o.sobre) { ecran(); return; }
@@ -120,6 +124,7 @@ export function dessinerScene(ctx, g, C, V, o) {
   }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   for (const [t, x, y, T, w] of N) { ctx.font = `${w >= 3 ? 700 : 600} ${T}px Georgia, serif`; const l = ctx.measureText(t).width + 4; if (!libre(x, y, l, T)) continue; pris.push([x, y, l, T]); ctx.strokeStyle = 'rgba(251,244,222,.95)'; ctx.lineWidth = 3.2; ctx.strokeText(t, x, y); ctx.fillStyle = '#1c120a'; ctx.fillText(t, x, y); }
+  ctx.font = 'italic 700 12px Georgia, serif'; for (const E of etangs) { const X = sx(E.c[0]), Y = sy(E.c[1]); if (E.l * e < 34 || X < 0 || Y < 0 || X > W || Y > H) continue; const l = ctx.measureText(E.nom).width; if (!libre(X, Y, l, 14)) continue; pris.push([X, Y, l, 14]); ctx.strokeStyle = 'rgba(251,244,222,.92)'; ctx.lineWidth = 3; ctx.strokeText(E.nom, X, Y); ctx.fillStyle = '#1c4f80'; ctx.fillText(E.nom, X, Y); }
   // noms des fleuves, couchés le long de l'eau
   const F0 = [...eaux].sort((a, b) => b.long - a.long); ctx.font = 'italic 700 12px Georgia, serif';
   for (const E of F0) {
@@ -139,6 +144,7 @@ export function sousLeDoigt(g, C, X, Y, e) {
   const f = [];
   for (const q of C.routes) { const m = 18 / e; if (X < q.x0 - m || X > q.x1 + m || Y < q.y0 - m || Y > q.y1 + m) continue; let d = 1e9; for (let i = 1; i < q.pts.length; i++) d = Math.min(d, versSegment(X, Y, q.pts[i - 1], q.pts[i])); if (d * e < 18) f.push({ t: 'route', a: q.r.a, b: q.r.b, d: d * e + 8 }); }
   for (const E of eaux) { if (!E.nom) continue; let d = 1e9, q = null; for (const B of E.brins) for (let i = 1; i < B.length; i++) { const v = versSegment(X, Y, B[i - 1], B[i]); if (v < d) { d = v; q = surSegment(X, Y, B[i - 1], B[i]); } } if (d * e < 18) f.push({ t: 'fleuve', nom: E.nom, x: q[0], y: q[1], d: d * e + 9 }); }
+  const etang = lacPres(...unproject(X, Y), 18 / e * KM); if (etang) f.push({ t: 'fleuve', lac: 1, nom: etang.l.nom, x: X, y: Y, d: etang.dans ? 7 : etang.d / KM * e + 12 });
   return [...L.sort((a, b) => a.d - b.d).slice(0, 3), ...f.sort((a, b) => a.d - b.d).slice(0, 3)].sort((a, b) => a.d - b.d);
 }
 /** Les points d'un fleuve, pour cadrer la carte dessus. */

@@ -3,6 +3,7 @@ import { project, unproject } from '../geo.js';
 import { RIVERS } from '../data/relief.js';
 import { isLandAt } from '../terrain.js';
 import { KM } from './util.js';
+import { lacPres, surLaRive } from '../lacs.js';
 import { NATIONS, LOCAUX, peupleLieu } from '../data/noms_villes.js';
 
 const TRACE = new WeakMap();   // les fleuves, en coordonnées de la carte
@@ -13,6 +14,8 @@ export const CITE = { or: 800, mois: 6, hab: 300, pres: 20, rive: 20 };
 /** Une route neuve entre deux de ses lieux qui n'en avaient pas. */
 export const LIEN = { or: 200, kmMois: 40 };
 const km = (a, b) => { const R = Math.PI / 180, x = (b.lon - a.lon) * R * Math.cos((a.lat + b.lat) * R / 2), y = (b.lat - a.lat) * R; return 6371 * Math.hypot(x, y); };
+/** La mer, et non un lac, touche-t-elle ce point ? */
+const bordMer = (lat, lon) => Array.from({ length: 8 }, (_, k) => k * Math.PI / 4).some((a) => { const la = lat + 0.11 * Math.sin(a), lo = lon + 0.11 * Math.cos(a); return !isLandAt(la, lo) && !lacPres(la, lo, 12); });
 const terre = (a, b) => [0.2, 0.35, 0.5, 0.65, 0.8].every((t) => isLandAt(a.lat + (b.lat - a.lat) * t, a.lon + (b.lon - a.lon) * t));
 
 export const implantations = {
@@ -21,7 +24,7 @@ export const implantations = {
    * o.style : 'pays' ou 'colons' pour forcer ; o.k : le k-ième nom suivant.
    */
   nomVille(lat, lon, cote, pid = this.player, o = {}) {
-    const pays = o.style ? o.style === 'pays' : !!o.fluv, eau = !!o.fluv, pris = new Set(['Jaipur', 'Udaipur', 'Nagpur', 'Kanpur', 'Jodhpur', 'Rampur', 'Allahabad', 'Faisalabad', ...this.sites.map((s) => s.name), ...(this.fondations || []).map((f) => f.nom)]), lieu = (s) => peupleLieu(this.regions[s.region]?.name, s.lat, s.lon), cap = this.sites[this.capitalOf(pid)]; let rive = 0;
+    const pays = o.style ? o.style === 'pays' : !!o.fluv, eau = !!o.fluv, pris = new Set(['Bahir Dar', 'Jaipur', 'Udaipur', 'Nagpur', 'Kanpur', 'Jodhpur', 'Rampur', 'Allahabad', 'Faisalabad', ...this.sites.map((s) => s.name), ...(this.fondations || []).map((f) => f.nom)]), lieu = (s) => peupleLieu(this.regions[s.region]?.name, s.lat, s.lon), cap = this.sites[this.capitalOf(pid)]; let rive = 0;
     const h = Math.abs(Math.round(lat * 1000) * 31 + Math.round(lon * 1000) * 17), E = !pays && (NATIONS[pid] || (this.cultOf(pid) === 'eu' ? NATIONS.gb : null)); let L;
     if (E) L = eau || cote ? [...E[1], ...E[0]] : E[0];
     else {
@@ -41,7 +44,7 @@ export const implantations = {
 
   // ---------- défrichements ----------
   /** Terres arrosées : au bord d'un fleuve ou d'un canal, les défrichements rendent bien plus. */
-  arrose(s) { return !!(s.canal || this.riverOf(s.index)); },
+  arrose(s) { return !!(s.canal || (this.riverOf(s.index) && !(this.auLac(s.index) && lacPres(s.lat, s.lon)?.l.sale))); },
   defrVivres(s) { return (s.defr || 0) * DEFR.vivres * (this.arrose(s) ? 2 : 1); },
   defrPlace(s) { return (s.defr || 0) * DEFR.place * (this.arrose(s) ? 1.5 : 1); },
   defrPlan(i, pid = this.player) {
@@ -63,13 +66,13 @@ export const implantations = {
   // ---------- fondations ----------
   fondPlan(lat, lon, pid = this.player) {
     const ici = { lat, lon }, p = this.polities[pid], P = { lat, lon, cost: VILLE.or, colons: VILLE.colons, months: VILLE.mois }, no = (reason) => ({ ...P, ok: false, reason });
-    if (!isLandAt(lat, lon)) return no('C’est la mer');
+    if (lacPres(lat, lon, 1)?.dans) return no('C’est un lac'); if (!isLandAt(lat, lon) && !lacPres(lat, lon, 8)) return no('C’est la mer');
     const L = this.sites.filter((s) => s.kind !== 'mer').map((s) => [km(ici, s), s]).sort((a, b) => a[0] - b[0]);
     if (L[0][0] < VILLE.pres || (this.fondations || []).some((f) => km(ici, f) < VILLE.pres)) return no(`Trop près d’un autre lieu (${VILLE.pres} km au moins)`);
     if (L[0][1].owner && L[0][1].owner !== pid) return no('Vous n’êtes pas chez vous ici');
     const mere = L.find(([, s]) => s.owner === pid && s.kind === 'ville'); if (!mere) return no('Il vous faut une ville d’où partent les colons');
     P.mere = mere[1].index;
-    P.cote = Array.from({ length: 8 }, (_, k) => k * Math.PI / 4).some((a) => !isLandAt(lat + 0.11 * Math.sin(a), lon + 0.11 * Math.cos(a)));
+    P.cote = bordMer(lat, lon);
     if ((p.col || 0) < P.colons) return no(`Il faut ${P.colons} colons (${Math.floor(p.col || 0)} volontaires pour l’instant)`);
     if (p.gold < P.cost) return no(`Or insuffisant (${P.cost})`);
     return { ...P, ok: true };
@@ -78,18 +81,19 @@ export const implantations = {
   citePlan(lat, lon, pid = this.player, doigt = CITE.rive) {
     const p = this.polities[pid], P = { lat, lon, cost: CITE.or, colons: 0, months: CITE.mois, fluv: true }, no = (reason) => ({ ...P, ok: false, reason });
     const R = this.riverNet(); let best = null, v = doigt;
-    for (let n = 0; n < R.P.length; n++) { if (Math.abs(R.P[n][0] - lat) > doigt / 60) continue; const d = km({ lat, lon }, { lat: R.P[n][0], lon: R.P[n][1] }); if (d < v) { v = d; best = n; } }
-    if (best == null) return no('Touchez un fleuve navigable (en bleu foncé)');
-    const [la, lo] = R.P[best]; if (isLandAt(la, lo) && !this.isRough({ lat: la, lon: lo })) { P.lat = la; P.lon = lo; }
-    const ici = { lat: P.lat, lon: P.lon }; P.fleuve = R.noms[best];
-    if (!isLandAt(P.lat, P.lon)) return no('C’est la mer');
-    if (this.isRough(ici)) return no('Trop escarpé pour des barges');
+    for (let n = 0; n < R.P.length; n++) { if (R.lac.has(n) || Math.abs(R.P[n][0] - lat) > doigt / 60) continue; const d = km({ lat, lon }, { lat: R.P[n][0], lon: R.P[n][1] }); if (d < v) { v = d; best = n; } }
+    const lac = lacPres(lat, lon, doigt), au = lac && (lac.dans || lac.d < v);   // au bord d'un lac, on bâtit sur la rive la plus proche, même en montagne
+    if (best == null && !au) return no('Touchez un fleuve navigable ou un lac (en bleu foncé)');
+    if (au) [P.lat, P.lon] = surLaRive(lac); else { const [la, lo] = R.P[best]; if (isLandAt(la, lo) && !this.isRough({ lat: la, lon: lo })) { P.lat = la; P.lon = lo; } }
+    const ici = { lat: P.lat, lon: P.lon }; P.fleuve = au ? lac.l.nom : R.noms[best];
+    if (!au && !isLandAt(P.lat, P.lon)) return no('C’est la mer');
+    if (!au && this.isRough(ici)) return no('Trop escarpé pour des barges');
     const L = this.sites.filter((s) => s.kind !== 'mer').map((s) => [km(ici, s), s]).sort((a, b) => a[0] - b[0]);
     if (L[0][0] < CITE.pres || (this.fondations || []).some((f) => km(ici, f) < CITE.pres)) return no(`Trop près d’un autre lieu (${CITE.pres} km au moins)`);
     if (L[0][1].owner && L[0][1].owner !== pid) return no('Vous n’êtes pas chez vous ici');
     const mere = L.find(([, s]) => s.owner === pid && s.kind !== 'pont'); if (!mere) return no('Il vous faut au moins un lieu à vous');
     P.mere = mere[1].index;
-    P.cote = Array.from({ length: 8 }, (_, k) => k * Math.PI / 4).some((a) => !isLandAt(P.lat + 0.11 * Math.sin(a), P.lon + 0.11 * Math.cos(a)));
+    P.cote = bordMer(P.lat, P.lon);
     if (p.gold < P.cost) return no(`Or insuffisant (${P.cost})`);
     return { ...P, ok: true };
   },

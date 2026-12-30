@@ -252,7 +252,7 @@ export const economy = {
       if (lv !== s.wall + 1 || lv > 3) return no('Niveau invalide');
       if (this.effTech(s) < WALL_TECH[lv]) return no(`Technologie ${WALL_TECH[lv]} requise`);
     } else if (cat === 'quai') {
-      if (!this.riverOf(i)) return no('Pas de fleuve navigable ici');
+      if (!this.riverOf(i)) return no('Pas de fleuve navigable ni de lac ici');
       if (lv <= this.quaiLv(i)) return no(s.quai ? 'Déjà bâti' : 'Le port en tient lieu'); if (lv !== this.quaiLv(i) + 1 || lv > 3) return no('Niveau invalide');
       if (this.effTech(s) < QUAI.tech[lv]) return no(`Technologie ${QUAI.tech[lv]} requise`);
     } else if (cat === 'relais') {

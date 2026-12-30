@@ -8,6 +8,7 @@ import { CITE } from './implantations.js';
 import { CANAL, ISTHMES } from './canaux.js';
 import { ROAD } from './routes.js';
 import { FLUVIAL, QUAI, NAVIGABLES } from './fleuves.js';
+import { eauDite } from '../lacs.js';
 import { MARCHAND } from './trade.js';
 import { RELAY_MUL, RELAY_TECH } from '../data/slots.js';
 import { project } from '../geo.js';
@@ -194,7 +195,7 @@ export const projets = {
           this.avecOuvrages([{ k: 'fleuve', q: { nom, vers: null }, eaux: F }], o, () => { for (const c of neufs(tetes(nom, pres), V, 3)) { const e = c.etapes.find((x) => typeof x === 'object'), v = { lat: e.lat, lon: e.lon }; C.push({ k: 'fleuve', sorte: 'fleuve', combo: 1, q: { nom, vers: v }, i: e.mere, suite: c, arcs: [], est: c.est / 2, fixe: 1, nom: `${nom} navigable`, vue: villes.filter((i) => !this.isRough(S[i]) && this.coursDe(i).includes(nom)) }); } }, pid);
         } }
       // le halage : toute une rivière, ou tout un canal, d'embarcadère en embarcadère
-      { const F = new Map(); for (const i of villes) if (this.riverOf(i) && (!pres || pres(S[i]))) for (const nom of new Set([this.riverOf(i), ...this.coursDe(i).filter((x) => [...this.riverFrom(i).keys()].length && NAVIGABLES.has(x))])) (F.get(nom) || F.set(nom, []).get(nom)).push(i); for (const [nom, L] of F) if (L.length > 1) { const w = this.halageDe(L, `Halage sur ${/^Canal/.test(nom) ? `le ${nom.replace('Canal', 'canal')}` : nom}`, pid); if (w) C.push({ ...w, est: 1 / w.cost, i: L[0], arcs: L.slice(1).map((j, k) => [L[k], j, eauT(L[k], j) * 0.6, 2]), est0: 1, pret: 1 }); } }
+      { const F = new Map(); for (const i of villes) if (this.riverOf(i) && (!pres || pres(S[i]))) for (const nom of new Set([this.riverOf(i), ...this.coursDe(i).filter((x) => [...this.riverFrom(i).keys()].length && NAVIGABLES.has(x))])) (F.get(nom) || F.set(nom, []).get(nom)).push(i); for (const [nom, L] of F) if (L.length > 1) { const w = this.halageDe(L, `Halage sur ${eauDite(nom)}`, pid); if (w) C.push({ ...w, est: 1 / w.cost, i: L[0], arcs: L.slice(1).map((j, k) => [L[k], j, eauT(L[k], j) * 0.6, 2]), est0: 1, pret: 1 }); } }
       C.sort((a, b) => b.est - a.est); const X = [], N = {}, MAXI = { halage: 9, canalN: 8, combo: 6, canal: 22, cite: 14, quai: 10, fleuve: 8, lit: 10, isthme: 2 };
       for (const c of C) {
         const cat = c.combo ? 'combo' : c.neuf ? 'canalN' : c.sorte; if (!(c.est > 0) || (N[cat] || 0) >= MAXI[cat] || X.some((x) => cleDe(x) === cleDe(c))) continue;
@@ -296,7 +297,7 @@ export const projets = {
     }
     if (outil === 'halage') return this.avecOuvrages(L, o, () => {
       const R = this.riverNet(); let x = -1, v = Math.max(25, Math.min(60, r)); R.P.forEach((p, n) => { const k = kmL({ lat: p[0], lon: p[1] }, a); if (k < v) { v = k; x = n; } }); if (x < 0) return non('Touchez un fleuve ou un canal navigable'); const nom = R.noms[x], deja = quaisDe(L);
-      const T = S.filter((s) => this.aMoi(s, pid) && this.riverOf(s.index) === nom && !deja.has(s.index)).map((s) => s.index), w = T.length ? this.halageDe(T, `Halage sur ${/^Canal/.test(nom) ? 'le canal' : nom}`, pid) : null; return w ? { w } : non('Vos embarcadères y sont déjà au meilleur niveau');
+      const T = S.filter((s) => this.aMoi(s, pid) && this.riverOf(s.index) === nom && !deja.has(s.index)).map((s) => s.index), w = T.length ? this.halageDe(T, `Halage sur ${/^Canal/.test(nom) ? 'le canal' : eauDite(nom)}`, pid) : null; return w ? { w } : non('Vos embarcadères y sont déjà au meilleur niveau');
     }, pid);
     // une grande route : par le chemin qui existe, ou tout droit s'il fait un trop long détour
     if (typeof a === 'object' || typeof b === 'object') return non('Une route va d’un de vos lieux à un autre'); if (a === b) return non('Choisissez un autre lieu');
