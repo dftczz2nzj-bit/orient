@@ -85,7 +85,7 @@ export const peuples = {
   /** Ce qui est propre à un quartier : [raison, points]. */
   quarterParts(s, q) {
     const o = s.owner, L = [], add = (n, v) => { if (Math.abs(v) >= 0.5) L.push([n, v]); }; if (!o) return L; const court = this.cultOf(o), own = facCult(court) === facCult(q.c), a = this.accept(o, q.c), law = this.lawOf(o, q.c, s), gov = this.govOf(o, s.region), age = this.t - q.t;
-    add(own ? 'Peuple de la cour' : a >= 50 ? 'Bien acceptés' : 'Mal acceptés', q.c === court ? 5 : own ? 2 : -10 + 0.2 * a); add(LAWS[law].name, LAWS[law].p); add('Liens avec leur pays', Math.min(10, 2.2 * Math.sqrt(q.c === s.culture ? 0 : this._lk?.[s.index]?.[q.c] || 0)));
+    if (this.regle >= 2 && this.mar) add('Marchandises au marché', 22 * (this.servi(s.region, prosLv(q.p) - 1) - 0.55)); add(own ? 'Peuple de la cour' : a >= 50 ? 'Bien acceptés' : 'Mal acceptés', q.c === court ? 5 : own ? 2 : -10 + 0.2 * a); add(LAWS[law].name, LAWS[law].p); add('Liens avec leur pays', Math.min(10, 2.2 * Math.sqrt(q.c === s.culture ? 0 : this._lk?.[s.index]?.[q.c] || 0)));
     if (!own && this._wc?.[o]?.has(q.c)) add('Guerre contre leur pays', -5); if (age >= 0 && age < 120) add('Arrivés depuis peu', -5 * (1 - age / 120)); if (q.d != null && this.t - q.d < 180) add('Déportés', -18 * (1 - (this.t - q.d) / 180));
     if (s.lv.rel > 0 && (s.relC || s.culture) === q.c) add('Leur lieu de culte', 3); if (gov && this.cultOfPerson(gov) === facCult(q.c)) add('Gouverneur des leurs', 4); if (s.food < 0 || this.isDry(s)) add('La faim frappe les pauvres', q.p < 45 ? -10 : -2); if (q.pro > this.t) add('Protection étrangère', 6); return L;
   },

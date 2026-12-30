@@ -64,7 +64,7 @@ export const voies = {
     for (const id in m) m[id] /= t || 1; return m;
   },
   /** Bénéfice d'un marchand qui suit une grande route : jusqu'à +25 %. */
-  voieBonus(path) { let b = 0, id = null; const m = this.voieShare(path); for (const k in m) { const v = this.voies[k]; if (v.off || v.left) continue; const x = 0.25 * m[k] * v.pros / 100; if (x > b) { b = x; id = k; } } return { b, id }; },
+  voieBonus(path) { let b = 0, id = null; const m = this.voieShare(path); for (const k in m) { const v = this.voies[k]; if (!v || v.off || v.left) continue; const x = 0.25 * m[k] * v.pros / 100; if (x > b) { b = x; id = k; } } return { b, id }; },
 
   // ---------- état ----------
   /** Tronçons entre étapes : ouverts, ou coupés et pourquoi. */
@@ -114,7 +114,7 @@ export const voies = {
     const S = this.sites, no = (reason) => ({ ok: false, reason }); pts = pts.filter((x, i) => x != null && x >= 0 && pts.indexOf(x) === i); if (pts.length < 2) return no('Choisissez un départ et une arrivée'); if (S[pts[0]].owner !== pid) return no('Le départ doit être une ville à vous');
     if (this.foundCount(pid) >= FOUND_MAX) return no(`Vous animez déjà ${FOUND_MAX} routes`); const L = []; for (let i = 1; i < pts.length; i++) { const M = this.tradeMap(pts[i - 1], pid); if (M.D[pts[i]] === Infinity) return no(`Aucun passage ouvert de ${S[pts[i - 1]].name} ${au(S[pts[i]].name)}`); L.push(this.tradePath(M, pts[i])); }
     const path = this.voieJoin(L), { km, sea } = this.voieKm(path), et = this.voieStops(path, pts), n = S.length; const own = new Set(); for (const u of path) if (u < n) { const o = S[u].owner; if (o && o !== pid) own.add(o); } for (const i of et) if (S[i].owner && S[i].owner !== pid) own.add(S[i].owner);
-    const need = [...own].map((q) => [q, this.voieAccord(pid, q)]).filter(([, w]) => w), m = this.voieShare(path); let same = null; for (const k in m) if (m[k] > 0.55 && !this.voies[k].off) same = this.voies[k];
+    const need = [...own].map((q) => [q, this.voieAccord(pid, q)]).filter(([, w]) => w), m = this.voieShare(path); let same = null; for (const k in m) if (m[k] > 0.55 && this.voies[k] && !this.voies[k].off) same = this.voies[k];
     const cost = Math.round((200 + 0.14 * km + 70 * own.size) / 10) * 10, left = clamp(Math.round(4 + km / 500), 5, 18), out = { ok: true, path, et, km, sea, cost, left, realms: [...own], need };
     if (km < 700) return { ...out, ok: false, reason: 'Trop courte : 700 km au moins' }; if (same) return { ...out, ok: false, reason: `Ce trajet suit déjà « ${same.nom} »` }; if (need.length) return { ...out, ok: false, reason: 'Il manque des accords' }; if (this.polities[pid].gold < cost) return { ...out, ok: false, reason: 'Or insuffisant' }; return out;
   },

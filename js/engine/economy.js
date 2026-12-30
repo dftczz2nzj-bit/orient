@@ -25,6 +25,8 @@ const SPE = {
 SPE.mu = SPE.pe; SPE.sk = SPE.bu; SPE.tr = SPE.no;
 
 const CRAFT = 3;
+/** Règle nouvelle : les villes se suffisent mais rapportent peu ; la richesse vient des terres, des ateliers et du passage. */
+export const VILLE_OR = 0.55, TERRE_OR = 2;
 export const economy = {
   inIndia(s) {
     return true; // v2 : toute la carte compte (de Suez au Japon)
@@ -94,14 +96,17 @@ export const economy = {
     const nat = (k) => (owner ? this.nv(owner, k) : 0);
     const adm = owner ? 1 + 0.02 * this.govBonus(owner, s.region, 'admin') : 1, travail = s.cdt ? 1 + this.workProd(s) : 1;
     P.need = s.pop / 130;   // vivres : en proportion ; l'or par habitant vaut la moitié depuis le doublement de la population
-    P.base = 0.85 * s.pop / 100 * this.dryMul(s) + (s.canal ? 6 : 0) + this.defrVivres(s);
+    P.base = (this.regle >= 2 ? 0.9 * Math.max(this.cutBy(s) ? 0 : 0.6, this.dryMul(s)) : 0.85 * this.dryMul(s)) * s.pop / 100 + (s.canal ? 6 : 0) + this.defrVivres(s);
     if (s.lv.urb > 0) P.taxCity = 1.1 * (s.pop / 200) * taxF * cf * (1 + nat('cityGold') / 100) * (cult === 'eu' ? 1.1 : 1) * adm * this.prosMul(s); else P.taxRural = (s.pop / 200) * 0.1 * taxF;
     if (s.lv.urb > 0) P.craft = CRAFT * s.lv.urb * cf * adm * (1 + nat('cityGold') / 100);   // ateliers et marchés : chaque niveau urbain rapporte
+    if (this.regle >= 2) { P.taxCity *= VILLE_OR; P.craft *= VILLE_OR; }
+    if (s.atel) P.craft += this.atelierOr(s) * cf * adm;
     if (s.lv.port > 0) P.port = PORT_GOLD[s.lv.port] * (1 + (nat('portGold') + nat('trade')) / 100) * (cult === 'eu' ? 1.15 : 1) * adm;
     if (s.lv.res > 0 && s.res) {
       const r = RESOURCES[s.res];
-      if (r.food) P.farm = FOOD_PROD[s.lv.res] * cf * this.harvestMul(s); else P.resGold = GOLD_MULT[r.cat] * s.lv.res * cf * adm;
-      P.resBase = s.lv.res * (1 + 0.05 * Math.max(0, s.tech - 1)) * cf * adm;
+      const rd = this.rendement(s), pc = this.partCouronne(s), px = this.regle >= 2 && !r.food ? 0.4 + 0.6 * this.prixDe(s.region, s.res) : 1;
+      if (r.food) P.farm = FOOD_PROD[s.lv.res] * cf * this.harvestMul(s) * rd; else P.resGold = GOLD_MULT[r.cat] * s.lv.res * cf * adm * rd * px * pc * (this.regle >= 2 ? (s.kind === 'ville' ? 1 : TERRE_OR) : 1);
+      P.resBase = s.lv.res * (1 + 0.05 * Math.max(0, s.tech - 1)) * cf * adm * pc;
     }
     if (owner) { const k = 1 + this.govFood(owner, s.region) + nat('farm') / 100 + (s.irr ? IRRIG.gain / 100 : 0); P.base *= k; P.farm *= k; }
     if (travail > 1) for (const k of ['craft', 'taxCity', 'taxRural', 'port', 'resGold', 'resBase', 'farm', 'base']) P[k] *= travail;
@@ -266,6 +271,8 @@ export const economy = {
       if (lv !== cur + 1 || lv > 5) return no('Niveau invalide');
       if (s.kind === 'pont' && cat !== 'def') return no('Un pont ne reçoit que des défenses');
       if (cat === 'res' && !s.res) return no('Pas de ressource ici');
+      if (cat === 'res' && cur === 0 && this.friche(s)) return no('Terre à mettre en valeur');
+      if (cat === 'res' && lv > this.resMax(s)) return no(s.gis ? 'Gisement trop petit pour aller plus loin' : s.kind === 'ville' ? 'Les environs de la ville ne donnent pas plus' : 'Le sol ne donne pas plus : amenez l’eau');
       if (cat === 'port' && !s.coastal) return no('Lieu non côtier');
       if (cat === 'rel' && cur === 0 && this.shareOf(s, this.cultOf(polity)) < 0.15) return no('Il faut un quartier de votre peuple (15 % des habitants)');
       const enCours = s.queue.filter((q) => q.kind === 'build' && q.cat !== 'port' && q.cat !== 'wall' && q.cat !== 'relais' && q.cat !== 'quai' && s.lv[q.cat] === 0).length;   // les chantiers en cours réservent leur emplacement
@@ -469,6 +476,7 @@ export const economy = {
           if (owner === this.player) notes.push({ type: 'build', site: s.index, fait: q.cat, text: `${s.name} : ${this.slotLabel(s, q.cat)} terminé` });
         } else if (q.kind === 'monument') { this.finishMonument(s, notes);
         } else if (q.kind === 'faubourg') { this.finirFaubourg(s, notes);
+        } else if (q.kind === 'atelier') { s.atel = q.k; if (s.owner === this.player) notes.push({ type: 'build', site: s.index, text: `${s.name} : l’atelier ouvre ses portes` });
         } else if (q.kind === 'irrig') { s.irr = 1; if (s.owner === this.player) notes.push({ type: 'build', site: s.index, text: `${s.name} : l’eau arrive dans les champs` });
         } else if (q.kind === 'recruit') {
           const vet = s.vets >= q.men ? 1 : 0; if (vet) s.vets -= q.men;
@@ -510,10 +518,10 @@ export const economy = {
     if (s.kind === 'pont') return;
     const pop0 = s.pop; s.popCap = false;
     const nat = s.owner ? this.nv(s.owner, 'popGrowth') : 0;
-    const fed = this.fedOf(s), popMax = (s.kind === 'ville' ? 1 + 0.15 * fed : 1) * (s.kind === 'ville' ? Math.max(POP_MAX[s.lv.urb], [6400, 3000, 1200, 500][clamp(s.tier, 1, 4) - 1]) : 300 + 300 * s.lv.res) + this.defrPlace(s) + (s.faub || 0) * 2500;
+    const fed = this.fedOf(s), popMax = (s.kind === 'ville' ? 1 + 0.15 * fed : 1) * (s.kind === 'ville' ? Math.max(POP_MAX[s.lv.urb], [6400, 3000, 1200, 500][clamp(s.tier, 1, 4) - 1]) : 300 + (this.regle >= 2 ? 350 : 300) * s.lv.res) + this.defrPlace(s) + (s.faub || 0) * 2500;
     if (s.food < 0) { s.pop = Math.round(s.pop * 0.985); s.content = Math.max(0, s.content - 1.5); s.food = Math.max(s.food, -s.pop / 20); }
     else if (s.pop > popMax) s.popCap = true; // plafond atteint : elle ne grandit plus mais ne se vide pas
-    else if (s.content >= 40) { s.pop = Math.round(s.pop * (1 + 0.0027 * (1 + nat / 100) * (1 + fed) * (s.content > 70 ? 1.5 : 1))); if (s.pop < popMax * 0.5) s.pop += Math.max(4, Math.round(s.pop * 0.005)); } // un lieu vidé se repeuple
+    else if (s.content >= 40) { s.pop = Math.round(s.pop * (1 + 0.0027 * (this.regle >= 2 ? 0.45 : 1) * (1 + nat / 100) * (1 + fed) * (s.content > 70 ? 1.5 : 1))); if (s.pop < popMax * 0.5) s.pop += this.regle >= 2 ? Math.max(this.friche(s) ? 0 : 2, Math.round(s.pop * 0.0015)) : Math.max(4, Math.round(s.pop * 0.005)); } // un lieu vidé se repeuple
     { const m = stockMax(s); s.over = Math.max(0, s.food - m); s.food = Math.min(s.food, m); }   // le surplus part sur les routes
     s.popD = s.pop - pop0;
   },

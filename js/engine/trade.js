@@ -8,6 +8,8 @@ import { FOOD_W } from './routes.js';
 import { RELAY_MUL } from '../data/slots.js';
 import { Heap } from './campaign.js';
 import { clamp, deLieu, KM } from './util.js';
+import { reste } from './valeur.js';
+import { COLPORTEURS } from './marche.js';
 
 export const TOLLS = [['Légers', 0.04], ['Moyens', 0.09], ['Lourds', 0.18]], OWN = 0.55, ROUTES_MAX = 14;
 const ROUTE_MIN = 4, ROUTE_OPEN = 6;   // or par mois : en dessous on ferme ; on n'ouvre qu'au-dessus
@@ -96,9 +98,9 @@ export const trade = {
   /** Valeur mensuelle avant péages. mine : la route est déjà comptée parmi les arrivages. */
   tradeGross(pid, a, b, tm, wet, K, mine = false) {
     const A = this.sites[a], B = this.sites[b], k = A.res + '|' + B.region, sup = K.make.get(k) || 0, riv = Math.max(0, (K.come.get(k) || 0) - (mine ? 1 : 0));
-    const vol = 0.6 + 0.2 * A.lv.res, far = clamp(0.35 + Math.sqrt(2 * this.droit(a, b) / 1900), 0.35, 1.8) * this.rapidite(A.res, a, b, tm), city = clamp(0.5 + Math.sqrt(B.pop / 10000), 0.5, 2), rare = 1 / (1 + 0.6 * sup) / (1 + 0.35 * riv);
+    const vol = 0.6 + 0.2 * A.lv.res, far = clamp(0.35 + Math.sqrt(2 * this.droit(a, b) / 1900), 0.35, 1.8) * this.rapidite(A.res, a, b, tm), city = clamp(0.5 + Math.sqrt(B.pop / 10000), 0.5, 2), rare = this.regle < 2 || RESOURCES[A.res].food ? 1 / (1 + 0.6 * sup) / (1 + 0.35 * riv) : 0.6 * clamp(this.prixDe(B.region, A.res) - 0.35 * this.prixDe(A.region, A.res), 0, 2.2);
     const bon = 1 + this.nv(pid, 'trade') / 100 + (wet ? 0.1 * this.palaceLv(pid, 'cartes') : 0) + (FACT[this.govOf(pid, A.region)?.fam]?.a === 'marchand' ? 0.15 : 0) + (B.owner !== pid ? 0.04 * this.ambLv(pid, B.owner, 'negociant') + (((e) => e && e.by === pid && e.end > this.t)(this.pair(pid, B.owner).edict) ? 0.15 : 0) : 0);
-    return price(A.res) * vol * far * city * rare * (wet ? 1.05 : 1.3) * (RESOURCES[A.res].food ? 1 + 1.4 * this.hungerOf(B) : 1) * bon * (B.owner === pid ? OWN : 1);
+    return (this.regle < 2 ? 1 : reste(A.res, tm) * this.rendement(A)) * price(A.res) * vol * far * city * rare * (wet ? 1.05 : 1.3) * (RESOURCES[A.res].food ? 1 + 1.4 * this.hungerOf(B) : 1) * bon * (B.owner === pid ? OWN : 1);
   },
   /** Droits d'entrée du pays d'arrivée ; un comptoir sur place en dispense. */
   duty(pid, B) { return !B.owner || B.owner === pid || B.comptoir === pid ? 0 : this.tollRate(B.owner, pid) * 0.7; },
@@ -134,7 +136,7 @@ export const trade = {
   tradeRun(pid, r, K) {
     const S = this.sites, n = S.length, B = S[r.b], out = { g: 0, v: 0, pay: [], stop: '' }; out.stop = this.destStop(pid, r); if (out.stop) return out;
     out.stop = this.pathStop(pid, r.path); if (out.stop) { if (/neige/.test(out.stop)) out.snow = 1; return out; }
-    out.tm = this.tempsMarchand(r.path); out.vite = this.rapidite(r.res, r.a, r.b, out.tm, !!r.mk); let v = out.g = r.mk ? this.farGross(pid, r.a, r.mk, K.far || this.farSales(), true) * out.vite : this.tradeGross(pid, r.a, r.b, out.tm, r.sea, K, true), last = pid; const cut = (o, f) => { if (f > 0) { out.pay.push([o, v * f]); v *= 1 - f; } };
+    out.tm = this.tempsMarchand(r.path); out.vite = this.rapidite(r.res, r.a, r.b, out.tm, !!r.mk); let v = out.g = r.mk ? this.farGross(pid, r.a, r.mk, K.far || this.farSales(), true) * out.vite : this.tradeGross(pid, r.a, r.b, out.tm, r.sea, K, true), last = pid; if (this.regle >= 2) { const pc = (r.net ? 1 : COLPORTEURS.part) * Math.max(0.3, this.partCouronne(S[r.a])); v *= pc; out.g *= pc; } const cut = (o, f) => { if (f > 0) { out.pay.push([o, v * f]); v *= 1 - f; } };
     for (let i = 0; i < r.path.length; i++) {
       const u = r.path[i], at = u % n, s = S[at], w = i ? r.path[i - 1] : -1;
       if (u < n) {
@@ -187,13 +189,14 @@ export const trade = {
           }
         }
         if (x.stop && !x.snow) { r.off = (r.off || 0) + 1; if (me && r.off === 1) notes.push({ type: 'gold', site: r.a, text: `Route ${A.name} – ${this.destName(r)} coupée : ${x.stop}` }); if (r.off >= 12) return lost(x.stop); } else r.off = 0;
-        if (!me && !x.stop && ((x.v < 2.5 && this.rand() < 0.1) || (!r.mk && (this.t + r.a) % 12 === 0 && this.insense(r.a, r.b, r.km)))) return false; if (!x.stop && B.owner && B.owner !== p.id) { const q = this.pair(p.id, B.owner); q.rel = clamp(q.rel + 0.08, -100, 100); }
+        if (this.regle >= 2 && !x.stop) { r.low = x.v < 2 ? (r.low || 0) + 1 : 0; if (r.low >= 5) return false; }
+        if (this.regle < 2 && !me && !x.stop && ((x.v < 2.5 && this.rand() < 0.1) || (!r.mk && (this.t + r.a) % 12 === 0 && this.insense(r.a, r.b, r.km)))) return false; if (!x.stop && B.owner && B.owner !== p.id) { const q = this.pair(p.id, B.owner); q.rel = clamp(q.rel + 0.08, -100, 100); }
         return true;
       });
     }
     if (attires.length) { const L = attires.sort((a, b) => b.g - a.g), g = L.reduce((a, x) => a + x.g, 0); notes.push({ type: 'gold', site: L[0].i, text: `Attirés par vos voies plus rapides, ${L.length > 1 ? `${L.length} courants marchands étrangers passent` : `les marchands de ${N(L[0].p)} (${RESOURCES[L[0].r.res].name.toLowerCase()}) passent`} désormais chez vous${g >= 1 ? ` : +${Math.round(g)} or de péages par mois` : ''}` }); }
     this.voiesMonth(notes); this.tradeRaids(notes);
-    for (const [pid, p] of Object.entries(P)) { if (!p.alive) continue; if (p.autoTrade) this.merchantsManage(pid, pid === this.player ? notes : null); else if (p.ai) this.aiTrade(pid); }
+    for (const [pid, p] of Object.entries(P)) { if (!p.alive) continue; if (this.regle >= 2) { if (p.ai) this.aiPeage(pid); } else if (p.autoTrade) this.merchantsManage(pid, pid === this.player ? notes : null); else if (p.ai) this.aiTrade(pid); }
   },
   /** Un ouvrage qui raccourcit les trajets vient de s'achever ici. */
   voieNeuve(...L) { this._neuf ||= new Set(); for (const i of L) if (i != null) this._neuf.add(i); },
@@ -265,8 +268,9 @@ export const trade = {
       }
     }
   },
+  aiPeage(pid) { const p = this.polities[pid], prof = POLITIES[pid].profile; if (p.ai && this.t % 12 === 0) p.toll = p.gold < 200 && p.net < 10 ? 2 : prof === 'marchand' ? 0 : prof === 'defensif' ? 2 : 1; },
   aiTrade(pid) {
-    const p = this.polities[pid], prof = POLITIES[pid].profile; if (p.ai && this.t % 12 === 0) p.toll = p.gold < 200 && p.net < 10 ? 2 : prof === 'marchand' ? 0 : prof === 'expansionniste' || prof === 'opportuniste' ? 1 : prof === 'defensif' ? 2 : 1;
+    const p = this.polities[pid], prof = POLITIES[pid].profile; this.aiPeage(pid);
     if (p.gold < 160 || this.routesOf(pid).length >= this.tradeMax(pid) || this.rand() > (prof === 'marchand' ? 0.6 : 0.3)) return;
     const used = new Set(this.routesOf(pid).map((r) => r.a)), L = this.sites.filter((s) => s.owner === pid && s.res && s.lv.res > 0 && !used.has(s.index) && !s.siege); if (!L.length) return;
     // quelques exploitations tirées au sort, les plus précieuses plus souvent
