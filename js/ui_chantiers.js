@@ -80,15 +80,16 @@ export const CHANTIERS_UI = {
       + `<div class="btns"><button class="danger" data-act="gcStop" data-id="${c.id}">Abandonner</button></div></div>`;
   },
   tEncours() {
-    const g = this.g, L = g.enTravaux(), G = g.gcs || [], K = { eau: 'Fleuves et canaux', route: 'Routes', ville: 'Villes nouvelles', bati: 'Bâtiments et fortifications', terre: 'Terres nouvelles', garnison: 'Par vos garnisons, sans frais' }, conc = g.concessions();
-    let b = `<div class="btns col"><button class="primary" data-act="atlas">🗺 Ouvrir la carte des décisions<br><small>touchez une ville, une route ou un fleuve pour voir ce qu’on peut y faire</small></button><button data-act="logi">🧭 Vue logistique<br><small>temps de trajet dans tout le royaume, et ce qui les raccourcirait</small></button></div>`;
+    const g = this.g, L = g.enTravaux(), G = (g.gcs || []).filter((c) => !c.pj), PJ = new Set((g.gcs || []).filter((c) => c.pj).map((c) => c.id)), K = { eau: 'Fleuves et canaux', route: 'Routes', ville: 'Villes nouvelles', bati: 'Bâtiments et fortifications', terre: 'Terres nouvelles', garnison: 'Par vos garnisons, sans frais' }, conc = g.concessions();
+    let b = `<div class="btns col"><button class="primary" data-act="atlas">🗺 Ouvrir la carte des décisions<br><small>touchez une ville, une route ou un fleuve pour voir ce qu’on peut y faire</small></button><button data-act="logi">🧭 Vue logistique<br><small>temps de trajet dans tout le royaume, et ce qui les raccourcirait</small></button><button data-act="logi" data-p="tous">🌊 Grands projets<br><small>fleuves, canaux, cités et grandes routes, par tronçons et à votre rythme</small></button></div>`;
+    const PR = g.projets_ || []; if (PR.length) b += `<h4>Grands projets <small class="muted">${PR.length}</small></h4>${PR.map((p) => { const X = g.etatProjet(p); return `<div class="row link" data-act="logi" data-p="${p.id}"><span class="grow"><b>${esc(p.nom)}</b><small>${X.faits} sur ${p.L.length} achevés${p.pause ? ' · en pause' : p.budget ? ` · ${n0(p.budget)} or par tour` : ''}${p.pause ? '' : X.suivant ? ` · prochain : ${esc(X.suivant.w.nom)}` : ''}</small></span><b>${n0(X.reste)} or</b></div>`; }).join('')}`;
     if (G.length) b += `<h4>Grands chantiers <small class="muted">${G.length}</small></h4>${G.map((c) => this.gcCard(c)).join('')}`;
-    const libres = L.filter((o) => !o.gc);
+    const libres = L.filter((o) => !o.gc || PJ.has(o.gc));
     for (const k in K) {
       const M = libres.filter((o) => o.sorte === k); if (!M.length) continue; const tout = this.trAll === k, V = tout ? M : M.slice(0, 6);
       b += `<h4>${K[k]} <small class="muted">${M.length}</small></h4>${V.map((o) => `<div class="row link" data-act="goSite" data-i="${o.site}"><span class="grow">${esc(o.nom)}${o.arret ? '<small class="neg">arrêté : il faut tenir les deux bouts, sans siège</small>' : ''}</span><b>${o.reste} mois</b>${o.stop ? `<button class="mini bad" data-act="${o.stop.k}" ${Object.entries(o.stop.d).map(([a, v]) => `data-${a}="${esc(v)}"`).join(' ')}>✕</button>` : ''}</div>`).join('')}${M.length > V.length ? `<button data-act="trAll" data-k="${k}">Voir les ${M.length - V.length} autres</button>` : ''}`;
     }
-    if (!L.length && !G.length) b += '<p class="muted">Aucun chantier pour l’instant.</p>';
+    if (!L.length && !G.length && !PR.length) b += '<p class="muted">Aucun chantier pour l’instant.</p>';
     if (conc.length) b += `<h4>Concessions</h4>${conc.map((c) => `<div class="row"><span class="grow"><b>${esc(c.nom)}</b><small>${esc(NETS[c.net].full)} · encore ${duree(c.reste)}</small></span><b class="neg">${String(Math.round(1000 * c.pc) / 10).replace('.', ',')} %</b></div>`).join('')}<p class="muted small">Part de vos gains marchands qu’elles gardent, en échange de l’ouvrage qu’elles ont payé.</p>`;
     return b;
   },

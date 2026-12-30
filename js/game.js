@@ -63,6 +63,7 @@ import { cultureOf } from './data/cultures.js';
 import { mulberry, clamp, KM } from './engine/util.js';
 import { economy } from './engine/economy.js';
 import { logistique } from './engine/logistique.js';
+import { projets } from './engine/projets.js';
 import { war } from './engine/war.js';
 import { diplo } from './engine/diplo.js';
 import { ai } from './engine/ai.js';
@@ -100,7 +101,7 @@ export class Game {
     this.demands = []; this.asks = []; this.askLast = {}; this.askNext = []; this.dry = {}; this.dryLast = {}; this.tolls = []; this._amb = null;
     this._ov = (this._ov || 0) + 1; this._bd = null; this._pts = null; this._tot = null; this._lc = null;   // caches (propriétaires, frontières, points)
     this.pairs = new Map(); this.lanes = new Map(); this.hot = new Map(); this._coast = null;
-    this.canaux_ = []; this.gcs = []; this.fondations = []; this.fondees = []; this.liens = []; this._near = {}; this._re = null; this.vE = null; this._cnV = (this._cnV || 0) + 1; this._sn = this._sd = this._seaStops = null;
+    this.canaux_ = []; this.gcs = []; this.projets_ = []; this.fondations = []; this.fondees = []; this.liens = []; this._near = {}; this._re = null; this.vE = null; this._cnV = (this._cnV || 0) + 1; this._sn = this._sd = this._seaStops = null;
 
     const base = SITES.map((s, index) => { const [x, y] = project(s.lat, s.lon); return { ...s, index, x, y }; });
     const resMap = assignResources(base);
@@ -232,4 +233,4 @@ export class Game {
   recompute() { if (this.busy) return; this.economyPreview(); this.refreshFog(); this.buildAlerts(); }
 }
 
-Object.assign(Game.prototype, logistique, canaux, chantiers, implantations, socle, charges, carrieres, agentes, routes, marches, sympathies, solidarite, guerres, coalition, batir, effectifs, gouverneurs, ralliement, retour, rappel, savoir, places, commandants, marechal, bilan, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, dettes, noms, terres, fleuves, transports, fog, events);
+Object.assign(Game.prototype, logistique, projets, canaux, chantiers, implantations, socle, charges, carrieres, agentes, routes, marches, sympathies, solidarite, guerres, coalition, batir, effectifs, gouverneurs, ralliement, retour, rappel, savoir, places, commandants, marechal, bilan, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, dettes, noms, terres, fleuves, transports, fog, events);

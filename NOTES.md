@@ -184,3 +184,10 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - Routes « au trait » par défaut (`tracerRoutes`) : pointillé, tirets, trait, double trait, double trait doré selon le niveau ; largeur `routeK`, netteté `routeA`. Les routes en sprites restent au choix (`routeV = 'dessin'`), leurs textures ne se chargent que là.
 - Réglages : panneau `#villesBox`, onglets Villes et Routes (js/main.js).
 - v2.511 : `vautMieux` compare le trajet possible au trajet actuel (rapidité, péages, barges, **engorgement** : `gene`, `surPath`) ; on ne change que pour gagner 3 %. `logiAttraits` rejoue ce même choix pour chiffrer un ouvrage. `tradeSea` remet détroits et grandes routes quand le réseau de mer est refait (bug : ils disparaissaient à l'ouverture d'un canal). Canaux à 70 or le km.
+
+## 27. Grands projets (v2.513)
+- `js/engine/projets.js` : `chercherProjets` (générateur, rend la main entre deux essais) cherche des ensembles : fleuves aménagés (poids 4), canaux, cités, embarcadères, puis grandes routes au meilleur niveau avec relais. Chaque essai se fait dans `avecOuvrages`, un monde où les ouvrages sont achevés (réseau d'eau refait, niveaux de routes changés puis remis).
+- `etapesEntre` : un canal s'arrête dans les villes à vous qu'il longe à moins de 35 km ; il évite celles des autres (12 km). Pas de cité à moins de 40 km d'une ville.
+- Projet adopté : `projets_`, tronçons `tr[k].on`, `budget` par mois (null = au plus vite), `garde`, `pause`. L'or versé passe par des chantiers `gcs` marqués `pj`/`tr`, qui avancent à la mesure de ce qui est payé.
+- Ouvrage `voie` : route neuve ou refaite niveau par niveau, plus les relais.
+- `fleuves.js` : le réseau des cours d'eau est gardé (`socle`), seuls les canaux sont ajoutés ; deux places, le vrai réseau et l'essai en cours.

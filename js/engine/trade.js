@@ -69,9 +69,11 @@ export const trade = {
   insense(a, b, km) { return km > 3.5 * this.droit(a, b) + 700; },
   /** Vaut-il mieux passer autrement ? Rapidité, péages, barges et engorgement compris : le trajet de M, et le rapport entre ce qu'il vaudrait et ce que vaut l'actuel. */
   vautMieux(pid, r, M, deja = this.surPath(r.path)) {
-    const u = r.path[r.path.length - 1]; if (!(M.D[u] < FAR)) return { x: 0 }; const path = this.tradePath(M, u), g = (r.g || 0) / (r.jam?.k || 1), v = (P, tm, plus) => this.rapidite(r.res, r.a, r.b, tm, !!r.mk) * this.jamOf(P, plus, deja).k * this.resteApres(pid, r, P) * (1 + this.riverBonus(P));
-    return { path, tm: M.tm[u], x: v(path, M.tm[u], g) / v(r.path, this.tempsMarchand(r.path), 0) };
+    const u = r.path[r.path.length - 1]; if (!(M.D[u] < FAR)) return { x: 0 }; const path = this.tradePath(M, u), g = (r.g || 0) / (r.jam?.k || 1);
+    return { path, tm: M.tm[u], x: this.valeurTrajet(pid, r, path, M.tm[u], g, deja) / this.valeurTrajet(pid, r, r.path, this.tempsMarchand(r.path), 0, deja) };
   },
+  /** Ce que vaut un trajet pour ce courant : rapidité, engorgement, péages et barges. */
+  valeurTrajet(pid, r, P, tm, plus, deja) { return this.rapidite(r.res, r.a, r.b, tm, !!r.mk) * this.jamOf(P, plus, deja).k * this.resteApres(pid, r, P) * (1 + this.riverBonus(P)); },
   /** Ce qui reste des marchandises après les péages du chemin (droits d'arrivée à part, les mêmes partout). */
   resteApres(pid, r, path) {
     const S = this.sites, n = S.length, B = S[r.b]; let v = 1, last = pid;

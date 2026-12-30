@@ -66,7 +66,7 @@ export const chantiers = {
         const R = q.L.map(([a, b]) => this.roadAt(a, b)).filter(Boolean), X = this.bulkPlan(R, pid);
         P = X.L.length ? { ok: true, cost: X.cost, months: Math.max(...X.L.map((r) => this.roadMonths(r))), n: X.L.length, L: X.L.map((r) => [r.a, r.b]) } : { ok: false, reason: R.length === 1 ? this.roadWhy(R[0], pid) || 'Impossible' : 'Rien à améliorer' };
         const r = X.L[0] || R[0]; nom = q.nom || (r ? (R.length === 1 ? `Refaire la route ${n(r.a)} – ${n(r.b)}` : `Refaire ${X.L.length} tronçons de route`) : 'Route'); i = r ? (S[r.a].owner === pid ? r.a : r.b) : null;
-      } else return { ok: false, reason: 'Ouvrage inconnu', nom: '' };
+      } else if (k === 'voie') { P = this.voiePlan(q, pid); nom = q.nom; i = q.L[0][0]; if (S[i].owner !== pid) i = q.R[0]?.[0] ?? i; } else return { ok: false, reason: 'Ouvrage inconnu', nom: '' };
       return { ...P, nom, site: i ?? null };
     }, pid)[0];
   },
@@ -80,6 +80,7 @@ export const chantiers = {
     if (k === 'lien') return this.relier(q.i, q.j, pid).ok && dernier(this.liens);
     if (k === 'ville') return this.fonder(q.lat, q.lon, q.nom, pid).ok && dernier(this.fondations);
     if (k === 'cite') return this.fonderCite(q.lat, q.lon, q.nom, pid).ok && dernier(this.fondations);
+    if (k === 'voie') return this.voieLancer(q, pid);
     if (k === 'monument') return this.buildMonument(q.i, pid) && dernier(S[q.i].queue);
     if (k === 'faubourg') return this.faubourg(q.i, pid).ok && dernier(S[q.i].queue);
     if (k === 'lot') return q.L.map(([i, c]) => (this.build(i, c, pid) ? S[i].queue[S[i].queue.length - 1] : null)).filter(Boolean);
@@ -162,7 +163,7 @@ export const chantiers = {
     return { men, viv: viv * GC.vivre, cor, vivres: viv, total: men + viv * GC.vivre + cor };
   },
   /** Mois restants, au mieux. */
-  gcReste(c) { const L = this.gcOuvrages(c), t = Math.max(1, ...L.map((o) => o.reste ?? o.left)), a = this.gcApport(c).total; return c.fait >= c.cost ? t : a > 0 ? Math.max(t, Math.ceil((c.cost - c.fait) / a)) : null; },
+  gcReste(c) { const L = this.gcOuvrages(c), t = Math.max(1, ...L.map((o) => o.reste ?? o.left)), pj = c.pj && (this.projets_ || []).find((p) => p.id === c.pj), a = this.gcApport(c).total + (pj && !pj.pause && pj.tr[c.tr]?.on ? pj.budget || 3000 : 0); return c.fait >= c.cost ? t : a > 0 ? Math.max(t, Math.ceil((c.cost - c.fait) / a)) : null; },
   gcOuvrages(c) {
     const L = [...(this.canaux_ || []), ...(this.liens || []), ...(this.fondations || [])].filter((o) => o.gc === c.id && o.reste > 0);
     for (const s of this.sites) for (const q of s.queue) if (q.gc === c.id) L.push(q);

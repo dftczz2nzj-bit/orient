@@ -18,6 +18,7 @@ const cle = (a, b) => Math.min(a, b) * 4096 + Math.max(a, b);
 export const ARMES = { inf: 'À pied', cav: 'À cheval', art: 'Canons', mar: 'Marchands' };
 
 const d2 = ([la, lo], q) => (la - q.lat) ** 2 + (lo - q.lon) ** 2;
+let essais = 0;
 export const logistique = {
   /** Météo d'un lieu : lenteur du mois m, ou de l'année moyenne si m est null. */
   logiMeteo(m) {
@@ -129,7 +130,7 @@ if (arcs.size) for (const [v, x, w] of arcs.get(at) || []) if (ok(S[v].owner)) g
   /** Fait fn() comme si l'ouvrage était achevé (eaux et embarcadères), puis remet tout en place. */
   commeSi(c, fn) {
     const S = this.sites, Q = c.plus?.quais || [], q0 = Q.map((i) => S[i].quai), rn = this._rn, v = this._cnV, L = this.canaux_; if (Q.length || c.eaux) this._rn = null; for (const i of Q) S[i].quai = true;
-    if (c.eaux) { this.canaux_ = [...(L || []), { ...c.eaux, reste: 0 }]; this._cnV = `essai ${c.nom}`; }
+    if (c.eaux) { this.canaux_ = [...(L || []), { ...c.eaux, reste: 0 }]; this._cnV = `essai ${++essais}`; }
     try { return fn(); } finally { Q.forEach((i, k) => { S[i].quai = q0[k]; }); if (c.eaux) { this.canaux_ = L; this._cnV = v; } this._rn = rn; }
   },
   logiEssai(de, o, c, pid = this.player) { return this.commeSi(c, () => this.logiDe(de, o, c.plus, pid)); },

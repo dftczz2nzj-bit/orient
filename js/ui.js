@@ -1466,7 +1466,7 @@ export class UI {
   /** Tout ce qui attend une décision : la même liste derrière la cloche et dans l'Aperçu. */
   aReglerHtml(max = 99) {
     const g = this.g, A = g.alerts.filter((a) => !['unrest', 'food'].includes(a.type) && a.id !== 'gold'), T = g.todo(g.player), li = (act, d, t, s, bad) => `<div class="row link ${bad ? 'alert p1' : ''}" data-act="${act}" ${Object.entries(d).map(([k, v]) => `data-${k}="${v}"`).join(' ')}><span class="grow"><b class="${bad ? 'neg' : ''}">${esc(t)}</b>${s ? `<small class="muted">${esc(s)}</small>` : ''}</span><span>›</span></div>`;
-    for (const c of g.gcs || []) if (g.gcReste(c) == null) T.unshift({ t: `${c.nom} : à l’arrêt`, s: 'plus personne n’y travaille', act: 'tab', d: { t: 'encours' }, bad: 1 });
+    for (const c of g.gcs || []) if (!c.pj && g.gcReste(c) == null) T.unshift({ t: `${c.nom} : à l’arrêt`, s: 'plus personne n’y travaille', act: 'tab', d: { t: 'encours' }, bad: 1 });
     const U = [...A.map((a) => li('alert', { id: a.id }, a.text, '', a.prio <= 2)), ...T.filter((x) => x.bad).map((x) => li(x.act, x.d, x.t, x.s, 1))], L = T.filter((x) => !x.bad).map((x) => li(x.act, x.d, x.t, x.s, 0));
     if (!U.length && !L.length) return '<p class="small pos">Rien ne presse. Bon règne !</p>';
     return (U.length ? `<h4>Urgent</h4>${U.slice(0, max).join('')}${U.length > max ? `<div class="btns"><button data-act="alertes">Voir les ${U.length - max} autres</button></div>` : ''}` : '') + (L.length ? `<h4>Quand vous voudrez</h4>${L.join('')}` : '');

@@ -126,11 +126,11 @@ export const canaux = {
   canauxDe(i) { return (this.canaux_ || []).filter((c) => c.a === i || c.b === i || c.mere === i); },
   nomCanal(c) { return c.brins ? `Aménagement ${c.lit} (${c.vers == null ? 'tout le fleuve' : `jusqu’à ${this.sites[c.vers].name}`})` : c.grand ? ISTHMES[c.grand].nom : c.lit ? `Aménagement ${c.lit} (${this.sites[c.a].name} – ${this.sites[c.b].name})` : `Canal ${this.sites[c.a].name} – ${this.sites[c.b].name}`; },
   /** Peut-on relier ces deux villes ? { ok, reason, km, cost, months } */
-  canalPlan(i, j, pid = this.player) {
+  canalPlan(i, j, pid = this.player, sec = false) {   // sec : le terrain seul compte, l'eau viendra d'un autre ouvrage
     const a = this.sites[i], b = this.sites[j], no = (reason) => ({ ok: false, reason });
     if (!a || !b || i === j || [a, b].some((s) => s.kind === 'pont' || s.kind === 'mer')) return no('Choisissez deux villes');
     if (a.owner !== pid || b.owner !== pid) return no('Les deux villes doivent être à vous');
-    if (!(this.riverOf(i) || a.lv.port > 0)) return no(`Il faut partir d’un fleuve ou d’un port`);
+    if (!sec && !(this.riverOf(i) || a.lv.port > 0)) return no(`Il faut partir d’un fleuve ou d’un port`);
     if (this.canauxDe(i).some((c) => c.a === j || c.b === j)) return no('Ce canal existe déjà');
     const d = km(a, b); if (d > CANAL.max) return no(`Trop loin : ${Math.round(d)} km (${CANAL.max} au plus)`);
     const n = Math.max(1, Math.ceil(d / 15));

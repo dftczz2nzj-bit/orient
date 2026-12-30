@@ -15,14 +15,24 @@ const PAS = 10, FUSION = 9, RIVE = 22;   // km
 const km = (a, b) => { const R = Math.PI / 180, x = (b[1] - a[1]) * R * Math.cos((a[0] + b[0]) * R / 2), y = (b[0] - a[0]) * R; return 6371 * Math.hypot(x, y); };
 const cache = new WeakMap();   // par liste de lieux : la géographie ne change pas pendant la partie
 
-function reseau(sites, rude, canaux) {
-  const P = [], adj = [], noms = [], G = new Map(), cle = (p) => `${Math.floor(p[0] * 8)}|${Math.floor(p[1] * 8)}`;
+// Les cours d'eau eux-mêmes changent rarement : on les garde, par jeu de fleuves aménagés, et l'on n'ajoute que les canaux creusés.
+const socles = new WeakMap();
+function socle(sites, amenages) {
+  let C = socles.get(sites); if (!C) socles.set(sites, C = new Map()); const k = `${sites.length}/${amenages.map((c) => `${c.nom}:${c.pts.length}:${c.pts[0]}:${c.pts[c.pts.length - 1]}`).join('/')}`; let B = C.get(k); if (B) return B;
+  if (C.size > 14) C.clear(); C.set(k, B = lits(sites, amenages)); return B;
+}
+function grille(P, adj, noms, G) {
+  const cle = (p) => `${Math.floor(p[0] * 8)}|${Math.floor(p[1] * 8)}`;
   const proche = (p, d) => { let best = -1, v = d; const a = Math.floor(p[0] * 8), b = Math.floor(p[1] * 8); for (let i = a - 3; i <= a + 3; i++) for (let j = b - 3; j <= b + 3; j++) for (const n of G.get(`${i}|${j}`) || []) { const q = km(P[n], p); if (q < v) { v = q; best = n; } } return best; };
   const noeud = (p, nom) => { let n = proche(p, FUSION); if (n < 0) { n = P.push(p) - 1; adj.push(new Map()); noms.push(nom); const k = cle(p); (G.get(k) || G.set(k, []).get(k)).push(n); } return n; };
   const lie = (a, b) => { if (a === b) return; const l = km(P[a], P[b]); adj[a].set(b, l); adj[b].set(a, l); };
+  return { proche, noeud, lie };
+}
+function lits(sites, amenages) {
+  const P = [], adj = [], noms = [], G = new Map(), { proche, noeud, lie } = grille(P, adj, noms, G);
   const bouts = [];
   // les cours navigables, et les portions aménagées pendant la partie
-  for (const r of [...RIVERS.filter((x) => NAVIGABLES.has(x.name)), ...canaux.filter((c) => c.pts).map((c) => ({ name: c.nom, pts: c.pts }))]) {
+  for (const r of [...RIVERS.filter((x) => NAVIGABLES.has(x.name)), ...amenages.map((c) => ({ name: c.nom, pts: c.pts }))]) {
     let prev = null;
     for (let i = 0; i < r.pts.length; i++) {
       const b = r.pts[i], a = r.pts[i - 1] || b, n = Math.max(1, Math.ceil(km(a, b) / PAS));
@@ -50,6 +60,11 @@ function reseau(sites, rude, canaux) {
     if (v > 150) { const sud = noms[out] === 'Volga' || noms[out] === 'Ural'; out = ends.reduce((a, n) => ((sud ? P[n][0] < P[a][0] : P[n][1] - P[n][0] < P[a][1] - P[a][0]) ? n : a), ends[0]); }
     for (const [n, d] of chemins(adj, out).dist) prof[n] = d;
   }
+  const pres = sites.map((s) => { if (s.kind === 'pont' || s.kind === 'mer') return null; const n = proche([s.lat, s.lon], RIVE); return n < 0 ? null : [n, km(P[n], [s.lat, s.lon])]; });
+  return { P, adj, noms, prof, G, pres };
+}
+function reseau(sites, rude, canaux) {
+  const B = socle(sites, canaux.filter((c) => c.pts)), P = [...B.P], adj = B.adj.map((m) => new Map(m)), noms = [...B.noms], prof = B.prof, n0 = P.length, G = new Map([...B.G].map(([k, L]) => [k, [...L]])), { proche, noeud, lie } = grille(P, adj, noms, G);
   // les canaux creusés pendant la partie : pas de courant, on les compte à part
   const cn = new Set(), bords = new Map();
   for (const c of canaux) {
@@ -62,7 +77,8 @@ function reseau(sites, rude, canaux) {
   // les villes riveraines
   const at = new Map(), villes = new Map();
   for (const s of sites) {
-    if (s.kind === 'pont' || s.kind === 'mer' || (rude(s) && !PORTS_ESCARPES.has(s.id) && !bords.has(s.index))) continue; const n = bords.get(s.index) ?? proche([s.lat, s.lon], RIVE);
+    if (s.kind === 'pont' || s.kind === 'mer' || (rude(s) && !PORTS_ESCARPES.has(s.id) && !bords.has(s.index))) continue; let n = bords.get(s.index);
+    if (n == null) { const b = B.pres[s.index], q = [s.lat, s.lon]; n = b ? b[0] : -1; let v = b ? b[1] : RIVE; for (let k = n0; k < P.length; k++) if (Math.abs(P[k][0] - s.lat) < 0.3) { const x = km(P[k], q); if (x < v) { v = x; n = k; } } }
     if (n < 0) continue; at.set(s.index, n); (villes.get(n) || villes.set(n, []).get(n)).push(s.index);
   }
   return { P, adj, noms, prof, at, villes, cn, de: new Map() };
@@ -92,7 +108,10 @@ export const fleuves = {
     }
     R.gue.set(k, x); return x;
   },
-  riverNet() { let R = cache.get(this.sites); const v = this._cnV || 0; if (!R || R.v !== v) { R = reseau(this.sites, (s) => this.isRough(s), this.canauxEau()); R.v = v; cache.set(this.sites, R); } return R; },
+  riverNet() {   // deux places : le vrai réseau, et celui d'un essai en cours
+    let C = cache.get(this.sites); if (!C) cache.set(this.sites, C = {}); const v = this._cnV || 0, k = typeof v === 'string' ? 'essai' : 'vrai'; let R = C[k];
+    if (!R || R.v !== v) { R = reseau(this.sites, (s) => this.isRough(s), this.canauxEau()); R.v = v; C[k] = R; } return R;
+  },
   /** Le fleuve qui baigne ce lieu, ou null. */
   riverOf(i) { const R = this.riverNet(), n = R.at.get(i); return n == null ? null : R.noms[n]; },
   /** On charge les barges à un embarcadère ; un port en tient lieu. */
