@@ -56,3 +56,19 @@ const canal = (g) => { const M = g.sites.filter((s) => s.owner === g.player && s
   assert.ok(g.enTravaux().every((o) => o.nom && o.reste > 0));
 }
 console.log('grands chantiers ok');
+// un seul financement : or par tour au-dessus d'une réserve, pour un ouvrage seul comme pour un grand projet
+{
+  const g = neuf(), p = g.polities.mu, [q, P] = canal(g); p.gold = 3000; const r = g.financer('canal', q, { part: 0, budget: 400, garde: 1000 }); assert.ok(r.ok, r.reason); const c = g.gcs[0]; assert.equal(Math.round(c.fait), 400); assert.equal(Math.round(p.gold), 2600);
+  g.t++; p.gold = 1100; g.gcMois([]); assert.equal(Math.round(p.gold), 1000, 'la réserve tient'); assert.equal(Math.round(c.fait), 500); assert.ok(g.moisPourPayer(1000, { budget: 0, garde: 0 }) == null);
+  assert.ok(g.financerSuite(c.id, { part: 0, budget: 0, garde: 0, men: 0, viv: 0, corvee: true }).ok); assert.ok(c.corvee); p.gold = 1e6; assert.ok(g.financerSuite(c.id, { part: 1, par: 'or', budget: 0, garde: 0 }).ok); assert.equal(c.fait, c.cost); assert.ok(!c.corvee);
+}
+{
+  const g = neuf(), p = g.polities.mu; for (const s of g.sites) if (s.owner === 'mu' && s.kind === 'ville') { s.content = 60; for (let k = 0; k < 6; k++) g.makeUnit('mu', 'inf', s, {}); } g._ov++; const [q, P] = canal(g); p.gold = 1e6; const w = { k: 'canal', q, sorte: 'canal', nom: 'Essai', cost: P.cost, vue: [q.i, q.j], tr: 0 }, pr = { nom: 'Projet', L: [w], tr: [{ nom: 'Un', sorte: 'canal' }], avant: 1, apres: 1 };
+  let x = g.adopterProjet(pr, { tr: [] }).p; const demi = Math.round(P.cost / 2); let r = g.financerProjet(x.id, { tr: [0], part: 0.5, par: 'or', budget: 0, garde: 0, men: 2000 }); assert.ok(r.ok && r.ouverts.length === 1); assert.ok(Math.abs(p.gold - (1e6 - demi)) < 2); const c = g.gcs[0]; assert.ok(Math.abs(c.fait - demi) < 2); assert.ok(g.gcMen(c) >= 2000, 'les soldats y travaillent');
+  g.projetRegler(x.id, { pause: true }); assert.equal(g.gcMen(c), 0, 'en pause, ils rentrent'); g.projetRegler(x.id, { pause: false }); assert.ok(g.gcMen(c) >= 1800); const f0 = c.fait; g.t++; g.gcMois([]); assert.ok(c.fait > f0, 'ils avancent sans or');
+  const h = new Game(); h.loadData(JSON.parse(JSON.stringify(g.saveData()))); assert.equal(h.projets_[0].men, 2000);
+  g.projetRegler(x.id, { stop: 1 }); assert.equal(g.gcMen(c), 0); assert.ok(!c.pj);
+  // une avance non dépensée revient au trésor
+  x = g.adopterProjet({ ...pr, L: [{ ...w, q: { i: q.i, j: q.i } }] }, { tr: [] }).p; x.caisse = 700; const o = p.gold; g.projetRegler(x.id, { stop: 1 }); assert.equal(Math.round(p.gold - o), 700);
+  x = g.adopterProjet({ ...pr, L: [{ ...w, q: { i: q.i, j: q.i } }] }, { tr: [] }).p; x.caisse = 700; (p.conc ||= []).push({ net: 'armeniens', pc: 0.1, a: 1000, reste: 9, pj: x.id }); const o2 = p.gold; g.projetRegler(x.id, { stop: 1 }); assert.equal(p.gold, o2, 'l’avance d’une concession ne devient pas de l’or'); assert.ok(Math.abs(p.conc.at(-1).pc - 0.03) < 1e-9); console.log('financement commun ok');
+}

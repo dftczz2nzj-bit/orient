@@ -113,11 +113,11 @@ export const chantiers = {
   concessions(pid = this.player) { return this.polities[pid].conc || []; },
   concPay(pid = this.player) { const p = this.polities[pid], T = Math.max(0, p.tradeR || 0) + Math.max(0, p.tollIn || 0); return this.concessions(pid).reduce((a, c) => a + (this.netBanned(c.net, pid) ? 0 : c.pc * T), 0); },
 
-  /** Ouvre un chantier. F : { part (0 à 1 payé), par ('or' | 'credit' | 'conc'), de, ans, men, viv, corvee }. */
+  /** Ouvre un chantier. F : { part (0 à 1 payé), par ('or' | 'credit' | 'conc'), de, ans, men, viv, corvee, budget (or par tour, null : au plus vite), garde (réserve) }. */
   financer(k, q, F, pid = this.player) {
     const P = this.ouvragePlan(k, q, pid), p = this.polities[pid], no = (reason) => ({ ok: false, reason }); if (!P.ok) return no(P.reason);
-    const part = clamp(F.part ?? 1, 0, 1), a = Math.round(P.cost * part), men = part < 1 ? F.men || 0 : 0, viv = part < 1 ? F.viv || 0 : 0, corvee = part < 1 && !!F.corvee; let conc = null;
-    if (part < 1 && !(men > 0 || viv > 0 || corvee)) return no('Il faut des bras pour ce qui n’est pas payé');
+    const part = clamp(F.part ?? 1, 0, 1), a = Math.round(P.cost * part), men = part < 1 ? F.men || 0 : 0, viv = part < 1 ? F.viv || 0 : 0, corvee = part < 1 && !!F.corvee, mois = part < 1 && F.budget !== undefined && F.budget !== 0; let conc = null;
+    if (part < 1 && !(men > 0 || viv > 0 || corvee || mois)) return no('Il faut de l’or ou des bras pour ce qui n’est pas payé');
     if (a > 0 && F.par === 'conc') { conc = this.concession20(k, a, pid); if (!conc.ok) return conc; }
     else if (a > 0 && F.par === 'credit') { const r = this.emprunter(F.de, a, F.ans, pid); if (!r.ok) return r; p.gold -= a; }
     else if (a > 0) { if (p.gold < a) return no(`Or insuffisant (${a})`); p.gold -= a; }
@@ -126,10 +126,10 @@ export const chantiers = {
     if (conc) { (p.conc ||= []).push({ net: conc.net, pc: conc.pc, reste: GC.ans * 12, nom: P.nom, a }); this.shiftOp?.(conc.net, pid, 5); }
     for (const o of L) if (o.cost != null) o.cost = part >= 1 && F.par !== 'conc' ? o.cost : 0;   // on ne rembourse que ce qui fut payé comptant
     if (part < 1) {
-      const c = { id: this.newId('c'), k, nom: P.nom, site: P.site, owner: pid, cost: P.cost, mois: P.months, fait: a, men: [], viv, corvee, t: this.t };
+      const c = { id: this.newId('c'), k, nom: P.nom, site: P.site, owner: pid, cost: P.cost, mois: P.months, fait: a, men: [], viv, corvee, t: this.t, budget: F.budget === undefined ? 0 : F.budget, garde: F.garde || 0 };
       (this.gcs ||= []).push(c);
       for (const o of L) { o.gc = c.id; o.m0 = o.reste ?? o.left; }
-      if (men > 0) this.enrolerBras(c, men);
+      this.payerMois(c); if (c.fait >= c.cost - 0.5) this.solder(c); else if (men > 0) this.enrolerBras(c, men);
     }
     this.recompute(); this.emit(false); return { ok: true, nom: P.nom, cost: P.cost, paye: a };
   },
@@ -163,7 +163,10 @@ export const chantiers = {
     return { men, viv: viv * GC.vivre, cor, vivres: viv, total: men + viv * GC.vivre + cor };
   },
   /** Mois restants, au mieux. */
-  gcReste(c) { const L = this.gcOuvrages(c), t = Math.max(1, ...L.map((o) => o.reste ?? o.left)), pj = c.pj && (this.projets_ || []).find((p) => p.id === c.pj), a = this.gcApport(c).total + (pj && !pj.pause && pj.tr[c.tr]?.on ? pj.budget || 3000 : 0); return c.fait >= c.cost ? t : a > 0 ? Math.max(t, Math.ceil((c.cost - c.fait) / a)) : null; },
+  gcReste(c) {
+    const L = this.gcOuvrages(c), t = Math.max(1, ...L.map((o) => o.reste ?? o.left)), pj = c.pj && (this.projets_ || []).find((p) => p.id === c.pj), F = pj ? (pj.pause || !pj.tr[c.tr]?.on ? { budget: 0 } : pj) : c;
+    if (c.fait >= c.cost) return t; const m = this.moisPourPayer(c.cost - c.fait - (pj?.caisse || 0), F, this.gcApport(c).total, 0, c.owner); return m == null ? null : Math.max(t, m);
+  },
   gcOuvrages(c) {
     const L = [...(this.canaux_ || []), ...(this.liens || []), ...(this.fondations || [])].filter((o) => o.gc === c.id && o.reste > 0);
     for (const s of this.sites) for (const q of s.queue) if (q.gc === c.id) L.push(q);
@@ -178,7 +181,7 @@ export const chantiers = {
   gcMois(notes) {
     for (const c of this.gcs || []) {
       const p = this.polities[c.owner], s = this.sites[c.site], bloque = s && (s.owner !== c.owner || s.siege); if (bloque || c.fait >= c.cost) continue;
-      const A = this.gcApport(c); p.granary = Math.max(0, (p.granary || 0) - A.vivres); c.fait = Math.min(c.cost, c.fait + A.total);
+      if (!c.pj) this.payerMois(c); const A = this.gcApport(c); p.granary = Math.max(0, (p.granary || 0) - A.vivres); c.fait = Math.min(c.cost, c.fait + A.total);
       const dur = s && (this.isRough(s) || this.harsh(s)) ? GC.dur : GC.perte;
       for (const [id] of c.men) { const u = this.units.get(id); if (u) { const n = Math.min(Math.max(0, u.men - 10), Math.floor(u.men * dur + this.rand())); u.men -= n; c.morts = (c.morts || 0) + n; } }
       if (c.fait >= c.cost && c.men.length) { const n = this.rendreBras(c); c.corvee = false; if (n) notes.push({ type: 'build', site: c.site, text: `${c.nom} : le gros œuvre est fait, ${n.toLocaleString('fr-FR')} soldats rentrent en garnison` }); }

@@ -392,27 +392,28 @@ export const projets = {
     const x = { id: this.newId('g'), nom: p.nom, owner: pid, garde: F.garde ?? 5000, budget: F.budget ?? null, pause: false, tr: p.tr.map(({ lot, ...t }, k) => ({ ...t, on: F.tr ? F.tr.includes(k) : true })), L: p.L.map(({ k, q, sorte, nom, cost, vue, tr, fleuve, pt, mere, ligne }) => ({ k, q, sorte, nom, cost, vue, tr, ...(fleuve ? { fleuve } : {}), ...(pt ? { pt, mere } : {}), ...(ligne ? { ligne } : {}) })), avant: p.avant, apres: p.apres, or: p.or, ...(p.vers != null ? { vers: p.vers } : {}) };
     (this.projets_ ||= []).push(x); const L = this.avancerProjet(x); this.recompute(); this.emit(false); return { ok: true, p: x, ouverts: L };
   },
-  /** Ce que le projet peut encore dépenser ce mois-ci. */
-  bourseProjet(p) { return p.pause ? 0 : Math.max(0, Math.min((p.budget ?? Infinity) - (p.paye?.t === this.t ? p.paye.n : 0), this.polities[p.owner].gold - p.garde)); },
+  /** Ce que le projet peut encore dépenser ce mois-ci : son avance, et ce que donne le trésor. */
+  bourseProjet(p) { return p.pause ? 0 : (p.caisse || 0) + this.bourseMois(p); },
   /** Paie le mois : d'abord les chantiers entamés, puis, avec ce qui reste, le suivant dans l'ordre. Un chantier avance à la mesure de ce qui est payé. Renvoie les noms de ceux qui s'ouvrent. */
   avancerProjet(p) {
-    const T = this.polities[p.owner], L = [], payer = (v) => { T.gold -= v; p.paye = { t: this.t, n: (p.paye?.t === this.t ? p.paye.n : 0) + v }; }; if (p.pause) return L;
+    const T = this.polities[p.owner], L = [], payer = (v) => this.verser(p, v); if (p.pause) { this.aiderProjet(p); return L; }
     for (const c of this.gcsProjet(p)) { if (!p.tr[c.tr]?.on || c.fait >= c.cost) continue; const v = Math.min(this.bourseProjet(p), c.cost - c.fait); if (v <= 0) break; payer(v); c.fait += v; if (c.fait >= c.cost - 0.5) c.fait = c.cost; }
+    let seuls = this.aides(p) && !this.aiderProjet(p);   // des bras sans chantier : ils en ouvrent un, même sans or
     for (const w of p.L) {
-      if (!p.tr[w.tr].on) continue; const b = this.bourseProjet(p); if (b < 1) break; const E = this.etatOuvrage(w, p.owner); if (E.e !== 'pret') continue;
-      const or = T.gold, P = this.ouvragePlan(w.k, w.q, p.owner), [r] = this.sansCompter(() => this.lancerOuvrage(w.k, w.q, p.owner), p.owner); T.gold = or; if (!r?.length) continue; const v = Math.min(b, P.cost); payer(v); L.push(w.nom);
+      if (!p.tr[w.tr].on) continue; const b = this.bourseProjet(p); if (b < 1 && !seuls) break; const E = this.etatOuvrage(w, p.owner); if (E.e !== 'pret') continue;
+      const or = T.gold, P = this.ouvragePlan(w.k, w.q, p.owner), [r] = this.sansCompter(() => this.lancerOuvrage(w.k, w.q, p.owner), p.owner); T.gold = or; if (!r?.length) continue; const v = Math.min(b, P.cost); if (v > 0) payer(v); L.push(w.nom); if (v < P.cost) seuls = false;
       if (v < P.cost) { const c = { id: this.newId('c'), k: w.k, nom: w.nom, site: P.site ?? w.vue[0], owner: p.owner, cost: P.cost, mois: P.months, fait: v, men: [], viv: 0, corvee: false, t: this.t, pj: p.id, tr: w.tr }; (this.gcs ||= []).push(c); for (const o of r) { o.gc = c.id; o.m0 = o.reste ?? o.left; if (o.cost != null) o.cost = 0; } }
-    } return L;
+    } this.aiderProjet(p); return L;
   },
   projetsMois(notes) {
     for (const p of [...(this.projets_ || [])]) {
       const L = this.avancerProjet(p), moi = p.owner === this.player; if (L.length && moi) notes.push({ type: 'build', site: p.L[0].vue[0], text: `${p.nom} : ${L.length > 1 ? `${L.length} chantiers s’ouvrent (${L.slice(0, 3).join(', ')}${L.length > 3 ? '…' : ''})` : `un chantier s’ouvre, ${L[0]}`}` });
-      if (L.length || this.gcsProjet(p).length) continue; const X = this.etatProjet(p); if (X.faits === p.L.length) { this.projets_.splice(this.projets_.indexOf(p), 1); if (moi) notes.push({ type: 'build', site: p.L[0].vue[0], text: `${p.nom} est achevé : ${p.L.length} ouvrages` }); }
+      if (L.length || this.gcsProjet(p).length) continue; const X = this.etatProjet(p); if (X.faits === p.L.length) { this.rendreCaisse(p); this.projets_.splice(this.projets_.indexOf(p), 1); if (moi) notes.push({ type: 'build', site: p.L[0].vue[0], text: `${p.nom} est achevé : ${p.L.length} ouvrages` }); }
     }
   },
   /** F : { garde, budget, pause, tr: [numéro, lancé ?], stop }. À l'arrêt définitif, ce qui est entamé devient un grand chantier ordinaire. */
   projetRegler(id, F) {
-    const p = (this.projets_ || []).find((x) => x.id === id); if (!p) return []; for (const k of ['garde', 'budget', 'pause']) if (F[k] !== undefined) p[k] = F[k]; if (F.tr) p.tr[F.tr[0]].on = F.tr[1]; let L = [];
-    if (F.stop) { for (const c of this.gcsProjet(p)) { delete c.pj; delete c.tr; } this.projets_.splice(this.projets_.indexOf(p), 1); } else L = this.avancerProjet(p); this.recompute(); this.emit(false); return L;
+    const p = (this.projets_ || []).find((x) => x.id === id); if (!p) return []; for (const k of ['garde', 'budget', 'pause', 'men', 'viv', 'corvee']) if (F[k] !== undefined) p[k] = F[k]; if (F.tr) p.tr[F.tr[0]].on = F.tr[1]; let L = [];
+    if (F.stop) { for (const c of this.gcsProjet(p)) { this.rendreBras(c); c.viv = 0; c.corvee = false; c.budget = 0; c.garde = p.garde; delete c.pj; delete c.tr; } this.rendreCaisse(p); this.projets_.splice(this.projets_.indexOf(p), 1); } else L = this.avancerProjet(p); this.recompute(); this.emit(false); return L;
   },
 };

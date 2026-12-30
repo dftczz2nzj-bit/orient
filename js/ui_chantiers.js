@@ -5,6 +5,7 @@ import { portable, boiteFleuve, TEINTE_ROUTE } from './carte_detail.js';
 import { GC, FAUBOURG } from './engine/chantiers.js';
 import { ROAD } from './engine/routes.js';
 import { RANGS } from './engine/places.js';
+import { PROJET } from './engine/projets.js';
 import { PRET_ANS } from './engine/dettes.js';
 import { NETS } from './data/reseaux.js';
 import { VILLE, CITE, LIEN } from './engine/implantations.js';
@@ -25,44 +26,63 @@ export const CHANTIERS_UI = {
   // ---------- financer ----------
   /** Un bouton d'ouvrage : on paie si l'on peut, sinon la fenêtre des moyens s'ouvre. */
   finBtn(k, q, txt, cls = 'mini') { return `<button class="${cls}" data-act="fin" data-k="${k}" data-q="${json(q)}">${txt}</button>`; },
+  /** La même fenêtre pour tout ce qui se bâtit : un ouvrage neuf, un chantier ouvert, ou un grand projet. */
   openFin(k, q, apres = null) {
     const g = this.g, P = g.ouvragePlan(k, q); if (!P.ok) return this.toast(P.reason, 2800);
-    const L = g.lenders().filter((x) => !x.why), riche = this.me().gold >= P.cost, credit = L.length && g.debtRoom() >= P.cost;
-    const bras = g.brasLibres(P.site).reduce((a, e) => a + e.u.men, 0);
-    this.fin = { k, q, P, apres, part: riche || credit ? 1 : 0, par: riche ? 'or' : credit ? 'credit' : 'or', de: L[0]?.from, ans: 20, bras, men: 0, viv: 0, corvee: false };
-    this.fin.men = this.finVoulus(); $('modal').hidden = false; this.finWrite();
+    this.finOuvre({ t: 'ouvrage', k, q, apres, nom: P.nom, cost: P.cost, months: P.months, site: P.site, part: this.me().gold >= P.cost ? 1 : 0 });
   },
-  /** Les hommes qu'il faut pour finir dans le temps le plus court. */
-  finVoulus() { const F = this.fin, reste = F.P.cost * (1 - F.part); return Math.min(F.bras, Math.ceil(reste / F.P.months / GC.soldat) * 1000); },
+  /** Changer les moyens d'un chantier ouvert. */
+  openFinSuite(id) {
+    const g = this.g, c = (g.gcs || []).find((x) => x.id === id); if (!c) return;
+    this.finOuvre({ t: 'chantier', id, k: c.k, nom: c.nom, cost: Math.max(0, c.cost - c.fait), months: 1, site: c.site, part: 0, budget: c.budget === undefined ? 0 : c.budget, garde: c.garde || 0, men: g.gcMen(c), viv: c.viv || 0, corvee: !!c.corvee, deja: g.gcMen(c) });
+  },
+  /** Financer un grand projet et lancer les tronçons tr. adopter : pour un projet qui n'est pas encore à vous. */
+  openFinProjet(p, tr = [], { adopter = null, apres = null } = {}) {
+    const g = this.g, w = p.L.find((x) => tr.includes(x.tr) || (p.id && p.tr[x.tr].on)) || p.L[0], G = p.id ? g.gcsProjet(p) : [], m = G.reduce((a, c) => a + g.gcMen(c), 0), mene = p.id && p.tr.some((t) => t.on), sol = G.find((c) => c.fait < c.cost)?.site ?? g.ouvragePlan(w.k, w.q).site ?? w.vue[0];
+    this.finOuvre({ t: 'projet', id: p.id, tr, adopter, apres, k: 'canal', nom: tr.length === 1 && p.tr.length > 1 ? `${p.nom} : ${p.tr[tr[0]].nom}` : p.nom, cost: g.resteProjet(p, tr), months: 1, site: sol, part: 0, ...(p.id ? { budget: p.budget, garde: p.garde } : {}), men: p.men || 0, viv: p.viv || 0, corvee: !!p.corvee, deja: m, caisse: p.caisse || 0, mene });
+  },
+  finOuvre(F) {
+    const g = this.g, L = g.lenders().filter((x) => !x.why), D = this.finDef ||= { budget: 4000, garde: 5000 };
+    this.fin = { ...D, par: this.me().gold >= F.cost ? 'or' : L.length && g.debtRoom() >= F.cost ? 'credit' : 'or', de: L[0]?.from, ans: 20, men: 0, viv: 0, corvee: false, deja: 0, ...F };
+    this.fin.bras = g.brasLibres(F.site).reduce((a, e) => a + e.u.men, 0) + this.fin.deja; this.fin.men = Math.min(this.fin.men, this.fin.bras); $('modal').hidden = false; this.finWrite();
+  },
   finMois() {
-    const g = this.g, F = this.fin, reste = F.P.cost * (1 - F.part), a = F.men / 1000 * GC.soldat + F.viv * GC.vivre + (F.corvee ? g.corveeOr(F.P.site) : 0);
-    return { a, mois: reste <= 0 ? F.P.months : a > 0 ? Math.max(F.P.months, Math.ceil(reste / a)) : null };
+    const g = this.g, F = this.fin, a = Math.round(F.cost * F.part), reste = F.cost - a, aide = F.men / 1000 * GC.soldat + F.viv * GC.vivre + (F.corvee ? g.corveeOr(F.site) : 0), m = reste <= 0 ? 0 : g.moisPourPayer(reste, F, aide, F.par === 'or' ? a : 0);
+    return { reste, mois: m == null ? null : Math.max(F.months, m) };
   },
   finBilan() {
-    const g = this.g, F = this.fin, M = this.finMois(), a = Math.round(F.P.cost * F.part), T = [];
+    const g = this.g, F = this.fin, M = this.finMois(), a = Math.round(F.cost * F.part), T = [], pj = F.t !== 'ouvrage';
     if (a && F.par === 'or') T.push(`<b>${n0(a)} or</b> tout de suite`);
     if (a && F.par === 'credit') { const t = g.pretDe(F.de, a, F.ans); T.push(`<b>${n0(t.pay)} or par mois</b> pendant ${F.ans} ans`); }
     if (a && F.par === 'conc') { const c = g.concession20(F.k, a); if (c.ok) T.push(`<b>${String(Math.round(1000 * c.pc) / 10).replace('.', ',')} %</b> de vos gains marchands pendant ${GC.ans} ans (environ ${n0(c.mois)} or par mois)`); }
-    if (F.part < 1) { if (F.men) T.push(`<b>${n0(F.men)} soldats</b> loin de leurs garnisons`); if (F.viv) T.push(`<b>${n0(F.viv)} vivres</b> par mois`); if (F.corvee) T.push(`contentement <b>−${GC.humeur}</b> dans la province`); }
-    return `<p class="fin-fin ${M.mois == null ? 'neg' : ''}">${M.mois == null ? 'Il faut des bras pour ce qui n’est pas payé.' : `Achevé en <b>${duree(M.mois)}</b> environ`}</p>${T.length ? `<p class="small">Il vous en coûte : ${T.join(' · ')}.</p>` : ''}`;
+    if (F.part < 1) { if (F.budget) T.push(`<b>${n0(F.budget)} or par tour</b>`); if (F.budget === null) T.push(`<b>tout l’or au-dessus de ${n0(F.garde)}</b>, à chaque tour`); if (F.men) T.push(`<b>${n0(F.men)} soldats</b> loin de leurs garnisons`); if (F.viv) T.push(`<b>${n0(F.viv)} vivres</b> par mois`); if (F.corvee) T.push(`contentement <b>−${GC.humeur}</b> dans la province`); }
+    const dit = M.mois == null ? (F.budget === 0 && !F.men && !F.viv && !F.corvee ? 'Il faut de l’or ou des bras pour ce qui n’est pas payé.' : 'À ce rythme, ce ne sera jamais payé : l’or reste sous la réserve.') : M.reste <= 0 ? (pj ? 'Tout est payé d’avance' : `Achevé en <b>${duree(M.mois)}</b> environ`) : `${pj ? 'Tout sera payé' : 'Achevé'} en <b>${duree(M.mois)}</b> environ`;
+    return `<p class="fin-fin ${M.mois == null ? 'neg' : ''}">${dit}</p>${T.length ? `<p class="small">Il vous en coûte : ${T.join(' · ')}.</p>` : ''}`;
   },
   finHtml() {
-    const g = this.g, F = this.fin, P = F.P, or = this.me().gold, a = Math.round(P.cost * F.part), seg = (L, cur, act) => `<div class="seg">${L.map(([v, n, why]) => `<button data-act="${act}" data-v="${v}" class="${String(v) === String(cur) ? 'on' : ''} ${why ? 'dis' : ''}" ${why ? `data-why="${esc(why)}"` : ''}>${n}</button>`).join('')}</div>`;
-    const L = g.lenders(), ok = L.filter((x) => !x.why), C = g.concession20(F.k, a || P.cost), room = g.debtRoom();
-    let b = `<div class="dlg fin"><h3>${esc(P.nom)}</h3><p class="muted small">${n0(P.cost)} or de travaux · ${duree(P.months)} au plus vite · trésor ${n0(or)} or</p>`;
-    b += `<h4>Ce que vous payez</h4>${seg(PARTS, F.part, 'finPart')}`;
+    const g = this.g, F = this.fin, or = this.me().gold, a = Math.round(F.cost * F.part), seg = (L, cur, act) => `<div class="seg">${L.map(([v, n, why]) => `<button data-act="${act}" data-v="${v}" class="${String(v) === String(cur) ? 'on' : ''} ${why ? 'dis' : ''}" ${why ? `data-why="${esc(why)}"` : ''}>${n}</button>`).join('')}</div>`, puce = (act, v, n, on) => `<button data-act="${act}" data-v="${v}" class="${on ? 'on' : ''}">${n}</button>`;
+    const L = g.lenders(), ok = L.filter((x) => !x.why), C = g.concession20(F.k, a || F.cost), room = g.debtRoom();
+    let b = `<div class="dlg fin"><h3>${esc(F.nom)}</h3><p class="muted small">${n0(F.cost)} or ${F.t === 'ouvrage' ? `de travaux · ${duree(F.months)} au plus vite` : 'à payer'}${F.caisse ? `, en plus de ${n0(F.caisse)} or déjà mis de côté` : ''} · trésor ${n0(or)} or</p>`;
+    b += `<h4>${F.t === 'ouvrage' || (F.t === 'projet' && !F.mene) ? 'Payer d’avance' : 'Avancer maintenant'}</h4>${seg(PARTS, F.part, 'finPart')}`;
     if (F.part > 0) {
       b += seg([['or', 'Comptant', or < a ? `Il manque ${n0(a - or)} or` : ''], ['credit', 'À crédit', !ok.length ? L[0]?.why || 'Personne pour vous prêter' : room < a ? `Vous pouvez encore emprunter ${n0(room)} or` : ''], ['conc', 'Concession', C.ok ? '' : C.reason]], F.par, 'finPar');
       if (F.par === 'credit' && ok.length) b += `<div class="chips">${ok.map((x) => `<button data-act="finDe" data-v="${x.from}" class="${x.from === F.de ? 'on' : ''}">${esc(x.from === 'metro' ? 'Métropole' : NETS[x.from].name)}</button>`).join('')}</div>${seg(PRET_ANS.map((n) => [n, `${n} ans`]), F.ans, 'finAns')}`;
       if (F.par === 'conc' && C.ok) b += `<p class="small">${esc(NETS[C.net].full)} avancent tout l’or, puis gardent une part de vos gains marchands. Moins vous commercez, moins vous leur devez.</p>`;
     }
     if (F.part < 1) {
-      const cor = g.corveeOr(P.site), gr = Math.floor(this.me().granary || 0), vmax = Math.max(0, Math.min(gr, Math.ceil((P.cost * (1 - F.part)) / P.months / GC.vivre / 100) * 100));
-      b += `<h4>Qui bâtit le reste</h4><div class="fin-l"><div class="row"><span><b>Soldats</b><br><small class="muted">${n0(F.bras)} au-delà de vos quotas, dans ces terres</small></span><b data-fin="men">${n0(F.men)}</b></div>${F.bras >= 100 ? `<input type="range" min="0" max="${F.bras}" step="${F.bras > 20000 ? 1000 : 100}" value="${F.men}" data-inp="finMen">` : ''}</div>`;
+      const cor = g.corveeOr(F.site), gr = Math.floor(this.me().granary || 0), vmax = Math.max(F.viv, Math.min(gr, Math.ceil((F.cost * (1 - F.part)) / F.months / GC.vivre / 100) * 100), 0);
+      b += `<h4>${F.part ? 'Le reste, tour après tour' : 'Payer tour après tour'}</h4><div class="chips fin-ch">${F.budget ? puce('finBud', '-', '−') : ''}${[0, ...PROJET.budgets].map((v) => puce('finBud', v, v ? n0(v) : 'Rien', F.budget === v)).join('')}${F.budget && !PROJET.budgets.includes(F.budget) ? puce('finBud', F.budget, n0(F.budget), true) : ''}${F.budget ? puce('finBud', '+', '＋') : ''}${puce('finBud', 'vite', 'Au plus vite', F.budget === null)}</div>`;
+      if (F.budget !== 0) b += `<p class="small muted">Toujours garder au trésor :</p><div class="chips fin-ch">${PROJET.reserves.map((v) => puce('finGar', v, v ? n0(v) : 'Rien', F.garde === v)).join('')}</div>`;
+      b += `<h4>Des bras pour aller plus vite</h4><div class="fin-l"><div class="row"><span><b>Soldats</b><br><small class="muted">${n0(F.bras)} au-delà de vos quotas, dans ces terres</small></span><b data-fin="men">${n0(F.men)}</b></div>${F.bras >= 100 ? `<input type="range" min="0" max="${F.bras}" step="${F.bras > 20000 ? 1000 : 100}" value="${F.men}" data-inp="finMen">` : ''}</div>`;
       b += `<div class="fin-l"><div class="row"><span><b>Ouvriers nourris</b><br><small class="muted">vivres du grenier par mois · ${n0(gr)} en réserve</small></span><b data-fin="viv">${n0(F.viv)}</b></div>${vmax >= 100 ? `<input type="range" min="0" max="${vmax}" step="100" value="${F.viv}" data-inp="finViv">` : ''}</div>`;
       b += `<label class="chk row"><span><b>Corvée</b><br><small class="muted">les habitants de la province : ${n0(cor)} or de travaux par mois, contentement −${GC.humeur}</small></span><input type="checkbox" data-act="finCor" ${F.corvee ? 'checked' : ''}></label>`;
     }
-    return b + `<div class="fin-pied"><div class="fin-bilan">${this.finBilan()}</div><div class="btns"><button data-act="finNon">Annuler</button><button class="primary grow" data-act="finOk">Ouvrir le chantier</button></div></div></div>`;
+    return b + `<div class="fin-pied"><div class="fin-bilan">${this.finBilan()}</div><div class="btns"><button data-act="finNon">Annuler</button><button class="primary grow" data-act="finOk">${F.t === 'ouvrage' ? 'Ouvrir le chantier' : F.t === 'projet' && (F.tr.length || F.adopter) ? 'Lancer' : 'Valider'}</button></div></div></div>`;
+  },
+  /** Les moyens d'un chantier ou d'un projet, en une ligne. */
+  finDit(o, men = o.men || 0) {
+    const T = []; if (o.budget) T.push(`${n0(o.budget)} or par tour`); if (o.budget === null) T.push('au plus vite'); if (T.length && o.garde) T.push(`${n0(o.garde)} or gardés au trésor`);
+    if (o.caisse >= 1) T.push(`${n0(o.caisse)} or d’avance`); if (men) T.push(`${n0(men)} soldats`); if (o.viv) T.push(`${n0(o.viv)} vivres par mois`); if (o.corvee) T.push('corvée'); return T.join(' · ') || 'aucun moyen pour l’instant';
   },
   finWrite() { const d = $('modal').querySelector('.dlg.fin'), y = d?.scrollTop || 0; $('modal').innerHTML = this.finHtml(); $('modal').querySelector('.dlg').scrollTop = y; },
   finFerme() { $('modal').hidden = true; $('modal').innerHTML = ''; this.fin = null; },
@@ -70,19 +90,21 @@ export const CHANTIERS_UI = {
   // ---------- onglet Travaux ----------
   /** Un grand chantier ouvert : où il en est, et ce qu'on y met. */
   gcCard(c) {
-    const g = this.g, A = g.gcApport(c), n = g.gcMen(c), r = g.gcReste(c), pc = Math.min(100, Math.round(100 * c.fait / c.cost)), libres = g.brasLibres(c.site).reduce((a, e) => a + e.u.men, 0), fini = c.fait >= c.cost, s = g.sites[c.site], bloc = s && (s.owner !== g.player || s.siege);
-    const pas = Math.max(1000, Math.round(n / 4 / 1000) * 1000), ok = g.lenders().some((x) => !x.why), du = Math.ceil(c.cost - c.fait);
-    return `<div class="card gc"><div class="row link" data-act="gcVoir" data-id="${c.id}"><span class="grow"><b>${esc(c.nom)}</b><small class="${r == null || bloc ? 'neg' : 'muted'}">${bloc ? 'arrêté : il faut tenir la ville de départ, sans siège' : r == null ? 'à l’arrêt : personne n’y travaille' : `encore ${duree(r)}`}</small></span><b>${pc} %</b></div><span class="vbar big"><i style="width:${pc}%"></i></span>`
-      + (fini ? '<p class="small muted">Tout est payé, les travaux s’achèvent.</p>' : `<p class="small muted">${n0(c.fait)} sur ${n0(c.cost)} or de travaux · +${n0(A.total)} par mois${c.morts ? ` · ${n0(c.morts)} hommes morts à la tâche` : ''}</p>
-        <div class="row"><span><b>${n0(n)} soldats</b><small>${n0(libres)} disponibles</small></span><span class="btns"><button class="mini" data-act="gcMen" data-id="${c.id}" data-n="${Math.max(0, n - pas)}" ${n ? '' : 'disabled'}>−</button><button class="mini" data-act="gcMen" data-id="${c.id}" data-n="${n + pas}" ${libres ? '' : 'disabled'}>＋ ${n0(pas)}</button></span></div>
-        <div class="row"><span><b>${n0(c.viv || 0)} vivres</b><small>par mois, ${n0(this.me().granary || 0)} au grenier</small></span><span class="btns"><button class="mini" data-act="gcViv" data-id="${c.id}" data-n="${Math.max(0, (c.viv || 0) - 500)}" ${c.viv ? '' : 'disabled'}>−</button><button class="mini" data-act="gcViv" data-id="${c.id}" data-n="${(c.viv || 0) + 500}">＋ 500</button></span></div>
-        <div class="btns"><button data-act="gcCor" data-id="${c.id}" class="${c.corvee ? 'on' : ''}">Corvée${c.corvee ? ' en cours' : ''}</button><button data-act="gcPaye" data-id="${c.id}">Payer ${n0(Math.min(du, Math.max(0, this.me().gold)))} or</button>${ok ? `<button data-act="gcCredit" data-id="${c.id}">Finir à crédit</button>` : ''}</div>`)
-      + `<div class="btns"><button class="danger" data-act="gcStop" data-id="${c.id}">Abandonner</button></div></div>`;
+    const g = this.g, r = g.gcReste(c), s = g.sites[c.site], bloc = s && (s.owner !== g.player || s.siege), fini = c.fait >= c.cost;
+    return this.carteTravaux({ nom: c.nom, act: `data-act="gcVoir" data-id="${c.id}"`, pc: 100 * c.fait / c.cost, neg: r == null || bloc, sub: bloc ? 'arrêté : il faut tenir la ville de départ, sans siège' : r == null ? 'à l’arrêt : rien ne le finance' : `encore ${duree(r)}`, dit: fini ? 'Tout est payé, les travaux s’achèvent.' : `${n0(c.fait)} sur ${n0(c.cost)} or · ${this.finDit(c, g.gcMen(c))}${c.morts ? ` · ${n0(c.morts)} hommes morts à la tâche` : ''}`,
+      btns: `${fini ? '' : `<button class="${r == null ? 'primary' : ''}" data-act="finSuite" data-id="${c.id}">Financement</button>`}<button class="danger" data-act="gcStop" data-id="${c.id}">Abandonner</button>` });
   },
+  /** Un grand projet, montré comme un chantier. */
+  projetCard(p) {
+    const g = this.g, X = g.etatProjet(p), on = p.tr.some((t) => t.on);
+    return this.carteTravaux({ nom: p.nom, act: `data-act="logi" data-p="${p.id}"`, pc: 100 * X.faits / p.L.length, sub: `${X.faits} sur ${pl(p.L.length, 'ouvrage')}${!on ? ' · pas encore lancé' : p.pause ? ' · en pause' : X.suivant ? ` · prochain : ${esc(X.suivant.w.nom)}` : ''}`, dit: `${n0(X.reste)} or restants${on ? ` · ${this.finDit(p)}` : ''}`,
+      btns: `<button data-act="logi" data-p="${p.id}">Sur la carte</button>${on ? `<button data-act="finPj" data-id="${p.id}">Financement</button><button data-act="pjPause" data-id="${p.id}" class="${p.pause ? 'primary' : ''}">${p.pause ? 'Reprendre' : 'Pause'}</button>` : ''}` });
+  },
+  carteTravaux(o) { const pc = Math.min(100, Math.round(o.pc)); return `<div class="card gc"><div class="row link" ${o.act}><span class="grow"><b>${esc(o.nom)}</b><small class="${o.neg ? 'neg' : 'muted'}">${o.sub}</small></span><b>${pc} %</b></div><span class="vbar big"><i style="width:${pc}%"></i></span><p class="small muted">${o.dit}</p><div class="btns">${o.btns}</div></div>`; },
   tEncours() {
     const g = this.g, L = g.enTravaux(), G = (g.gcs || []).filter((c) => !c.pj), PJ = new Set((g.gcs || []).filter((c) => c.pj).map((c) => c.id)), K = { eau: 'Fleuves et canaux', route: 'Routes', ville: 'Villes nouvelles', bati: 'Bâtiments et fortifications', terre: 'Terres nouvelles', garnison: 'Par vos garnisons, sans frais' }, conc = g.concessions();
     let b = `<div class="btns col"><button class="primary" data-act="atlas">🗺 Ouvrir la carte des décisions<br><small>touchez une ville, une route ou un fleuve pour voir ce qu’on peut y faire</small></button><button data-act="logi">🧭 Vue logistique<br><small>temps de trajet dans tout le royaume, et ce qui les raccourcirait</small></button><button data-act="logi" data-p="tous">🌊 Grands projets<br><small>fleuves, canaux, cités et grandes routes, par tronçons et à votre rythme</small></button><button data-act="logi" data-p="dessin">✏️ ${g.brouillon ? 'Reprendre mon projet' : 'Dessiner mon projet'}<br><small>tracez vos canaux sur la carte, l’effet s’affiche en direct</small></button></div>`;
-    const PR = g.projets_ || []; if (PR.length) b += `<h4>Grands projets <small class="muted">${PR.length}</small></h4>${PR.map((p) => { const X = g.etatProjet(p); return `<div class="row link" data-act="logi" data-p="${p.id}"><span class="grow"><b>${esc(p.nom)}</b><small>${X.faits} sur ${p.L.length} achevés${!p.tr.some((t) => t.on) ? ' · pas encore lancé' : p.pause ? ' · en pause' : p.budget ? ` · ${n0(p.budget)} or par tour` : ''}${p.pause || !p.tr.some((t) => t.on) ? '' : X.suivant ? ` · prochain : ${esc(X.suivant.w.nom)}` : ''}</small></span><b>${n0(X.reste)} or</b></div>`; }).join('')}`;
+    const PR = g.projets_ || []; if (PR.length) b += `<h4>Grands projets <small class="muted">${PR.length}</small></h4>${PR.map((p) => this.projetCard(p)).join('')}`;
     if (G.length) b += `<h4>Grands chantiers <small class="muted">${G.length}</small></h4>${G.map((c) => this.gcCard(c)).join('')}`;
     const libres = L.filter((o) => !o.gc || PJ.has(o.gc));
     for (const k in K) {
@@ -214,22 +236,28 @@ export const CHANTIERS_UI = {
 /** Les actions de ces écrans (voir `acts` dans ui.js). */
 export const actsChantiers = (g) => ({
   fin(d, el) { if (el.dataset.why) return this.toast(el.dataset.why, 2800); this.openFin(d.k, JSON.parse(d.q), d.at ? () => this.atlRedraw?.() : null); },
-  finPart(d) { const F = this.fin; F.part = Number(d.v); const a = F.P.cost * F.part; if (F.par === 'or' && this.me().gold < a && g.lenders().some((x) => !x.why) && g.debtRoom() >= a) F.par = 'credit'; F.men = this.finVoulus(); this.finWrite(); },
+  finPart(d) { const F = this.fin; F.part = Number(d.v); const a = F.cost * F.part; if (F.par === 'or' && this.me().gold < a && g.lenders().some((x) => !x.why) && g.debtRoom() >= a) F.par = 'credit'; if (F.par === 'credit' && this.me().gold >= a && g.debtRoom() < a) F.par = 'or'; this.finWrite(); },
+  finBud(d) { const F = this.fin, b = F.budget || 0; F.budget = d.v === 'vite' ? null : d.v === '-' ? Math.max(500, b - 500) : d.v === '+' ? b + 500 : Number(d.v); this.finWrite(); },
+  finGar(d) { this.fin.garde = Number(d.v); this.finWrite(); },
+  finSuite(d) { this.openFinSuite(d.id); },
+  finPj(d) { const p = g.projets_.find((x) => x.id === d.id); if (p) this.openFinProjet(p); },
+  pjPause(d) { const p = g.projets_.find((x) => x.id === d.id); if (p) g.projetRegler(p.id, { pause: !p.pause }); this.renderSheet(); },
   finPar(d, el) { if (el.dataset.why) return this.toast(el.dataset.why, 3000); this.fin.par = d.v; this.finWrite(); },
   finDe(d) { this.fin.de = d.v; this.finWrite(); },
   finAns(d) { this.fin.ans = Number(d.v); this.finWrite(); },
   finCor() { this.fin.corvee = !this.fin.corvee; this.finWrite(); },
   finNon() { this.finFerme(); },
-  finOk() { const F = this.fin, r = g.financer(F.k, F.q, F); if (!r.ok) return this.toast(r.reason, 3000); this.finFerme(); this.toast(`${r.nom} : le chantier est ouvert`, 2600); if (F.apres) F.apres(); this.renderSheet(); this.renderer.requestDraw(); },
+  finOk() {
+    const F = this.fin, M = this.finMois(); if (M.mois == null) return this.toast(F.budget === 0 ? 'Il faut de l’or ou des bras pour ce qui n’est pas payé' : 'L’or reste sous la réserve : baissez-la, ou ajoutez des bras', 3000); let r, neuf = null;
+    const G = F.part >= 1 ? { ...F, men: 0, viv: 0, corvee: false } : F;
+    if (F.t === 'ouvrage') r = g.financer(F.k, F.q, G); else if (F.t === 'chantier') r = g.financerSuite(F.id, G); else { neuf = F.adopter?.(); r = g.financerProjet(neuf ? neuf.id : F.id, G); if (!r.ok && neuf) g.projetRegler(neuf.id, { stop: 1 }); }
+    if (!r.ok) return this.toast(r.reason, 3000); if (F.part < 1 && F.budget !== 0) this.finDef = { budget: F.budget, garde: F.garde }; this.finFerme();
+    this.toast(F.t === 'ouvrage' ? `${r.nom} : le chantier est ouvert` : F.t === 'projet' && (F.tr.length || neuf) ? (r.ouverts.length ? `${pl(r.ouverts.length, 'chantier')} ${r.ouverts.length > 1 ? 'ouverts' : 'ouvert'}` : 'C’est lancé : la suite dès que l’or ou les travaux précédents le permettent') : 'Financement réglé', 2800); if (F.apres) F.apres(neuf); this.renderSheet(); this.renderer.requestDraw();
+  },
   atlas(d) { const s = d.i != null && d.i !== '' ? { t: 'ville', i: Number(d.i) } : null; { const m = $('layerMenu'); if (m) m.hidden = true; } this.openAtlas(d.m || null, s); },
   trAll(d) { this.trAll = d.k; this.renderSheet(); },
   faubAll() { this.faubAll = true; this.renderSheet(); },
   gcVoir(d) { const c = g.gcs.find((x) => x.id === d.id); if (c?.site != null) this.goSite(c.site); },
-  gcMen(d) { g.gcRegler(d.id, { men: Number(d.n) }); this.renderSheet(); },
-  gcViv(d) { g.gcRegler(d.id, { viv: Number(d.n) }); this.renderSheet(); },
-  gcCor(d) { const c = g.gcs.find((x) => x.id === d.id); g.gcRegler(d.id, { corvee: !c.corvee }); this.renderSheet(); },
-  gcPaye(d) { const r = g.gcPayer(d.id); this.toast(r.ok ? `${n0(r.a)} or versés` : r.reason); this.renderSheet(); },
-  gcCredit(d) { const c = g.gcs.find((x) => x.id === d.id), de = g.lenders().find((x) => !x.why)?.from, a = Math.ceil(c.cost - c.fait), t = g.pretDe(de, a, 20); if (!window.confirm(`Emprunter ${n0(a)} or à ${g.lenderName(de)} pour finir ce chantier ? Vous rendrez ${n0(t.pay)} or par mois pendant 20 ans.`)) return; const r = g.gcPayer(d.id, 'credit', de, 20); this.toast(r.ok ? 'Le chantier est payé' : r.reason, 2800); this.renderSheet(); },
   gcStop(d) { if (!window.confirm('Abandonner ce chantier ? Ce qui y a été mis est perdu ; les soldats rentrent.')) return; g.gcAbandon(d.id); this.renderSheet(); this.renderer.requestDraw(); },
 });
 export const inpChantiers = () => ({

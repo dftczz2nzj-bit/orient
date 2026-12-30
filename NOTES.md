@@ -216,3 +216,10 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - `js/engine/lacustre.js` : douze lieux de lacs fermés étaient « côtiers » (Gondar joignait Massaoua par mer). Ils ont un port fluvial ; au chargement, ports convertis, navires renvoyés à la mer, routes marchandes refaites.
 - Baher Dar déplacée à sa vraie place, au sud du lac Tana.
 - `js/engine/passage.js` : `passageBilan(q)` compare les trajets depuis la capitale et les cours joignables avec et sans l'accord. Affiché sur l'offre et dans la fiche du royaume. Le passage n'a aucun effet sur le commerce (`canTrade` n'en dépend pas).
+
+## 32. Un seul financement pour les ouvrages et les grands projets
+
+- `js/engine/financement.js` : un chantier (`gcs`) et un projet (`projets_`) portent les mêmes champs, `budget` (or par tour ; 0 : rien, null : au plus vite), `garde` (réserve) et `paye`. `bourseMois`, `verser`, `lever` (avance comptant, à crédit ou en concession) et `moisPourPayer` servent aux deux.
+- Un projet a en plus `caisse` (l'avance pas encore dépensée), `men`, `viv`, `corvee` : ses bras vont au premier chantier entamé (`aiderProjet`). À la fermeture, `rendreCaisse` rend l'avance ; celle d'une concession réduit la part cédée.
+- Une seule fenêtre (`finOuvre`, dans `ui_chantiers.js`), ouverte par `openFin` (ouvrage neuf), `openFinSuite` (chantier ouvert) et `openFinProjet` (projet, tronçons). Une seule carte dans Travaux (`carteTravaux`).
+- Le maître d'œuvre garde son budget à lui : c'est celui d'une personne, pas d'un ouvrage.
