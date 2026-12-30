@@ -128,3 +128,12 @@ export function riverState(lat, lon, m) {
   let T = 0, fl = 0, wet = 0, ar = 0; for (const [n, wt] of regionsNear(lat, lon)) { const w = weather(n, lat, m); T += w.T * wt; fl += w.flood * wt; wet += w.wet * wt; ar += w.ar * wt; }
   return T < -5 ? 'gel' : fl > 0.45 ? 'crue' : wet > 0.55 || (fl > 0.2 && T > 0) ? 'haut' : (ar > 0.45 && T > 24) || (T > 24 && wet < 0.1 && lat > 8 && lat < 32) ? 'bas' : 'std';
 }
+
+/** La même teinte (neige au sol, couleur de la mer), cuite d'avance en image (tools/cuire_saisons.mjs) : rien à calculer pendant la partie. En attendant qu'elle arrive, celle du mois précédent. */
+const TM = new Map(), TD = {};
+export function teinteMois(k, m, suite, strict = false) {
+  const n = `${k}_${m}`; let o = TM.get(n);
+  if (!o) { o = { im: null, cb: new Set() }; TM.set(n, o); const i = new Image(), fini = (im) => { o.im = im; for (const f of o.cb) f(); o.cb.clear(); }; i.onload = () => (i.decode ? i.decode().then(() => fini(i), () => fini(i)) : fini(i)); i.onerror = () => fini(k === 'mer' ? seaLayer(m) : snowLayer(m)); i.src = `assets/v2/saisons/${n}.webp?v=1`; }
+  if (o.im) { if (!strict) TD[k] = o.im; return o.im; }
+  if (suite) o.cb.add(suite); return strict ? null : TD[k] || null;
+}

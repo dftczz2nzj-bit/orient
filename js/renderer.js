@@ -18,9 +18,9 @@ import { paintWash, scatterDecor, isLandAt } from './terrain.js';
 import { bakeDecor, tinyFauna } from './bake.js';
 import { CULT_FONT } from './fonts.js';
 import { Toponymes } from './toponymes.js';
-import { snowLayer, seaLayer, riverState, RIVER_LOOK } from './saisons.js';
+import { teinteMois, riverState, RIVER_LOOK } from './saisons.js';
 import { drawSeasonSprites } from './saisonsprites.js';
-import { calquesView, renderCalque, calqueSig } from './calques.js';
+import { calquesView, calquesPrets, renderCalque, calqueSig } from './calques.js';
 import { TileCache, renderBase } from './livetiles.js';
 import { yearClimate, weather, regionAt } from './climat.js';
 import { siteBuildingKey, crossKey } from './icons.js';
@@ -159,6 +159,12 @@ function markerRadius(site) {
   return { village: 7, town: 9, city: 11.5, tradingPost: 8, port: 9, fort: 9, fortress: 11.5, rural1: 7, rural2: 8.5 }[b] || 7;
 }
 
+/** La transparence générale (this._am) s'applique à tout ce qu'on dessine dans ce contexte. */
+function calerAlpha(me, ctx) {
+  if (ctx.__laPatched) return; const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'globalAlpha');
+  Object.defineProperty(ctx, 'globalAlpha', { configurable: true, get() { return d.get.call(this) / (me._am || 1); }, set(v) { d.set.call(this, v * (me._am || 1)); } }); ctx.__laPatched = true;
+}
+
 export class MapRenderer {
   constructor(canvas, game, camera) {
     this.canvas = canvas;
@@ -288,7 +294,7 @@ export class MapRenderer {
       const x0 = i * tw, y0 = j * th;
       if (vx1 < x0 || vx0 > x0 + tw || vy1 < y0 || vy0 > y0 + th) continue;
       const key = `${lvl}${i}${j}`; let t = this.ltiles.get(key);
-      if (!t) { t = { im: null, f: 0 }; this.ltiles.set(key, t); const im = new Image(); im.onload = () => { t.im = im; this.requestDraw(); }; im.onerror = () => { t.err = true; }; im.src = `assets/v2/niv/${lvl}_${i}${j}.webp?v=64`; }
+      if (!t) { t = { im: null, f: 0 }; this.ltiles.set(key, t); const im = new Image(); im.onload = () => { t.im = im; this.fondNeuf(); }; im.onerror = () => { t.err = true; }; im.src = `assets/v2/niv/${lvl}_${i}${j}.webp?v=64`; }
       t.f = f; const x = X(x0), y = Y(y0), w = X(x0 + tw) - x, h = Y(y0 + th) - y;
       if (t.im) ctx.drawImage(t.im, x, y, w, h);
       else { const b = this.baked, bw = b.width / n, bh = b.height / n; ctx.drawImage(b, i * bw, j * bh, bw, bh, x, y, w, h); }
@@ -418,29 +424,61 @@ export class MapRenderer {
     this.roadVersion = g.version; this.roadFog = this.fogKey();
   }
 
-  // ---------- dessin ----------
-  draw() {
-    const { ctx, cam, dpr, game } = this;
-    const w = cam.w;
-    const h = cam.h;
-    const s = cam.scale;
-    if (this.roadVersion !== game.version || this.roadFog !== this.fogKey()) this.buildRoads();
-    if (this.overlayObj?.layer === 'strategique') { carteStrategique(this.overlayObj, ctx); this.overlayObj.draw(ctx); return; }
-
-    // cadre sombre autour de la carte
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#2a2118';
-    ctx.fillRect(0, 0, w, h);
-
-    // repère « monde » : (x,y) en unités de carte
-    const tx = w / 2 - cam.cx * s;
-    const ty = h / 2 - cam.cy * s;
-    if (!ctx.__laPatched) { const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'globalAlpha'), me = this; Object.defineProperty(ctx, 'globalAlpha', { configurable: true, get() { return d.get.call(this) / (me._am || 1); }, set(v) { d.set.call(this, v * (me._am || 1)); } }); ctx.__laPatched = true; }
-    if (!this.LA) this.LA = { fond: 0.62, calques: 0.62, vivants: 1, scenes: 0.62, territoire: 0.62, routes: 0.62, noms: 1, lieux: 1 };
-    const LA = this.LA, withA = (f, fn) => { if (f >= 0.99) { fn(); return; } ctx.save(); this._am = f; ctx.globalAlpha = 1; fn(); this._am = 1; ctx.restore(); };
-    const world = () => ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * tx, dpr * ty);
-    const screen = () => ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
+  // ---------- fond figé : la carte sans les pays, les routes ni les villes ----------
+  /** Le contour des terres, simplifié quand on est loin. */
+  rive(s) { const tol = s < 6 ? 0.3 : s < 12 ? 0.14 : s < 24 ? 0.06 : 0; if (tol && !this.simple[tol]) this.simple[tol] = buildSimplePath(tol); return tol ? this.simple[tol] : this.landPath; }
+  anFond() { return this._mf ? this._mf.an : (this.game && this.game.year) || 1700; }
+  /** Une image du fond vient d'arriver : les photos sont à refaire. */
+  fondNeuf() { for (const p of this.photos || []) p.sale = true; this.requestDraw(); }
+  /** Ce qu'il faut appeler quand arrive une image demandée par le fond en cours de dessin : seule la photo concernée est refaite. */
+  majFond() { const p = this._mf; return p ? () => { p.sale = true; if (p === this.photos[0]) this.requestDraw(); else this.preparer(); } : () => this.requestDraw(); }
+  /** Dessine le fond d'un mois dans une photo un peu plus grande que l'écran : la mer et le sol d'un côté, le décor de l'autre (les pays se glissent entre les deux). */
+  tirer(p, cx, cy, s, mois, an, cle) {
+    const { cam, dpr } = this, m = Math.max(1.06, Math.min(1.4, Math.sqrt(6e6 / (cam.w * cam.h * dpr * dpr)))), w = Math.ceil(cam.w * m), h = Math.ceil(cam.h * m), W = Math.round(w * dpr), H = Math.round(h * dpr);
+    Object.assign(p, { cx, cy, s, w, h, mois, an, cle, sale: false, t: performance.now() });
+    const garde = [this.ctx, this.cam]; this._mf = p;
+    this.cam = { cx, cy, w, h, scale: s, toScreen: (x, y) => [(x - cx) * s + w / 2, (y - cy) * s + h / 2] };
+    try {
+      for (const k of ['bas', 'haut']) {
+        const c = p[k]; if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const x = this.ctx = c.getContext('2d'); calerAlpha(this, x);
+        x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.clearRect(0, 0, W, H); x.save(); x.setTransform(dpr * s, 0, 0, dpr * s, dpr * (w / 2 - cx * s), dpr * (h / 2 - cy * s)); x.beginPath(); x.rect(0, 0, WORLD_W, WORLD_H); x.clip();
+        if (k === 'bas') this.fondBas(); else this.fondHaut(); x.restore();
+      }
+    } finally { [this.ctx, this.cam] = garde; this._mf = null; }
+  }
+  cleFond() { const L = this.LA || {}; return [this.season, this.seasonYear, this.seasonA, this.contourA, L.fond, L.calques, L.scenes, this.style.id, this.fluide, !!window.__dev, this.dpr, this.cam.w, this.cam.h].join('|'); }
+  /** La photo du mois à poser sous la carte. Au changement de mois, celle qu'on a préparée d'avance prend la place de l'ancienne. */
+  photoFond(s) {
+    const { cam } = this, mois = this.seasonMonth(), an = this.anFond(), cle = this.cleFond(), t = performance.now();
+    if (!this.photos) this.photos = [0, 1].map(() => ({ bas: document.createElement('canvas'), haut: document.createElement('canvas'), mois: -9 }));
+    let [p, q] = this.photos; const couvre = (x) => Math.abs(cam.cx - x.cx) * s <= (x.w * s / x.s - cam.w) / 2 + 1 && Math.abs(cam.cy - x.cy) * s <= (x.h * s / x.s - cam.h) / 2 + 1, bon = (x) => x.mois === mois && x.cle === cle && couvre(x) && s / x.s < 1.7;
+    if (!bon(p) && q.mois === mois && bon(q)) { this.photos.reverse(); [p, q] = this.photos; }
+    const net = p.s === s && !p.sale, presse = !bon(p);
+    if (presse || (!net && (this._net || (p.s === s && t - p.t > 400)))) this.tirer(p, cam.cx, cam.cy, s, mois, an, cle);
+    else if (!net) { clearTimeout(this._tNet); this._tNet = setTimeout(() => { this._net = true; this.requestDraw(); }, 130); }
+    this._net = false; this.preparer(); return p;
+  }
+  poserPhoto(c, p, s) {
+    const { ctx, cam, dpr } = this, r = s / p.s; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = r !== 1; ctx.imageSmoothingQuality = 'low';
+    let x = dpr * (cam.w / 2 + (p.cx - cam.cx) * s - p.w * r / 2), y = dpr * (cam.h / 2 + (p.cy - cam.cy) * s - p.h * r / 2); if (r === 1) { x = Math.round(x); y = Math.round(y); }
+    ctx.drawImage(c, x, y, c.width * r, c.height * r); ctx.restore();
+  }
+  /** Quand la carte est au repos : on charge, on décode, puis on dessine le mois suivant. */
+  preparer() {
+    clearTimeout(this._tPrep); if (this.season !== -1 && this.season !== undefined) return;
+    this._tPrep = setTimeout(() => {
+      const g = this.game, [p, q] = this.photos, cam = this.cam; if (!g || g.busy || document.hidden || this.overlayObj?.layer === 'strategique') return;
+      if (p.sale || p.s !== cam.scale || p.mois !== this.seasonMonth()) return;   // la vue bouge encore : le prochain dessin relancera
+      const mois = (p.mois + 1) % 12, an = p.an + (mois === 0 ? 1 : 0); if (q.mois === mois && q.an === an && q.cle === p.cle && q.cx === p.cx && q.cy === p.cy && q.s === p.s && !q.sale) return;
+      const v = [p.cx - p.w / 2 / p.s - 1, p.cy - p.h / 2 / p.s - 1, p.cx + p.w / 2 / p.s + 1, p.cy + p.h / 2 / p.s + 1], suite = () => this.preparer();
+      const mer = teinteMois('mer', mois, suite, true), neige = teinteMois('neige', mois, suite, true); if (!calquesPrets(mois, yearClimate(this.seasonYear || 'n', an), v, p.s * this.dpr, suite) || !mer || !neige) return;
+      this.tirer(q, p.cx, p.cy, p.s, mois, an, p.cle);
+    }, 350);
+  }
+  /** Sous les pays : mer, côtes, terre nue et papier. */
+  fondBas() {
+    const { ctx, cam, dpr } = this, w = cam.w, h = cam.h, s = cam.scale, tx = w / 2 - cam.cx * s, ty = h / 2 - cam.cy * s, st = this.style, bandPath = this.rive(s);
+    const world = () => ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * tx, dpr * ty), screen = () => ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.save();
     world();
     ctx.beginPath();
@@ -449,7 +487,6 @@ export class MapRenderer {
 
     // mer
     const grad = ctx.createLinearGradient(0, 0, 0, WORLD_H);
-    const st = this.style;
     grad.addColorStop(0, st.sea[0]);
     grad.addColorStop(1, st.sea[1]);
     ctx.fillStyle = grad;
@@ -458,9 +495,6 @@ export class MapRenderer {
 
     // halo des côtes : les bandes larges se tracent sur un contour simplifié (bien plus rapide)
     ctx.lineJoin = 'round';
-    const tol = s < 6 ? 0.3 : s < 12 ? 0.14 : s < 24 ? 0.06 : 0;
-    if (tol && !this.simple[tol]) this.simple[tol] = buildSimplePath(tol);
-    const bandPath = tol ? this.simple[tol] : this.landPath;
     if (st.coastMode === 'halo') {
       for (const [px, alpha] of [[26, 0.1], [17, 0.14], [9, 0.2]]) {
         ctx.lineWidth = px / s;
@@ -501,7 +535,7 @@ export class MapRenderer {
     }
 
     // teinte de la mer selon le mois
-    { const m = this.seasonMonth(); if (m >= 0 && this.useSprites) { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(seaLayer(m), 0, 0, WORLD_W, WORLD_H); } }
+    { const m = this.seasonMonth(); if (m >= 0 && this.useSprites) { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; const im = teinteMois('mer', m, this.majFond()); if (im) ctx.drawImage(im, 0, 0, WORLD_W, WORLD_H); } }
     // terres
     ctx.fillStyle = st.land;
     ctx.fill(this.landPath, 'evenodd');
@@ -521,66 +555,42 @@ export class MapRenderer {
     ctx.globalAlpha = 1;
     world();
 
-    if (this.layers.territory) {
-      // territoires et frontières dessinés à part, puis les terres inconnues en sont retirées (rien à deviner hors de la zone explorée)
-      const base = ctx, T = this.terrTmp || (this.terrTmp = document.createElement('canvas'));
-      if (T.width !== base.canvas.width || T.height !== base.canvas.height) { T.width = base.canvas.width; T.height = base.canvas.height; }
-      const tc = T.getContext('2d');
-      tc.setTransform(1, 0, 0, 1, 0, 0); tc.clearRect(0, 0, T.width, T.height); tc.setTransform(base.getTransform());
-      {
-        const ctx = tc;
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-        ctx.globalAlpha = Math.min(this.LA ? this.LA.territoire : 0.62, st.terrAlpha);
-        ctx.drawImage(this.overlayObj ? this.overlayObj.provTint() : this.terrCanvas, 0, 0, WORLD_W, WORLD_H);
-        ctx.globalAlpha = 1;
-        ctx.lineJoin = 'round';
-        for (const b of []) {
-          const [hh, sa, l] = POLITIES[b.polity].hsl;
-          ctx.setLineDash([]);
-          ctx.lineWidth = 6 / s;
-          ctx.strokeStyle = `hsla(${hh} ${sa}% ${l}% / 0.20)`;
-          ctx.stroke(b.path);
-          ctx.lineWidth = 1.8 / s;
-          ctx.strokeStyle = `hsla(${hh} ${Math.min(90, sa + 8)}% ${Math.max(16, l - 22)}% / 0.75)`;
-          ctx.setLineDash([8 / s, 6 / s]);
-          ctx.stroke(b.path);
-        }
-        ctx.setLineDash([]);
-      }
-      const ov = this.overlayObj;
-      if (ov && ov.fogOn) { tc.globalCompositeOperation = 'destination-out'; tc.imageSmoothingEnabled = true; tc.drawImage(ov.unknownMask(), 0, 0, WORLD_W, WORLD_H); tc.globalCompositeOperation = 'source-over'; }
-      base.save(); base.setTransform(1, 0, 0, 1, 0, 0); base.drawImage(T, 0, 0); base.restore();
-    }
-    ctx.restore(); // fin du clip sur les terres
+    ctx.restore(); ctx.restore();
+  }
+  /** Sur les pays : relief, décor, saison, fleuves et trait de côte. */
+  fondHaut() {
+    const { ctx, cam, dpr } = this, w = cam.w, h = cam.h, s = cam.scale, tx = w / 2 - cam.cx * s, ty = h / 2 - cam.cy * s, st = this.style, bandPath = this.rive(s);
+    const world = () => ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * tx, dpr * ty), screen = () => ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const LA = this.LA, withA = (f, fn) => { if (f >= 0.99) { fn(); return; } ctx.save(); this._am = f; ctx.globalAlpha = 1; fn(); this._am = 1; ctx.restore(); };
+    ctx.save(); world(); ctx.beginPath(); ctx.rect(0, 0, WORLD_W, WORLD_H); ctx.clip();
 
     // courbes de niveau : sous le décor illustré, réglables
     if (this.layers.relief && this.contourA > 0) {
-      if (this.contourImg === undefined) { this.contourImg = null; const im = new Image(); im.onload = () => { this.contourImg = im; this.requestDraw(); }; im.src = 'assets/v2/contours.webp?v=1'; }
+      if (this.contourImg === undefined) { this.contourImg = null; const im = new Image(); im.onload = () => { this.contourImg = im; this.fondNeuf(); }; im.src = 'assets/v2/contours.webp?v=1'; }
       if (this.contourImg) { ctx.save(); world(); ctx.imageSmoothingQuality = 'high'; ctx.globalAlpha = this.contourA; ctx.drawImage(this.contourImg, 0, 0, WORLD_W, WORLD_H); ctx.restore(); }
     }
     // neige au sol du mois, sous les décors (la teinte de saison, elle, n'est que dans les reliefs et la végétation : js/calques.js)
     const mois = this.seasonMonth(), sA = Math.min(1.6, this.seasonA ?? 1);
     if (mois >= 0 && this.useSprites) {
       ctx.save(); world(); ctx.clip(this.landPath); ctx.imageSmoothingQuality = 'high';
-      ctx.globalAlpha = Math.min(1, 0.72 * sA); ctx.drawImage(snowLayer(mois), 0, 0, WORLD_W, WORLD_H); ctx.restore();
+      ctx.globalAlpha = Math.min(1, 0.72 * sA); const im = teinteMois('neige', mois, this.majFond()); if (im) ctx.drawImage(im, 0, 0, WORLD_W, WORLD_H); ctx.restore();
     }
     // décors illustrés : tout au fond, pâlis, sous méridiens, côtes, routes et lieux
     if (this.useSprites && this.layers.relief && this.baked) {
       ctx.save(); world(); ctx.globalAlpha = LA.fond; ctx.imageSmoothingQuality = 'high';
       const lvl = s >= 36 ? 2 : s >= 22 ? 1 : 0;   // fond figé à niveaux : plus on zoome, plus il est détaillé (tuiles à la demande)
-      const rd = () => this.requestDraw(), dens = s * dpr;
+      const rd = this.majFond(), dens = s * dpr;
       const fixe = () => { world(); if (lvl === 0) ctx.drawImage(this.baked, 0, 0, WORLD_W, WORLD_H); else this.drawLevel(lvl, s); };
       if (dens >= 150 && !this.fluide) {   // au-delà de la finesse du fond figé : vrais sprites, tuile par tuile
         if (!this.seaPath) { this.seaPath = new Path2D(); this.seaPath.rect(-50, -50, WORLD_W + 100, WORLD_H + 100); this.seaPath.addPath(this.landPath); }
         if (!this.tcBase) this.tcBase = new TileCache((c, x, y, S) => renderBase(c, x, y, S, S, this.landPath, this.seaPath, rd));
         this.tcBase.draw(ctx, this.tileView(s), 'b', LA.fond, () => { ctx.globalAlpha = LA.fond; fixe(); }, rd); world(); ctx.globalAlpha = LA.fond;
       } else { fixe(); if (this.tcBase) this.tcBase.clear(); }
-      if (!this.fluide) { // calques saisonniers (relief et forêts du mois), cuits à part : ils remplacent ce que le fond figé ne contient plus
-        const mo = this.season >= 0 ? this.season : ((window.__jeu && window.__jeu.game && window.__jeu.game.month) || 0), yc = yearClimate(this.seasonYear || 'n', (window.__jeu && window.__jeu.game && window.__jeu.game.year) || 1700);
+      { // calques saisonniers (relief et forêts du mois), cuits à part : ils remplacent ce que le fond figé ne contient plus
+        const mo = Math.max(0, this.seasonMonth()), yc = yearClimate(this.seasonYear || 'n', this.anFond());
         const cm = this.cam, vw = [cm.cx - cm.w / 2 / s - 1, cm.cy - cm.h / 2 / s - 1, cm.cx + cm.w / 2 / s + 1, cm.cy + cm.h / 2 / s + 1];
         const calq = (far) => { ctx.save(); world(); ctx.clip(this.landPath); ctx.globalAlpha = LA.calques; for (const cq of calquesView(mo, yc, vw, dens, rd, far)) ctx.drawImage(cq.im, cq.x0, cq.y0, cq.w, cq.h); ctx.restore(); };
-        if (dens >= 80) {
+        if (dens >= 80 && !this.fluide) {
           this._cq = [mo, yc]; if (!this.tcCalq) this.tcCalq = new TileCache((c, x, y, S) => renderCalque(c, x, y, S, this._cq[0], this._cq[1], this.landPath, rd));
           this.tcCalq.draw(ctx, this.tileView(s), calqueSig(mo, yc), LA.calques, () => calq(true), rd);
         } else { calq(false); if (this.tcCalq) this.tcCalq.clear(); }
@@ -604,7 +614,7 @@ export class MapRenderer {
     }
 
     // saison (test) : teinte climatique du mois, sur la terre
-    if (this.season >= 0 && this.useSprites && this.seasonSprites === true) { ctx.save(); world(); ctx.clip(this.landPath); drawSeasonSprites(ctx, this.season, this.landPath, 'Japon', () => this.requestDraw(), LA.vivants, yearClimate(this.seasonYear || 'n', (window.__jeu && window.__jeu.game && window.__jeu.game.year) || 1700), s); ctx.restore(); }
+    if (this.season >= 0 && this.useSprites && this.seasonSprites === true) { ctx.save(); world(); ctx.clip(this.landPath); drawSeasonSprites(ctx, this.season, this.landPath, 'Japon', () => this.requestDraw(), LA.vivants, yearClimate(this.seasonYear || 'n', this.anFond()), s); ctx.restore(); }
     // fleuves : par-dessus le décor, largeur selon l'importance
     if (this.layers.relief) {
       ctx.save(); world(); ctx.clip(this.landPath); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -644,6 +654,70 @@ export class MapRenderer {
     ctx.strokeStyle = st.coast;
     ctx.stroke(this.landPath);
     if (this.layers.relief) this.drawEmbouchures(s, st);
+    ctx.restore();
+  }
+
+  // ---------- dessin ----------
+  draw() {
+    const { ctx, cam, dpr, game } = this;
+    const w = cam.w;
+    const h = cam.h;
+    const s = cam.scale;
+    if (this.roadVersion !== game.version || this.roadFog !== this.fogKey()) this.buildRoads();
+    if (this.overlayObj?.layer === 'strategique') { carteStrategique(this.overlayObj, ctx); this.overlayObj.draw(ctx); return; }
+
+    // cadre sombre autour de la carte
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#2a2118';
+    ctx.fillRect(0, 0, w, h);
+
+    // repère « monde » : (x,y) en unités de carte
+    const tx = w / 2 - cam.cx * s;
+    const ty = h / 2 - cam.cy * s;
+    calerAlpha(this, ctx);
+    if (!this.LA) this.LA = { fond: 0.62, calques: 0.62, vivants: 1, scenes: 0.62, territoire: 0.62, routes: 0.62, noms: 1, lieux: 1 };
+    const LA = this.LA, withA = (f, fn) => { if (f >= 0.99) { fn(); return; } ctx.save(); this._am = f; ctx.globalAlpha = 1; fn(); this._am = 1; ctx.restore(); };
+    const world = () => ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * tx, dpr * ty);
+    const screen = () => ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const st = this.style;
+    const photo = this.useSprites && this.layers.relief && this.baked && (this.fluide || s * dpr < 80) ? this.photoFond(s) : null;
+    ctx.save(); world(); ctx.beginPath(); ctx.rect(0, 0, WORLD_W, WORLD_H); ctx.clip();
+    if (photo) this.poserPhoto(photo.bas, photo, s); else this.fondBas();
+    world(); ctx.save(); ctx.clip(this.rive(s), 'evenodd');
+    if (this.layers.territory) {
+      // territoires et frontières dessinés à part, puis les terres inconnues en sont retirées (rien à deviner hors de la zone explorée)
+      const base = ctx, T = this.terrTmp || (this.terrTmp = document.createElement('canvas'));
+      if (T.width !== base.canvas.width || T.height !== base.canvas.height) { T.width = base.canvas.width; T.height = base.canvas.height; }
+      const tc = T.getContext('2d');
+      tc.setTransform(1, 0, 0, 1, 0, 0); tc.clearRect(0, 0, T.width, T.height); tc.setTransform(base.getTransform());
+      {
+        const ctx = tc;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.globalAlpha = Math.min(this.LA ? this.LA.territoire : 0.62, st.terrAlpha);
+        ctx.drawImage(this.overlayObj ? this.overlayObj.provTint() : this.terrCanvas, 0, 0, WORLD_W, WORLD_H);
+        ctx.globalAlpha = 1;
+        ctx.lineJoin = 'round';
+        for (const b of []) {
+          const [hh, sa, l] = POLITIES[b.polity].hsl;
+          ctx.setLineDash([]);
+          ctx.lineWidth = 6 / s;
+          ctx.strokeStyle = `hsla(${hh} ${sa}% ${l}% / 0.20)`;
+          ctx.stroke(b.path);
+          ctx.lineWidth = 1.8 / s;
+          ctx.strokeStyle = `hsla(${hh} ${Math.min(90, sa + 8)}% ${Math.max(16, l - 22)}% / 0.75)`;
+          ctx.setLineDash([8 / s, 6 / s]);
+          ctx.stroke(b.path);
+        }
+        ctx.setLineDash([]);
+      }
+      const ov = this.overlayObj;
+      if (ov && ov.fogOn) { tc.globalCompositeOperation = 'destination-out'; tc.imageSmoothingEnabled = true; tc.drawImage(ov.unknownMask(), 0, 0, WORLD_W, WORLD_H); tc.globalCompositeOperation = 'source-over'; }
+      base.save(); base.setTransform(1, 0, 0, 1, 0, 0); base.drawImage(T, 0, 0); base.restore();
+    }
+    ctx.restore(); // fin du clip sur les terres
+    if (photo) this.poserPhoto(photo.haut, photo, s); else this.fondHaut();
     ctx.restore(); // fin du clip du cadre
 
     screen();
@@ -807,10 +881,10 @@ export class MapRenderer {
   }
   /** Tous les sprites de scène, placés sans chevauchement (data/placed.js). Scènes DEV : placeholder habillé hors DEV, vrai sprite en DEV, selon le mois. Fondu selon la taille à l'écran. */
   /** mois affiché : celui du jeu (-1, par défaut), un mois forcé (0 à 11) ou aucun (-2) */
-  seasonMonth() { return this.season >= 0 ? this.season : this.season === -2 ? -1 : (this.game && this.game.month) || 0; }
+  seasonMonth() { return this._mf ? this._mf.mois : this.season >= 0 ? this.season : this.season === -2 ? -1 : (this.game && this.game.month) || 0; }
   drawDevScenes(world, s) {
     if (!this.dsImgs) this.dsImgs = {};
-    const mo = (this.season >= 0 ? this.season : ((window.__jeu && window.__jeu.game && window.__jeu.game.month) || 0)) + 1, cm = this.cam;
+    const mo = Math.max(0, this.seasonMonth()) + 1, cm = this.cam;
     const x0 = cm.cx - cm.w / 2 / s - 3, x1 = cm.cx + cm.w / 2 / s + 3, y0 = cm.cy - cm.h / 2 / s - 3, y1 = cm.cy + cm.h / 2 / s + 3;
     const { ctx } = this; ctx.save(); world(); ctx.imageSmoothingQuality = 'high';
     for (const [k, x, y, w, mois, nv, ph] of PLACED) {
@@ -823,7 +897,7 @@ export class MapRenderer {
         const f0 = (q) => (q ? `${k}_${q + 1}` : k), ok = ids.filter((q) => !BORDS[f0(q)]), L = ok.length ? ok : ids;
         nm = ph;
       }
-      if (this.dsImgs[nm] === undefined) { this.dsImgs[nm] = null; const i2 = new Image(); i2.onload = () => { this.dsImgs[nm] = i2; this.requestDraw(); }; i2.src = `assets/v2/decor/${nm}.webp?v=21`; }
+      if (this.dsImgs[nm] === undefined) { this.dsImgs[nm] = null; const i2 = new Image(); i2.onload = () => { this.dsImgs[nm] = i2; this.fondNeuf(); }; i2.src = `assets/v2/decor/${nm}.webp?v=21`; }
       const im = this.dsImgs[nm]; if (!im) continue; const h = w * im.height / im.width; ctx.globalAlpha = a * 0.62; ctx.drawImage(im, x - w / 2, y - h * 0.88, w, h);
     }
     ctx.restore();
@@ -831,12 +905,12 @@ export class MapRenderer {
 
   /** Scènes marquées DEV (amazones, sirène…) : placeholder habillé quand DEV est éteint, vrai sprite sinon ; jamais les deux. Dessinées par-dessus le fond et les calques. */
   drawDevSprites(world, s) {
-    if (!this.devPlace) { this.devPlace = []; this.devImgs = {}; fetch('assets/v2/dev_place.json?v=' + Date.now()).then((x) => x.json()).then((l) => { this.devPlace = l; this.requestDraw(); }).catch(() => {}); }
+    if (!this.devPlace) { this.devPlace = []; this.devImgs = {}; fetch('assets/v2/dev_place.json?v=' + Date.now()).then((x) => x.json()).then((l) => { this.devPlace = l; this.fondNeuf(); }).catch(() => {}); }
     const { ctx } = this; ctx.save(); world(); ctx.globalAlpha = 0.62; ctx.imageSmoothingQuality = 'high';
     for (const [k, vi, x, y, w, anchor, pi] of this.devPlace) {
       const names = window.__dev && k === 'sirene' ? [`d_sirene_${Math.max(0, vi) + 1}`] : (() => { const ph = DEV_SWAP[k]; return ph ? ((pi | 0) > 0 ? [`d_${ph}_${pi + 1}`] : [`d_${ph}`, `d_${ph}_1`]) : []; })();
       let im = null;
-      for (const nm of names) { if (this.devImgs[nm] === undefined) { this.devImgs[nm] = null; const i2 = new Image(); i2.onload = () => { this.devImgs[nm] = i2; this.requestDraw(); }; i2.src = `assets/v2/decor/${nm}.webp?v=21`; } im = im || this.devImgs[nm]; }
+      for (const nm of names) { if (this.devImgs[nm] === undefined) { this.devImgs[nm] = null; const i2 = new Image(); i2.onload = () => { this.devImgs[nm] = i2; this.fondNeuf(); }; i2.src = `assets/v2/decor/${nm}.webp?v=21`; } im = im || this.devImgs[nm]; }
       if (!im) continue; const h = w * im.height / im.width; ctx.drawImage(im, x - w / 2, y - h * anchor, w, h);
     }
     ctx.restore();
@@ -918,7 +992,7 @@ export class MapRenderer {
     const T = this.roadTex, tex = this.useSprites && T && s >= 9;
     if (tex) {
       { const k = this.voieKey(); if (k !== this._vkey) { this._vkey = k; this.roadSprites = null; this.roadSide = null; } }
-      if (!this.roadSprites) { this.roadSprites = buildRoadSprites(this.game, T, (st) => this.siteShown(st)); let hq = 7; for (const q of this.roadSprites) hq = (Math.imul(hq, 31) + q.ri) | 0; this._rsig = hq; }
+      if (!this.roadSprites) { this.roadSprites = buildRoadSprites(this.game, T, (st) => this.siteShown(st)); let hq = 7; for (const q of this.roadSprites) hq = (Math.imul(hq, 31) + q.ri * 8 + q.lv) | 0; this._rsig = hq; }
 // routes rendues une fois par tuile, puis réutilisées ; secondaires pâlies à 30 %
       this._rvis = vis; const minor = (q) => !q.hid && !q.big && q.lv < 3 && Math.max(siteLevel(q.a), siteLevel(q.b)) > this._rvis;
       if (!this.tcRoad) this.tcRoad = new TileCache((c, x, y, S, K) => {

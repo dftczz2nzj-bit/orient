@@ -145,3 +145,8 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - `js/engine/chantiers.js` (essai `tools/test_chantiers.mjs`) : `ouvragePlan` / `financer` pour tout ouvrage (canal, isthme, lit, fleuve, lien, ville, cite, monument, faubourg, lot, route). Non soldé, l'ouvrage porte `gc` et n'avance que si `gcFeu` le permet ; `gcs` est sauvegardé. Soldats au travail : `u.site` nul, rendus par `rendreBras`. Taux dans `GC`.
 - `js/carte_detail.js` : scène vectorielle, `sousLeDoigt` ; `js/carte.js` : zoom libre, image déplacée pendant le geste ; `js/ui_chantiers.js` : financement, onglets Travaux, `openAtlas`.
 - `ARBRE` (ui.js) range les écrans : royaume, travaux, monde, cour ; `importance()` (frontieres.js) : dans les données, le rang 1 est la plus grande ville.
+
+## 20. Saisons instantanées (v2.500)
+- `renderer.photoFond` : le fond (tout sauf pays, routes, lieux) est figé en deux photos (`bas` sous les pays, `haut` dessus), un peu plus grandes que l'écran. Au repos, `preparer` charge, décode et dessine le mois suivant ; `endTurn` n'a plus qu'à échanger. Toute image du fond qui arrive doit passer par `majFond()` ou `fondNeuf()`, pas par `requestDraw`.
+- `assets/v2/saisons` : neige et mer de chaque mois, cuites par `tools/cuire_saisons.mjs` (à relancer si `climat.js` change).
+- L'affichage fluide garde maintenant le relief et les saisons.

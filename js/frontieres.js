@@ -129,7 +129,12 @@ export function aires(arcs) {
   return out;
 }
 
-const clef = (g) => `${g.version}|${g._ov || 0}|${g.sites.reduce((a, s, i) => (s.owner ? (a * 31 + i * 7 + s.owner.charCodeAt(0) * 131 + s.owner.charCodeAt(1)) | 0 : a), 0)}`;
+// seul un lieu qui change de main (ou qui naît) fait refaire les frontières, pas chaque tour
+const clef = (g) => {
+  let a = 7; const mix = (n) => { a = (Math.imul(a, 31) + n) | 0; };
+  g.sites.forEach((s, i) => { if (!s.owner) return; mix(i); mix(poidsDe(g, s) * 100 | 0); for (let c = 0; c < s.owner.length; c++) mix(s.owner.charCodeAt(c)); });
+  return `${g.sites.length}|${a}`;
+};
 let P = null;
 function etat(g) {
   const k = clef(g);

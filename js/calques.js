@@ -102,12 +102,14 @@ export async function bakeCalque(dimg, items, m, yc, K = 94) {
 }
 
 // ---- affichage dans le jeu ----
+let manque = 0, essai = false;
 const LAY = new Map(), LAST = new Map(); let META = null, METAP = null, lf = 0;
 const variantOf = (yc) => (yc.shift < -0.3 ? 'e' : yc.shift > 0.3 ? 'l' : 'n');
 function loadLayer(slug, m, v, redraw) {
   const key = `${slug}_${m}_${v}`; let o = LAY.get(key);
-  if (!o) { o = { im: new Image(), ok: false }; o.im.onload = () => { o.ok = true; redraw && redraw(); }; o.im.src = `assets/v2/calques/${key}.webp?v=${META.v || 1}`; LAY.set(key, o); }
-  o.f = lf; if (o.ok) { LAST.set(slug, key); return o.im; }
+  if (!o) { o = { im: new Image(), ok: false, cb: new Set() }; const im = o.im, fini = () => { o.ok = true; for (const f of o.cb) f(); o.cb.clear(); }; im.onload = () => (im.decode ? im.decode().then(fini, fini) : fini()); im.onerror = () => { o.ok = o.nul = true; }; o.im.src = `assets/v2/calques/${key}.webp?v=${META.v || 1}`; LAY.set(key, o); }
+  o.f = lf; if (o.nul) return null; if (o.ok) { if (!essai) LAST.set(slug, key); return o.im; }
+  if (redraw) o.cb.add(redraw); manque++;
   const p = LAY.get(LAST.get(slug)); if (p && p.ok) { p.f = lf; return p.im; }   // mois suivant pas encore chargé : on garde le précédent au lieu de laisser un trou
   return null;
 }
@@ -135,9 +137,12 @@ export function calquesView(m, yc, view, d, redraw, far = false) {
       const im = loadLayer(q.slug, m, v, redraw); if (im) out.push({ im, ...q });
     }
   }
-  if (LAY.size > 10) for (const [k] of [...LAY].filter(([k, o]) => o.f < lf - 20 && ![...LAST.values()].slice(-3).includes(k)).sort((a, b) => a[1].f - b[1].f).slice(0, LAY.size - 10)) LAY.delete(k);
+  if (LAY.size > 14) for (const [k] of [...LAY].filter(([k, o]) => o.f < lf - 20 && ![...LAST.values()].slice(-3).includes(k)).sort((a, b) => a[1].f - b[1].f).slice(0, LAY.size - 14)) LAY.delete(k);
   return out;
 }
+
+/** Les calques d'un mois à venir sont-ils chargés et décodés ? Sinon on les demande, et suite() est appelée à leur arrivée. */
+export function calquesPrets(m, yc, view, d, suite) { manque = 0; essai = true; try { calquesView(m, yc, view, d, suite); } finally { essai = false; } return !!META && !manque; }
 
 // ---- zoom proche : relief et forêts dessinés à partir des vrais sprites ----
 let ITEMS = null, ITP = null;
