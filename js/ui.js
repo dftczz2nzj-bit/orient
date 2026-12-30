@@ -48,7 +48,8 @@ import { retourHtml, groupsHtml, musterHtml, formingCity, formingAll } from './u
 import { concerns, rubrique, RUBRIQUES, sieges, batailles, territoires, groupes, parSorte, resumee } from './bilan-tour.js';
 import { MASS_BUILD, MASS_REC } from './engine/masse.js';
 import { ZONES } from './engine/ralliement.js';
-import { FLUVIAL } from './engine/fleuves.js';
+import { CANAL } from './engine/canaux.js';
+import { FLUVIAL, QUAI } from './engine/fleuves.js';
 import { ISTHMES } from './engine/canaux.js';
 import { DEFR } from './engine/implantations.js';
 import { FAUBOURG } from './engine/chantiers.js';
@@ -343,8 +344,8 @@ export class UI {
     }
     { const eau = g.riverOf(s.index);
       if (eau) {
-        const c = g.canBuild(s.index, 'quai', 1), ok = g.hasQuai(s.index);
-        b += `<div class="row"><span>Embarcadère · ${esc(eau)}${ok ? (s.quai ? ` <button class="mini bad" data-act="raze" data-cat="quai">Raser</button>` : '') : ''}<br><small class="fx">${ok ? `les armées y prennent les barges : ×${FLUVIAL.amont} à la remonte, ×${FLUVIAL.aval} en descendant` : 'pour faire voyager les armées en barge'}${ok && !s.quai ? ' (le port en tient lieu)' : ''}</small></span>${ok ? '' : c.ok ? `<button class="mini" data-act="build" data-cat="quai">Bâtir · ${n0(c.cost)} or</button>` : `<small class="why">${esc(c.reason)}</small>`}</div>`;
+        const h = g.quaiLv(s.index), ok = h > 0, c = h < 3 ? g.canBuild(s.index, 'quai', h + 1) : null, x = (v) => `×${String(Math.round(v * 10) / 10).replace('.', ',')}`, allure = (l) => `${x(CANAL.vitesse * QUAI.mul[l])} sur un canal, ${x(FLUVIAL.amont * QUAI.mul[l])} à la remonte, ${x(FLUVIAL.aval * QUAI.mul[l])} en descendant`;
+        b += `<div class="row"><span>${h > 1 ? `${QUAI.nom[h]} (embarcadère ${h})` : 'Embarcadère'} · ${esc(eau)}${ok ? (s.quai ? ` <button class="mini bad" data-act="raze" data-cat="quai">Raser</button>` : '') : ''}<br><small class="fx">${ok ? `barges : ${allure(h)}${h > 1 ? `, jusqu’à ${QUAI.portee} km d’ici` : ''}` : 'pour faire voyager les armées en barge'}${ok && !s.quai ? ' (le port en tient lieu)' : ''}${ok && h < 3 ? ` <span class="nx">↑ ${QUAI.nom[h + 1].toLowerCase()} : ${x(CANAL.vitesse * QUAI.mul[h + 1])} sur un canal</span>` : ''}</small></span>${!c ? '' : c.ok ? `<button class="mini" data-act="build" data-cat="quai">${ok ? '↑' : 'Bâtir ·'} ${n0(c.cost)} or</button>` : `<small class="why">${esc(c.reason)}</small>`}</div>`;
       } }
     if (own && s.kind === 'ville') {
       const P = g.defrPlan(s.index), n = s.defr || 0, eau = g.arrose(s), ligne = (t, sub, btn) => `<div class="row"><span class="grow">${t}<br><small class="fx">${sub}</small></span>${btn}</div>`, fin = (k, q, p, t) => (p.ok || p.cost ? this.finBtn(k, q, `${t} · ${n0(p.cost)} or`) : `<small class="why">${esc(p.reason)}</small>`);
@@ -500,11 +501,11 @@ export class UI {
     // les bâtiments d’abord ; défenses et enceintes en bas, un groupe par rang de ville, citadelles en tête
     const DEF = (c) => c === 'def' || c === 'wall', passes = [...CAT_ORDER.filter((c) => !DEF(c)).map((c) => [c, null]), ['quai', null], ['relais', null], ...['cit', 'bast', 'fort', '', 'nu'].flatMap((r) => ['def', 'wall'].map((c) => [c, r]))];
     for (const [cat, rang] of passes) {
-      for (let lv = 0; lv < (cat === 'quai' ? 1 : cat === 'wall' || cat === 'relais' ? 3 : 5); lv++) {
+      for (let lv = 0; lv < (cat === 'wall' || cat === 'relais' || cat === 'quai' ? 3 : 5); lv++) {
         const items = [];
         for (const s of g.sites) {
           if (s.owner !== me || (s.kind === 'pont' && cat !== 'def' && cat !== 'wall') || (rang !== null && (s.rang || '') !== rang)) continue;
-          if (g.lvOf(s, cat) !== lv || (cat === 'quai' && g.hasQuai(s.index))) continue;
+          if (g.lvOf(s, cat) !== lv) continue;
           const c = g.canBuild(s.index, cat, lv + 1, me);
           if (c.ok) items.push({ s, c });
         }
@@ -519,7 +520,7 @@ export class UI {
       const n = cl(this.chSlider[key] ?? gr.items.length, 1, gr.items.length);
       const sorted = [...gr.items].sort((a, c) => a.s.tier - c.s.tier);
       const total = sorted.slice(0, n).reduce((a, x) => a + x.c.cost, 0);
-      const label = gr.cat === 'quai' ? 'Embarcadères' : gr.cat === 'relais' ? (gr.lv ? `Relais d’étape niveau ${gr.lv}` : 'Premiers relais d’étape') : gr.cat === 'wall' ? (gr.lv ? `Enceintes niveau ${gr.lv}` : 'Premières enceintes') : gr.cat === 'res' ? `Exploitations niveau ${gr.lv}` : lv0(gr.lv, CATS[gr.cat].name);
+      const label = gr.cat === 'quai' ? ['Embarcadères', 'Halage (embarcadères II)', 'Grand halage (embarcadères III)'][gr.lv] : gr.cat === 'relais' ? (gr.lv ? `Relais d’étape niveau ${gr.lv}` : 'Premiers relais d’étape') : gr.cat === 'wall' ? (gr.lv ? `Enceintes niveau ${gr.lv}` : 'Premières enceintes') : gr.cat === 'res' ? `Exploitations niveau ${gr.lv}` : lv0(gr.lv, CATS[gr.cat].name);
       b += `<div class="chant"><div class="ch-h"><span>${catIcon(gr.cat, POLITIES[me].culture)} <b>${label}</b> : ${gr.items.length} lieux</span><button class="mini" data-act="upAll" data-k="${key}">Tout améliorer</button></div>
         <div class="ch-s"><input type="range" min="1" max="${gr.items.length}" value="${n}" data-inp="chs" data-k="${key}"><span>${n} lieux · ${n0(total)} or</span></div><small class="fx nx gain">${esc(this.gainText(sorted.slice(0, n), gr.cat, gr.lv))}</small></div>`;
     }
@@ -1924,13 +1925,13 @@ roadBulk(d) { this.openFin('route', { L: this.bulkRoads(d.k).map((r) => [r.a, r.
     const items = [];
     for (const s of g.sites) {
       if (s.owner !== g.player || (s.kind === 'pont' && cat !== 'def' && cat !== 'wall')) continue;
-      if (g.lvOf(s, cat) !== lv || (cat === 'quai' && g.hasQuai(s.index)) || (rang !== undefined && (s.rang || '') !== rang)) continue;
+      if (g.lvOf(s, cat) !== lv || (rang !== undefined && (s.rang || '') !== rang)) continue;
       const c = g.canBuild(s.index, cat, lv + 1); if (c.ok) items.push({ s, c });
     }
     return { cat, items: items.sort((a, c) => a.s.tier - c.s.tier) };
   }
   /** « Par mois : +45 or · +12 vivres » pour ce que l'on s'apprête à bâtir. */
-  gainText(items, cat, lv) { return cat === 'quai' ? 'Les armées y prennent les barges' : cat === 'relais' ? 'Les armées qui partent d’ici vont plus vite' : `Par mois : ${this.g.effectSum(items.map((x) => x.s), cat, lv, lv + 1)}`; }
+  gainText(items, cat, lv) { return cat === 'quai' ? (lv ? 'Les barges, tirées par des chevaux, vont plus vite' : 'Les armées y prennent les barges') : cat === 'relais' ? 'Les armées qui partent d’ici vont plus vite' : `Par mois : ${this.g.effectSum(items.map((x) => x.s), cat, lv, lv + 1)}`; }
   chantierText(key, n) { const { items } = this.chantierItems(key); return `${n} lieux · ${n0(items.slice(0, n).reduce((a, x) => a + x.c.cost, 0))} or`; }
   upAll(key) {
     const g = this.g; const { cat, items } = this.chantierItems(key);

@@ -6,7 +6,9 @@ export const NAVIGABLES = new Set(['Gange', 'Yamuna', 'Ghaghara', 'Brahmapoutre'
   'Ravi', 'Gomti', 'Rapti', 'Wei', 'Hai', 'Liu', 'Li', 'Nen', 'Musi', 'Kaladan', 'Surma', 'Tonlé Sap', 'Taedong', 'Yodo', 'Brantas', 'Karun', 'Saïgon', 'Pégou', 'Jin', 'Grand Canal', 'Tapti', 'Ping', 'Sittong', 'Yuan', 'Fuchun', 'Liao', 'Jialing', 'Zhu Jiang', 'Hun', 'Luo', 'Lemro', 'Rivière des Parfums']);
 /** En barge, l'armée va tant de fois plus vite qu'à pied : à la remonte, puis au fil du courant. */
 export const FLUVIAL = { amont: 4, aval: 6 };
-export const QUAI = { cost: 100, months: 2 };
+/** Embarcadères : I on charge les barges ; II des chevaux les halent ; III haleurs, écluses et chevaux frais à chaque étape. À niveau égal, un canal va plus vite que la meilleure route et ses relais.
+    mul : allure des barges, jusqu'à `portee` km de chaque embarcadère : au-delà, il en faut un autre en chemin. */
+export const QUAI = { cost: [0, 100, 300, 800], months: [0, 2, 3, 4], tech: [0, 0, 3, 8], up: [0, 0, 1, 3], mul: [1, 1, 1.4, 1.8], portee: 150, nom: ['', 'Embarcadère', 'Halage', 'Grand halage'] };
 /** Marchands : ce que pèse un kilomètre de fleuve face à un kilomètre de route, et le surcroît de volume d'une route tout en barges. */
 const FRET = 0.35, VOLUME = 0.4;
 // villes de montagne ou de collines qui ont pourtant leur port fluvial
@@ -19,7 +21,7 @@ const cache = new WeakMap();   // par liste de lieux : la géographie ne change 
 const socles = new WeakMap();
 function socle(sites, amenages) {
   let C = socles.get(sites); if (!C) socles.set(sites, C = new Map()); const k = `${sites.length}/${amenages.map((c) => `${c.nom}:${c.pts.length}:${c.pts[0]}:${c.pts[c.pts.length - 1]}`).join('/')}`; let B = C.get(k); if (B) return B;
-  if (C.size > 14) C.clear(); C.set(k, B = lits(sites, amenages)); return B;
+  if (C.size > 60) C.clear(); C.set(k, B = lits(sites, amenages)); return B;
 }
 function grille(P, adj, noms, G) {
   const cle = (p) => `${Math.floor(p[0] * 8)}|${Math.floor(p[1] * 8)}`;
@@ -69,7 +71,7 @@ function reseau(sites, rude, canaux) {
   const cn = new Set(), bords = new Map();
   for (const c of canaux) {
     if (c.pts) { for (const s of [c.a, c.b]) { if (!s) continue; const n = proche([s.lat, s.lon], RIVE); if (n >= 0) bords.set(s.index, n); } continue; }
-    const bout = (s) => { let n = proche([s.lat, s.lon], RIVE); if (n < 0) n = noeud([s.lat, s.lon], c.nom); bords.set(s.index, n); return n; };
+    const bout = (s) => { let n = proche([s.lat, s.lon], RIVE); if (n < 0) n = noeud([s.lat, s.lon], c.nom); if (s.index != null) bords.set(s.index, n); return n; };
     const x = bout(c.a), y = bout(c.b), a = P[x], b = P[y], k = Math.max(1, Math.ceil(km(a, b) / PAS));
     let prev = x;
     for (let i = 1; i <= k; i++) { const n = i === k ? y : noeud([a[0] + (b[0] - a[0]) * i / k, a[1] + (b[1] - a[1]) * i / k], c.nom); if (n !== prev && !adj[prev].has(n)) { lie(prev, n); cn.add(`${prev}|${n}`); cn.add(`${n}|${prev}`); } prev = n; }
@@ -115,35 +117,42 @@ export const fleuves = {
   /** Le fleuve qui baigne ce lieu, ou null. */
   riverOf(i) { const R = this.riverNet(), n = R.at.get(i); return n == null ? null : R.noms[n]; },
   /** On charge les barges à un embarcadère ; un port en tient lieu. */
+  quaiLv(i) { const s = this.sites[i], q = s.quai === true ? 1 : s.quai || 0; return q || (s.lv.port > 0 && this.riverNet().at.has(i) ? 1 : 0); },
+  /** Le temps qu'on garde d'un trajet en barge de k km entre deux embarcadères, selon leur halage (1 : sans halage). doux : les marchands, qui y gagnent moins. pid : on n'est halé que chez soi ou chez un ami. */
+  halage(i, j, k, doux = false, pid = null) {
+    const m = (x) => { const s = this.sites[x], l = this.quaiLv(x); if (l < 2 || (pid && s.owner !== pid && !(s.owner && this.friendly(pid, s.owner)))) return 1; return doux ? Math.sqrt(QUAI.mul[l]) : QUAI.mul[l]; };
+    const a = m(i), b = m(j); if (a === 1 && b === 1) return 1; const p = Math.min(k / 2, QUAI.portee) / Math.max(1, k); return p / a + p / b + 1 - 2 * p;
+  },
   hasQuai(i) { const s = this.sites[i]; return this.riverNet().at.has(i) && (!!s.quai || s.lv.port > 0); },
   /** Tous les trajets par eau d'une ville : kilomètres à l'aval et à l'amont, villes devant lesquelles on passe, tracé. */
   riverFrom(i) {
     const R = this.riverNet(); let L = R.de.get(i); if (L) return L;
     L = new Map(); const a = R.at.get(i);
     if (a != null) {
-      const { dist, prev } = chemins(R.adj, a);
+      // de proche en proche depuis a : ce qu'on a descendu, remonté, et fait en canal ; le tracé et les villes longées ne se dressent que si l'on en a besoin
+      const { dist, prev } = chemins(R.adj, a), E = new Map([[a, [0, 0, 0]]]), ligne = (n) => { const l = [n]; while (l[0] !== a) l.unshift(prev.get(l[0])); return l; };
+      for (const [n] of [...dist].sort((x, y) => x[1] - y[1])) { if (n === a) continue; const u = prev.get(n), [av, am, ca] = E.get(u), l = R.adj[u].get(n); E.set(n, R.cn.has(`${u}|${n}`) ? [av, am, ca + l] : R.prof[n] < R.prof[u] ? [av + l, am, ca] : [av, am + l, ca]); }
       for (const [n] of dist) for (const j of R.villes.get(n) || []) {
-        if (j === i) continue; const line = [n]; while (line[0] !== a) line.unshift(prev.get(line[0]));
-        let aval = 0, amont = 0, can = 0; const devant = [];
-        for (let k = 1; k < line.length; k++) { const l = R.adj[line[k - 1]].get(line[k]); if (R.cn.has(`${line[k - 1]}|${line[k]}`)) can += l; else if (R.prof[line[k]] < R.prof[line[k - 1]]) aval += l; else amont += l; if (k < line.length - 1) devant.push(...(R.villes.get(line[k]) || [])); }
-        L.set(j, { aval, amont, can, devant, line });
+        if (j === i) continue; const [aval, amont, can] = E.get(n); let line = null, devant = null;
+        L.set(j, { aval, amont, can, get line() { return (line ||= ligne(n)); }, get devant() { return (devant ||= this.line.slice(1, -1).flatMap((m) => R.villes.get(m) || [])); } });
       }
     }
     R.de.set(i, L); return L;
   },
   /** Le voyage en barge de i à j pour ce royaume, ou null. km : vrais kilomètres ; len : ce qu'ils pèsent à la marche.
       On ne passe pas sous les canons d'une ville ennemie fortifiée. */
-  riverLeg(pid, i, j, marchand = false) {
+  riverLeg(pid, i, j, marchand = false, libre = false) {   // libre : on sait qu'aucune place ennemie ne tient ces fleuves
     if (!this.hasQuai(i) || !this.hasQuai(j)) return null; const x = this.riverFrom(i).get(j); if (!x) return null;
     const barre = (k) => { const s = this.sites[k]; return s.owner && (s.lv.def > 0 || s.wall > 0) && this.atWar(pid, s.owner); };
-    if (x.devant.some(barre) || barre(j) || !(marchand ? this.canTrade(pid, this.sites[j].owner) : this.canEnter(pid, this.sites[j].owner))) return null;
-    return { km: x.aval + x.amont + x.can, len: Math.max(1, x.aval / FLUVIAL.aval + x.amont / FLUVIAL.amont + x.can / CANAL.vitesse) };
+    if ((!libre && x.devant.some(barre)) || barre(j) || !(marchand ? this.canTrade(pid, this.sites[j].owner) : this.canEnter(pid, this.sites[j].owner))) return null;
+    const km = x.aval + x.amont + x.can; return { km, fk: km * this.halage(i, j, km, true), len: Math.max(1, (x.aval / FLUVIAL.aval + x.amont / FLUVIAL.amont + x.can / CANAL.vitesse) * this.halage(i, j, km, false, pid)) };
   },
   /** Les embarcadères que l'on peut atteindre d'ici en barge. */
   riverNbrs(pid, i, marchand = false) {
     if (!this.hasQuai(i)) return [];
     const k = this._rn && `${pid}|${i}|${marchand}`; if (k && this._rn.has(k)) return this._rn.get(k);
-    const L = []; for (const j of this.riverFrom(i).keys()) { const l = this.riverLeg(pid, i, j, marchand); if (l) L.push({ to: j, kind: 'river', ...l }); }
+    const kb = `b|${pid}`; let libre = this._rn?.get(kb); if (libre === undefined) { libre = ![...this.riverNet().at.keys()].some((q) => { const s = this.sites[q]; return s.owner && (s.lv.def > 0 || s.wall > 0) && this.atWar(pid, s.owner); }); this._rn?.set(kb, libre); }
+    const L = []; for (const j of this.riverFrom(i).keys()) { const l = this.riverLeg(pid, i, j, marchand, libre); if (l) L.push({ to: j, kind: 'river', ...l }); }
     if (k) this._rn.set(k, L);
     return L;
   },
@@ -157,7 +166,7 @@ export const fleuves = {
     }
     return tout ? VOLUME * eau / tout : 0;
   },
-  fretFluvial(l) { return l.km * FRET; },
+  fretFluvial(l) { return (l.fk ?? l.km) * FRET; },
   /** Le tracé d'une barge sur la carte. */
   riverPts(i, j) { const x = this.riverFrom(i).get(j); return x ? x.line.map((n) => this.riverNet().P[n]) : null; },
 };

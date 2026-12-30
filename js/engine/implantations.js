@@ -19,7 +19,7 @@ export const implantations = {
    * o.style : 'pays' ou 'colons' pour forcer ; o.k : le k-ième nom suivant.
    */
   nomVille(lat, lon, cote, pid = this.player, o = {}) {
-    const pays = o.style ? o.style === 'pays' : !!o.fluv, eau = !!o.fluv, pris = new Set([...this.sites.map((s) => s.name), ...(this.fondations || []).map((f) => f.nom)]), lieu = (s) => peupleLieu(this.regions[s.region]?.name, s.lat, s.lon), cap = this.sites[this.capitalOf(pid)]; let rive = 0;
+    const pays = o.style ? o.style === 'pays' : !!o.fluv, eau = !!o.fluv, pris = new Set(['Jaipur', 'Udaipur', 'Nagpur', 'Kanpur', 'Jodhpur', 'Rampur', 'Allahabad', 'Faisalabad', ...this.sites.map((s) => s.name), ...(this.fondations || []).map((f) => f.nom)]), lieu = (s) => peupleLieu(this.regions[s.region]?.name, s.lat, s.lon), cap = this.sites[this.capitalOf(pid)]; let rive = 0;
     const h = Math.abs(Math.round(lat * 1000) * 31 + Math.round(lon * 1000) * 17), E = !pays && (NATIONS[pid] || (this.cultOf(pid) === 'eu' ? NATIONS.gb : null)); let L;
     if (E) L = eau || cote ? [...E[1], ...E[0]] : E[0];
     else {

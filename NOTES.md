@@ -191,3 +191,5 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - Projet adopté : `projets_`, tronçons `tr[k].on`, `budget` par mois (null = au plus vite), `garde`, `pause`. L'or versé passe par des chantiers `gcs` marqués `pj`/`tr`, qui avancent à la mesure de ce qui est payé.
 - Ouvrage `voie` : route neuve ou refaite niveau par niveau, plus les relais.
 - `fleuves.js` : le réseau des cours d'eau est gardé (`socle`), seuls les canaux sont ajoutés ; deux places, le vrai réseau et l'essai en cours.
+- Embarcadères à trois niveaux (`QUAI` : I, II halage ×1,4, III grand halage ×1,8, jusqu'à 150 km de chacun ; `halage(i, j, km)`). À niveau égal un canal bat la meilleure route et ses relais. Un embarcadère I reste `quai: true` dans les sauvegardes, au-delà c'est un nombre.
+- Grands projets : un canal peut partir d'une cité à naître (`q.i` ou `q.j` = `{ lat, lon }`, voir `lieuP`, `neeIci`, `surPlace`), y compris sur un fleuve qu'on aménage jusque-là (`suite`). `fleuvePlan` accepte un point comme arrêt. `viables` écarte ce qui ne pourrait jamais s'ouvrir.

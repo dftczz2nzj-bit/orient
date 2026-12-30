@@ -8,7 +8,7 @@ import { Heap } from './campaign.js';
 import { KM } from './util.js';
 import { LIEN, VILLE } from './implantations.js';
 import { CANAL, ISTHMES } from './canaux.js';
-import { FLUVIAL } from './fleuves.js';
+import { FLUVIAL, QUAI } from './fleuves.js';
 import { RIVERS } from '../data/relief.js';
 import { project } from '../geo.js';
 import { isLandAt } from '../terrain.js';
@@ -37,7 +37,7 @@ export const logistique = {
     const ok = (q) => { let v = entre.get(q); if (v === undefined) entre.set(q, v = !!(mar ? this.canTrade(pid, q) : this.canEnter(pid, q))); return v; }, port = (s) => s.coastal && s.lv.port > 0 && s.owner && (mar ? ok(s.owner) : s.owner === pid || this.friendly(pid, s.owner)), sea = o.mer ? this.seaNet() : null, loin = o.mer && this.oceanCapable(pid);
     const terre = (u, v, km, l) => { const a = S[u], b = S[v], r = plus.relais?.get(u) ?? (a.relais && a.owner && (mar || a.owner === pid || this.friendly(pid, a.owner)) ? a.relais : 0); return km * (this.isRough(a) || this.isRough(b) ? 1.5 : 1) * ROAD[l].k * (arme === 'art' ? ROAD[l].gun : 1) / (mar ? Math.sqrt(RELAY_MUL[r]) : RELAY_MUL[r]) / V * lent(u, v, 0); };
     const go = (u, v, t, w) => { if (t < T[v]) { T[v] = t; prev[v] = u; via[v] = w; H.push(t, v); } };
-    const q0 = (plus.quais || []).map((i) => S[i].quai), arcs = new Map(); for (const i of plus.quais || []) S[i].quai = true;
+    const q0 = (plus.quais || []).map((i) => S[i].quai), arcs = new Map(); for (const i of plus.quais || []) S[i].quai ||= true;
     for (const [u, v, t, w] of plus.arcs || []) for (const [x, y] of [[u, v], [v, u]]) (arcs.get(x) || arcs.set(x, []).get(x)).push([y, t, w]);
     try {
       for (const i of de) { T[i] = 0; H.push(0, i); }
@@ -78,7 +78,7 @@ if (arcs.size) for (const [v, x, w] of arcs.get(at) || []) if (ok(S[v].owner)) g
   logiOuvrages(o, { villes, poids, chemins = [], pid = this.player }) {
     const S = this.sites, mar = o.arme === 'mar', V = mar ? MARCHAND.allure : CLASSES[o.arme || 'inf'].speed, W = mar ? null : this.logiMeteo(o.mois ?? null), C = [], n = (i) => S[i].name, d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) * KM, mien = (s) => s.owner === pid && s.kind !== 'mer' && !s.siege;
     const lent = (u, v) => (mar ? 1 : (W[u][0] + W[v][0]) / 2), relais = (i) => { const k = RELAY_MUL[S[i].relais || 0]; return mar ? Math.sqrt(k) : k; };
-    const tT = (u, v, km, l) => km * (this.isRough(S[u]) || this.isRough(S[v]) ? 1.5 : 1) * ROAD[l].k * (o.arme === 'art' ? ROAD[l].gun : 1) / (relais(u) + relais(v)) * 2 / V * lent(u, v), tE = (u, v, x) => (mar ? this.fretFluvial({ km: x.aval + x.amont + x.can }) : Math.max(1, x.aval / FLUVIAL.aval + x.amont / FLUVIAL.amont + x.can / CANAL.vitesse)) / V * lent(u, v);
+    const tT = (u, v, km, l) => km * (this.isRough(S[u]) || this.isRough(S[v]) ? 1.5 : 1) * ROAD[l].k * (o.arme === 'art' ? ROAD[l].gun : 1) / (relais(u) + relais(v)) * 2 / V * lent(u, v), tE = (u, v, x) => (mar ? this.fretFluvial({ km: x.aval + x.amont + x.can }) : Math.max(1, x.aval / FLUVIAL.aval + x.amont / FLUVIAL.amont + x.can / CANAL.vitesse)) * this.halage(u, v, x.aval + x.amont + x.can, mar) / V * lent(u, v);
     // tronçons et itinéraires entiers
     const haut = (r) => r.l < this.roadMax(r) && !this.roadWhy(r, pid);
     for (const r of this.myRoads(pid)) if (haut(r)) C.push({ k: 'route', sorte: 'route', q: { L: [[r.a, r.b]] }, i: r.a, plus: { route: new Map([[cle(r.a, r.b), r.l + 1]]) }, arcs: [[r.a, r.b, tT(r.a, r.b, r.km, r.l + 1), 1]], nom: `${n(r.a)} – ${n(r.b)} : ${ROAD[r.l + 1].name.toLowerCase()}`, vue: [r.a, r.b] });
@@ -88,6 +88,7 @@ if (arcs.size) for (const [v, x, w] of arcs.get(at) || []) if (ok(S[v].owner)) g
       if (!mien(s) || s.kind === 'pont') continue; const i = s.index, l = s.relais || 0;
       if (l < 3 && poids(i) > 0) C.push({ k: 'lot', sorte: 'relais', q: { L: [[i, 'relais']] }, i, plus: { relais: new Map([[i, l + 1]]) }, arcs: this.adj[i].filter((e) => e.kind === 'land').map((e) => [i, e.to, tT(i, e.to, e.km, e.rl ?? 1) * (mar ? Math.sqrt(RELAY_MUL[l] / RELAY_MUL[l + 1]) : RELAY_MUL[l] / RELAY_MUL[l + 1]), 1]), nom: `Relais d’étape ${['', 'I', 'II', 'III'][l + 1]} à ${s.name}`, vue: [i] });
       if (o.eau && !this.hasQuai(i) && this.riverOf(i)) { const Q = [...this.riverFrom(i)].filter(([j]) => this.hasQuai(j)).sort((a, b) => a[1].line.length - b[1].line.length).slice(0, 6); if (Q.length) C.push({ k: 'lot', sorte: 'quai', q: { L: [[i, 'quai']] }, i, plus: { quais: [i] }, arcs: Q.map(([j, x]) => [i, j, tE(i, j, x), 2]), nom: `Embarcadère à ${s.name}`, vue: [i] }); }
+      const h = o.eau && this.hasQuai(i) ? this.quaiLv(i) : 0; if (h && h < 3 && this.effTech(s) >= QUAI.tech[h + 1]) { const Q = [...this.riverFrom(i)].filter(([j]) => this.hasQuai(j)).sort((a, b) => a[1].line.length - b[1].line.length).slice(0, 5); if (Q.length) C.push({ k: 'lot', sorte: 'quai', q: { L: [[i, 'quai']] }, i, plus: { halte: [[i, h + 1]] }, arcs: Q.map(([j, x]) => [i, j, tE(i, j, x) * (1 + QUAI.mul[h] / QUAI.mul[h + 1]) / 2, 2]), nom: `${QUAI.nom[h + 1]} à ${s.name}`, sub: `embarcadère ${['', 'I', 'II', 'III'][h + 1]}`, vue: [i] }); }
     }
     // liaisons neuves entre deux de vos villes que le réseau relie mal : une route, ou un canal
     const P = villes.map((i) => S[i]).filter(mien);
@@ -129,9 +130,9 @@ if (arcs.size) for (const [v, x, w] of arcs.get(at) || []) if (ok(S[v].owner)) g
   },
   /** Fait fn() comme si l'ouvrage était achevé (eaux et embarcadères), puis remet tout en place. */
   commeSi(c, fn) {
-    const S = this.sites, Q = c.plus?.quais || [], q0 = Q.map((i) => S[i].quai), rn = this._rn, v = this._cnV, L = this.canaux_; if (Q.length || c.eaux) this._rn = null; for (const i of Q) S[i].quai = true;
+    const S = this.sites, Q = c.plus?.quais || [], q0 = Q.map((i) => S[i].quai), rn = this._rn, v = this._cnV, L = this.canaux_; if (Q.length || c.eaux) this._rn = null; for (const i of Q) S[i].quai ||= true; const hl = [...(c.plus?.halte || [])].map(([i, l]) => { const v = S[i].quai; S[i].quai = l; return [i, v]; }); if (hl.length) this._rn = null;
     if (c.eaux) { this.canaux_ = [...(L || []), { ...c.eaux, reste: 0 }]; this._cnV = `essai ${++essais}`; }
-    try { return fn(); } finally { Q.forEach((i, k) => { S[i].quai = q0[k]; }); if (c.eaux) { this.canaux_ = L; this._cnV = v; } this._rn = rn; }
+    try { return fn(); } finally { for (const [i, v] of hl) S[i].quai = v; Q.forEach((i, k) => { S[i].quai = q0[k]; }); if (c.eaux) { this.canaux_ = L; this._cnV = v; } this._rn = rn; }
   },
   logiEssai(de, o, c, pid = this.player) { return this.commeSi(c, () => this.logiDe(de, o, c.plus, pid)); },
   /** Trie, élague et chiffre les ouvrages ; juge(c) → ce qu'il apporte vraiment, ou null. */

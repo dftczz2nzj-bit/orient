@@ -105,7 +105,7 @@ export const economy = {
     if (travail > 1) for (const k of ['craft', 'taxCity', 'taxRural', 'port', 'resGold', 'resBase', 'farm', 'base']) P[k] *= travail;
     if (s.lv.rel > 0) { P.relCost = s.lv.rel * 2; P.relFood = s.lv.rel * Math.min(1, s.pop / 3000); }
     if (s.comptoir) P.comptoir = 6 + 2 * s.lv.port;
-    P.up = DEF_UP[s.lv.def] + WALL_UP[s.wall] + RELAY_UP[s.relais || 0] + s.lv.port + (s.colony ? COLONY_UP : 0); P.ransom = owner ? this.ransomGold(s) : 0;
+    P.up = DEF_UP[s.lv.def] + WALL_UP[s.wall] + RELAY_UP[s.relais || 0] + QUAI.up[s.quai === true ? 1 : s.quai || 0] + s.lv.port + (s.colony ? COLONY_UP : 0); P.ransom = owner ? this.ransomGold(s) : 0;
     return P;
   },
   ecoReport(pid) {
@@ -238,7 +238,7 @@ export const economy = {
 
   // ---------- construction ----------
   buildCostOf(polity, cat, lv, site) {
-    const base = cat === 'wall' ? WALL_COST[lv] : cat === 'relais' ? RELAY_COST[lv] : cat === 'quai' ? QUAI.cost : cat === 'port' ? PORT_COST[lv] : cat === 'def' ? DEF_COST[lv] : COST[lv];
+    const base = cat === 'wall' ? WALL_COST[lv] : cat === 'relais' ? RELAY_COST[lv] : cat === 'quai' ? QUAI.cost[lv] : cat === 'port' ? PORT_COST[lv] : cat === 'def' ? DEF_COST[lv] : COST[lv];
     const bonus = this.nv(polity, 'buildCost') - this.govBonus(polity, site.region, 'build') * 2;
     return Math.max(10, Math.round(base * (1 + bonus / 100)));
   },
@@ -253,7 +253,8 @@ export const economy = {
       if (this.effTech(s) < WALL_TECH[lv]) return no(`Technologie ${WALL_TECH[lv]} requise`);
     } else if (cat === 'quai') {
       if (!this.riverOf(i)) return no('Pas de fleuve navigable ici');
-      if (lv !== 1 || this.hasQuai(i)) return no(s.lv.port > 0 ? 'Le port en tient lieu' : 'Déjà bâti');
+      if (lv <= this.quaiLv(i)) return no(s.quai ? 'Déjà bâti' : 'Le port en tient lieu'); if (lv !== this.quaiLv(i) + 1 || lv > 3) return no('Niveau invalide');
+      if (this.effTech(s) < QUAI.tech[lv]) return no(`Technologie ${QUAI.tech[lv]} requise`);
     } else if (cat === 'relais') {
       if (s.kind === 'pont' || s.kind === 'mer') return no('Il faut une ville');
       if (lv !== (s.relais || 0) + 1 || lv > 3) return no('Niveau invalide');
@@ -273,7 +274,7 @@ export const economy = {
     if (s.queue.some((q) => q.kind === 'build' && q.cat === cat)) return no('Chantier en cours');
     if (cat !== 'wall' && cat !== 'relais' && cat !== 'quai' && cat !== 'res' && cat !== 'urb' && cat !== 'rel' && cat !== 'def' && cat !== 'port') return no('Catégorie inconnue');
     const cost = this.buildCostOf(polity, cat, lv, s);
-    return { ok: true, cost, months: cat === 'quai' ? QUAI.months : cat === 'relais' ? RELAY_MONTHS[lv] : BUILD_MONTHS[lv] };
+    return { ok: true, cost, months: cat === 'quai' ? QUAI.months[lv] : cat === 'relais' ? RELAY_MONTHS[lv] : BUILD_MONTHS[lv] };
   },
   build(i, cat, polity = this.player) {
     const s = this.sites[i];
@@ -312,7 +313,7 @@ export const economy = {
   },
 
   /** Niveau actuel d'un ouvrage, qu'il prenne ou non un emplacement. */
-  lvOf(s, cat) { return cat === 'wall' ? s.wall : cat === 'relais' ? s.relais || 0 : cat === 'quai' ? (s.quai ? 1 : 0) : s.lv[cat]; },
+  lvOf(s, cat) { return cat === 'wall' ? s.wall : cat === 'relais' ? s.relais || 0 : cat === 'quai' ? this.quaiLv(s.index) : s.lv[cat]; },
   slotLabel(s, cat) {
     const lv = this.lvOf(s, cat);
     if (cat === 'wall') return wallName(lv);
@@ -460,7 +461,7 @@ export const economy = {
         if ((q.gc && !this.gcFeu(q, q.left)) || --q.left > 0) continue;
         s.queue.splice(k, 1);
         if (q.kind === 'build') {
-          if (q.cat === 'wall') s.wall = q.lv; else if (q.cat === 'relais') s.relais = q.lv; else if (q.cat === 'quai') s.quai = true; else s.lv[q.cat] = q.lv; if (['relais', 'quai', 'port'].includes(q.cat)) this.voieNeuve(s.index);
+          if (q.cat === 'wall') s.wall = q.lv; else if (q.cat === 'relais') s.relais = q.lv; else if (q.cat === 'quai') s.quai = q.lv > 1 ? q.lv : true; else s.lv[q.cat] = q.lv; if (['relais', 'quai', 'port'].includes(q.cat)) this.voieNeuve(s.index);
           if (q.cat === 'rel' && q.lv === 1) s.relC = owner && this.shareOf(s, s.culture) < 0.999 ? this.cultOf(owner) : s.culture;
           s.building = displayBuilding(s);
           if (owner === this.player) notes.push({ type: 'build', site: s.index, fait: q.cat, text: `${s.name} : ${this.slotLabel(s, q.cat)} terminé` });

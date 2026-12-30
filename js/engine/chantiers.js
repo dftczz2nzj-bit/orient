@@ -46,13 +46,13 @@ export const chantiers = {
   },
   /** Prix, durée et nom d'un ouvrage, sans regarder le trésor. q : ses paramètres. */
   ouvragePlan(k, q, pid = this.player) {
-    const S = this.sites, n = (i) => S[i].name;
+    const S = this.sites, n = (i) => S[i].name; q = this.surPlace(k, q, pid); if (!q) return { ok: false, reason: 'Après la cité qui doit y naître', nom: '' };
     return this.sansCompter(() => {
       let P, nom, i;
       if (k === 'canal') { P = this.canalPlan(q.i, q.j, pid); nom = `Canal ${n(q.i)} – ${n(q.j)}`; i = q.i; }
       else if (k === 'isthme') { P = this.isthmePlan(q.k, pid); nom = ISTHMES[q.k].nom; i = this.byId.get(ISTHMES[q.k].a).index; }
       else if (k === 'lit') { P = this.litPlan(q.i, q.j, pid); nom = `Aménager ${P.nom || 'le fleuve'}, ${n(q.i)} – ${n(q.j)}`; i = q.i; }
-      else if (k === 'fleuve') { P = this.fleuvePlan(q.nom, q.vers ?? null, pid); nom = `${q.nom} navigable${q.vers != null ? ` jusqu’à ${n(q.vers)}` : ''}`; i = P.mere; }
+      else if (k === 'fleuve') { P = this.fleuvePlan(q.nom, q.vers ?? null, pid); nom = `${q.nom} navigable${q.vers != null ? ` jusqu’à ${q.vers.lat != null ? q.vers.nom || 'la cité' : n(q.vers)}` : ''}`; i = P.mere; }
       else if (k === 'lien') { P = this.lienPlan(q.i, q.j, pid); nom = `Route ${n(q.i)} – ${n(q.j)}`; i = q.i; }
       else if (k === 'ville') { P = this.fondPlan(q.lat, q.lon, pid); nom = P.ok ? `Fonder ${q.nom || this.nomVille(q.lat, q.lon, P.cote, pid)}` : 'Fonder une ville'; i = P.mere; }
       else if (k === 'cite') { P = this.citePlan(q.lat, q.lon, pid); nom = P.ok ? `Fonder ${q.nom || this.nomVille(P.lat, P.lon, P.cote, pid, { fluv: true })}` : 'Cité fluviale'; i = P.mere; }
@@ -66,13 +66,13 @@ export const chantiers = {
         const R = q.L.map(([a, b]) => this.roadAt(a, b)).filter(Boolean), X = this.bulkPlan(R, pid);
         P = X.L.length ? { ok: true, cost: X.cost, months: Math.max(...X.L.map((r) => this.roadMonths(r))), n: X.L.length, L: X.L.map((r) => [r.a, r.b]) } : { ok: false, reason: R.length === 1 ? this.roadWhy(R[0], pid) || 'Impossible' : 'Rien à améliorer' };
         const r = X.L[0] || R[0]; nom = q.nom || (r ? (R.length === 1 ? `Refaire la route ${n(r.a)} – ${n(r.b)}` : `Refaire ${X.L.length} tronçons de route`) : 'Route'); i = r ? (S[r.a].owner === pid ? r.a : r.b) : null;
-      } else if (k === 'voie') { P = this.voiePlan(q, pid); nom = q.nom; i = q.L[0][0]; if (S[i].owner !== pid) i = q.R[0]?.[0] ?? i; } else return { ok: false, reason: 'Ouvrage inconnu', nom: '' };
+      } else if (k === 'voie') { P = this.voiePlan(q, pid); nom = q.nom; i = (q.L[0] || q.Q[0])[0]; if (typeof i === 'object') i = i.mere; if (S[i].owner !== pid) i = q.R[0]?.[0] ?? i; } else return { ok: false, reason: 'Ouvrage inconnu', nom: '' };
       return { ...P, nom, site: i ?? null };
     }, pid)[0];
   },
   /** Lance l'ouvrage (l'or est déjà compté) et renvoie les objets en travaux. */
   lancerOuvrage(k, q, pid = this.player) {
-    const S = this.sites, dernier = (L) => [L[L.length - 1]];
+    q = this.surPlace(k, q, pid); if (!q) return null; const S = this.sites, dernier = (L) => [L[L.length - 1]];
     if (k === 'canal') return this.creuser(q.i, q.j, pid).ok && dernier(this.canaux_);
     if (k === 'isthme') return this.percer(q.k, pid).ok && dernier(this.canaux_);
     if (k === 'lit') return this.amenager(q.i, q.j, pid).ok && dernier(this.canaux_);

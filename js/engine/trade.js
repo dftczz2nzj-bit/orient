@@ -56,7 +56,7 @@ export const trade = {
     const S = this.sites, n = S.length, sea = this.tradeSea(); let t = 0;
     for (let i = 1; i < path.length; i++) {
       const u = path[i - 1], v = path[i], a = u % n, b = v % n;
-      if (u < n && v < n) { const e = this.adj[a].find((q) => q.to === b && q.kind === 'land'), x = this.hasQuai(a) && this.hasQuai(b) && this.riverFrom(a).get(b), l = e ? this.pasTerre(a, e) : Infinity, f = x ? this.fretFluvial({ km: x.aval + x.amont + x.can }) : Infinity, m = Math.min(l, f); t += m < Infinity ? m : Math.hypot(S[a].x - S[b].x, S[a].y - S[b].y) * KM * 1.5; }
+      if (u < n && v < n) { const e = this.adj[a].find((q) => q.to === b && q.kind === 'land'), x = this.hasQuai(a) && this.hasQuai(b) && this.riverFrom(a).get(b), l = e ? this.pasTerre(a, e) : Infinity, k = x ? x.aval + x.amont + x.can : 0, f = x ? this.fretFluvial({ km: k * this.halage(a, b, k, true) }) : Infinity, m = Math.min(l, f); t += m < Infinity ? m : Math.hypot(S[a].x - S[b].x, S[a].y - S[b].y) * KM * 1.5; }
       else if (u >= n && v >= n) { const e = sea[a].find((q) => q.to === b); t += (e ? e.km * (1 - 0.3 * (e.vk || 0)) : Math.hypot(S[a].x - S[b].x, S[a].y - S[b].y) * KM * 1.25) * MER; } else t += PORT;
     } return t;
   },
