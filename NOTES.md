@@ -161,3 +161,7 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - Sur téléphone (`parCarreaux()`), mer, côtes, terre, relief, neige, forêts et fleuves viennent de `assets/v2/carreaux/<finesse>/<mois>/<col>_<lig>.webp` (480 px ; 20, 40, 80 pixels par unité). Au-delà de 90 pixels par unité, ou si les réglages de transparence ou de saison ont été changés, et sur ordinateur : ancien fond.
 - **À recuire dès que le fond, les calques, la côte, les fleuves ou le climat changent** : `tools/cuire_carreaux.mjs` puis `tools/couper_carreaux.py`, et augmenter `V` dans `js/carreaux.js`. Supprimer d'abord le dossier des planches.
 - Les pays teintent les carreaux en mode « multiply ». Le mois suivant se charge d'avance (`apprete`).
+
+## 23. Villes sur la carte (v2.505)
+- Taille fixe à l'écran à tous les zooms, selon l'importance : table `LIEU` de renderer.js (dessin, fanion, pastille de loin, nom). `citySize` multiplie villes et fanions, `nameSize` les noms ; `encreV`/`encreE` = trait d'encre rouge. Panneau `#villesBox` (js/main.js), ouvert depuis le menu des cartes.
+- Plus de nom de propriétaire sous les villes : le fanion suffit.

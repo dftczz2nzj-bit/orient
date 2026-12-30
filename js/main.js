@@ -185,6 +185,21 @@ try { if (localStorage.getItem('inde2_spr') !== '0') setSpr(); } catch (_) { set
 try { if (localStorage.getItem('inde2_pays') === '0') { renderer.sansPays = true; document.getElementById('paysBtn').textContent = 'Noms des pays : non'; } } catch (_) {}
 { const sm = document.getElementById('ver'); if (sm) sm.textContent = `Version ${VERSION} · publiée le ${publiee()}`; }
 { const v = document.createElement('div'); v.textContent = VERSION; v.style.cssText = 'position:fixed;left:8px;bottom:calc(74px + env(safe-area-inset-bottom) - var(--low));z-index:5;font:10px system-ui;color:#3d2c1c;opacity:.55;pointer-events:none;text-shadow:0 0 3px #f1e6c8'; document.body.appendChild(v); }
+// réglages des villes : taille fixe à l'écran (le fanion suit), noms, trait d'encre rouge ; le panneau reste ouvert pendant qu'on bouge la carte
+{
+  const lu = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : +v; } catch (_) { return d; } }, garder = (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} };
+  renderer.citySize = lu('inde2_villes', 1) || 1; renderer.nameSize = lu('inde2_names', 1) || 1; renderer.encreV = lu('inde2_encre', 1) !== 0; renderer.encreE = lu('inde2_encreE', 1.5) || 1.5;
+  const box = document.createElement('div'); box.id = 'villesBox'; box.style.display = 'none';
+  const ligne = (id, nom, val, u, min, max) => `<label for="${id}">${nom} <b>${val.toFixed(2)}${u}</b></label><input id="${id}" type="range" min="${min}" max="${max}" step="0.05" value="${val}">`;
+  box.innerHTML = `<div class="vh"><b>Villes</b><button type="button" id="vFin" aria-label="Fermer">✕</button></div>${ligne('vTaille', 'Taille des villes et des fanions', renderer.citySize, '×', 0.3, 2.5)}${ligne('vNoms', 'Taille des noms', renderer.nameSize, '×', 0.6, 1.8)}<button type="button" id="vEncre"></button><div id="vEp">${ligne('vTrait', 'Épaisseur de l’encre', renderer.encreE, ' px', 0.5, 5)}</div>`;
+  document.body.appendChild(box);
+  const q = (i) => box.querySelector(i), regle = (id, k, champ, u) => { q(id).oninput = (e) => { const v = +e.target.value; renderer[champ] = v; e.target.previousElementSibling.querySelector('b').textContent = v.toFixed(2) + u; garder(k, v); renderer.requestDraw(); }; };
+  regle('#vTaille', 'inde2_villes', 'citySize', '×'); regle('#vNoms', 'inde2_names', 'nameSize', '×'); regle('#vTrait', 'inde2_encreE', 'encreE', ' px');
+  const etat = () => { const on = renderer.encreV; q('#vEncre').textContent = `Encre rouge autour des villes : ${on ? 'oui' : 'non'}`; q('#vEncre').classList.toggle('on', on); q('#vEncre').setAttribute('aria-pressed', on); q('#vEp').style.display = on ? '' : 'none'; };
+  q('#vEncre').onclick = () => { renderer.encreV = !renderer.encreV; garder('inde2_encre', renderer.encreV ? 1 : 0); etat(); renderer.requestDraw(); }; etat();
+  q('#vFin').onclick = () => { box.style.display = 'none'; };
+  document.getElementById('villesCfg').onclick = () => { document.getElementById('layerMenu').hidden = true; ui.closeSheet(); box.style.display = 'block'; };
+}
 // réglage de la taille des décors (curseurs)
 {
   const defs = [['animaux', 'Animaux de terre'], ['relief', 'Montagnes et arbres'], ['mer', 'Créatures marines']];
@@ -194,24 +209,6 @@ try { if (localStorage.getItem('inde2_pays') === '0') { renderer.sansPays = true
   box.style.cssText = 'position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom) - var(--low));z-index:30;background:rgba(30,22,12,.92);color:#f1e2b8;border:1px solid #8a7240;border-radius:12px;padding:10px 12px;font:13px system-ui;display:none;max-height:72vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain';
   box.innerHTML = defs.map(([k, l]) => `<div style="margin:6px 0"><label>${l} : <b id="sz_${k}">${vals[k].toFixed(2)}</b>×</label><input id="rg_${k}" type="range" min="0.3" max="2.5" step="0.05" value="${vals[k]}" style="width:100%"></div>`).join('') + '<div style="opacity:.7;font-size:11px">Le fond se refait au relâchement (la 1re fois, charge les sprites).</div>';
   document.body.appendChild(box);
-  { // taille des villes et villages (immédiat, sans régénérer la carte)
-    let cs = 1; try { cs = +localStorage.getItem('inde2_city') || 1; } catch (_) {}
-    renderer.citySize = cs;
-    const row = document.createElement('div'); row.style.margin = '6px 0 10px';
-    row.innerHTML = `<label>Villes et villages : <b id="sz_city">${cs.toFixed(2)}</b>×</label><input id="rg_city" type="range" min="0.3" max="1.5" step="0.05" value="${cs}" style="width:100%">`;
-    box.insertBefore(row, box.firstChild);
-    const el = row.querySelector('input');
-    el.oninput = () => { renderer.citySize = +el.value; row.querySelector('b').textContent = (+el.value).toFixed(2); renderer.requestDraw(); try { localStorage.setItem('inde2_city', el.value); } catch (_) {} };
-  }
-  { // taille des noms de lieux
-    let v = 1; try { v = +localStorage.getItem('inde2_names') || 1; } catch (_) {}
-    renderer.nameSize = v;
-    const row = document.createElement('div'); row.style.margin = '6px 0 10px';
-    row.innerHTML = `<label>Noms de lieux : <b>${v.toFixed(2)}</b>×</label><input type="range" min="0.6" max="1.8" step="0.05" value="${v}" style="width:100%">`;
-    box.insertBefore(row, box.firstChild);
-    const el = row.querySelector('input');
-    el.oninput = () => { renderer.nameSize = +el.value; row.querySelector('b').textContent = (+el.value).toFixed(2); renderer.requestDraw(); try { localStorage.setItem('inde2_names', el.value); } catch (_) {} };
-  }
   { // fermeture automatique : toucher la carte ou 6 s sans réglage
     let tm = 0;
     const close = () => { if (box.dataset.busy) return; box.style.display = 'none'; clearTimeout(tm); };
