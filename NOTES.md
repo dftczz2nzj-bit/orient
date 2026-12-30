@@ -165,3 +165,4 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 ## 23. Villes sur la carte (v2.505)
 - Taille fixe à l'écran à tous les zooms, selon l'importance : table `LIEU` de renderer.js (dessin, fanion, pastille de loin, nom). `citySize` multiplie villes et fanions, `nameSize` les noms ; `encreV`/`encreE` = trait d'encre rouge. Panneau `#villesBox` (js/main.js), ouvert depuis le menu des cartes.
 - Plus de nom de propriétaire sous les villes : le fanion suffit.
+- v2.506 : pendant un pincement, `glisser` n'étire que le sol (`sol` : fond, pays, routes, frontières) ; villes, noms et armées sont redessinés à taille fixe (`dessusLieux`, `dessusForces`). Mêmes dessins à tous les zooms, plus de pastilles. `lieuxVus` cache un lieu presque recouvert par une place plus importante.

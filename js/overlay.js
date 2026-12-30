@@ -22,26 +22,20 @@ export class Overlay {
     renderer.overlay = (ctx) => this.draw(ctx);
     renderer.overlayObj = this;
   }
-  draw(ctx) {
-    const g = this.game, cam = this.cam;
-    if (!g.sites || !g.vis) return;
-    const plan = this.layer === 'strategique';
-    if (!plan && this.layer !== 'politique') this.drawLayer(ctx);
-    if (this.ui.multi.size) {
-      ctx.save(); ctx.lineWidth = 3; ctx.strokeStyle = '#ffd34d';
-      for (const i of this.ui.multi) { const s = g.sites[i]; const [x, y] = cam.toScreen(s.x, s.y); ctx.beginPath(); ctx.arc(x, y, 15, 0, 7); ctx.stroke(); }
-      ctx.restore();
-    }
-    this.drawCanaux(ctx);   // sur les deux cartes
-    if (!plan) { this.drawLanes(ctx); this.drawTrade(ctx); }
-    this.drawWar(ctx);
-    if (!plan) {
-      if (this.layer === 'provinces') this.drawProvinces(ctx);
-      tracerFrontieres(this, ctx);
-    }
-    if (this.layer === 'provinces') this.drawRegions(ctx);
-    this.drawForces(ctx);
-    this.drawPath(ctx);
+  /** Carte stratégique : tout d'un coup. */
+  draw(ctx) { if (!this.game.sites || !this.game.vis) return; this.cercles(ctx); this.drawCanaux(ctx); this.drawWar(ctx); this.drawForces(ctx); this.drawPath(ctx); }
+  /** Sous les villes : canaux, routes marchandes et frontières (elles grossissent avec la carte pendant un pincement). */
+  dessous(ctx) {
+    if (!this.game.sites || !this.game.vis) return;
+    this.drawCanaux(ctx); this.drawLanes(ctx); this.drawTrade(ctx); if (this.layer === 'provinces') this.drawProvinces(ctx); tracerFrontieres(this, ctx); if (this.layer === 'provinces') this.drawRegions(ctx);
+  }
+  /** Sur les villes : pastilles des cartes thématiques, choix multiples, combats, armées et trajets, toujours à la même taille. */
+  dessus(ctx) {
+    const g = this.game; if (!g.sites || !g.vis) return; if (this.layer !== 'politique') this.drawLayer(ctx); this.cercles(ctx); this.drawWar(ctx); this.drawForces(ctx); this.drawPath(ctx);
+  }
+  cercles(ctx) {
+    const g = this.game, cam = this.cam; if (!this.ui.multi.size) return; ctx.save(); ctx.lineWidth = 3; ctx.strokeStyle = '#ffd34d';
+    for (const i of this.ui.multi) { const s = g.sites[i], [x, y] = cam.toScreen(s.x, s.y); ctx.beginPath(); ctx.arc(x, y, 15, 0, 7); ctx.stroke(); } ctx.restore();
   }
   /** Les canaux : bleus en service, en pointillés pendant les travaux. */
   drawCanaux(ctx) {

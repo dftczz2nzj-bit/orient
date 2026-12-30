@@ -134,8 +134,6 @@ function lowerBound(arr, v) {
 
 // Niveaux de détail : plus on zoome, plus de lieux apparaissent.
 const LOD_STEPS = [0, 8, 18, 28, 40];
-const SPRITE_MIN = 14; // échelle à partir de laquelle les lieux passent de pastilles à sprites
-const SCENE_MIN = 19; // échelle à partir de laquelle les lieux sont dessinés en petites scènes
 
 export function visibleLevel(scale) {
   let level = 0;
@@ -155,15 +153,9 @@ export function siteLevel(site) {
   return rank >= 1 ? 2 : 3;
 }
 
-/** Tailles fixes à l'écran, par importance (1 grande ville … 4 hameau, 5 ferme, mine ou pont) : largeur du dessin, rayon du fanion, rayon de la pastille vue de loin, nom. */
-const LIEU = { 1: { w: 46, f: 11, p: 9, n: 14 }, 2: { w: 36, f: 10, p: 7.5, n: 12.5 }, 3: { w: 28, f: 9, p: 6, n: 11.5 }, 4: { w: 22, f: 8, p: 5, n: 10.5 }, 5: { w: 20, f: 7, p: 5, n: 10.5 } };
+/** Tailles fixes à l'écran, par importance (1 grande ville … 4 hameau, 5 ferme, mine ou pont) : largeur du dessin, rayon du fanion, nom. */
+const LIEU = { 1: { w: 46, f: 11, n: 14 }, 2: { w: 36, f: 10, n: 12.5 }, 3: { w: 28, f: 9, n: 11.5 }, 4: { w: 22, f: 8, n: 10.5 }, 5: { w: 20, f: 7, n: 10.5 } };
 const rangLieu = (s) => (s.kind === 'ville' ? Math.max(1, Math.min(4, s.tier || 4)) : 5);
-
-function markerRadius(site) {
-  const b = site.building;
-  if (b === 'none') return 4.8;
-  return { village: 7, town: 9, city: 11.5, tradingPost: 8, port: 9, fort: 9, fortress: 11.5, rural1: 7, rural2: 8.5 }[b] || 7;
-}
 
 /** La transparence générale (this._am) s'applique à tout ce qu'on dessine dans ce contexte. */
 function calerAlpha(me, ctx) {
@@ -701,7 +693,7 @@ export class MapRenderer {
     if (photo) this.poserPhoto(photo.haut, photo, s); else this.fondHaut();
     ctx.restore(); // fin du clip du cadre
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this.dessusRoutes(); this.dessusLieux(); this.dessusForces();
+    this.dessusRoutes(); this.dessusLignes(); this.garder('sol'); this.dessusLieux(); this.dessusForces();
     this.garder(); if (this.style.vignette) this.drawVignette();
     this.apprete();
   }
@@ -749,7 +741,8 @@ export class MapRenderer {
     if (this.layers.roads) this.avecAlpha(this.LA.routes / 0.62, () => { this.drawRoads(world, screen, s); this.drawBridges(world, s); });
   }
   dessusLieux() { this.drawCompass(); this.avecAlpha(this.LA.lieux, () => this.drawSites()); if (this.layers.labels) this.avecAlpha(this.LA.noms, () => this.drawSiteLabels()); }
-  dessusForces() { if (this.overlay) this.overlay(this.ctx); this.drawFrame(); }
+  dessusLignes() { this.overlayObj?.dessous(this.ctx); this.drawFrame(); }
+  dessusForces() { this.overlayObj?.dessus(this.ctx); }
 
   drawVignette() {
     const { ctx, cam } = this;
@@ -1119,7 +1112,6 @@ export class MapRenderer {
     });
   }
 
-  sceneMode() { return this.cam.scale >= SCENE_MIN; }
 
   sceneSize(site) { return this.spriteW(site) * 1.3; }
 
@@ -1135,17 +1127,27 @@ export class MapRenderer {
   spriteW(site) { return LIEU[rangLieu(site)].w * (this.citySize || 1); }
   /** Rayon de la pastille au drapeau, fixe lui aussi. */
   fanionR(site) { return LIEU[rangLieu(site)].f * (this.citySize || 1); }
-  markerSize(site) { return this.sceneMode() ? this.spriteW(site) * 0.5 : LIEU[rangLieu(site)].p; }
+  markerSize(site) { return this.spriteW(site) * 0.5; }
+  /** Les lieux à dessiner : ceux qu'une place plus importante cacherait presque entièrement attendent qu'on s'approche. */
+  lieuxVus() {
+    const { cam, game } = this, vis = visibleLevel(cam.scale), L = [], sel = game.selected;
+    for (const s of game.sites) { if ((siteLevel(s) > vis && sel !== s.index) || !this.siteShown(s)) continue; const [x, y] = cam.toScreen(s.x, s.y); if (x < -60 || y < -60 || x > cam.w + 60 || y > cam.h + 60) continue; L.push({ s, x, y, w: this.spriteW(s), p: s.kind === 'mer' ? 1e9 : (sel === s.index ? 1e8 : 0) + (s.owner && game.polities[s.owner]?.capital === s.index ? 1e6 : 0) + (6 - rangLieu(s)) * 1e4 + Math.min(9e3, s.pop / 100) }); }
+    L.sort((a, b) => b.p - a.p || a.s.index - b.s.index); const C = new Map(), P = 48, out = [];
+    for (const q of L) {
+      if (q.s.kind !== 'mer') {
+        const i = Math.floor(q.x / P), j = Math.floor(q.y / P); let cache = false;
+        for (let a = -2; a <= 2 && !cache; a++) for (let b = -2; b <= 2 && !cache; b++) for (const o of C.get(`${i + a}|${j + b}`) || []) if (Math.abs(o.x - q.x) < 0.3 * (o.w + q.w) && Math.abs(o.y - q.y) < 0.26 * (o.w + q.w)) { cache = true; break; }
+        if (cache && q.p < 1e8) continue; const k = `${i}|${j}`, l = C.get(k); if (l) l.push(q); else C.set(k, [q]);
+      }
+      out.push(q.s);
+    }
+    return out;
+  }
   drawSites() {
     const { ctx, cam, game } = this;
-    const vis = visibleLevel(cam.scale);
-    const scenes = this.sceneMode();
-    const order = [...game.sites].sort(scenes ? (a, b) => a.y - b.y : (a, b) => BUILDINGS[a.building].rank - BUILDINGS[b.building].rank);
-    for (const site of order) {
-      if (siteLevel(site) > vis && game.selected !== site.index) continue;
-      if (!this.siteShown(site)) continue;
+    const vus = this.lieuxVus(); this.vus = new Set(vus.map((x) => x.index)); if (!this.enFab) this.aVoir = this.vus;
+    for (const site of vus.sort((a, b) => a.y - b.y)) {
       const [sx, sy] = cam.toScreen(site.x, site.y);
-      if (sx < -30 || sy < -30 || sx > cam.w + 30 || sy > cam.h + 30) continue;
       if (site.kind === 'mer') {
         ctx.save(); ctx.translate(sx, sy);
         ctx.beginPath(); ctx.arc(0, 0, 4.2, 0, Math.PI * 2);
@@ -1154,14 +1156,11 @@ export class MapRenderer {
         ctx.restore();
         continue;
       }
-      const r = this.markerSize(site);
       const color = site.owner ? POLITIES[site.owner].css : NEUTRAL;
       const rural = site.kind !== 'ville';
       const selected = game.selected === site.index;
 
-      // deux modes, jamais mêlés : en dessous de SPRITE_MIN toutes les pastilles (drapeaux), au-dessus tous les sprites
-      const wantSprite = cam.scale >= SPRITE_MIN;
-      const bk = wantSprite ? siteBuildingKey(site) : null;
+      const bk = siteBuildingKey(site);
       if (bk) {
         let im = this.bimgs.get(bk);
         if (!im) { im = new Image(); im.onload = () => this.requestDraw(); im.src = `assets/v2/buildings/${bk}_1.webp?v=12`; this.bimgs.set(bk, im); }
@@ -1176,7 +1175,7 @@ export class MapRenderer {
           continue;
         }
       }
-      if (scenes && !(site.kind === 'ville' && !wantSprite)) {
+      {
         const S = this.sceneSize(site);
         ctx.save();
         ctx.translate(sx, sy);
@@ -1200,39 +1199,6 @@ export class MapRenderer {
         ctx.restore();
         continue;
       }
-
-      ctx.save();
-      ctx.translate(sx, sy);
-      if (selected) {
-        ctx.beginPath(); ctx.arc(0, 0, r + 7, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fill();
-        ctx.lineWidth = 2; ctx.strokeStyle = '#1b1a17'; ctx.stroke();
-      }
-      ctx.shadowColor = 'rgba(30,20,10,0.45)';
-      ctx.shadowBlur = 3;
-      ctx.shadowOffsetY = 1;
-      const disc = flagDisc(site.owner, color);
-      if (rural) {
-        const d = r * 1.22;
-        ctx.beginPath(); ctx.moveTo(0, -d); ctx.lineTo(d, 0); ctx.lineTo(0, d); ctx.lineTo(-d, 0); ctx.closePath();
-        ctx.fillStyle = color; ctx.fill();
-        ctx.shadowColor = 'transparent';
-        ctx.save(); ctx.clip(); ctx.drawImage(disc, -d, -d, d * 2, d * 2); ctx.restore();
-        ctx.lineWidth = 1.6; ctx.strokeStyle = '#fffaf0'; ctx.stroke();
-        const glyph = GLYPHS[glyphFor(site)];
-        if (glyph && r >= 6) {
-          ctx.globalAlpha = site.building === 'none' ? 0.7 : 1;
-          ctx.shadowColor = 'rgba(0,0,0,0.75)'; ctx.shadowBlur = 2;
-          ctx.fillStyle = '#fff'; ctx.strokeStyle = '#fff';
-          glyph(ctx, r * 0.5);
-          ctx.globalAlpha = 1; ctx.shadowColor = 'transparent';
-        }
-      } else {
-        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
-        ctx.shadowColor = 'transparent';
-        ctx.drawImage(disc, -r * 1.06, -r * 1.06, r * 2.12, r * 2.12);
-      }
-      ctx.restore();
     }
   }
 
@@ -1282,7 +1248,7 @@ export class MapRenderer {
       const rank = BUILDINGS[site.building].rank;
       const rural = site.kind !== 'ville';
       const selected = game.selected === site.index;
-      if (siteLevel(site) > vis && !selected) continue;
+      if (this.vus && !this.vus.has(site.index) && !selected) continue;
       if (!this.siteShown(site)) continue;
       let priority;
       if (site.kind === 'mer') { if (!selected) continue; }
@@ -1309,7 +1275,7 @@ export class MapRenderer {
       ctx.font = `${L.italic && !cf ? 'italic ' : ''}${bold ? '700' : '500'} ${size + (cf ? 1 : 0)}px ${cf ? `"${cf}", ` : ''}${L.font}`;
       const text = c.site.name;
       const tw = ctx.measureText(text).width;
-      const spr = s >= SPRITE_MIN && siteBuildingKey(c.site) && this.bimgs.get(siteBuildingKey(c.site)) && this.bimgs.get(siteBuildingKey(c.site)).complete;
+      const spr = siteBuildingKey(c.site) && this.bimgs.get(siteBuildingKey(c.site)) && this.bimgs.get(siteBuildingKey(c.site)).complete;
       const cap = c.site.owner && game.polities && game.polities[c.site.owner]?.capital === c.site.index, prod = c.site.kind !== 'ville' && c.site.kind !== 'pont' && s >= 30;
       const r = spr ? Math.max(this.spriteW(c.site) * 0.12, this.fanionR(c.site) * 0.75) : this.markerSize(c.site);
       const x = c.sx;
@@ -1372,7 +1338,7 @@ export class MapRenderer {
     const vis = visibleLevel(this.cam.scale);
     const strat = this.overlayObj?.layer === 'strategique';   // vue stratégique : toutes vos villes se touchent
     for (const site of this.game.sites) {
-      if (siteLevel(site) > vis && !(strat && site.owner === this.game.player)) continue;
+      if (strat ? siteLevel(site) > vis && site.owner !== this.game.player : this.aVoir && !this.aVoir.has(site.index)) continue;
       const [px, py] = this.cam.toScreen(site.x, site.y);
       const d = Math.hypot(px - sx, py - sy);
       const reach = Math.max(18, this.markerSize(site) + 8);
