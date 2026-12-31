@@ -86,7 +86,7 @@ export const ai = {
     this.aiPact(pid, owned, notes);
     this.aiStatecraft(pid, owned);
     this.aiNaval(pid, owned);
-    this.aiPalace(pid, owned);
+    this.aiPalace(pid, owned); this.aiEffort(pid, p);
     owned = this.sites.filter((s) => s.owner === pid); if (!owned.length) return;
     this.campaignMonth(pid, prof, owned, notes);
     owned = this.sites.filter((s) => s.owner === pid); if (!owned.length) return;   // un traité a pu céder des lieux

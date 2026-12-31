@@ -2,12 +2,13 @@
 import { RESOURCES, NAT_CAP } from '../data/resources.js';
 import { TECH_REQ, RELAY_TECH } from '../data/slots.js';
 import { TECH_ART_MIN } from '../data/troops.js';
-import { WALL_TECH } from './economy.js';
+import { WALL_TECH, TETE } from './economy.js';
 import { QUAI } from './fleuves.js';
 import { ISTHMES } from './canaux.js';
 import { CHARGES } from './charges.js';
 import { PALACE } from './palace.js';
 import { NETS } from '../data/reseaux.js';
+import { RECH } from './recherche.js';
 
 /** Ce que chaque niveau de technologie ouvre. */
 export const PALIERS = (() => {
@@ -21,10 +22,8 @@ export const PALIERS = (() => {
 export const COOP = { egal: 4, max: 10, min: 2, suite: 0.7 };
 
 export const savoirBilan = {
-  /** Le niveau courant de l'époque, vers lequel tout le monde tend. */
+  /** Le niveau ordinaire de l'époque : au-delà, chaque niveau coûte plus cher. */
   techEpoque() { return 1 + ((this.year - 1498) * 49) / 409; },
-  techAllure(s, C = this.techEpoque()) { return s.tech >= C + 6 ? 0.15 : s.tech < C - 4 ? 1.3 : 1; },
-  techCout(t) { return 25 + 1.6 * t; },
   /** Le meilleur voisin d'un lieu : { q, d } son maître et l'écart utile. avec : un royaume à tenir pour partenaire ; sans : pour étranger. */
   techVoisin(s, avec = null, sans = null) {
     let b = s.tech, q = null; for (const e of this.adj[s.index]) { const n = this.sites[e.to]; if (n.kind === 'pont' || !n.owner || n.tech <= b) continue; if (n.owner !== s.owner && (n.owner === sans || (n.owner !== avec && !this.partner(s.owner, n.owner)))) continue; if (e.kind === 'sea' && !(s.lv.port && n.lv.port)) continue; b = n.tech; q = n.owner; }
@@ -32,14 +31,14 @@ export const savoirBilan = {
   },
   /** Points gagnés ce mois-ci, source par source, et le temps qu'il faut pour monter d'un niveau. */
   techBilan(pid = this.player) {
-    const cp = this.coopPct(pid), C = this.techEpoque(), m = this.savoirMult(pid), nt = this.natTech(pid), x = this.nv(pid, 'techPts') / 100, R = { culte: 0, bonus: 0, villes: 0, etrangers: 0, chezSoi: 0, accords: {}, coop: 0, rattrapage: 0, nRat: 0, allure: 0, contrat: 0, total: 0, n: 0, max: 0, lent: 0, vite: 0, mult: m }, V = [];
+    const cp = this.coopPct(pid), C = this.techEpoque(), m = this.savoirMult(pid), nt = this.natTech(pid), x = this.nv(pid, 'techPts') / 100, ef = this.effortMul(pid), R = { effort: 0, metro: 0, culte: 0, bonus: 0, villes: 0, etrangers: 0, chezSoi: 0, accords: {}, coop: 0, rattrapage: 0, nRat: 0, allure: 0, contrat: 0, total: 0, n: 0, max: 0, lent: 0, vite: 0, mult: m }, V = [];
     for (const s of this.sites) {
-      if (s.owner !== pid || s.kind === 'pont' || s.kind === 'mer') continue; if (s.tech >= 50) { R.max++; V.push([s.tech, 0]); continue; } R.n++; const a = this.techAllure(s, C), e = this.siteEco(s).tech, cu = s.lv.rel > 0 ? s.lv.rel * (0.25 + s.pop / 50000) : 0, vi = s.lv.urb > 0 || s.lv.rel > 0 ? 0.25 : 0, et = Math.max(0, e - cu * (1 + x) - vi), D = this.techVoisin(s), brut0 = e + D.d, brut = brut0 * (1 + cp.pct / 100);
-      R.culte += cu; R.bonus += cu * x; R.villes += vi; R.etrangers += et; if (D.d) { if (D.q === pid) R.chezSoi += D.d; else R.accords[D.q] = (R.accords[D.q] || 0) + D.d; }
-      R.coop += brut - brut0; R.allure += brut * (a - 1); R.contrat += brut * a * (m - 1); if (a < 1) R.lent++; else if (a > 1) R.vite++; const rat = s.tech < nt - 2 ? 6 : 0; if (rat) { R.rattrapage += 6; R.nRat++; } const net = brut * a * m + rat; R.total += net; V.push([s.tech, net / this.techCout(s.tech), Math.min(1, (s.techPts || 0) / this.techCout(s.tech))]);
+      if (s.owner !== pid || s.kind === 'pont' || s.kind === 'mer') continue; if (s.tech >= 50) { R.max++; V.push([s.tech, 0]); continue; } R.n++; const a = this.techAllure(s, C), e = this.siteEco(s).tech, cu = this.cultePts(s), vi = s.lv.urb > 0 || s.lv.rel > 0 ? 0.1 : 0, et = Math.max(0, e - cu * (1 + x) - vi), D = this.techVoisin(s), M = this.techMetro(s), brut0 = e + D.d + M, brut1 = brut0 * (1 + cp.pct / 100), brut = brut1 * ef;
+      R.culte += cu; R.bonus += cu * x; R.villes += vi; R.etrangers += et; R.metro += M; R.effort += brut - brut1; if (D.d) { if (D.q === pid) R.chezSoi += D.d; else R.accords[D.q] = (R.accords[D.q] || 0) + D.d; }
+      R.coop += brut1 - brut0; R.allure += brut * (a - 1); R.contrat += brut * a * (m - 1); if (a < 1) R.lent++; const rat = s.tech < nt - 2 ? RECH.conquis : 0; if (rat) { R.rattrapage += rat; R.nRat++; } const net = brut * a * m + rat; R.total += net; V.push([s.tech, net / this.techCout(s.tech), Math.min(1, (s.techPts || 0) / this.techCout(s.tech))]);
     }
     // le niveau du royaume est celui de son cinquième le plus avancé
-    const k = Math.max(1, Math.ceil(V.length * 0.2)), niv = (m) => V.map((v) => Math.min(50, v[0] + Math.floor((v[2] || 0) + v[1] * m))).sort((a, b) => b - a).slice(0, k).reduce((a, x) => a + x, 0) / k; R.tete = k; R.coopPct = cp; for (const x of cp.L) R.accords[x.q] = (R.accords[x.q] || 0) + (cp.pct ? R.coop * x.pct / cp.pct : 0);
+    const k = Math.max(1, Math.ceil(Math.min(V.length * 0.2, TETE * Math.sqrt(V.length)))), niv = (m) => V.map((v) => Math.min(50, v[0] + Math.floor((v[2] || 0) + v[1] * m))).sort((a, b) => b - a).slice(0, k).reduce((a, x) => a + x, 0) / k; R.tete = k; R.coopPct = cp; for (const x of cp.L) R.accords[x.q] = (R.accords[x.q] || 0) + (cp.pct ? R.coop * x.pct / cp.pct : 0);
     let lo = 0, hi = 600; if (nt >= 50 || !V.length || niv(hi) < nt + 1) R.mois = null; else { while (hi - lo > 1) { const c = (lo + hi) >> 1; if (niv(c) >= nt + 1) hi = c; else lo = c; } R.mois = hi; } return R;
   },
   /** Ce qui augmente la recherche des lieux de culte et d'étude : [nom, %]. */
@@ -63,7 +62,7 @@ export const savoirBilan = {
   },
   coopMois(pid) { if (this._cpm?.t !== this.t) this._cpm = { t: this.t, m: {} }; return (this._cpm.m[pid] ??= this.coopPct(pid).pct); },
   /** La recherche d'un mois, hors rattrapage, si l'accord avec un royaume existait (avec) ou n'existait pas (sans). B : lieux déjà comptés. */
-  techBase(pid) { const C = this.techEpoque(), m = this.savoirMult(pid); return this.sites.filter((s) => s.owner === pid && s.kind !== 'pont' && s.kind !== 'mer' && s.tech < 50).map((s) => ({ s, e: this.siteEco(s).tech, k: this.techAllure(s, C) * m })); },
+  techBase(pid) { const C = this.techEpoque(), m = this.savoirMult(pid); return this.sites.filter((s) => s.owner === pid && s.kind !== 'pont' && s.kind !== 'mer' && s.tech < 50).map((s) => ({ s, e: this.siteEco(s).tech + this.techMetro(s), k: this.techAllure(s, C) * m * this.effortMul(pid) })); },
   techAvec(pid, B, avec = null, sans = null) { let n = 0; for (const x of B) n += (x.e + this.techVoisin(x.s, avec, sans).d) * x.k; return n * (1 + this.coopPct(pid, avec, sans).pct / 100); },
   /** Ce qu'un accord apporte (déjà signé) ou apporterait par mois à chacun des deux. */
   coopGain(q, pid = this.player, B = this.techBase(pid), N = null) {
@@ -79,7 +78,7 @@ export const savoirBilan = {
   techRang(pid = this.player) { const L = Object.values(this.polities).filter((p) => p.alive && this.sites.some((s) => s.owner === p.id)).map((p) => this.natTech(p.id)), t = this.natTech(pid), S = [...L].sort((a, b) => b - a); return { rang: 1 + L.filter((x) => x > t).length, sur: L.length, moy: L.reduce((a, x) => a + x, 0) / Math.max(1, L.length), max: S[0] || t }; },
   /** Où bâtir pour apprendre plus vite : les villes où un lieu de culte ou d'étude rapporterait le plus pour son prix. */
   techConseils(pid = this.player, n = 4) {
-    const x = 1 + this.nv(pid, 'techPts') / 100, C = this.techEpoque(), L = []; for (const s of this.sites) { if (s.owner !== pid || s.kind === 'pont' || s.tech >= 50 || s.lv.rel >= 5) continue; const P = this.canBuild(s.index, 'rel', s.lv.rel + 1, pid); if (!P.ok && !/Or insuffisant/.test(P.reason || '')) continue; const g = (0.25 + s.pop / 50000) * x * this.techAllure(s, C) + (s.lv.rel || s.lv.urb ? 0 : 0.25); L.push({ i: s.index, lv: s.lv.rel + 1, cost: P.cost, g, ok: P.ok, why: P.reason }); }
+    const x = 1 + this.nv(pid, 'techPts') / 100, C = this.techEpoque(), L = []; for (const s of this.sites) { if (s.owner !== pid || s.kind === 'pont' || s.tech >= 50 || s.lv.rel >= 5) continue; const P = this.canBuild(s.index, 'rel', s.lv.rel + 1, pid); if (!P.ok && !/Or insuffisant/.test(P.reason || '')) continue; const g = ((this.cultePts(s, s.lv.rel + 1) - this.cultePts(s)) * x + (s.lv.rel || s.lv.urb ? 0 : 0.1)) * this.techAllure(s, C) * this.effortMul(pid); L.push({ i: s.index, lv: s.lv.rel + 1, cost: P.cost, g, ok: P.ok, why: P.reason }); }
     return L.sort((a, b) => b.g / b.cost - a.g / a.cost).slice(0, n);
   },
 };

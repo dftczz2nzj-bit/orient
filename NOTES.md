@@ -254,3 +254,7 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - `js/engine/etrangers.js` : `forceEtr(u, cadres)` (0,5 ; 0,38 sans cadres ; 0,75 au plus avec un général des leurs), `FACTIONS` (2 à 7 places selon les lieux), `facEntrer(fam, out)`, `facSortir`. Qui arrive quand la cour est pleine rejoint une faction présente.
 - Européens : régiments bien plus forts (`quality`), renforts de métropole rares (`colony.js`).
 - `petit(pid)` : dix lieux au plus, terres 20 % moins chères. `js/ui_listes.js` : `pli`, `parProvince`. Test : `tools/test_defense.mjs`.
+
+## 38. Savoir : plus de rattrapage
+- `js/engine/recherche.js` remplace l'ancienne courbe : `techCout`, `techAllure` (frein ×1,09 par niveau au-delà de `techFront`, rien pour les retardataires), `EFFORT` (part des revenus, `p.rech`, coût `p.rechC`), `techMetro` (ports des Européens soutenus par la métropole, vers `europe()`), `savoirOr` (±2 % par niveau sur ateliers, ports, produits), `foule(pop)` (armées des très grands pays), `aiEffort`.
+- Niveau du royaume : un lieu sur cinq, au plus 1,5 × √lieux (`TETE`). Départs : écart avec l'Europe croissant selon l'époque (`loinE` dans game.js).

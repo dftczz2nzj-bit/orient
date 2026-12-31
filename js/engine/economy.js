@@ -14,6 +14,7 @@ import { IRRIG } from './desseins.js';
 const AFG = new Set(['kaboul', 'ghazni', 'jalalabad', 'bamiyan', 'faizabad', 'panjshir', 'logar', 'sar_e_sang']);
 const TIER_W = [4, 3, 2, 1];
 const PORT_GOLD = [0, 2, 4, 6.5, 9, 11.5]; // rendement décroissant : les grands ports ne dominent pas toute l'économie
+export const TETE = 1.5;
 export const WALL_TECH = [0, 2, 6, 12];
 
 /** Ce qu'il faut pour lever la troupe d'élite d'un peuple : [explication, condition]. */
@@ -24,6 +25,7 @@ const SPE = {
 };
 SPE.mu = SPE.pe; SPE.sk = SPE.bu; SPE.tr = SPE.no;
 
+import { RECH } from './recherche.js';
 const CRAFT = 3;
 /** Règle nouvelle : les villes se suffisent mais rapportent peu ; la richesse vient des terres, des ateliers et du passage. */
 export const VILLE_OR = 0.55, TERRE_OR = 2;
@@ -75,12 +77,12 @@ export const economy = {
   nv(polity, key) { return (this.nat && this.nat[polity] && this.nat[polity][key]) || 0; },
 
   // ---------- technologie du royaume ----------
-  /** Niveau technique du royaume : moyenne de ses lieux les plus avancés (le cinquième supérieur). */
+  /** Niveau technique du royaume : moyenne de ses lieux les plus avancés  : un sur cinq, et proportionnellement moins dans un très grand pays. */
   natTech(pid) {
     if (!this._nt || this._nt.t !== this.t || this._nt.v === undefined) this._nt = { t: this.t, v: {} };
     if (this._nt.v[pid] !== undefined) return this._nt.v[pid];
     const ts = this.sites.filter((s) => s.owner === pid && s.kind !== 'pont').map((s) => s.tech).sort((a, b) => b - a);
-    const k = Math.max(1, Math.ceil(ts.length * 0.2));
+    const k = Math.max(1, Math.ceil(Math.min(ts.length * 0.2, TETE * Math.sqrt(ts.length))));
     const v = ts.length ? Math.floor(ts.slice(0, k).reduce((a, x) => a + x, 0) / k) : 1;
     return (this._nt.v[pid] = v);
   },
@@ -100,7 +102,7 @@ export const economy = {
     if (s.lv.urb > 0) P.taxCity = 1.1 * (s.pop / 200) * taxF * cf * (1 + nat('cityGold') / 100) * (cult === 'eu' ? 1.1 : 1) * adm * this.prosMul(s); else P.taxRural = (s.pop / 200) * 0.1 * taxF;
     if (s.lv.urb > 0) P.craft = CRAFT * s.lv.urb * cf * adm * (1 + nat('cityGold') / 100);   // ateliers et marchés : chaque niveau urbain rapporte
     if (this.regle >= 2) { P.taxCity *= VILLE_OR; P.craft *= VILLE_OR; }
-    if (s.atel) P.craft += this.atelierOr(s) * cf * adm;
+    const sav = owner && s.tech ? this.savoirOr(s) : 1; if (s.atel) P.craft += this.atelierOr(s) * cf * adm;
     if (s.lv.port > 0) P.port = PORT_GOLD[s.lv.port] * (1 + (nat('portGold') + nat('trade')) / 100) * (cult === 'eu' ? 1.15 : 1) * adm;
     if (s.lv.res > 0 && s.res) {
       const r = RESOURCES[s.res];
@@ -108,6 +110,7 @@ export const economy = {
       if (r.food) P.farm = FOOD_PROD[s.lv.res] * cf * this.harvestMul(s) * rd; else P.resGold = GOLD_MULT[r.cat] * s.lv.res * cf * adm * rd * px * pc * (this.regle >= 2 ? (s.kind === 'ville' ? 1 : TERRE_OR) : 1);
       P.resBase = s.lv.res * (1 + 0.05 * Math.max(0, s.tech - 1)) * cf * adm * pc;
     }
+    if (sav !== 1) { P.craft *= sav; P.port *= sav; P.resGold *= sav; }
     if (owner) { const k = 1 + this.govFood(owner, s.region) + nat('farm') / 100 + (s.irr ? IRRIG.gain / 100 : 0); P.base *= k; P.farm *= k; }
     if (travail > 1) for (const k of ['craft', 'taxCity', 'taxRural', 'port', 'resGold', 'resBase', 'farm', 'base']) P[k] *= travail;
     if (s.lv.rel > 0) { P.relCost = s.lv.rel * 2; P.relFood = s.lv.rel * Math.min(1, s.pop / 3000); }
@@ -146,7 +149,7 @@ export const economy = {
     const trade = (p.trade || 0) - tribIn - (p.grainIn || 0) + (p.grainOut || 0);
     return {
       sites: n, natTech: this.natTech(pid), men,
-      gold: { ...R, trade, tribIn, tribOut, admin: p.admin || 0, road: p.roadC || 0, units, gens, ng, grant, dom, grainIn: p.grainIn || 0, grainOut: p.grainOut || 0, income: p.income, upkeep: p.upkeep, court: p.court || 0, metro: p.metroC || 0, debt: p.debtC || 0, dipIn: (p.dipIn || 0) - (p.tollIn || 0), toll: p.tollIn || 0, dipOut: p.dipOut || 0, emb: p.embC || 0, imp: p.impC || 0, other: p.income - listed, net: p.income - p.upkeep - (p.court || 0) - (p.metroC || 0) + (p.trade || 0) + (p.dipIn || 0) - (p.dipOut || 0) - (p.embC || 0) - (p.impC || 0) - (p.debtC || 0) },
+      gold: { ...R, trade, tribIn, tribOut, admin: p.admin || 0, road: p.roadC || 0, units, gens, ng, grant, dom, grainIn: p.grainIn || 0, grainOut: p.grainOut || 0, income: p.income, upkeep: p.upkeep, court: p.court || 0, metro: p.metroC || 0, rech: p.rechC || 0, debt: p.debtC || 0, dipIn: (p.dipIn || 0) - (p.tollIn || 0), toll: p.tollIn || 0, dipOut: p.dipOut || 0, emb: p.embC || 0, imp: p.impC || 0, other: p.income - listed, net: p.income - p.upkeep - (p.court || 0) - (p.metroC || 0) - (p.rechC || 0) + (p.trade || 0) + (p.dipIn || 0) - (p.dipOut || 0) - (p.embC || 0) - (p.impC || 0) - (p.debtC || 0) },
       byCls, perRes: Object.values(perRes).sort((a, b) => b.gold + b.farm - a.gold - a.farm),
       top: sitesGold.slice(0, 5), worst: sitesGold.slice(-3).reverse(), regions: Object.values(regions).sort((a, b) => b.pop - a.pop),
       food: { farm: R.farm, base: R.base, need: R.need, relFood: R.relFood, net: p.foodNet, granary: p.granary || 0, cap: this.granCap(pid) },
@@ -162,9 +165,9 @@ export const economy = {
     if (s.kind === 'pont') { out.up = DEF_UP[s.lv.def] + WALL_UP[s.wall] + RELAY_UP[s.relais || 0] + QUAI.up[s.quai === true ? 1 : s.quai || 0]; return out; }
     const owner = s.owner;
     const P = this.siteParts(s); out.gold = P.craft + P.taxCity + P.taxRural + P.port + P.resGold + P.resBase + P.comptoir + P.ransom - P.relCost; out.food = P.base + P.farm - P.need - P.relFood; out.up = P.up;
-    if (s.lv.rel > 0) out.tech += s.lv.rel * (0.25 + s.pop / 50000) * (1 + (owner ? this.nv(owner, 'techPts') : 0) / 100);
-    if (s.lv.urb > 0 || s.lv.rel > 0) out.tech += 0.25;
-    if (s.qs && this._ct) for (const q of s.qs) if (q.c !== s.culture && (this._ct[q.c] || 0) > s.tech + 1) out.tech += 1.2 * Math.min(0.5, q.n);   // des savoirs venus d'ailleurs
+    if (s.lv.rel > 0) out.tech += this.cultePts(s) * (1 + (owner ? this.nv(owner, 'techPts') : 0) / 100);
+    if (s.lv.urb > 0 || s.lv.rel > 0) out.tech += 0.1;
+    if (s.qs && this._ct) for (const q of s.qs) if (q.c !== s.culture && (this._ct[q.c] || 0) > s.tech + 1) out.tech += 0.8 * Math.min(0.5, q.n);   // des savoirs venus d'ailleurs
     return out;
   },
 
@@ -233,7 +236,7 @@ export const economy = {
       this.polities[pr.vassal].upkeep += tribute; this.polities[pr.lord].trade += tribute;
     }
     this.roadUpkeep(); this.pactFlows(); this.tradeFlows(); this.importFlows(); this.embFlows(); this.envCheck();
-    for (const p of Object.values(this.polities)) { p.court = p.alive ? this.courtCost(p.id) : 0; p.metroC = p.alive ? this.metroCost(p.id) : 0; p.debtC = p.debts?.length || p.conc?.length ? this.debtPay(p.id) + this.concPay(p.id) : 0; p.net = p.income + p.trade + p.dipIn - p.dipOut - p.upkeep - p.court - p.metroC - p.embC - p.impC - p.debtC; }
+    for (const p of Object.values(this.polities)) { p.court = p.alive ? this.courtCost(p.id) : 0; p.metroC = p.alive ? this.metroCost(p.id) : 0; p.rechC = p.alive ? this.effortOr(p.id) : 0; p.debtC = p.debts?.length || p.conc?.length ? this.debtPay(p.id) + this.concPay(p.id) : 0; p.net = p.income + p.trade + p.dipIn - p.dipOut - p.upkeep - p.court - p.metroC - p.rechC - p.embC - p.impC - p.debtC; }
   },
   /** Un royaume commence toujours avec un budget qui tient : le domaine du souverain comble l'écart, des unités partent si cela ne suffit pas. */
   fairStart() {
@@ -494,12 +497,10 @@ export const economy = {
       const pol = this.polities[owner];
       // technologie
       const diffusion = this.techDiffusion(s);
-      // courbe historique : les lieux en retard rattrapent plus vite, ceux en avance sur leur siècle ralentissent
-      const curve = 1 + ((this.year - 1498) * 49) / 409;
-      const pace = s.tech >= curve + 6 ? 0.15 : s.tech < curve - 4 ? 1.3 : 1;
-      s.techPts += (e.tech + diffusion) * (1 + this.coopMois(owner) / 100) * pace * this.savoirMult(owner);
-      if (s.tech < this.natTech(owner) - 2) s.techPts += 6; // les terres conquises rattrapent le royaume
-      const techCost = 25 + 1.6 * s.tech;
+      // personne ne rattrape tout seul ; devancer son siècle coûte de plus en plus cher, sans limite
+      s.techPts += (e.tech + diffusion + this.techMetro(s)) * (1 + this.coopMois(owner) / 100) * this.effortMul(owner) * this.techAllure(s) * this.savoirMult(owner);
+      if (s.tech < this.natTech(owner) - 2) s.techPts += RECH.conquis; // les terres conquises rattrapent le royaume
+      const techCost = this.techCout(s.tech);
       if (s.tech < 50 && s.techPts >= techCost) { s.techPts -= techCost; s.tech++; if (owner === this.player && s.lv.rel) notes.push({ type: 'tech', site: s.index, text: `${s.name} : technologie niveau ${s.tech}` }); }
       // nourriture
       if (e.food > 0 && pol.granRoom > 0 && s.food > 1.5 * s.pop / 130) { const g = Math.min(e.food * 0.5, pol.granRoom); pol.granary += g; pol.granRoom -= g; s.food += e.food - g; } else s.food += e.food;   // un vivre va au grenier d'État ou reste en ville, jamais les deux

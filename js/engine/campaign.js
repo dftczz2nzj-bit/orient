@@ -27,7 +27,7 @@ const AGGR = { expansionniste: 1, opportuniste: 0.8, religieux: 0.7, marchand: 0
 
 export const campaign = {
   /** Soldats que l'ordinateur cherche à avoir : part de la population, avec un minimum pour les petits. */
-  menCap(pop, mob) { return Math.max(3000, pop * (mob ? 0.24 : 0.13)); },
+  menCap(pop, mob) { return Math.max(3000, this.foule(pop) * (mob ? 0.24 : 0.13)); },
   /** Nombre d'armées en campagne qu'un royaume peut mener de front. */
   maxForces(pid, owned) { return Math.round(clamp(4 + owned.length / 10 + this.polities[pid].gold / 8000, 8, 24)); },
   inCampaign(pid, q) { const c = this.polities[pid].camp; return !!c && c.foes.includes(q); },

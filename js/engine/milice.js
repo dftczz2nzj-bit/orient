@@ -33,7 +33,7 @@ export const milice = {
   /** Soldats du royaume et limites : { men, pop, aise, max, part }. Les marins ne comptent pas. */
   armee(pid = this.player) {
     const c = `${this.t}|${this.units.size}|${this._ov}`; if (this._arm?.c !== c) this._arm = { c, M: null }; if (!this._arm.M) { const M = this._arm.M = {}, de = (q) => (M[q] ||= { men: 0, pop: 0 }); for (const u of this.units.values()) if (u.owner && u.cls !== 'ship') de(u.owner).men += u.men; for (const s of this.sites) if (s.owner) { const x = de(s.owner); x.pop += s.pop; for (const q of s.queue) if (q.kind === 'recruit' && !q.cls.startsWith('ship')) x.men += q.men; } }
-    const x = this._arm.M[pid] || { men: 0, pop: 0 }, sol = POLITIES[pid]?.culture === 'eu' ? ARMEE.euro : ARMEE.sol, guerre = this.warring ? this.warring.has(pid) : this.warsOf(pid).length > 0; return { ...x, aise: Math.max(sol[0], Math.round(x.pop * ARMEE.aise)), max: Math.max(sol[1], Math.round(x.pop * (guerre ? ARMEE.guerre : ARMEE.paix))), part: x.pop ? x.men / x.pop : 0 };
+    const x = this._arm.M[pid] || { men: 0, pop: 0 }, sol = POLITIES[pid]?.culture === 'eu' ? ARMEE.euro : ARMEE.sol, guerre = this.warring ? this.warring.has(pid) : this.warsOf(pid).length > 0; return { ...x, aise: Math.max(sol[0], Math.round(this.foule(x.pop) * ARMEE.aise)), max: Math.max(sol[1], Math.round(this.foule(x.pop) * (guerre ? ARMEE.guerre : ARMEE.paix))), part: x.pop ? x.men / x.pop : 0 };
   },
   /** Régiments que le pays peut encore lever. */
   resteArmee(cls, pid = this.player) { const c = cls.split(':')[0]; if (c === 'ship') return Infinity; const A = this.armee(pid); return Math.max(0, Math.floor((A.max - A.men) / CLASSES[c].men)); },

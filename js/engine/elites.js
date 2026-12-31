@@ -14,7 +14,7 @@ export const elites = {
   /** Technologie ordinaire de l'année : une troupe mieux armée que son temps vaut bien plus, une troupe dépassée bien moins. */
   eraTech() { return 1 + ((this.date.year - 1498) * 49) / 416; },
   quality(u) {
-    const T = this.eraTech(), y = this.date.year; let q = (1 + 0.03 * T) * Math.pow(1.065, clamp(u.tech - T, -14, 18)) * VET[clamp(u.vet || 0, 0, 3)];
+    const T = this.eraTech(), y = this.date.year; let q = (1 + 0.03 * T) * Math.pow(1.065, clamp(u.tech - T, -16, 20)) * VET[clamp(u.vet || 0, 0, 3)];
     if (u.cult === 'eu') q *= u.cls === 'ship' ? 1.1 + 0.15 * clamp((y - 1550) / 330, 0, 1) : 1.45 + 0.35 * clamp((y - 1550) / 330, 0, 1);   // peu nombreux, mais discipline et feu roulant, de plus en plus décisifs
     return q;
   },

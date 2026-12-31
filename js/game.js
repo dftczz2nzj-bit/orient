@@ -67,6 +67,7 @@ import { ateliers } from './engine/ateliers.js';
 import { eaux } from './engine/eaux.js';
 import { villages } from './engine/villages.js';
 import { milice } from './engine/milice.js';
+import { recherche } from './engine/recherche.js';
 import { etrangers } from './engine/etrangers.js';
 import { eclaireurs } from './engine/eclaireurs.js';
 import { savoirBilan } from './engine/savoirbilan.js';
@@ -129,12 +130,14 @@ export class Game {
     const resMap = assignResources(base);
     const owners = assignOwners(era, base, ROADS);
     const techBase = 1 + ((this.startYear - 1498) * 49) / 416;
+    const ecart = clamp((this.startYear - 1500) / 380, 0, 1), loinE = (c) => (c === 'eu' ? 10 : c === 'ja' && this.startYear >= 1870 ? -3 : ['tr', 'af', 'no', 'bu', 'ma'].includes(c) ? -10 : -7) * ecart;   // l'écart avec l'Europe se creuse de siècle en siècle
     const bonus = { eu: 3, mu: 0, ar: 0, pe: 0, hi: -1, sk: -1, zh: 1, ja: 0, ko: -1, bu: -2, ma: -2, no: -3, af: -3, tr: -4 };
     this.sites = base.map((s, i) => {
       const culture = cultureOf(s, era);
       const bridge = s.kind === 'pont';
       const tierIdx = clamp(s.tier, 1, 4) - 1;
-      const tech = bridge ? 1 : clamp(Math.round(techBase + bonus[culture] + (s.tier === 1 ? 1 : 0)), 1, 50);
+      const oc = POLITIES[owners[i]]?.culture, ct = oc === 'eu' || (culture === 'eu' && oc) ? oc : culture;   // un comptoir a le savoir de son maître
+      const tech = bridge ? 1 : clamp(Math.round(techBase + bonus[ct] + loinE(ct) - (ct === 'eu' && culture !== 'eu' && s.tier > 2 ? 4 * ecart : 0) + (s.tier === 1 ? 1 : 0)), 1, 50);
       return {
         ...s, owner: owners[i], culture, resource: resMap[s.id] || null,
         res: resMap[s.id] ? activeResource(s, resMap[s.id], era) : null,
@@ -257,4 +260,4 @@ export class Game {
   recompute() { if (this.busy) return; this.economyPreview(); this.refreshFog(); this.buildAlerts(); }
 }
 
-Object.assign(Game.prototype, lacustre, passage, financement, valeur, marche, ateliers, eaux, villages, eclaireurs, milice, etrangers, savoirBilan, envois, privileges, prisonniers, congres, expeditions, confreries, desseins, logistique, projets, oeuvre, canaux, chantiers, implantations, socle, charges, carrieres, agentes, routes, marches, sympathies, solidarite, guerres, coalition, batir, effectifs, gouverneurs, ralliement, retour, rappel, savoir, places, commandants, marechal, bilan, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, dettes, noms, terres, fleuves, transports, fog, events);
+Object.assign(Game.prototype, lacustre, passage, financement, valeur, marche, ateliers, eaux, villages, eclaireurs, milice, etrangers, recherche, savoirBilan, envois, privileges, prisonniers, congres, expeditions, confreries, desseins, logistique, projets, oeuvre, canaux, chantiers, implantations, socle, charges, carrieres, agentes, routes, marches, sympathies, solidarite, guerres, coalition, batir, effectifs, gouverneurs, ralliement, retour, rappel, savoir, places, commandants, marechal, bilan, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, dettes, noms, terres, fleuves, transports, fog, events);
