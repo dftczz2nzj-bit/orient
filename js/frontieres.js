@@ -271,7 +271,7 @@ function sansMaitre(ctx, x, y, R) {
 export function carteStrategique(ov, ctx) {
   const g = ov.game, r = ov.r, cam = ov.cam, s = cam.scale, dpr = r.dpr || 1, [ox, oy] = cam.toScreen(0, 0), px = 1 / s;
   const world = () => ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy), screen = () => ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const vu = (i) => !ov.fogOn || g.isKnown(i);
+  const vu = (i) => !ov.fogOn || g.isKnown(i), tout = r.voirTerres || g.regle < 2, vides = tout ? null : g.cheminsVides(), tu = (t) => !tout && g.selected !== t.index && (g.cachee(t) || (t.car && !t.rang && !(t.lv.def > 0 || t.wall > 0 || t.relais > 0)));   // terres vierges et simples carrefours : tus ici aussi
   ctx.save(); screen(); ctx.fillStyle = '#2a2118'; ctx.fillRect(0, 0, cam.w, cam.h);
   world(); ctx.fillStyle = '#9db4bd'; ctx.fillRect(0, 0, WORLD_W, WORLD_H);
   r.merIllustree?.(world, s);
@@ -294,7 +294,7 @@ export function carteStrategique(ov, ctx) {
   for (const m of embouchures()) tracerEmbouchure(ctx, m, (m.major ? grand : petit) * px, s, '#2476b8', '#34434d', px, 0.9);
   // routes terrestres
   world(); ctx.beginPath();
-  const terre = g.roads.filter((t) => t.kind === 'land' && (vu(t.a) || vu(t.b)));
+  const terre = g.roads.filter((t) => t.kind === 'land' && (vu(t.a) || vu(t.b)) && !vides?.has(t));
   for (const t of terre) traceRoute(ctx, t, g.sites[t.a], g.sites[t.b]);
   ctx.strokeStyle = 'rgba(60,38,20,0.55)'; ctx.lineWidth = Math.min(2.2, 0.5 + s / 30) * px; ctx.stroke();
   // cols fermés par la neige ce mois-ci : la route en tirets blancs et rouges, un flocon au milieu
@@ -313,7 +313,7 @@ export function carteStrategique(ov, ctx) {
   const campes = new Map(); for (const f of g.forces.values()) if (f.owner === g.player && f.at != null && !f.edge) campes.set(f.at, (campes.get(f.at) || 0) + g.forceUnits(f).reduce((a, u) => a + (u.cls === 'ship' ? 0 : u.men), 0));
   const ordre = g.sites.map((_, i) => i).sort((a, b) => (g.sites[a].rang ? 1 : 0) - (g.sites[b].rang ? 1 : 0));   // vos places par-dessus les autres points
   for (const i of ordre) {
-    const t = g.sites[i]; if (t.kind === 'mer' || !vu(i)) continue;
+    const t = g.sites[i]; if (t.kind === 'mer' || !vu(i) || tu(t)) continue;
     const pont = t.kind === 'pont', libre = pont && g.claimable(t);
     const [x, y] = cam.toScreen(t.x, t.y); if (x < -20 || y < -20 || x > cam.w + 20 || y > cam.h + 20) continue;
     const cap = t.owner && g.polities[t.owner]?.capital === i, tier = importance(t);
