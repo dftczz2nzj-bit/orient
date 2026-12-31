@@ -1,3 +1,4 @@
+import { RESOURCES } from './data/resources.js';
 import { GLISSE } from './glisse.js';
 import { FIN, poserCarreaux, carreauxPrets } from './carreaux.js';
 import { PLACED } from './data/placed.js';
@@ -1182,6 +1183,9 @@ export class MapRenderer {
       }
       const color = site.owner ? POLITIES[site.owner].css : NEUTRAL;
       const rural = site.kind !== 'ville';
+      if (game.regle >= 2 && game.friche(site) && !site.lv.def) {   // terre vierge : une simple borne ; plus claire quand on y travaille
+        const w = Math.max(3.5, this.spriteW(site) * 0.13), sel = game.selected === site.index; ctx.save(); ctx.translate(sx, sy); ctx.rotate(Math.PI / 4); ctx.lineWidth = sel ? 3 : 1.5; ctx.fillStyle = site.mv ? 'rgba(255,214,110,0.95)' : site.gis ? 'rgba(190,176,158,0.9)' : ['rgba(222,200,150,0.9)', 'rgba(196,196,128,0.9)', 'rgba(140,176,96,0.9)', 'rgba(84,150,70,0.95)'][game.fertilite(site)]; ctx.strokeStyle = sel ? '#fff' : 'rgba(40,30,16,0.8)'; ctx.fillRect(-w, -w, 2 * w, 2 * w); ctx.strokeRect(-w, -w, 2 * w, 2 * w); ctx.restore(); continue;
+      }
       const selected = game.selected === site.index;
 
       const bk = siteBuildingKey(site);
@@ -1319,7 +1323,7 @@ export class MapRenderer {
       ctx.fillText(text, x, y);
       if (cap) { const X = x - tw / 2 - 8, Y = y + size / 2; ctx.beginPath(); for (let i = 0; i < 10; i++) { const q = i % 2 ? 2.6 : 6, a = -Math.PI / 2 + i * Math.PI / 5; ctx.lineTo(X + q * Math.cos(a), Y + q * Math.sin(a)); } ctx.closePath(); ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = topo.color(c.site.owner, 40); ctx.fill(); }
       if (prod) {
-        const txt = c.site.spec ? SPECIALTIES[c.site.spec].name : KINDS[c.site.kind].name;
+        const txt = game.regle >= 2 ? (game.friche(c.site) ? (c.site.gis ? 'à explorer' : c.site.kind === 'foret' ? 'forêt vierge' : 'terre vierge') : RESOURCES[c.site.res]?.name || '') : c.site.spec ? SPECIALTIES[c.site.spec].name : KINDS[c.site.kind].name;
         ctx.font = `italic 500 ${size - 1.5}px Georgia, 'Times New Roman', serif`;
         ctx.lineWidth = 3;
         ctx.strokeText(txt, x, y + size + 1);

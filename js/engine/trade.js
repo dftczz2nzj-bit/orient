@@ -8,6 +8,8 @@ import { FOOD_W } from './routes.js';
 import { RELAY_MUL } from '../data/slots.js';
 import { Heap } from './campaign.js';
 import { clamp, deLieu, KM } from './util.js';
+import { reste } from './valeur.js';
+import { COLPORTEURS } from './marche.js';
 
 export const TOLLS = [['Légers', 0.04], ['Moyens', 0.09], ['Lourds', 0.18]], OWN = 0.55, ROUTES_MAX = 14;
 const ROUTE_MIN = 4, ROUTE_OPEN = 6;   // or par mois : en dessous on ferme ; on n'ouvre qu'au-dessus
@@ -94,11 +96,11 @@ export const trade = {
     return { make, come, far: this.farSales() };
   },
   /** Valeur mensuelle avant péages. mine : la route est déjà comptée parmi les arrivages. */
-  tradeGross(pid, a, b, tm, wet, K, mine = false) {
-    const A = this.sites[a], B = this.sites[b], k = A.res + '|' + B.region, sup = K.make.get(k) || 0, riv = Math.max(0, (K.come.get(k) || 0) - (mine ? 1 : 0));
-    const vol = 0.6 + 0.2 * A.lv.res, far = clamp(0.35 + Math.sqrt(2 * this.droit(a, b) / 1900), 0.35, 1.8) * this.rapidite(A.res, a, b, tm), city = clamp(0.5 + Math.sqrt(B.pop / 10000), 0.5, 2), rare = 1 / (1 + 0.6 * sup) / (1 + 0.35 * riv);
+  tradeGross(pid, a, b, tm, wet, K, mine = false, fini = null) {
+    const A = fini ? this.produitFini(this.sites[a], fini) : this.sites[a], B = this.sites[b], k = A.res + '|' + B.region, sup = K.make.get(k) || 0, riv = Math.max(0, (K.come.get(k) || 0) - (mine ? 1 : 0));
+    const vol = 0.6 + 0.2 * A.lv.res, far = clamp(0.35 + Math.sqrt(2 * this.droit(a, b) / 1900), 0.35, 1.8) * this.rapidite(A.res, a, b, tm), city = clamp(0.5 + Math.sqrt(B.pop / 10000), 0.5, 2), rare = this.regle < 2 || RESOURCES[A.res].food ? 1 / (1 + 0.6 * sup) / (1 + 0.35 * riv) : 0.6 * clamp(this.prixDe(B.region, A.res) - 0.35 * this.prixDe(A.region, A.res), 0, 2.2);
     const bon = 1 + this.nv(pid, 'trade') / 100 + (wet ? 0.1 * this.palaceLv(pid, 'cartes') : 0) + (FACT[this.govOf(pid, A.region)?.fam]?.a === 'marchand' ? 0.15 : 0) + (B.owner !== pid ? 0.04 * this.ambLv(pid, B.owner, 'negociant') + (((e) => e && e.by === pid && e.end > this.t)(this.pair(pid, B.owner).edict) ? 0.15 : 0) : 0);
-    return price(A.res) * vol * far * city * rare * (wet ? 1.05 : 1.3) * (RESOURCES[A.res].food ? 1 + 1.4 * this.hungerOf(B) : 1) * bon * (B.owner === pid ? OWN : 1);
+    return (this.regle < 2 ? 1 : reste(A.res, tm) * (fini ? 1 : this.rendement(A))) * price(A.res) * vol * far * city * rare * (wet ? 1.05 : 1.3) * (RESOURCES[A.res].food ? 1 + 1.4 * this.hungerOf(B) : 1) * bon * (B.owner === pid ? OWN : 1);
   },
   /** Droits d'entrée du pays d'arrivée ; un comptoir sur place en dispense. */
   duty(pid, B) { return !B.owner || B.owner === pid || B.comptoir === pid ? 0 : this.tollRate(B.owner, pid) * 0.7; },
@@ -106,10 +108,10 @@ export const trade = {
   tradeMax(pid) { let c = 0, w = 0; for (const s of this.sites) if (s.owner === pid) { if (s.lv.urb >= 3) c++; w += s.lv.port; } return Math.min(ROUTES_MAX, 2 + Math.round(0.8 * Math.sqrt(c) + 0.7 * Math.sqrt(w))); },
   tradeCost(v) { return Math.round(40 + 3 * v); },
   /** Meilleurs débouchés d'une exploitation. */
-  tradeFrom(pid, a, n = 4, K = this.tradeMarket()) {
-    const A = this.sites[a]; if (A.owner !== pid || !A.res || A.lv.res < 1 || this.routesOf(pid).some((r) => r.a === a)) return []; const M = this.tradeMap(a, pid), L = [], seen = {};
-    for (const B of this.sites) { const b = B.index; if (b === a || B.region === A.region || M.D[b] > FAR || this.insense(a, b, M.km[b]) || !this.isMarket(pid, B) || (B.res === A.res && B.lv.res > 0)) continue; const g = this.tradeGross(pid, a, b, M.tm[b], M.wet[b], K), v = g * M.keep[b] * (1 - this.duty(pid, B)); if (v >= 2) L.push({ a, b, res: A.res, g, v, km: Math.round(M.km[b]), tm: M.tm[b], sea: M.wet[b], cost: this.tradeCost(v) }); }
-    L.push(...this.farFrom(pid, a, M)); L.sort((x, y) => y.v - x.v); const out = L.filter((x) => { const k = x.mk || this.sites[x.b].region; return seen[k] ? false : (seen[k] = 1); }).slice(0, n); for (const x of out) { x.path = this.tradePath(M, x.u ?? x.b); delete x.u; x.jam = this.jamOf(x.path, x.g); x.v *= x.jam.k * BASE * (1 + this.riverBonus(x.path)); } return out;
+  tradeFrom(pid, a, n = 4, K = this.tradeMarket(), fini = null) {
+    const A = fini ? this.produitFini(this.sites[a], fini) : this.sites[a]; if (A.owner !== pid || !A.res || A.lv.res < 1 || this.routesOf(pid).some((r) => r.a === a && (r.fini || null) === fini)) return []; const M = this.tradeMap(a, pid), L = [], seen = {};
+    for (const B of this.sites) { const b = B.index; if (b === a || B.region === A.region || M.D[b] > FAR || this.insense(a, b, M.km[b]) || !this.isMarket(pid, B) || (fini ? B.atel === fini : B.res === A.res && B.lv.res > 0)) continue; const g = this.tradeGross(pid, a, b, M.tm[b], M.wet[b], K, false, fini), v = g * M.keep[b] * (1 - this.duty(pid, B)); if (v >= 2) L.push({ a, b, res: A.res, g, v, km: Math.round(M.km[b]), tm: M.tm[b], sea: M.wet[b], cost: this.tradeCost(v) }); }
+    if (!fini) L.push(...this.farFrom(pid, a, M)); L.sort((x, y) => y.v - x.v); const out = L.filter((x) => { const k = x.mk || this.sites[x.b].region; return seen[k] ? false : (seen[k] = 1); }).slice(0, n); for (const x of out) { x.path = this.tradePath(M, x.u ?? x.b); delete x.u; x.jam = this.jamOf(x.path, x.g); x.v *= x.jam.k * BASE * (1 + this.riverBonus(x.path)); } return out;
   },
   /** Idées de routes du royaume : les produits les plus précieux d'abord. */
   tradeIdeas(pid, n = 5, tries = 10) {
@@ -134,11 +136,11 @@ export const trade = {
   tradeRun(pid, r, K) {
     const S = this.sites, n = S.length, B = S[r.b], out = { g: 0, v: 0, pay: [], stop: '' }; out.stop = this.destStop(pid, r); if (out.stop) return out;
     out.stop = this.pathStop(pid, r.path); if (out.stop) { if (/neige/.test(out.stop)) out.snow = 1; return out; }
-    out.tm = this.tempsMarchand(r.path); out.vite = this.rapidite(r.res, r.a, r.b, out.tm, !!r.mk); let v = out.g = r.mk ? this.farGross(pid, r.a, r.mk, K.far || this.farSales(), true) * out.vite : this.tradeGross(pid, r.a, r.b, out.tm, r.sea, K, true), last = pid; const cut = (o, f) => { if (f > 0) { out.pay.push([o, v * f]); v *= 1 - f; } };
+    out.tm = this.tempsMarchand(r.path); out.vite = this.rapidite(r.res, r.a, r.b, out.tm, !!r.mk); let v = out.g = r.mk ? this.farGross(pid, r.a, r.mk, K.far || this.farSales(), true) * out.vite : this.tradeGross(pid, r.a, r.b, out.tm, r.sea, K, true, r.fini || null), last = pid; if (this.regle >= 2) { const pc = (r.net ? 1 : COLPORTEURS.part) * (r.fini ? 1 : Math.max(0.3, this.partCouronne(S[r.a]))) * (r.net && this.aPriv(r.net, 'franc', pid) ? 1.1 : 1); v *= pc; out.g *= pc; } const cut = (o, f) => { if (f > 0) { out.pay.push([o, v * f]); v *= 1 - f; } };
     for (let i = 0; i < r.path.length; i++) {
       const u = r.path[i], at = u % n, s = S[at], w = i ? r.path[i - 1] : -1;
       if (u < n) {
-        if (s.owner && s.owner !== last && s.owner !== pid && (i < r.path.length - 1 || s.owner !== B.owner)) cut(s.owner, this.tollRate(s.owner, pid)); if (s.owner) last = s.owner;
+        if (s.owner && s.owner !== last && s.owner !== pid && (i < r.path.length - 1 || s.owner !== B.owner)) cut(s.owner, this.peage(s.owner, pid, r.net)); if (s.owner) last = s.owner;
       } else if (w >= n) for (const x of this.tradeSea()[w % n].find((e) => e.to === at)?.st || []) { const h = (this.straitHold || {})[x]; if (h && h !== pid) cut(h, this.tollRate(h, pid)); }
     }
     cut(B.owner, this.duty(pid, B)); out.v = v * Math.max(0.3, 1 + (out.net = (B.owner ? this.netRoute(pid, B.owner) : 0) + this.holdRoute(pid, r.a, r.b))) * (1 + (out.voie = this.voieBonus(r.path)).b) * BASE * (1 + (out.river = this.riverBonus(r.path))); out.raw = out.g; if (r.jam && r.jam.k < 1) { out.jam = r.jam; out.v *= r.jam.k; out.g *= r.jam.k; for (const x of out.pay) x[1] *= r.jam.k; } return out;
@@ -177,7 +179,7 @@ export const trade = {
       if (!p.routes?.length) continue; if (!p.alive) { p.routes = []; continue; } const me = p.id === this.player;
       p.routes = p.routes.filter((r, k) => {
         const A = S[r.a], B = S[r.b], lost = (why) => { if (me) notes.push({ type: 'gold', site: r.a, text: `Route ${A.name} – ${this.destName(r)} perdue : ${why}` }); return false; };
-        if (A.owner !== p.id || A.res !== r.res || A.lv.res < 1) return lost('plus rien à vendre'); const x = this.tradeRun(p.id, r, K);
+        if (A.owner !== p.id || (r.fini ? A.atel !== r.fini : A.res !== r.res || A.lv.res < 1)) return lost('plus rien à vendre'); const x = this.tradeRun(p.id, r, K);
         // une route coupée cherche un détour ; les autres revoient leur trajet une fois l'an, ou dès qu'un ouvrage neuf peut les raccourcir
         if (!this.destStop(p.id, r) && calc > 0 && ((x.stop && !x.snow && (this.t + k) % 3 === 0) || r.revoir || (this.t + r.a) % 12 === 0)) {
           calc--; const deja = this.surPath(r.path), M = this.tradeMap(r.a, p.id, (r.g || 0) / (r.jam?.k || 1), deja), u = r.path[r.path.length - 1], neuf = r.revoir; delete r.revoir; const Z = x.stop && !x.snow ? { x: M.D[u] < FAR ? 9 : 0, path: null } : this.vautMieux(p.id, r, M, deja);
@@ -187,13 +189,14 @@ export const trade = {
           }
         }
         if (x.stop && !x.snow) { r.off = (r.off || 0) + 1; if (me && r.off === 1) notes.push({ type: 'gold', site: r.a, text: `Route ${A.name} – ${this.destName(r)} coupée : ${x.stop}` }); if (r.off >= 12) return lost(x.stop); } else r.off = 0;
-        if (!me && !x.stop && ((x.v < 2.5 && this.rand() < 0.1) || (!r.mk && (this.t + r.a) % 12 === 0 && this.insense(r.a, r.b, r.km)))) return false; if (!x.stop && B.owner && B.owner !== p.id) { const q = this.pair(p.id, B.owner); q.rel = clamp(q.rel + 0.08, -100, 100); }
+        if (this.regle >= 2 && !x.stop) { r.low = x.v < 2 ? (r.low || 0) + 1 : 0; if (r.low >= 5) return false; }
+        if (this.regle < 2 && !me && !x.stop && ((x.v < 2.5 && this.rand() < 0.1) || (!r.mk && (this.t + r.a) % 12 === 0 && this.insense(r.a, r.b, r.km)))) return false; if (!x.stop && B.owner && B.owner !== p.id) { const q = this.pair(p.id, B.owner); q.rel = clamp(q.rel + 0.08, -100, 100); }
         return true;
       });
     }
     if (attires.length) { const L = attires.sort((a, b) => b.g - a.g), g = L.reduce((a, x) => a + x.g, 0); notes.push({ type: 'gold', site: L[0].i, text: `Attirés par vos voies plus rapides, ${L.length > 1 ? `${L.length} courants marchands étrangers passent` : `les marchands de ${N(L[0].p)} (${RESOURCES[L[0].r.res].name.toLowerCase()}) passent`} désormais chez vous${g >= 1 ? ` : +${Math.round(g)} or de péages par mois` : ''}` }); }
     this.voiesMonth(notes); this.tradeRaids(notes);
-    for (const [pid, p] of Object.entries(P)) { if (!p.alive) continue; if (p.autoTrade) this.merchantsManage(pid, pid === this.player ? notes : null); else if (p.ai) this.aiTrade(pid); }
+    for (const [pid, p] of Object.entries(P)) { if (!p.alive) continue; if (this.regle >= 2) { if (p.ai) this.aiPeage(pid); } else if (p.autoTrade) this.merchantsManage(pid, pid === this.player ? notes : null); else if (p.ai) this.aiTrade(pid); }
   },
   /** Un ouvrage qui raccourcit les trajets vient de s'achever ici. */
   voieNeuve(...L) { this._neuf ||= new Set(); for (const i of L) if (i != null) this._neuf.add(i); },
@@ -265,8 +268,9 @@ export const trade = {
       }
     }
   },
+  aiPeage(pid) { const p = this.polities[pid], prof = POLITIES[pid].profile; if (p.ai && this.t % 12 === 0) p.toll = p.gold < 200 && p.net < 10 ? 2 : prof === 'marchand' ? 0 : prof === 'defensif' ? 2 : 1; },
   aiTrade(pid) {
-    const p = this.polities[pid], prof = POLITIES[pid].profile; if (p.ai && this.t % 12 === 0) p.toll = p.gold < 200 && p.net < 10 ? 2 : prof === 'marchand' ? 0 : prof === 'expansionniste' || prof === 'opportuniste' ? 1 : prof === 'defensif' ? 2 : 1;
+    const p = this.polities[pid], prof = POLITIES[pid].profile; this.aiPeage(pid);
     if (p.gold < 160 || this.routesOf(pid).length >= this.tradeMax(pid) || this.rand() > (prof === 'marchand' ? 0.6 : 0.3)) return;
     const used = new Set(this.routesOf(pid).map((r) => r.a)), L = this.sites.filter((s) => s.owner === pid && s.res && s.lv.res > 0 && !used.has(s.index) && !s.siege); if (!L.length) return;
     // quelques exploitations tirées au sort, les plus précieuses plus souvent

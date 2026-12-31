@@ -23,6 +23,15 @@ export const RESOURCES2 = {
   fourrures:  { name: 'Fourrures', cat: 2, noun: 'Poste de traite des fourrures', nat: { upkeep: -6 }, text: 'Entretien des armées −6 %' },
   ginseng:    { name: 'Ginseng', cat: 3, noun: 'Champ de ginseng', nat: { popGrowth: 8 }, text: 'Croissance +8 %' },
   dattes:     { name: 'Dattes', cat: 1, food: true, noun: 'Palmeraie', nat: { popGrowth: 5 }, text: 'Croissance +5 %' },
+  laine:      { name: 'Laine et bétail', cat: 1, noun: 'Pâturages', nat: { upkeep: -3 }, text: 'Entretien des armées −3 %' },
+  tabac:      { name: 'Tabac', cat: 1, noun: 'Champs de tabac', nat: { content: 2 }, text: 'Contentement +2' },
+  soufre:     { name: 'Soufre', cat: 2, noun: 'Soufrière', nat: { artCost: -8 }, text: 'Artillerie −8 %' },
+  zinc:       { name: 'Zinc', cat: 2, noun: 'Mine de zinc', nat: { buildCost: -3 }, text: 'Construction −3 %' },
+  fab_etoffes:  { name: 'Étoffes', cat: 2, noun: 'Tissage', fini: 'etoffes', nat: {}, text: 'Produit fini' },
+  fab_douceurs: { name: 'Sucre raffiné', cat: 2, noun: 'Raffinerie', fini: 'douceurs', nat: {}, text: 'Produit fini' },
+  fab_outils:   { name: 'Outils et canons', cat: 2, noun: 'Fonderie', fini: 'outils', nat: {}, text: 'Produit fini' },
+  fab_luxe:     { name: 'Objets d’art', cat: 3, noun: 'Atelier d’art', fini: 'luxe', nat: {}, text: 'Produit fini' },
+  fab_guerre:   { name: 'Poudre', cat: 2, noun: 'Poudrerie', fini: 'guerre', nat: {}, text: 'Produit fini' },
   petrole:    { name: 'Pétrole', cat: 3, noun: 'Puits de pétrole', minEra: 5, nat: { techPts: 10, shipCost: -15 }, text: 'Technologie +10 %, navires −15 %' },
   caoutchouc: { name: 'Caoutchouc', cat: 2, noun: 'Plantation d’hévéas', minEra: 5, nat: { shipCost: -5, upkeep: -5 }, text: 'Navires −5 %, entretien −5 %' },
 };
@@ -30,8 +39,8 @@ export const RESOURCES2 = {
 export const RES_FAMILIES = {
   vivres: ['riz', 'millet', 'ble', 'legumineuses', 'canne', 'dattes'],
   epices: ['poivre', 'cardamome', 'cannelle', 'safran', 'girofle', 'muscade', 'benjoin', 'camphre', 'encens', 'bois_aigle', 'musc'],
-  metaux: ['sel', 'argent', 'cuivre', 'or', 'etain', 'fer', 'wootz'],
+  metaux: ['sel', 'argent', 'cuivre', 'or', 'etain', 'fer', 'wootz', 'zinc', 'soufre'],
   luxe: ['soie', 'perles', 'diamants', 'rubis', 'jade', 'lapis', 'turquoise', 'porcelaine', 'laque', 'ivoire', 'trepang', 'ginseng'],
   militaire: ['salpetre', 'chevaux', 'elephants', 'teck', 'fourrures', 'petrole', 'caoutchouc'],
-  manufacture: ['coton', 'indigo', 'opium', 'santal', 'cafe', 'the', 'papier'],
+  manufacture: ['coton', 'indigo', 'opium', 'santal', 'cafe', 'the', 'papier', 'laine', 'tabac'],
 };

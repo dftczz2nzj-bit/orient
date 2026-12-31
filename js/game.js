@@ -61,6 +61,12 @@ import { expeditions } from './engine/expeditions.js';
 import { confreries } from './engine/confreries.js';
 import { desseins } from './engine/desseins.js';
 import { financement } from './engine/financement.js';
+import { valeur } from './engine/valeur.js';
+import { marche } from './engine/marche.js';
+import { ateliers } from './engine/ateliers.js';
+import { eaux } from './engine/eaux.js';
+import { envois } from './engine/envois.js';
+import { privileges } from './engine/privileges.js';
 import { POLITIES } from './data/polities.js';
 import { REGION_LABELS } from './data/labels.js';
 import { project } from './geo.js';
@@ -98,7 +104,9 @@ export class Game {
   rand() { return this.rng(); }
 
   // ---------- initialisation ----------
-  start(era, player, seed = 1) {
+  /** regle : 2 = la campagne se met en valeur et les confréries commercent ; 1 = parties commencées avant cette refonte. */
+  start(era, player, seed = 1, regle = 2) {
+    this.regle = regle; this.mar = null; this._acc = this._pt = null;
     this.era = era; this.player = player; this.seed = seed;
     this.rng = mulberry(seed * 7919 + era);
     this.t = 0; this.endless = false;
@@ -153,11 +161,12 @@ export class Game {
     }
     this.hadCore = this.sites.some((s) => s.owner === player && s.tier <= 2 && s.kind !== 'pont');
     this._fmT = this._strT = this._cfT = null; this._ln = {}; this.roadUp = {}; this.noms = {}; this.initRoads(); this.initVoies();
+    if (regle >= 2) this.friches();
     this.initPeople();
     this.initArmies();
     for (const id of Object.keys(this.polities)) this.capitalOf(id);
     this.initKnowledge(); this.refreshNat(); this.initEmbassies();
-    this.recompute(); this.initPeuples(); this.recompute(); this.fairStart(); this.recompute();
+    this.recompute(); this.initPeuples(); this.marcheMois(true); this.recompute(); this.fairStart(); this.recompute();
     this.emit(true);
   }
 
@@ -243,4 +252,4 @@ export class Game {
   recompute() { if (this.busy) return; this.economyPreview(); this.refreshFog(); this.buildAlerts(); }
 }
 
-Object.assign(Game.prototype, lacustre, passage, financement, prisonniers, congres, expeditions, confreries, desseins, logistique, projets, oeuvre, canaux, chantiers, implantations, socle, charges, carrieres, agentes, routes, marches, sympathies, solidarite, guerres, coalition, batir, effectifs, gouverneurs, ralliement, retour, rappel, savoir, places, commandants, marechal, bilan, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, dettes, noms, terres, fleuves, transports, fog, events);
+Object.assign(Game.prototype, lacustre, passage, financement, valeur, marche, ateliers, eaux, envois, privileges, prisonniers, congres, expeditions, confreries, desseins, logistique, projets, oeuvre, canaux, chantiers, implantations, socle, charges, carrieres, agentes, routes, marches, sympathies, solidarite, guerres, coalition, batir, effectifs, gouverneurs, ralliement, retour, rappel, savoir, places, commandants, marechal, bilan, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, dettes, noms, terres, fleuves, transports, fog, events);

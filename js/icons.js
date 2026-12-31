@@ -98,7 +98,9 @@ export const ICON = {
 };
 export const resIcon = (res) => BASE.res;
 /** Vignette illustrée d'une ressource (v2) ; disparaît si l'image manque. */
-export const resImg = (id, cls = '') => `<img class="rimg ${cls}" src="assets/v2/resources/r_${id}_1.webp?v=2" alt="" onerror="this.remove()">`;
+/** Un produit fini prend l'image de sa matière. */
+const FINI = { fab_etoffes: 'coton', fab_douceurs: 'canne', fab_outils: 'fer', fab_luxe: 'porcelaine', fab_guerre: 'salpetre' };
+export const resImg = (id, cls = '') => `<img class="rimg ${cls}" src="assets/v2/resources/r_${FINI[id] || id}_1.webp?v=2" alt="" onerror="this.remove()">`;
 
 /** Dessine un petit étendard de force sur le canvas (provisoire). */
 export const UI_SCALE = { army: 1, fleet: 1 }; // curseurs de taille des armées et des flottes

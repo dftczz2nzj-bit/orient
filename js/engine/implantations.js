@@ -44,7 +44,7 @@ export const implantations = {
 
   // ---------- défrichements ----------
   /** Terres arrosées : au bord d'un fleuve ou d'un canal, les défrichements rendent bien plus. */
-  arrose(s) { return !!(s.canal || (this.riverOf(s.index) && !(this.auLac(s.index) && lacPres(s.lat, s.lon)?.l.sale))); },
+  arrose(s) { return !!(s.canal || s.eau || (this.riverOf(s.index) && !(this.auLac(s.index) && lacPres(s.lat, s.lon)?.l.sale))); },
   defrVivres(s) { return (s.defr || 0) * DEFR.vivres * (this.arrose(s) ? 2 : 1); },
   defrPlace(s) { return (s.defr || 0) * DEFR.place * (this.arrose(s) ? 1.5 : 1); },
   defrPlan(i, pid = this.player) {

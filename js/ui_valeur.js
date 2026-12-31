@@ -1,0 +1,107 @@
+// Écrans de la mise en valeur : terres à ouvrir, étapes d'une exploitation, marché d'une province, ateliers, commerce des confréries.
+import { FERT, BESOINS, SANS_FIN, FAMILLE } from './data/sols.js';
+import { RESOURCES } from './data/resources.js';
+import { NETS } from './data/reseaux.js';
+import { MODES } from './engine/valeur.js';
+import { ATELIERS } from './engine/ateliers.js';
+import { TOLLS } from './engine/trade.js';
+import { EAUX } from './engine/eaux.js';
+import { PRIVS, SEUIL } from './engine/privileges.js';
+import { PROS, prosLv } from './engine/peuples.js';
+import { resImg } from './icons.js';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const n0 = (v) => Math.round(v).toLocaleString('fr-FR'), n1 = (v) => (Math.round(v * 10) / 10).toLocaleString('fr-FR'), bas = (r) => RESOURCES[r].name.toLowerCase();
+const bt = (act, txt, d = {}, why = '', cls = '') => `<button data-act="${act}" ${Object.entries(d).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')} class="${cls} ${why ? 'dis' : ''}" ${why ? `data-why="${esc(why)}"` : ''}>${txt}</button>`;
+const prixTxt = (p) => (p >= 1.8 ? ['très cher', 'neg'] : p >= 1.25 ? ['cher', 'neg'] : p > 0.8 ? ['ordinaire', 'muted'] : p > 0.55 ? ['bon marché', 'pos'] : ['bradé', 'pos']);
+export const BUTS = { exporter: 'Exporter', nourrir: 'Nourrir', extraire: 'Extraire', peupler: 'Peupler' };
+const RICHE = ['', '', 'modeste', 'correct', 'riche', 'exceptionnel'];
+const acces = (a) => (a === Infinity ? 'aucune route vers vos villes' : a < 0.3 ? 'tout près d’une ville' : `${n1(a)} mois de route de la ville`);
+
+export const VALEUR_UI = {
+  /** Fiche d'une terre : ce qu'elle vaut, ce qu'on peut en faire, où en est son exploitation. */
+  terreHtml(s, own) {
+    const g = this.g; if (g.regle < 2 || s.kind === 'ville' || s.kind === 'pont' || s.kind === 'mer') return ''; const mine = !!s.gis, a = g.accesMois(s), w = s.mv, lv = s.lv.res;
+    const E = own ? this.envoiHtml({ i: s.index }, (w && w.r > 5) || (lv > 0 && s.food < 0)) + this.eauHtml(s, own) : '';
+    let b = `<h4>${lv ? esc(g.etapeNom(s)) : mine ? 'Gisement' : 'Terre à mettre en valeur'}</h4><p class="small">${mine ? (s.gis.c ? `${resImg(s.gis.r)}<b>${RESOURCES[s.gis.r].name}</b>, gisement ${RICHE[s.gis.n]}` : 'Le sous-sol n’a pas encore été exploré') : s.kind === 'foret' ? `${resImg(s.res)}<b>${RESOURCES[s.res].name}</b>` : `Sol : <b>${FERT[g.fertilite(s)].nom.toLowerCase()}</b>${g.arrose(s) ? ', arrosé' : ''}`} · ${acces(a)}</p>`;
+    if (w) return b + `<p class="small"><b>${{ prosp: 'Recherche du gisement', cult: 'Changement de culture' }[w.m] || `${MODES[w.m].nom} : installation en cours`}</b>${w.res ? ` (${bas(w.res)})` : ''}, encore ${w.left} mois${w.r > 5 ? `, risque d’échec ${w.r} %` : ''}.</p>${E}`;
+    if (!lv) {
+      if (!own) return b; if (mine && !s.gis.c) { const P = g.prospPlan(s.index); return b + `<div class="btns">${bt('prosp', `Chercher un gisement · ${n0(P.cost)} or, ${P.mois} mois`, { i: s.index }, P.ok ? '' : P.reason, 'primary')}</div>`; }
+      const C = g.cultures(s), r = C.includes(this.culSel?.[s.index]) ? this.culSel[s.index] : C.find((x) => !RESOURCES[x].food) && s.kind !== 'ferme' ? C.find((x) => !RESOURCES[x].food) : C[0];
+      if (C.length > 1) b += `<div class="btns">${C.map((x) => { const p = prixTxt(g.prixDe(s.region, x)); return `<button data-act="culSel" data-i="${s.index}" data-r="${x}" class="${x === r ? 'on' : ''}">${resImg(x)}${RESOURCES[x].name}<br><small class="${RESOURCES[x].food ? 'muted' : ''}">${RESOURCES[x].food ? 'nourrit la province' : `prix ${{ 'très cher': 'très élevé', cher: 'élevé', ordinaire: 'ordinaire', 'bon marché': 'bas', 'bradé': 'très bas' }[p[0]]} ici`}</small></button>`; }).join('')}</div>`;
+      return b + Object.entries(MODES).map(([m, M]) => { const P = g.valeurPlan(s.index, m, r); return `<div class="card"><div class="row"><span class="grow"><b>${M.nom}</b>${P.k ? ` <small>${esc(NETS[P.k].full)}</small>` : ''}<br><small class="fx">${M.text}</small></span></div>${bt('ouvrirTerre', `${P.cost ? `${n0(P.cost)} or` : 'Gratuit'} · ${P.mois} mois${P.risque ? ` · ${P.risque} % d’échec` : ''}`, { i: s.index, m, r }, P.ok ? '' : P.reason)}</div>`; }).join('') + (a > 2 ? '<p class="muted small">C’est loin : les convois coûtent plus cher et l’installation peut échouer. Une route, un relais ou un canal rapproche.</p>' : '') + E;
+    }
+    const mx = g.resMax(s), R = s.reg?.fin > g.t ? s.reg : null, tr = g.routesOf(s.owner).find((x) => x.a === s.index && !x.fini); b += `<p class="small">Niveau ${lv} sur ${mx} possible${mx > 1 ? 's' : ''} ici${!mine && s.kind !== 'foret' && !s.irr && mx < 5 ? (g.arrose(s) ? ' : l’irrigation en ajouterait un' : '') : ''}.</p>`;
+    b += `<p class="small st-l">${['Camp', 'Village', 'Bourg', 'Ville'].map((n, i) => (i === g.stade(s) ? `<b>${n}</b>` : `<span class="muted">${n}</span>`)).join(' › ')}</p>`;
+    if (R && R.m === 'mil') b += `<p class="small">Soldats-colons : ${g.soldeCol(s)} or de solde par mois pendant encore ${Math.ceil((R.fin - g.t) / 12)} ans.</p>`;
+    else if (R) b += `<p class="small">${R.m === 'pion' ? `Terre de pionniers : pas d’impôt pendant encore ${Math.ceil((R.fin - g.t) / 12)} ans` : `Bail : ${esc(NETS[R.k]?.full || 'une confrérie')} exploite encore ${Math.ceil((R.fin - g.t) / 12)} ans et vous laisse 45 % du revenu`}.</p>`;
+    if (mine && s.gis.c && !SANS_FIN.has(s.res)) b += `<p class="small ${s.gis.q < 150 ? 'neg' : 'muted'}">${s.gis.q > 0 ? `Le filon tiendra environ ${Math.max(1, Math.round(s.gis.q / lv / 12))} ans à ce rythme.` : 'Le filon est épuisé.'}</p>`;
+    if (tr) b += `<p class="small muted">Transporté par ${tr.net ? esc(NETS[tr.net].full) : 'des colporteurs'}.</p>`; else if (!RESOURCES[s.res].food) b += '<p class="small muted">Vendu sur le marché de la province : aucun marchand ne l’emporte encore.</p>';
+    if (own) { const C = g.cultures(s).filter((x) => x !== s.res); if (!mine && s.kind !== 'foret' && C.length && !R) b += `<div class="btns">${C.map((x) => { const P = g.changerPlan(s.index, x); return bt('changeCul', `Cultiver plutôt : ${bas(x)} · ${P.cost} or`, { i: s.index, r: x }, P.ok ? '' : P.reason, 'mini'); }).join('')}</div>`; const M = g.villeManque(s); b += `<p class="muted small">${M.length ? `Pour devenir une ville, il manque : ${M.join(', ')}.` : 'Ce lieu deviendra une ville dans l’année.'}</p>`; }
+    return b + E;
+  },
+  /** L'eau : ce qu'on peut faire ici. */
+  eauHtml(s, own) {
+    const g = this.g; if (g.regle < 2 || !own || s.kind === 'pont' || s.kind === 'mer') return ''; const L = [], fait = Object.keys(EAUX).filter((k) => s[EAUX[k].champ]).map((k) => EAUX[k].nom.toLowerCase());
+    for (const k in EAUX) { const P = g.eauPlan(k, s.index); if (P.cost) L.push(`<div class="row"><span class="grow"><b>${EAUX[k].nom}</b><br><small class="fx">${EAUX[k].text}${P.de != null ? `, depuis ${esc(g.sites[P.de].name)} (${P.km} km)` : ''}</small></span>${bt('eauFaire', `${n0(P.cost)} or · ${P.months} mois`, { k, i: s.index }, P.ok ? '' : P.reason, 'mini')}</div>`); }
+    if (s.kind !== 'ville') { const P = g.irrigPlan(s.index); if (P.cost) L.push(`<div class="row"><span class="grow"><b>Irrigation</b><br><small class="fx">+25 % de vivres, un niveau de plus</small></span>${bt('eauIrr', `${n0(P.cost)} or · ${P.months} mois`, { i: s.index }, P.ok ? '' : P.reason, 'mini')}</div>`); }
+    const c = s.queue.find((q) => EAUX[q.kind] || q.kind === 'irrig'); return L.length || fait.length || c ? `<details class="eco"><summary><b>L’eau</b> <small class="muted">${c ? `chantier en cours, ${c.left} mois` : fait.length ? fait.join(', ') : 'travaux possibles'}</small></summary>${L.join('')}</details>` : '';
+  },
+  /** Envoyer des vivres : à soi, ou par une confrérie. */
+  envoiHtml(o, utile) {
+    const g = this.g; if (g.regle < 2) return ''; const e = g.envoisDe().find((x) => (o.f != null ? x.f === o.f : x.i === o.i)); if (e) return `<p class="small"><b>Convoi en route</b> : ${n0(e.v)} vivres, ${e.arret ? '<span class="neg">arrêté, la route est coupée</span>' : `encore ${e.left} mois`}${e.k ? ` (${esc(NETS[e.k].full)})` : ''}.</p>`; if (!utile) return '';
+    return `<h4>Envoyer un convoi de vivres</h4><div class="btns col">${['etat', 'conf'].map((par) => { const P = g.envoiPlan(o, par); return bt('envoi', `${par === 'etat' ? 'Vos chariots' : P.k ? esc(NETS[P.k].full) : 'Une confrérie'}${P.cost ? ` · ${n0(P.cost)} or, ${P.mois} mois<br><small>${n0(P.v)} vivres, ${P.perte} % perdus en route${P.achat ? `, dont ${n0(P.achat)} achetés` : ''}</small>` : ''}`, { ...o, par }, P.ok ? '' : P.reason); }).join('')}</div>${o.i != null && g.sites[o.i].mv ? '<p class="muted small">Un convoi divise le risque d’échec par trois et fait gagner deux mois.</p>' : ''}`;
+  },
+  /** Ce qu'on accorde à une confrérie, et ce qu'elle pèse. */
+  privHtml(k) {
+    const g = this.g; if (g.regle < 2 || !g.netIn(k, g.player)) return ''; const A = g.privsDe(k), e = g.emprise(k); if (g.greve(k)) return `<h4>Privilèges</h4><p class="small neg">Elle a cessé toute affaire chez vous, encore ${g.nets[k].greve[g.player] - g.t} mois.</p>`;
+    return `<h4>Privilèges</h4><p class="small">Son poids chez vous : <b class="${e >= SEUIL ? 'neg' : ''}">${e} %</b><br><small class="muted">Au-delà de ${SEUIL} %, lui reprendre un privilège arrête ses affaires chez vous pendant un an.</small></p>${Object.entries(PRIVS).map(([q, P]) => { const a = A[q], T = q === 'mono' ? Object.keys(BESOINS).filter((f) => g.sites.some((s) => s.owner === g.player && s.lv.res > 0 && FAMILLE[s.res] === f) && !g.monopole(f, g.player)) : null, w = q === 'mono' ? g.privNon(k, q, T[0] || null) : g.privNon(k, q); return `<div class="row"><span class="grow"><b>${P.nom}${a?.f ? ` : ${BESOINS[a.f].nom.toLowerCase()}` : ''}</b><br><small class="fx nx">${P.text}${a?.f ? `. Rente : ${n0(g.rente(k, g.player))} or par mois` : ''}</small></span>${a ? bt('privFin', 'Reprendre', { k, q }, '', 'mini danger') : q === 'mono' && !w ? '' : bt('priv', 'Accorder', { k, q }, w || '', 'mini')}</div>${!a && q === 'mono' && !w ? `<div class="chips fin-ch">${T.map((f) => bt('priv', BESOINS[f].nom, { k, q, f })).join('')}</div>` : ''}`; }).join('')}`;
+  },
+  /** L'atelier d'une ville. */
+  atelierHtml(s, own) {
+    const g = this.g; if (g.regle < 2 || s.kind !== 'ville' || (!own && !s.atel)) return ''; if (s.atel) return `<h4>Atelier</h4><p class="small"><b>${ATELIERS[s.atel].nom}</b> : ${n0(100 * g.atelierMarche(s))} % de sa capacité, +${n1(g.atelierOr(s))} or par mois. ${((r) => (r ? `${RESOURCES[r.res].name} vendu${/s$/.test(RESOURCES[r.res].name) ? 's' : ''} jusqu’à ${esc(g.destName(r))} : +${n1(r.v || 0)} or.` : 'Tout est vendu dans la province.'))(g.routesOf(s.owner).find((r) => r.a === s.index && r.fini))}${g.atelierMarche(s) < 0.6 ? ' Il manque de matière première : ouvrez des terres ou attirez des marchands.' : ''}</p>`;
+    if (s.lv.urb < 2) return ''; const L = Object.keys(ATELIERS).map((k) => [k, g.atelierPlan(s.index, k), g.atelierOr(s, k, 1)]).filter(([, P]) => P.ok || /Or insuffisant/.test(P.reason)).sort((a, b) => b[2] - a[2]); if (!L.length) return '';
+    return `<details class="eco"><summary><b>Ouvrir un atelier</b> <small class="muted">jusqu’à +${n1(L[0][2])} or par mois</small></summary><p class="muted small">Un seul par ville. Il transforme ce que la province produit ou reçoit.</p>${L.map(([k, P, v]) => `<div class="row"><span class="grow"><b>${ATELIERS[k].nom}</b><br><small class="fx">${ATELIERS[k].de} → ${ATELIERS[k].fait} · +${n1(v)} or par mois</small></span>${bt('atelier', `${n0(P.cost)} or`, { i: s.index, k }, P.ok ? '' : P.reason, 'mini')}</div>`).join('')}</details>`;
+  },
+  /** Le marché d'une province : ce qui manque, ce qu'elle a en trop, ce qui rapporterait le plus. */
+  marcheHtml(r) {
+    const g = this.g; if (g.regle < 2 || !g.mar?.[r]) return ''; const C = g.conseilProvince(r), m = g.mar[r], nom = (L) => L.slice(0, 3).map((f) => BESOINS[f].nom.toLowerCase()).join(', '), V = g.vocationDe(r), rur = g.sites.some((s) => s.owner === g.player && s.region === r && s.kind !== 'ville' && s.kind !== 'pont');
+    let b = `<h4>Marché de la province</h4><div class="row"><small>Il manque</small><small class="neg">${nom(C.manque) || 'rien d’important'}</small></div><div class="row"><small>Il y a en trop</small><small class="pos">${nom(C.trop) || 'rien'}</small></div>`;
+    b += C.idees.map((x) => `<div class="row link" data-act="goSite" data-i="${x.i}"><small><b>${esc(x.text)}</b></small><small>›</small></div>`).join('');
+    b += `<details class="eco"><summary><small>Tous les prix et les besoins</small></summary>${Object.keys(BESOINS).map((f) => { const p = prixTxt(m[f].p); return `<div class="row"><small>${BESOINS[f].nom}</small><small><span class="${p[1]}">${p[0]}</span> <span class="muted">offre ${n1(Math.max(0, m[f].s))}, demande ${n1(m[f].d)}</span></small></div>`; }).join('')}<p class="muted small">Besoins couverts : ${PROS.map(([, n], c) => `${n} ${n0(100 * g.servi(r, c))} %`).join(' · ')}. Un quartier bien servi devient plus prospère, puis réclame des produits plus rares.</p></details>`;
+    if (rur) b += `<h4>Vocation de la province</h4><p class="muted small">Donnez-lui un but : elle ouvre ses terres seule, une à la fois, tant que vous avez plus de 500 or.</p><div class="btns">${bt('voc', 'Aucune', { r, but: '' }, '', V ? '' : 'on')}${Object.entries(BUTS).map(([k, n]) => bt('voc', n, { r, but: k }, '', V?.but === k ? 'on' : '')).join('')}</div>${V ? `<div class="btns">${Object.entries(MODES).map(([k, M]) => bt('vocM', M.nom, { r, m: k }, '', V.m === k ? 'on' : '')).join('')}</div><p class="muted small">${C.libres ? `${C.libres} terre${C.libres > 1 ? 's' : ''} encore à ouvrir.` : 'Toutes les terres accessibles sont ouvertes.'}</p>` : ''}`;
+    return b;
+  },
+  /** Toutes les terres du royaume qui attendent. */
+  terresLibres() {
+    const g = this.g; if (g.regle < 2) return ''; const L = g.sites.filter((s) => s.owner === g.player && g.friche(s) && !s.mv).map((s) => [s, g.accesMois(s)]).filter(([, a]) => a < 8).sort((a, b) => g.fertilite(b[0]) - g.fertilite(a[0]) + (a[1] - b[1]) * 0.8), C = g.sites.filter((s) => s.owner === g.player && s.mv).length; if (!L.length && !C) return '';
+    const n = this.batAll === 'terres' ? L.length : 12; return `<details class="eco" open><summary><b>Terres à mettre en valeur</b> <small class="muted">${L.length}${C ? ` · ${C} en cours` : ''}</small></summary><p class="muted small">Pour aller plus vite, donnez une vocation à chaque province dans sa fiche.</p>${L.slice(0, n).map(([s, a]) => `<div class="row link" data-act="goSite" data-i="${s.index}"><span class="grow"><b>${esc(s.name)}</b><small>${s.gis ? (s.gis.c ? `gisement ${RICHE[s.gis.n]} : ${bas(s.gis.r)}` : 'sous-sol à explorer') : s.kind === 'foret' ? 'forêt' : `sol ${FERT[g.fertilite(s)].nom.toLowerCase()}`} · ${acces(a)}</small></span><span>›</span></div>`).join('')}${L.length > n ? `<button data-act="batAll" data-k="terres">Voir les ${L.length - n} autres</button>` : ''}</details>`;
+  },
+  /** Le commerce sous la règle nouvelle : les confréries transportent, la couronne touche ses droits. */
+  tradeHtml2() {
+    const g = this.g, me = g.player, P = this.me(), L = g.routesOf(me), K = g.tradeMarket(), N = {}; for (const r of L) N[r.net || ''] = (N[r.net || ''] || 0) + 1; const C = g.confCourants(), seul = g.sites.filter((s) => s.owner === me && s.lv.res > 0 && s.res && !RESOURCES[s.res].food && !L.some((r) => r.a === s.index && !r.fini));
+    let b = `<div class="stats"><div><i>Droits de vente</i><b class="pos">+${n0(P.tradeR || 0)}</b></div><div><i>Péages reçus</i><b class="pos">+${n0(P.tollIn || 0)}</b></div><div><i>Courants</i><b>${L.length}</b></div></div><p class="muted small">Les confréries transportent vos produits là où le prix est meilleur. Vous touchez les droits de vente et les péages ; à vous de tracer des voies rapides et sûres.</p>`;
+    b += `<h4>Vos péages</h4><div class="seg">${TOLLS.map(([n, r], i) => `<button data-act="toll" data-v="${i}" class="${(P.toll ?? 1) === i ? 'on' : ''}">${n} · ${Math.round(r * 100)} %</button>`).join('')}</div><p class="muted small">Trop lourds, les marchands passent ailleurs.</p>`;
+    b += '<h4>Qui transporte chez vous</h4>' + (Object.entries(N).sort((x, y) => y[1] - x[1]).map(([k, n]) => `<div class="row"><small>${k ? `<b>${esc(NETS[k].full)}</b>` : 'Colporteurs'}</small><small class="muted">${n} courant${n > 1 ? 's' : ''}${k ? ` · ${C[k]} sur ${g.confCapacite(k)} possibles` : ' : peu, et à bas prix'}</small></div>`).join('') || '<p class="muted small">Personne encore.</p>');
+    b += '<h4>Vos produits en route</h4>' + (L.map((r, k) => { const x = g.tradeRun(me, r, K); return this.routeRow(r, `<button class="mini" data-act="routeMap" data-k="${k}">Carte</button>`, x.stop ? `<span class="neg">${esc(x.stop)}</span>` : `<b class="pos">+${n0(x.v)} or</b> par mois${this.jamTxt(x.jam)}${this.hitTxt(r)}`); }).join('') || '<p class="muted small">Aucun pour l’instant : ouvrez des terres et accueillez des confréries.</p>');
+    if (seul.length) b += `<details class="eco"><summary><b>Sans marchand</b> <small class="muted">${seul.length}</small></summary><p class="muted small">Ces produits se vendent sur place. Il faut une confrérie proche, un prix meilleur ailleurs, ou une route plus rapide.</p>${seul.slice(0, 30).map((s) => `<div class="row link" data-act="goSite" data-i="${s.index}"><small>${resImg(s.res)}${esc(s.name)}</small><small class="muted">${prixTxt(g.prixDe(s.region, s.res))[0]} ici ›</small></div>`).join('')}</details>`;
+    return b + '<div class="btns"><button data-act="logi" data-m="mar">🧭 Attirer des marchands<br><small>leurs chemins, et les ouvrages qui en feraient venir</small></button></div>';
+  },
+};
+export const actsValeur = (g) => {
+  const fait = (ui, P, ok) => { ui.toast(P.ok ? ok : P.reason); ui.renderSheet(); };
+  return {
+    culSel(d) { (this.culSel ||= {})[d.i] = d.r; this.renderSheet(); },
+    prosp(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); fait(this, g.prospecter(Number(d.i)), 'Les prospecteurs partent'); },
+    ouvrirTerre(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); fait(this, g.mettreEnValeur(Number(d.i), d.m, d.r), 'Le convoi se met en route'); },
+    changeCul(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); fait(this, g.changerCulture(Number(d.i), d.r), 'Première récolte dans six mois'); },
+    atelier(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); fait(this, g.batirAtelier(Number(d.i), d.k), 'Atelier en construction'); },
+    eauFaire(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); fait(this, g.eauFaire(d.k, Number(d.i)), 'Le chantier commence'); },
+    eauIrr(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); fait(this, g.irriguer(Number(d.i)), 'Le chantier commence'); },
+    envoi(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); fait(this, g.envoyer(d.f != null ? { f: g.forces.has(d.f) ? d.f : Number(d.f) } : { i: Number(d.i) }, d.par), 'Le convoi part'); },
+    priv(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); fait(this, g.accorder(d.k, d.q, d.f || null), 'Privilège accordé'); },
+    privFin(d) { const r = g.reprendre(d.k, d.q); fait(this, r, r.greve ? 'Elle cesse toute affaire chez vous pendant un an' : 'Privilège repris'); },
+    voc(d) { g.setVocation(Number(d.r), d.but ? { but: d.but } : null); this.renderSheet(); },
+    vocM(d) { g.setVocation(Number(d.r), { m: d.m }); this.renderSheet(); },
+  };
+};

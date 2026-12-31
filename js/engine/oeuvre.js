@@ -5,7 +5,7 @@ import { ROAD } from './routes.js';
 
 /** Ce qu'on peut lui confier : niveau le plus haut, et famille à l'écran. */
 export const OEUVRES = {
-  urb: { name: 'Centres urbains', max: 5, g: 'villes', un: 'centre urbain' }, res: { name: 'Exploitations', max: 5, g: 'villes', un: 'exploitation' }, rel: { name: 'Lieux de culte', max: 5, g: 'villes', un: 'lieu de culte' }, port: { name: 'Ports', max: 5, g: 'villes', un: 'port' },
+  urb: { name: 'Centres urbains', max: 5, g: 'villes', un: 'centre urbain' }, res: { name: 'Exploitations', max: 5, g: 'villes', un: 'exploitation' }, terre: { name: 'Terres à ouvrir', max: 1, g: 'villes', un: 'terre' }, rel: { name: 'Lieux de culte', max: 5, g: 'villes', un: 'lieu de culte' }, port: { name: 'Ports', max: 5, g: 'villes', un: 'port' },
   route: { name: 'Routes', max: 4, g: 'logi', un: 'route' }, relais: { name: 'Relais d’étape', max: 3, g: 'logi', un: 'relais' }, quai: { name: 'Embarcadères', max: 3, g: 'logi', un: 'embarcadère' },
 };
 /** Les défenses se commandent par rang : « def|cit », « wall|fort »… ; « pont » : les ponts sans rang. */
@@ -32,7 +32,8 @@ export const oeuvre = {
   /** Ce qu'il reste à faire pour un ordre : L (possible tout de suite, dans l'ordre où il s'y prendra : { i | r, lv, cost }), reste et or (jusqu'au niveau voulu), up (entretien ajouté), et ce qui bloque le reste. */
   planOe(k, lv = this.oeuvreDe()?.O[k] || 0, pid = this.player) {
     const o = this.oeuvreDe(pid), R = { L: [], reste: 0, or: 0, up: 0, tech: 0, pop: 0, place: 0, cours: 0 }; if (!lv) return R; const ra = 1 - this.rabaisOe(pid), neuf = o?.neuf !== false;
-    if (k === 'route') {
+    if (k === 'terre') { if (this.regle < 2) return R; for (const s of this.sites) { if (s.owner !== pid || !this.friche(s)) continue; if (s.mv) { R.reste++; R.cours++; continue; } const m = s.gis && !s.gis.c, r = m ? null : this.meilleureTerre(pid, [s], this.polities[pid].foodNet < 0 ? 'nourrir' : null)?.[1], P = m ? this.prospPlan(s.index, pid) : this.valeurPlan(s.index, 'etat', r, pid); R.reste++; R.or += P.cost; if ((!P.ok && !/Or insuffisant/.test(P.reason)) || P.risque > 20) { R.place++; continue; } R.L.push({ i: s.index, lv: 1, cost: P.cost, terre: m ? 1 : r, w: 10 * this.fertilite(s) - 5 * this.accesMois(s) }); } }
+    else if (k === 'route') {
       for (const r of this.myRoads(pid)) {
         const max = Math.min(lv, this.roadMax(r)), left = this.roadUp[cleR(r)]?.left; if (r.l >= max) continue; for (let v = r.l + (left ? 2 : 1); v <= max; v++) { R.reste++; R.or += this.roadCost(r, v) * ra; }
         if (left) { R.cours++; continue; } if (this.roadWhy(r, pid)) { R.place++; continue; } R.L.push({ r, lv: r.l + 1, cost: this.roadCost(r) * ra, w: (this.roadLoad?.get(cleR(r)) || 0) + (this.convLoad?.get(cleR(r)) || 0) });
@@ -62,7 +63,7 @@ export const oeuvre = {
     try {
       const un = (k) => {
         const z = P[k][0]; if (!z) return 0; if (z.cost > this.bourseOe(pid)) { attend = true; return -1; } P[k].shift(); const g0 = p.gold;
-        if (z.r) { if (this.roadWhy(z.r, pid)) return 1; p.gold -= z.cost; this.startRoad(z.r, pid); } else { const cat = k.split('|')[0], n = this.sites[z.i].queue.length; p.gold += 1e6; const ok = this.build(z.i, cat, pid); p.gold = g0; if (!ok) return 1; const q = this.sites[z.i].queue[n]; if (q) q.cost = Math.round(z.cost); p.gold = g0 - z.cost; }
+        if (z.terre) { if (!(z.terre === 1 ? this.prospecter(z.i, pid) : this.mettreEnValeur(z.i, 'etat', z.terre, pid)).ok) return 1; } else if (z.r) { if (this.roadWhy(z.r, pid)) return 1; p.gold -= z.cost; this.startRoad(z.r, pid); } else { const cat = k.split('|')[0], n = this.sites[z.i].queue.length; p.gold += 1e6; const ok = this.build(z.i, cat, pid); p.gold = g0; if (!ok) return 1; const q = this.sites[z.i].queue[n]; if (q) q.cost = Math.round(z.cost); p.gold = g0 - z.cost; }
         if (o.budget) o.caisse -= z.cost; o.log.n++; o.log.or += z.cost; o.log.N[k] = (o.log.N[k] || 0) + 1; return 1;
       };
       if (o.prio && P[o.prio]) { let r = 1; while (r > 0) r = un(o.prio); if (r < 0) return; }   // il économise pour la priorité avant tout le reste

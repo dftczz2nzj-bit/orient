@@ -454,7 +454,7 @@ export const ai = {
     this.monthEconomy(notes);
     this.metropoleMonth(notes);
     this.palaceMonth(notes); this.chargesMonth(); this.careersMonth(notes); this.furyMonth(notes); this.elitesMonth(notes); this.peuplesMonth(notes);
-    this.captMois(notes); this.gcMois(notes); this.canauxMois(notes); this.liensMois(notes); this.implantMois(notes); this.roadsMonth(notes); this.gcFin(notes); this.projetsMois(notes); this.oeuvreMois(notes); this.tradeMonth(notes); this.netMonth(notes); this.confMois(notes); this.expeMois(notes); this.congresMois(notes);
+    this.captMois(notes); this.gcMois(notes); this.canauxMois(notes); this.liensMois(notes); this.implantMois(notes); this.roadsMonth(notes); this.gcFin(notes); this.projetsMois(notes); this.oeuvreMois(notes); this.privMois(notes); this.envoisMois(notes); this.valeurMois(notes); this.marcheMois(); this.confAffaires(notes); this.tradeMonth(notes); this.netMonth(notes); this.confMois(notes); this.expeMois(notes); this.congresMois(notes);
     this.payMonth(notes);
     this.debtMonth(notes); this.nameMonth(notes);
     this.diploMonth(notes);
@@ -524,9 +524,9 @@ export const ai = {
 
   // ---------- sauvegarde ----------
   saveData() {
-    const SF = ['owner', 'lv', 'wall', 'pop', 'content', 'food', 'reserve', 'vets', 'tech', 'techPts', 'queue', 'garrison', 'conquered', 'comptoir', 'siege', 'building', 'pillaged', 'monument', 'fort', 'slots', 'colony', 'scorch', 'course', 'redoutes', 'relais', 'quai', 'rang', 'veut', 'veutNav', 'depot', 'cdt', 'vie', 'prep', 'ouvrage', 'horsDef', 'freed', 'foodIn', 'canal', 'defr', 'defrR', 'culture', 'qs', 'qm', 'law', 'lawT', 'relC', 'cm', 'col', 'colC', 'faub', 'raz', 'irr'];
+    const SF = ['owner', 'lv', 'wall', 'pop', 'content', 'food', 'reserve', 'vets', 'tech', 'techPts', 'queue', 'garrison', 'conquered', 'comptoir', 'siege', 'building', 'pillaged', 'monument', 'fort', 'slots', 'colony', 'scorch', 'course', 'redoutes', 'relais', 'quai', 'rang', 'veut', 'veutNav', 'depot', 'cdt', 'vie', 'prep', 'ouvrage', 'horsDef', 'freed', 'foodIn', 'canal', 'defr', 'defrR', 'culture', 'qs', 'qm', 'law', 'lawT', 'relC', 'cm', 'col', 'colC', 'faub', 'raz', 'irr', 'fri', 'gis', 'mv', 'reg', 'resX', 'promu', 'kind0', 'atel', 'eau', 'dig', 'aqua'];
     return {
-      v: 2, era: this.era, player: this.player, seed: this.seed, t: this.t, nextId: this.nextId, noCore: this.noCore || 0, endless: !!this.endless, hadCore: this.hadCore, evDone: [...(this.evDone || [])], knownReg: [...(this.knownReg || [])],
+      v: 2, regle: this.regle, mar: this.mar, era: this.era, player: this.player, seed: this.seed, t: this.t, nextId: this.nextId, noCore: this.noCore || 0, endless: !!this.endless, hadCore: this.hadCore, evDone: [...(this.evDone || [])], knownReg: [...(this.knownReg || [])],
       sites: this.sites.map((s) => { const o = {}; for (const k of SF) o[k] = s[k]; return o; }),
       asks: this.asks, askLast: this.askLast, askNext: this.askNext || [], dry: this.dry, dryLast: this.dryLast, demands: this.demands || [], armyGroups: this.armyGroups || [], polities: this.polities, units: [...this.units.values()], forces: [...this.forces.values()],
       gen: [...this.gen.values()], pairs: [...this.pairs.values()],
@@ -546,11 +546,11 @@ export const ai = {
   },
   loadData(d) {
     if ((d.v || 1) < 2 && d.sites.length === 1505) d = migrate1(d);
-    this.start(d.era, d.player, d.seed);
+    this.start(d.era, d.player, d.seed, d.regle || 1);
     for (const f of d.fondees || []) this.ajouterLieu(f);
     this.fondations = d.fondations || [];
     this.liens = d.liens || []; this.gcs = d.gcs || []; this.projets_ = d.projets || []; this.brouillon = d.brouillon || null;
-    d.sites.forEach((o, i) => { for (const k in o) if (o[k] !== undefined) this.sites[i][k] = o[k]; }); this._ov++; this._lc = null;
+    d.sites.forEach((o, i) => { for (const k in o) if (o[k] !== undefined) this.sites[i][k] = o[k]; }); for (const s of this.sites) { if (s.resX) s.res = s.resX; else if (s.gis) s.res = s.gis.r; if (s.promu) this.enVille(s); } this.mar = d.mar || null; this._ov++; this._lc = null;
     if (!d.pop2) for (const s of this.sites) { s.pop *= 2; s.food *= 2; s.reserve = Math.round(s.pop * 0.15); }
     this.asks = d.asks || []; this.askLast = d.askLast || {}; this.askNext = d.askNext || []; this.dry = d.dry || {}; this.dryLast = d.dryLast || {}; this.demands = d.demands || []; this.polities = d.polities; this.nextId = d.nextId; this.noCore = d.noCore; this.endless = !!d.endless; this.hadCore = d.hadCore; this.t = d.t; this.evDone = new Set(d.evDone || []); this.knownReg = new Set(d.knownReg || []); this.fogVer = (this.fogVer || 0) + 1;
     this.units = new Map(d.units.map((u) => [u.id, u])); this.forces = new Map(d.forces.map((f) => [f.id, f])); if (!d.fn) this.renameOld(); this.warsPast = d.warsPast || []; this.armyGroups = d.armyGroups || [];

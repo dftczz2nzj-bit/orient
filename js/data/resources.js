@@ -136,6 +136,9 @@ const FORCED3 = {
   ayutthaya: 'elephants', mergui: 'etain', lampang: 'benjoin', dingri: 'musc', ferme_de_karaganda: 'chevaux', ferme_dalga: 'fourrures', ferme_de_sarychagan: 'chevaux', thatta: 'indigo', hyderabad_sind: 'salpetre', debal: 'coton', panjshir: 'lapis',
 };
 
+/** La culture vivrière du pays. */
+export const vivrier = (s) => foodV2(s) || food(s);
+
 /** Ressource de chaque lieu : { siteId: resourceId }. v1 pour l'Inde, règles régionales et spécialités de la v2 ailleurs. */
 export function assignResources(sites) {
   const out = assignResourcesV1(sites);
