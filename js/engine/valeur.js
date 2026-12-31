@@ -12,6 +12,7 @@ const PAS = 400;
 export const MODES = {
   etat: { nom: 'La couronne', or: 180, mois: 4, part: 1, text: 'vous payez tout, tout le revenu est pour vous' },
   pion: { nom: 'Des pionniers', or: 40, mois: 9, part: 0, ans: 8, auto: [30, 2], text: 'terre donnée sans impôt pendant 8 ans : presque gratuit, mais lent' },
+  mil: { nom: 'Des soldats-colons', or: 120, mois: 5, part: 1, ans: 10, auto: [30, 3], solde: 8, text: 'pour les terres dures ou lointaines : 200 volontaires ou 2 unités de garnison ; le lieu est gardé, 8 or de solde par mois pendant 10 ans' },
   conf: { nom: 'Une confrérie', or: 0, mois: 5, part: 0.45, ans: 15, auto: [24, 3], text: 'elle avance tout et exploite 15 ans ; vous touchez 45 % du revenu' },
 };
 export const PROSP = { or: 60, mois: 3 };
@@ -27,7 +28,7 @@ export const valeur = {
   fertilite(s) {
     if (s._fert != null) return s._fert; const c = this.climatDe(s), eau = !!this.riverOf(s.index);
     const v = 44 + (eau ? 18 : 0) - c.ar * (eau ? 18 : 48) - 2.4 * Math.max(0, c.alt - 5) - (c.T < 3 ? 25 : c.T < 9 ? 10 : 0) + (TERROIR[this.regions[s.region]?.name] || 0) + 26 * (des(s, 1, 1) - 0.5);
-    return (s._fert = v < 26 ? 0 : v < 46 ? 1 : v < 64 ? 2 : 3);
+    return (s._fert = Math.min(3, (v < 26 ? 0 : v < 46 ? 1 : v < 64 ? 2 : 3) + (s.dig ? 1 : 0)));
   },
   estMine(s) { return SOUS.has(s.kind) && RESOURCES[s.res] && !['canne', 'dattes'].includes(s.res); },
   genreSol(s) { return this.estMine(s) ? 'mine' : s.kind === 'foret' ? 'bois' : 'sol'; },
@@ -39,7 +40,7 @@ export const valeur = {
   },
   eraNow() { const y = this.year; return y < 1605 ? 1 : y < 1700 ? 2 : y < 1800 ? 3 : y < 1870 ? 4 : 5; },
   /** Le niveau que la terre permet ; l'eau en ajoute un. */
-  resMax(s) { if (this.regle < 2) return 5; if (!rural(s)) return s.res && RESOURCES[s.res].cat >= 2 ? 5 : 3; if (this.estMine(s)) return s.gis?.n ?? 3; if (s.kind === 'foret') return 4; return Math.min(5, FERT[this.fertilite(s)].max + (s.irr || s.canal ? 1 : 0)); },
+  resMax(s) { if (this.regle < 2) return 5; if (!rural(s)) return s.res && RESOURCES[s.res].cat >= 2 ? 5 : 3; if (this.estMine(s)) return s.gis?.n ?? 3; if (s.kind === 'foret') return 4; return Math.min(5, FERT[this.fertilite(s)].max + (s.irr || s.canal || s.eau ? 1 : 0)); },
   /** Ce que rend un niveau d'exploitation : fertilité, filon qui s'épuise. */
   rendement(s) { if (this.regle < 2 || !s.res) return 1; if (!rural(s)) return 1; if (this.estMine(s)) return s.gis && s.gis.q <= 0 && !SANS_FIN.has(s.res) ? 0.25 : 1; if (s.kind === 'foret') return 1; return FERT[this.fertilite(s)].k; },
   /** Part du revenu qui revient à la couronne. */
@@ -83,13 +84,14 @@ export const valeur = {
   prospecter(i, pid = this.player) { const P = this.prospPlan(i, pid); if (!P.ok) return P; this.polities[pid].gold -= P.cost; this.sites[i].mv = { m: 'prosp', left: P.mois }; this.emit(false); return P; },
   /** Coût, durée et risque pour mettre en valeur, selon la façon choisie. */
   valeurPlan(i, m, res = null, pid = this.player) {
-    const s = this.sites[i], M = MODES[m], a = this.accesMois(s), loin = Math.min(a, 8), rude = this.harsh(s) ? 1.4 : 1, P = { m, res: res || s.res, acces: a, cost: Math.round(M.or * (1 + loin / 3) * rude / 10) * 10, mois: Math.round(M.mois * (1 + loin / 5) * rude), risque: Math.round(100 * clamp(0.04 * (a - 2) * rude, 0, 0.6)) }, no = (reason) => ({ ...P, ok: false, reason });
+    const s = this.sites[i], M = MODES[m], a = this.accesMois(s), loin = Math.min(a, 8), rude = this.harsh(s) ? 1.4 : 1, P = { m, res: res || s.res, acces: a, cost: Math.round(M.or * (1 + loin / 3) * rude / 10) * 10, mois: Math.round(M.mois * (1 + loin / 5) * rude), risque: Math.round(100 * clamp(0.04 * (a - 2) * rude * (m === 'mil' ? 0.4 : 1), 0, 0.6)) }, no = (reason) => ({ ...P, ok: false, reason });
     if (!s || s.owner !== pid || !rural(s)) return no('Il faut une terre à vous'); if (s.lv.res > 0) return no('Déjà en valeur'); if (s.mv) return no('Travaux en cours'); if (s.siege) return no('Lieu assiégé');
-    if (s.gis && !s.gis.c) return no('Il faut d’abord chercher un gisement'); if (!(a < 8)) return no('Trop loin de vos villes : aucun convoi n’y arrive'); if (!this.cultures(s).includes(P.res)) return no('Cette terre ne le permet pas');
+    if (s.gis && !s.gis.c) return no('Il faut d’abord chercher un gisement'); if (!(a < (m === 'mil' ? 14 : 8))) return no('Trop loin de vos villes : aucun convoi n’y arrive'); if (!this.cultures(s).includes(P.res)) return no('Cette terre ne le permet pas');
     if (m === 'conf') { P.k = this.confrerieIci(s, pid); if (!P.k) return no('Aucune confrérie amie dans les environs'); if (RESOURCES[P.res].food) return no('Les confréries ne financent que ce qui se vend au loin'); }
+    if (m === 'mil' && (this.polities[pid].col || 0) < 200 && this.garrisonUnits(s).filter((u) => u.cls !== 'ship').length < 2) return no('Il faut 200 colons volontaires ou 2 unités en garnison ici');
     if (m === 'pion' && this.fertilite(s) < 1 && !s.gis && s.kind !== 'foret') return no('Terre trop pauvre pour attirer des pionniers'); if (this.polities[pid].gold < P.cost) return no(`Or insuffisant (${P.cost})`); return { ...P, ok: true };
   },
-  mettreEnValeur(i, m, res = null, pid = this.player) { const P = this.valeurPlan(i, m, res, pid); if (!P.ok) return P; const s = this.sites[i]; this.polities[pid].gold -= P.cost; s.mv = { m, res: P.res, left: P.mois, k: P.k || undefined, by: pid, r: P.risque }; this.emit(false); return P; },
+  mettreEnValeur(i, m, res = null, pid = this.player) { const P = this.valeurPlan(i, m, res, pid); if (!P.ok) return P; const s = this.sites[i]; this.polities[pid].gold -= P.cost; if (m === 'mil') { const p = this.polities[pid]; if ((p.col || 0) >= 200) { p.col -= 200; this.addPeople(s, this.cultOf(pid), 200); } else for (const u of this.garrisonUnits(s).filter((u) => u.cls !== 'ship').sort((x, y) => x.men - y.men).slice(0, 2)) { this.addPeople(s, u.cult, u.men); this.removeUnit(u.id); } } s.mv = { m, res: P.res, left: P.mois, k: P.k || undefined, by: pid, r: P.risque }; this.emit(false); return P; },
   /** Changer de culture : une saison perdue. */
   changerPlan(i, res, pid = this.player) { const s = this.sites[i], c = 40 + 40 * (s?.lv.res || 0), no = (reason) => ({ ok: false, reason, cost: c }); if (!s || s.owner !== pid || !rural(s) || s.gis || s.kind === 'foret' || s.lv.res < 1) return no('Impossible ici'); if (s.res === res) return no('Déjà cultivé'); if (!this.cultures(s).includes(res)) return no('Cette terre ne le permet pas'); if (s.reg?.fin > this.t && s.reg.m === 'conf') return no('La confrérie décide jusqu’à la fin du bail'); if (s.mv) return no('Travaux en cours'); return this.polities[pid].gold < c ? no(`Or insuffisant (${c})`) : { ok: true, cost: c }; },
   changerCulture(i, res, pid = this.player) { const P = this.changerPlan(i, res, pid); if (!P.ok) return P; this.polities[pid].gold -= P.cost; const s = this.sites[i]; s.mv = { m: 'cult', res, left: 6, lv: s.lv.res }; this.recompute(); this.emit(false); return P; },
@@ -105,19 +107,23 @@ export const valeur = {
         if (w.m === 'prosp') { g.c = 1; dit(s, 'build', `${s.name} : on a trouvé ${RESOURCES[g.r].name.toLowerCase()}, un gisement ${['', '', 'modeste', 'correct', 'riche', 'exceptionnel'][g.n]}`); continue; }
         if (w.m === 'cult') { s.res = w.res; s.resX = w.res; dit(s, 'build', `${s.name} : premières récoltes (${RESOURCES[w.res].name.toLowerCase()})`); this.dirty = true; continue; }
         if (this.rand() * 100 < w.r) { dit(s, 'revolt', `${s.name} : l’installation a échoué, trop loin de tout ravitaillement`); continue; }
-        s.res = w.res; s.resX = w.res; s.lv.res = 1; s.fri = 0; s.pop += 180 + 60 * this.fertilite(s); s.content = Math.max(s.content, 55); s.reg = { m: w.m, k: w.k, t: this.t, fin: MODES[w.m].ans ? this.t + 12 * MODES[w.m].ans : 0 }; this.dirty = true; this._ov++;
+        s.res = w.res; s.resX = w.res; s.lv.res = 1; s.fri = 0; if (w.m === 'mil') { s.slots = Math.max(2, s.slots); if (!s.lv.def) s.lv.def = 1; } else s.pop += 180 + 60 * this.fertilite(s); s.content = Math.max(s.content, 55); s.reg = { m: w.m, k: w.k, t: this.t, fin: MODES[w.m].ans ? this.t + 12 * MODES[w.m].ans : 0 }; this.dirty = true; this._ov++;
         if (w.k) this.shiftOp(w.k, s.owner, 3); dit(s, 'build', `${s.name} : ${s.gis ? 'la mine est ouverte' : 'les premiers champs sont cultivés'} (${RESOURCES[s.res].name.toLowerCase()})`); continue;
       }
       if (!(s.lv.res > 0)) continue;
-      const r = s.reg; if (r?.fin && r.fin === this.t) { dit(s, 'gold', r.m === 'pion' ? `${s.name} : les pionniers paient désormais l’impôt` : `${s.name} : le bail de la confrérie (${NETS[r.k]?.name || ''}) s’achève, tout le revenu vous revient`); }
+      const r = s.reg; if (r?.fin && r.fin === this.t) { dit(s, 'gold', r.m === 'mil' ? `${s.name} : les soldats-colons sont devenus des villageois, plus de solde à payer` : r.m === 'pion' ? `${s.name} : les pionniers paient désormais l’impôt` : `${s.name} : le bail de la confrérie (${NETS[r.k]?.name || ''}) s’achève, tout le revenu vous revient`); }
+      if (r?.m === 'mil' && r.fin > this.t) { if (this.polities[s.owner].unpaid > 0) { r.late = (r.late || 0) + 1; if (r.late === 3) dit(s, 'revolt', `${s.name} : les soldats-colons réclament leur solde`); if (r.late >= 8) { s.lv.res = 0; s.fri = 1; s.reg = null; s.pop = Math.round(s.pop * 0.5); dit(s, 'revolt', `${s.name} : la colonie militaire est abandonnée, faute de solde`); this.dirty = true; continue; } } else r.late = 0; }
       if (r?.fin > this.t) { const A = MODES[r.m].auto; if ((this.t - r.t) % A[0] === A[0] - 1 && s.lv.res < Math.min(A[1], this.resMax(s)) && s.content >= 40 && !s.siege) { s.lv.res++; dit(s, 'build', `${s.name} s’agrandit : ${this.etapeNom(s).toLowerCase()}`); this.dirty = true; } }
       if (g && !SANS_FIN.has(s.res) && g.q > 0) { const a = g.q; g.q = Math.max(0, g.q - s.lv.res); if (a > 150 && g.q <= 150) dit(s, 'gold', `${s.name} : le filon s’amincit, il s’épuisera dans quelques années`); if (!g.q) dit(s, 'gold', `${s.name} : le filon est épuisé, la mine ne rend presque plus rien`); }
       if (this.t % 12 === s.index % 12) this.devenirVille(s, notes);
     }
-    for (const [pid, p] of Object.entries(this.polities)) if (p.alive) { if (p.ai) { this.aiValeur(pid, p); this.aiAtelier(pid, p); } else this.vocationMois(pid, p, notes); }
+    for (const [pid, p] of Object.entries(this.polities)) if (p.alive) { if (p.ai) { this.aiValeur(pid, p); this.aiAtelier(pid, p); this.aiEau(pid, p); } else this.vocationMois(pid, p, notes); }
   },
+  /** Les étapes d'une implantation : camp, village, bourg, ville. */
+  stade(s) { if (s.kind === 'ville') return 3; return !(s.lv.res > 0) ? -1 : s.pop < 500 || s.lv.res < 2 ? 0 : s.pop < 900 || s.lv.res < 3 ? 1 : 2; },
+  soldeCol(s) { return s.reg?.m === 'mil' && s.reg.fin > this.t ? MODES.mil.solde : 0; },
   /** Ce qui manque encore pour qu'une exploitation devienne une ville. */
-  villeManque(s) { const L = []; if (s.lv.res < 3) L.push('exploitation de niveau 3'); if (s.pop < 1200) L.push(`1 200 habitants (${s.pop})`); if (this.accesMois(s) > 1.5) L.push('une route plus rapide vers vos villes'); if (s.foodNet < 0) L.push('de quoi manger'); if (s.content < 45) L.push('des habitants plus contents'); return L; },
+  villeManque(s) { const L = []; if (s.lv.res < 3) L.push('exploitation de niveau 3'); if (s.pop < 1200) L.push(`1 200 habitants (${s.pop})`); if (this.accesMois(s) > (s.reg?.m === 'mil' ? 4 : 1.5)) L.push('une route plus rapide vers vos villes'); if (s.foodNet < 0) L.push('de quoi manger'); if (s.content < 45) L.push('des habitants plus contents'); return L; },
   devenirVille(s, notes) { if (!rural(s) || !s.owner || s.siege || this.villeManque(s).length) return false; const n = s.name; this.enVille(s); s.lv.urb = 1; s.content = Math.min(100, s.content + 5); this.dirty = true; if (s.owner === this.player) notes?.push({ type: 'gov', site: s.index, text: `${n} est devenu une ville${s.name !== n ? ` : ${s.name}` : ''}` }); return true; },
   /** Change le lieu en ville ; sert aussi à la relecture d'une sauvegarde. */
   enVille(s) { s.promu = 1; s.kind0 = s.kind0 || s.kind; s.kind = 'ville'; s.slots = Math.max(3, s.slots); s.name = s.name.replace(/^(Ferme|Mine|Mines|Plantation|Plantations|Forêt|Forêts|Saline|Salines) (de la |de l’|de l'|des |du |de |d’|d')/, '').replace(/^./, (c) => c.toUpperCase()); if (!s.qs) { this.seedQuarters(s); } this._near = {}; this._ov++; this._acc = null; },
@@ -137,7 +143,7 @@ export const valeur = {
   vocationMois(pid, p, notes) {
     for (const r in p.voc || {}) {
       const V = p.voc[r], T = this.sites.filter((s) => s.owner === pid && s.region === Number(r) && rural(s)); if (!T.length || T.some((s) => s.mv) || p.gold < 500) continue; const L = T.filter((s) => !(s.lv.res > 0) && !s.siege && this.accesMois(s) < 5), b = this.meilleureTerre(pid, L, V.but); if (!b) continue; const [s, res] = b;
-      if (!res) { this.prospecter(s.index, pid); continue; } for (const m of [V.m, ...['pion', 'conf', 'etat'].filter((x) => x !== V.m)]) if (this.mettreEnValeur(s.index, m, res, pid).ok) { notes.push({ type: 'build', site: s.index, text: `${this.regions[r].name} : ${MODES[m].nom.toLowerCase()} ouvre ${s.name} (${RESOURCES[res].name.toLowerCase()})` }); break; }
+      if (!res) { this.prospecter(s.index, pid); continue; } for (const m of [V.m, ...['pion', 'conf', 'etat', 'mil'].filter((x) => x !== V.m)]) if (this.mettreEnValeur(s.index, m, res, pid).ok) { notes.push({ type: 'build', site: s.index, text: `${this.regions[r].name} : ${MODES[m].nom.toLowerCase()} ouvre ${s.name} (${RESOURCES[res].name.toLowerCase()})` }); break; }
     }
   },
   /** L'ouvrage qui rapporterait le plus à une province, en une phrase et un geste. */
@@ -152,7 +158,7 @@ export const valeur = {
   /** Une terre à la fois, celle qui manque le plus au royaume : du grain s'il a faim, sinon ce qui se vend le mieux. */
   aiValeur(pid, p) {
     if (p.gold < 90) return; let L = this.sites.filter((s) => s.owner === pid && rural(s) && !(s.lv.res > 0) && !s.mv && !s.siege && this.accesMois(s) < 4); if (!L.length || this.rand() > Math.min(0.25, 0.0045 * L.length * (p.gold > 2500 ? 1.6 : p.gold > 700 ? 1 : 0.6))) return; if (L.length > 12) { const k = Math.floor(this.rand() * L.length); L = [...L.slice(k), ...L.slice(0, k)].slice(0, 12); }
-    const b = this.meilleureTerre(pid, L, (p.foodNet || 0) < 0 ? 'nourrir' : null); if (!b) return; const [s, r] = b; if (!r) return this.prospecter(s.index, pid); const h = this.rand(); for (const m of p.gold > 700 && h < 0.45 ? ['etat', 'conf', 'pion'] : h < 0.75 ? ['conf', 'pion', 'etat'] : ['pion', 'conf', 'etat']) if (this.mettreEnValeur(s.index, m, r, pid).ok) return;
+    const b = this.meilleureTerre(pid, L, (p.foodNet || 0) < 0 ? 'nourrir' : null); if (!b) return; const [s, r] = b; if (!r) return this.prospecter(s.index, pid); const h = this.rand(); for (const m of p.gold > 700 && (this.harsh(s) || this.accesMois(s) > 2.5) ? ['mil', 'etat', 'conf'] : p.gold > 700 && h < 0.45 ? ['etat', 'conf', 'pion'] : h < 0.75 ? ['conf', 'pion', 'etat'] : ['pion', 'conf', 'etat']) if (this.mettreEnValeur(s.index, m, r, pid).ok) return;
   },
 };
 /** Ce qui reste d'une marchandise après tant de « km de piste ». */

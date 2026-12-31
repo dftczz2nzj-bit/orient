@@ -317,7 +317,7 @@ export class UI {
       return { title, sub, body: b };
     }
     // emplacements
-    b += '<!--bat-->' + this.atelierHtml(s, own);
+    b += '<!--bat-->' + this.atelierHtml(s, own) + this.eauHtml(s, own);
     b += `<h4>Emplacements ${g.usedSlots(s)}/${s.slots}</h4><div class="tiles">`;
     for (const cat of CAT_ORDER) {
       const lv = s.lv[cat];
@@ -362,7 +362,7 @@ export class UI {
       b += `<div class="btns col"><button data-act="atlas" data-i="${s.index}">🗺 Choisir sur la carte<br><small>relier par une route ou un canal, aménager un fleuve, fonder une ville ou une cité fluviale</small></button><button data-act="logi" data-i="${s.index}">🧭 Temps de trajet depuis ici</button></div>`;
     }
     if (s.colony) b += `<div class="row"><span>${ICON.flag} <b>Colonie militaire</b><br><small class="fx">+1 emplacement · +5 vivres · garnison presque gratuite · 15 or par mois</small></span></div>`;
-    else if (g.harsh(s) && s.slots < 4) { const cc = g.canColony(s.index); b += `<div class="row"><span>${ICON.flag} Colonie militaire<br><small class="fx nx">terre hostile : 200 volontaires ou 2 unités s’installent, +1 emplacement, 15 or par mois ; perdue après 6 mois sans solde</small></span>${cc.ok ? `<button class="mini" data-act="colony">Fonder · ${n0(cc.cost)} or</button>` : `<small class="why">${esc(cc.reason)}</small>`}</div>`; }
+    else if (g.harsh(s) && s.slots < 4 && !(g.regle >= 2 && s.kind !== 'ville')) { const cc = g.canColony(s.index); b += `<div class="row"><span>${ICON.flag} Colonie militaire<br><small class="fx nx">terre hostile : 200 volontaires ou 2 unités s’installent, +1 emplacement, 15 or par mois ; perdue après 6 mois sans solde</small></span>${cc.ok ? `<button class="mini" data-act="colony">Fonder · ${n0(cc.cost)} or</button>` : `<small class="why">${esc(cc.reason)}</small>`}</div>`; }
     if (g.ransomed(s)) b += `<div class="warn">Région rançonnée : +${n0(g.ransomGold(s))} or par mois, la population fuit.</div>`;
     // recrutement
     b += '<!--arm-->';
@@ -1299,7 +1299,7 @@ export class UI {
     const gen = g.generalOf(f); const site = g.forceSite(f); const fleet = g.isFleet(f);
     const free = g.courtOf(g.player).filter((x) => x.force === f.id || g.isIdle(x)).sort((a, b) => g.talent(b, fleet ? 'sea' : 'war') - g.talent(a, fleet ? 'sea' : 'war'));
     const others = g.mergeable(f);
-    let b = this.forceBand(f, fleet) + `<div class="stats"><div><i>Effectif</i><b>${n0(g.forceMen(f))}</b></div><div><i>Moral</i><b class="${f.morale < 40 ? 'neg' : ''}">${f.morale}</b></div><div><i>Vivres</i><b class="${f.provisions < 1 ? 'neg' : ''}">${f.provisions.toFixed(1)} m</b></div><div><i>Vitesse</i><b>${Math.round(g.forceSpeed(f))} km</b></div><div><i>Puissance</i><b>${Math.round(g.forcePower(f))}</b></div><div><i>Lieu</i><b>${esc(site.name)}</b></div><div><i>Expérience</i><b>${GRADES[Math.round(avg(g.forceUnits(f), (u) => u.vet || 0))]}</b></div><div><i>Armement</i><b class="${avg(g.forceUnits(f), (u) => u.tech) < g.eraTech() - 3 ? 'neg' : ''}">niv. ${Math.round(avg(g.forceUnits(f), (u) => u.tech))}</b></div><div><i>Qualité</i><b>×${avg(g.forceUnits(f), (u) => g.quality(u) / (1 + 0.03 * g.eraTech())).toFixed(1).replace('.', ',')}</b></div></div>`;
+    let b = this.forceBand(f, fleet) + this.envoiHtml({ f: f.id }, f.owner === g.player && !fleet && f.provisions < 2.5) + `<div class="stats"><div><i>Effectif</i><b>${n0(g.forceMen(f))}</b></div><div><i>Moral</i><b class="${f.morale < 40 ? 'neg' : ''}">${f.morale}</b></div><div><i>Vivres</i><b class="${f.provisions < 1 ? 'neg' : ''}">${f.provisions.toFixed(1)} m</b></div><div><i>Vitesse</i><b>${Math.round(g.forceSpeed(f))} km</b></div><div><i>Puissance</i><b>${Math.round(g.forcePower(f))}</b></div><div><i>Lieu</i><b>${esc(site.name)}</b></div><div><i>Expérience</i><b>${GRADES[Math.round(avg(g.forceUnits(f), (u) => u.vet || 0))]}</b></div><div><i>Armement</i><b class="${avg(g.forceUnits(f), (u) => u.tech) < g.eraTech() - 3 ? 'neg' : ''}">niv. ${Math.round(avg(g.forceUnits(f), (u) => u.tech))}</b></div><div><i>Qualité</i><b>×${avg(g.forceUnits(f), (u) => g.quality(u) / (1 + 0.03 * g.eraTech())).toFixed(1).replace('.', ',')}</b></div></div>`;
     { const m = g.troopMood(f); if (Math.abs(m) >= 0.08) b += `<p class="small ${m < 0 ? 'neg' : 'pos'}">${m < 0 ? 'Des régiments d’une autre culture servent à contrecœur : un général des leurs ou une meilleure acceptation les apaiserait.' : 'Ces régiments suivent volontiers un chef de leur culture.'}</p>`; }
     if (f.at != null && site.owner === f.owner) { const c = g.equipCost(g.forceUnits(f), site); if (c >= 1) b += `<div class="btns"><button data-act="rearm" class="${this.me().gold < c ? 'dis' : ''}">Rééquiper au niveau ${g.effTech(site)} · ${n0(c)} or</button></div>`; }
     if (f.why?.length) b += this.whyHtml('Pourquoi ce moral (dernier mois)', f.why);

@@ -112,7 +112,7 @@ export const economy = {
     if (travail > 1) for (const k of ['craft', 'taxCity', 'taxRural', 'port', 'resGold', 'resBase', 'farm', 'base']) P[k] *= travail;
     if (s.lv.rel > 0) { P.relCost = s.lv.rel * 2; P.relFood = s.lv.rel * Math.min(1, s.pop / 3000); }
     if (s.comptoir) P.comptoir = 6 + 2 * s.lv.port;
-    P.up = DEF_UP[s.lv.def] + WALL_UP[s.wall] + RELAY_UP[s.relais || 0] + QUAI.up[s.quai === true ? 1 : s.quai || 0] + s.lv.port + (s.colony ? COLONY_UP : 0); P.ransom = owner ? this.ransomGold(s) : 0;
+    P.up = DEF_UP[s.lv.def] + WALL_UP[s.wall] + RELAY_UP[s.relais || 0] + QUAI.up[s.quai === true ? 1 : s.quai || 0] + s.lv.port + (s.colony ? COLONY_UP : 0) + this.soldeCol(s); P.ransom = owner ? this.ransomGold(s) : 0;
     return P;
   },
   ecoReport(pid) {
@@ -477,6 +477,7 @@ export const economy = {
         } else if (q.kind === 'monument') { this.finishMonument(s, notes);
         } else if (q.kind === 'faubourg') { this.finirFaubourg(s, notes);
         } else if (q.kind === 'atelier') { s.atel = q.k; if (s.owner === this.player) notes.push({ type: 'build', site: s.index, text: `${s.name} : l’atelier ouvre ses portes` });
+        } else if (q.kind === 'deriv' || q.kind === 'digue' || q.kind === 'aqueduc') { this.eauFinie(s, q.kind, notes);
         } else if (q.kind === 'irrig') { s.irr = 1; if (s.owner === this.player) notes.push({ type: 'build', site: s.index, text: `${s.name} : l’eau arrive dans les champs` });
         } else if (q.kind === 'recruit') {
           const vet = s.vets >= q.men ? 1 : 0; if (vet) s.vets -= q.men;
@@ -518,7 +519,7 @@ export const economy = {
     if (s.kind === 'pont') return;
     const pop0 = s.pop; s.popCap = false;
     const nat = s.owner ? this.nv(s.owner, 'popGrowth') : 0;
-    const fed = this.fedOf(s), popMax = (s.kind === 'ville' ? 1 + 0.15 * fed : 1) * (s.kind === 'ville' ? Math.max(POP_MAX[s.lv.urb], [6400, 3000, 1200, 500][clamp(s.tier, 1, 4) - 1]) : 300 + (this.regle >= 2 ? 350 : 300) * s.lv.res) + this.defrPlace(s) + (s.faub || 0) * 2500;
+    const fed = this.fedOf(s), popMax = (s.kind === 'ville' ? 1 + 0.15 * fed : 1) * (s.kind === 'ville' ? Math.max(POP_MAX[s.lv.urb], [6400, 3000, 1200, 500][clamp(s.tier, 1, 4) - 1]) : 300 + (this.regle >= 2 ? 350 : 300) * s.lv.res) + this.defrPlace(s) + (s.faub || 0) * 2500 + (s.aqua ? 0.2 * POP_MAX[s.lv.urb] : 0);
     if (s.food < 0) { s.pop = Math.round(s.pop * 0.985); s.content = Math.max(0, s.content - 1.5); s.food = Math.max(s.food, -s.pop / 20); }
     else if (s.pop > popMax) s.popCap = true; // plafond atteint : elle ne grandit plus mais ne se vide pas
     else if (s.content >= 40) { s.pop = Math.round(s.pop * (1 + 0.0027 * (this.regle >= 2 ? 0.45 : 1) * (1 + nat / 100) * (1 + fed) * (s.content > 70 ? 1.5 : 1))); if (s.pop < popMax * 0.5) s.pop += this.regle >= 2 ? Math.max(this.friche(s) ? 0 : 2, Math.round(s.pop * 0.0015)) : Math.max(4, Math.round(s.pop * 0.005)); } // un lieu vidé se repeuple

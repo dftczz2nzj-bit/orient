@@ -27,6 +27,11 @@ export const RESOURCES2 = {
   tabac:      { name: 'Tabac', cat: 1, noun: 'Champs de tabac', nat: { content: 2 }, text: 'Contentement +2' },
   soufre:     { name: 'Soufre', cat: 2, noun: 'Soufrière', nat: { artCost: -8 }, text: 'Artillerie −8 %' },
   zinc:       { name: 'Zinc', cat: 2, noun: 'Mine de zinc', nat: { buildCost: -3 }, text: 'Construction −3 %' },
+  fab_etoffes:  { name: 'Étoffes', cat: 2, noun: 'Tissage', fini: 'etoffes', nat: {}, text: 'Produit fini' },
+  fab_douceurs: { name: 'Sucre raffiné', cat: 2, noun: 'Raffinerie', fini: 'douceurs', nat: {}, text: 'Produit fini' },
+  fab_outils:   { name: 'Outils et canons', cat: 2, noun: 'Fonderie', fini: 'outils', nat: {}, text: 'Produit fini' },
+  fab_luxe:     { name: 'Objets d’art', cat: 3, noun: 'Atelier d’art', fini: 'luxe', nat: {}, text: 'Produit fini' },
+  fab_guerre:   { name: 'Poudre', cat: 2, noun: 'Poudrerie', fini: 'guerre', nat: {}, text: 'Produit fini' },
   petrole:    { name: 'Pétrole', cat: 3, noun: 'Puits de pétrole', minEra: 5, nat: { techPts: 10, shipCost: -15 }, text: 'Technologie +10 %, navires −15 %' },
   caoutchouc: { name: 'Caoutchouc', cat: 2, noun: 'Plantation d’hévéas', minEra: 5, nat: { shipCost: -5, upkeep: -5 }, text: 'Navires −5 %, entretien −5 %' },
 };

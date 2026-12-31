@@ -51,7 +51,7 @@ export const networks = {
     if (!q || q === pid) return 0; let b = 0; for (const k in NETS) { if (!this.netIn(k, q)) continue; const o = this.netOp(k, pid), pol = this.netPol(k, pid); if (o < -30) b -= 0.08; else if (this.netIn(k, pid)) b += pol === 'charte' ? 0.12 : pol === 'tol' ? 0.04 : 0; } return clamp(b, -0.3, 0.35);
   },
   /** Droits payés chaque mois par les communautés. */
-  netGold(pid, L) { let g = 0; for (const k in NETS) g += this.netIn(k, pid) * GOLD[this.netPol(k, pid)]; return g + this.holdGold(pid, L); },
+  netGold(pid, L) { let g = 0; for (const k in NETS) g += this.netIn(k, pid) * GOLD[this.netPol(k, pid)]; return g + this.holdGold(pid, L) + this.rentes(pid); },
   /** Achats à l'étranger moins chers quand un réseau ami vend ce produit et tient aussi les places du vendeur. */
   netDeal(pid, q, res) { return Object.keys(NETS).some((k) => NETS[k].res.includes(res) && this.netPol(k, pid) === 'charte' && this.netIn(k, pid) && this.netIn(k, q)) ? 0.7 : 1; },
   netLoyal(pid, fam) { for (const k in NETS) if (NETS[k].fac.includes(fam)) return this.netOp(k, pid) / 8; return 0; },

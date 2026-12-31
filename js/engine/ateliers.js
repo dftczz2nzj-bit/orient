@@ -18,7 +18,9 @@ export const ateliers = {
   },
   batirAtelier(i, k, pid = this.player) { const P = this.atelierPlan(i, k, pid); if (!P.ok) return P; this.polities[pid].gold -= P.cost; this.sites[i].queue.push({ kind: 'atelier', k, left: P.mois, cost: P.cost }); this.recompute(); this.emit(false); return P; },
   /** Ce que la province a de cette matière chaque mois : ce qu'elle garde et ce que les marchands apportent. */
-  matiere(region, k) { return Math.max(0, this.mar?.[region]?.[k]?.s || 0); },
+  matiere(region, k) { return Math.max(0, this.mar?.[region]?.[k]?.m ?? this.mar?.[region]?.[k]?.s ?? 0); },
+  /** L'atelier vu comme une exploitation : ce que les marchands viennent y chercher. */
+  produitFini(s, k) { return { ...s, res: `fab_${k}`, lv: { ...s.lv, res: s.atel === k ? Math.max(1, Math.round(s.lv.urb * this.atelierMarche(s, k))) : 0 } }; },
   /** Part de sa capacité à laquelle un atelier tourne, de 0 à 1. */
   atelierMarche(s, k = s.atel, plus = 0) { const n = (this.mar?.[s.region]?.[k]?.a || 0) + plus; return clamp(this.matiere(s.region, k) / (ATEL.besoin * Math.max(1, n)), 0, 1); },
   atelierOr(s, k = s.atel, plus = 0) { if (!k) return 0; const m = this.mar?.[s.region]?.[k]; return ATELIERS[k].or * Math.max(1, s.lv.urb) * this.atelierMarche(s, k, plus) * (0.5 + 0.5 * (m?.p ?? 1)); },

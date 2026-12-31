@@ -93,7 +93,7 @@ export const MONDE_UI = {
       const Q = g.confCours(k).slice(0, 6), cap = g.alive().filter((p) => p.id !== g.player && g.captTotal(p.id, g.player) > 0), wG = g.confMissionNon(k, 'grain');
       b += `<h4>Lui confier une mission</h4><p class="muted small">Une tous les deux ans.</p><div class="btns col">${bt('confMis', 'Faire venir une personne de talent · 400 or', { k, m: 'gens' }, g.confMissionNon(k, 'gens') || '')}${bt('confMis', 'Acheter du grain au loin · 300 or', { k, m: 'grain' }, wG || '')}${cap.map((p) => bt('confMis', `Racheter vos captifs chez ${court(p.id)} · ${n0(g.confMissionPrix(k, 'rachat', p.id))} or`, { k, m: 'rachat', q: p.id }, g.confMissionNon(k, 'rachat', p.id) || '')).join('')}</div>${Q.length ? `<small class="muted">Plaider pour vous (150 or) auprès de :</small><div class="chips fin-ch">${Q.map((x) => bt('confMis', court(x.q), { k, m: 'plaider', q: x.q }, g.confMissionNon(k, 'plaider', x.q) || '')).join('')}</div>` : ''}`;
     }
-    return `${b}</div>`;
+    return `${b}${this.privHtml(k)}</div>`;
   },
 
   // ---------- autres grands projets ----------

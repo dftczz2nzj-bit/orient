@@ -96,11 +96,11 @@ export const trade = {
     return { make, come, far: this.farSales() };
   },
   /** Valeur mensuelle avant péages. mine : la route est déjà comptée parmi les arrivages. */
-  tradeGross(pid, a, b, tm, wet, K, mine = false) {
-    const A = this.sites[a], B = this.sites[b], k = A.res + '|' + B.region, sup = K.make.get(k) || 0, riv = Math.max(0, (K.come.get(k) || 0) - (mine ? 1 : 0));
+  tradeGross(pid, a, b, tm, wet, K, mine = false, fini = null) {
+    const A = fini ? this.produitFini(this.sites[a], fini) : this.sites[a], B = this.sites[b], k = A.res + '|' + B.region, sup = K.make.get(k) || 0, riv = Math.max(0, (K.come.get(k) || 0) - (mine ? 1 : 0));
     const vol = 0.6 + 0.2 * A.lv.res, far = clamp(0.35 + Math.sqrt(2 * this.droit(a, b) / 1900), 0.35, 1.8) * this.rapidite(A.res, a, b, tm), city = clamp(0.5 + Math.sqrt(B.pop / 10000), 0.5, 2), rare = this.regle < 2 || RESOURCES[A.res].food ? 1 / (1 + 0.6 * sup) / (1 + 0.35 * riv) : 0.6 * clamp(this.prixDe(B.region, A.res) - 0.35 * this.prixDe(A.region, A.res), 0, 2.2);
     const bon = 1 + this.nv(pid, 'trade') / 100 + (wet ? 0.1 * this.palaceLv(pid, 'cartes') : 0) + (FACT[this.govOf(pid, A.region)?.fam]?.a === 'marchand' ? 0.15 : 0) + (B.owner !== pid ? 0.04 * this.ambLv(pid, B.owner, 'negociant') + (((e) => e && e.by === pid && e.end > this.t)(this.pair(pid, B.owner).edict) ? 0.15 : 0) : 0);
-    return (this.regle < 2 ? 1 : reste(A.res, tm) * this.rendement(A)) * price(A.res) * vol * far * city * rare * (wet ? 1.05 : 1.3) * (RESOURCES[A.res].food ? 1 + 1.4 * this.hungerOf(B) : 1) * bon * (B.owner === pid ? OWN : 1);
+    return (this.regle < 2 ? 1 : reste(A.res, tm) * (fini ? 1 : this.rendement(A))) * price(A.res) * vol * far * city * rare * (wet ? 1.05 : 1.3) * (RESOURCES[A.res].food ? 1 + 1.4 * this.hungerOf(B) : 1) * bon * (B.owner === pid ? OWN : 1);
   },
   /** Droits d'entrée du pays d'arrivée ; un comptoir sur place en dispense. */
   duty(pid, B) { return !B.owner || B.owner === pid || B.comptoir === pid ? 0 : this.tollRate(B.owner, pid) * 0.7; },
@@ -108,10 +108,10 @@ export const trade = {
   tradeMax(pid) { let c = 0, w = 0; for (const s of this.sites) if (s.owner === pid) { if (s.lv.urb >= 3) c++; w += s.lv.port; } return Math.min(ROUTES_MAX, 2 + Math.round(0.8 * Math.sqrt(c) + 0.7 * Math.sqrt(w))); },
   tradeCost(v) { return Math.round(40 + 3 * v); },
   /** Meilleurs débouchés d'une exploitation. */
-  tradeFrom(pid, a, n = 4, K = this.tradeMarket()) {
-    const A = this.sites[a]; if (A.owner !== pid || !A.res || A.lv.res < 1 || this.routesOf(pid).some((r) => r.a === a)) return []; const M = this.tradeMap(a, pid), L = [], seen = {};
-    for (const B of this.sites) { const b = B.index; if (b === a || B.region === A.region || M.D[b] > FAR || this.insense(a, b, M.km[b]) || !this.isMarket(pid, B) || (B.res === A.res && B.lv.res > 0)) continue; const g = this.tradeGross(pid, a, b, M.tm[b], M.wet[b], K), v = g * M.keep[b] * (1 - this.duty(pid, B)); if (v >= 2) L.push({ a, b, res: A.res, g, v, km: Math.round(M.km[b]), tm: M.tm[b], sea: M.wet[b], cost: this.tradeCost(v) }); }
-    L.push(...this.farFrom(pid, a, M)); L.sort((x, y) => y.v - x.v); const out = L.filter((x) => { const k = x.mk || this.sites[x.b].region; return seen[k] ? false : (seen[k] = 1); }).slice(0, n); for (const x of out) { x.path = this.tradePath(M, x.u ?? x.b); delete x.u; x.jam = this.jamOf(x.path, x.g); x.v *= x.jam.k * BASE * (1 + this.riverBonus(x.path)); } return out;
+  tradeFrom(pid, a, n = 4, K = this.tradeMarket(), fini = null) {
+    const A = fini ? this.produitFini(this.sites[a], fini) : this.sites[a]; if (A.owner !== pid || !A.res || A.lv.res < 1 || this.routesOf(pid).some((r) => r.a === a && (r.fini || null) === fini)) return []; const M = this.tradeMap(a, pid), L = [], seen = {};
+    for (const B of this.sites) { const b = B.index; if (b === a || B.region === A.region || M.D[b] > FAR || this.insense(a, b, M.km[b]) || !this.isMarket(pid, B) || (fini ? B.atel === fini : B.res === A.res && B.lv.res > 0)) continue; const g = this.tradeGross(pid, a, b, M.tm[b], M.wet[b], K, false, fini), v = g * M.keep[b] * (1 - this.duty(pid, B)); if (v >= 2) L.push({ a, b, res: A.res, g, v, km: Math.round(M.km[b]), tm: M.tm[b], sea: M.wet[b], cost: this.tradeCost(v) }); }
+    if (!fini) L.push(...this.farFrom(pid, a, M)); L.sort((x, y) => y.v - x.v); const out = L.filter((x) => { const k = x.mk || this.sites[x.b].region; return seen[k] ? false : (seen[k] = 1); }).slice(0, n); for (const x of out) { x.path = this.tradePath(M, x.u ?? x.b); delete x.u; x.jam = this.jamOf(x.path, x.g); x.v *= x.jam.k * BASE * (1 + this.riverBonus(x.path)); } return out;
   },
   /** Idées de routes du royaume : les produits les plus précieux d'abord. */
   tradeIdeas(pid, n = 5, tries = 10) {
@@ -136,11 +136,11 @@ export const trade = {
   tradeRun(pid, r, K) {
     const S = this.sites, n = S.length, B = S[r.b], out = { g: 0, v: 0, pay: [], stop: '' }; out.stop = this.destStop(pid, r); if (out.stop) return out;
     out.stop = this.pathStop(pid, r.path); if (out.stop) { if (/neige/.test(out.stop)) out.snow = 1; return out; }
-    out.tm = this.tempsMarchand(r.path); out.vite = this.rapidite(r.res, r.a, r.b, out.tm, !!r.mk); let v = out.g = r.mk ? this.farGross(pid, r.a, r.mk, K.far || this.farSales(), true) * out.vite : this.tradeGross(pid, r.a, r.b, out.tm, r.sea, K, true), last = pid; if (this.regle >= 2) { const pc = (r.net ? 1 : COLPORTEURS.part) * Math.max(0.3, this.partCouronne(S[r.a])); v *= pc; out.g *= pc; } const cut = (o, f) => { if (f > 0) { out.pay.push([o, v * f]); v *= 1 - f; } };
+    out.tm = this.tempsMarchand(r.path); out.vite = this.rapidite(r.res, r.a, r.b, out.tm, !!r.mk); let v = out.g = r.mk ? this.farGross(pid, r.a, r.mk, K.far || this.farSales(), true) * out.vite : this.tradeGross(pid, r.a, r.b, out.tm, r.sea, K, true, r.fini || null), last = pid; if (this.regle >= 2) { const pc = (r.net ? 1 : COLPORTEURS.part) * (r.fini ? 1 : Math.max(0.3, this.partCouronne(S[r.a]))) * (r.net && this.aPriv(r.net, 'franc', pid) ? 1.1 : 1); v *= pc; out.g *= pc; } const cut = (o, f) => { if (f > 0) { out.pay.push([o, v * f]); v *= 1 - f; } };
     for (let i = 0; i < r.path.length; i++) {
       const u = r.path[i], at = u % n, s = S[at], w = i ? r.path[i - 1] : -1;
       if (u < n) {
-        if (s.owner && s.owner !== last && s.owner !== pid && (i < r.path.length - 1 || s.owner !== B.owner)) cut(s.owner, this.tollRate(s.owner, pid)); if (s.owner) last = s.owner;
+        if (s.owner && s.owner !== last && s.owner !== pid && (i < r.path.length - 1 || s.owner !== B.owner)) cut(s.owner, this.peage(s.owner, pid, r.net)); if (s.owner) last = s.owner;
       } else if (w >= n) for (const x of this.tradeSea()[w % n].find((e) => e.to === at)?.st || []) { const h = (this.straitHold || {})[x]; if (h && h !== pid) cut(h, this.tollRate(h, pid)); }
     }
     cut(B.owner, this.duty(pid, B)); out.v = v * Math.max(0.3, 1 + (out.net = (B.owner ? this.netRoute(pid, B.owner) : 0) + this.holdRoute(pid, r.a, r.b))) * (1 + (out.voie = this.voieBonus(r.path)).b) * BASE * (1 + (out.river = this.riverBonus(r.path))); out.raw = out.g; if (r.jam && r.jam.k < 1) { out.jam = r.jam; out.v *= r.jam.k; out.g *= r.jam.k; for (const x of out.pay) x[1] *= r.jam.k; } return out;
@@ -179,7 +179,7 @@ export const trade = {
       if (!p.routes?.length) continue; if (!p.alive) { p.routes = []; continue; } const me = p.id === this.player;
       p.routes = p.routes.filter((r, k) => {
         const A = S[r.a], B = S[r.b], lost = (why) => { if (me) notes.push({ type: 'gold', site: r.a, text: `Route ${A.name} – ${this.destName(r)} perdue : ${why}` }); return false; };
-        if (A.owner !== p.id || A.res !== r.res || A.lv.res < 1) return lost('plus rien à vendre'); const x = this.tradeRun(p.id, r, K);
+        if (A.owner !== p.id || (r.fini ? A.atel !== r.fini : A.res !== r.res || A.lv.res < 1)) return lost('plus rien à vendre'); const x = this.tradeRun(p.id, r, K);
         // une route coupée cherche un détour ; les autres revoient leur trajet une fois l'an, ou dès qu'un ouvrage neuf peut les raccourcir
         if (!this.destStop(p.id, r) && calc > 0 && ((x.stop && !x.snow && (this.t + k) % 3 === 0) || r.revoir || (this.t + r.a) % 12 === 0)) {
           calc--; const deja = this.surPath(r.path), M = this.tradeMap(r.a, p.id, (r.g || 0) / (r.jam?.k || 1), deja), u = r.path[r.path.length - 1], neuf = r.revoir; delete r.revoir; const Z = x.stop && !x.snow ? { x: M.D[u] < FAR ? 9 : 0, path: null } : this.vautMieux(p.id, r, M, deja);

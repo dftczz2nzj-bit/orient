@@ -1,5 +1,6 @@
 // Grands chantiers du joueur : un ouvrage se paie comptant, à crédit, par une concession, ou se bâtit à bras d'hommes (soldats, ouvriers nourris, corvée).
 // Un chantier non soldé avance au rythme de ce qui y est apporté : l'ouvrage (canal, route, ville, fort…) porte `gc`, le numéro de son chantier.
+import { EAUX } from './eaux.js';
 import { GRAIN_PRICE } from './grain.js';
 import { clamp } from './util.js';
 import { CAPT } from './prisonniers.js';
@@ -60,6 +61,8 @@ export const chantiers = {
       else if (k === 'monument') { P = this.canMonument(q.i, pid); nom = `${this.monumentName(S[q.i])} de ${n(q.i)}`; i = q.i; }
       else if (k === 'faubourg') { P = this.faubourgPlan(q.i, pid); nom = `Quartier neuf à ${n(q.i)}`; i = q.i; }
       else if (k === 'irrig') { P = this.irrigPlan(q.i, pid); nom = `Irrigation à ${n(q.i)}`; i = q.i; }
+      else if (k === 'deriv' || k === 'digue' || k === 'aqueduc') { P = this.eauPlan(k, q.i, pid); nom = `${EAUX[k].nom} à ${n(q.i)}`; i = q.i; }
+      else if (k === 'terre') { const V = this.valeurPlan(q.i, 'etat', q.res, pid); P = { ...V, months: V.mois }; nom = `Mettre en valeur ${n(q.i)}`; i = q.i; }
       else if (k === 'niv') { const N = this.nivPlan(q, pid); P = N.L.length ? { ok: true, cost: N.L.reduce((a, x) => a + x[2].cost, 0), months: Math.max(...N.L.map((x) => x[2].months)), L: N.L.map(([a, c]) => [a, c]) } : { ok: false, reason: N.why || (N.cours ? 'Chantiers en cours' : 'Déjà fait') }; nom = `${q.L.length} lieux au niveau ${q.to}`; i = (N.L[0] || q.L[0])[0]; }
       else if (k === 'rte') { const N = this.rtePlan(q, pid); P = N.L.length ? { ok: true, cost: N.L.reduce((a, r) => a + this.roadCost(r), 0), months: Math.max(...N.L.map((r) => this.roadMonths(r))), L: N.L.map((r) => [r.a, r.b]) } : { ok: false, reason: N.why || (N.cours ? 'Chantiers en cours' : 'Déjà fait') }; nom = 'Routes'; const r = N.L[0]; i = r ? (S[r.a].owner === pid ? r.a : r.b) : q.L[0][0]; }
       else if (k === 'lot') {
@@ -88,6 +91,8 @@ export const chantiers = {
     if (k === 'monument') return this.buildMonument(q.i, pid) && dernier(S[q.i].queue);
     if (k === 'faubourg') return this.faubourg(q.i, pid).ok && dernier(S[q.i].queue);
     if (k === 'irrig') return this.irriguer(q.i, pid).ok && dernier(S[q.i].queue);
+    if (EAUX[k]) return this.eauFaire(k, q.i, pid).ok && dernier(S[q.i].queue);
+    if (k === 'terre') return this.mettreEnValeur(q.i, 'etat', q.res, pid).ok && [S[q.i].mv];
     if (k === 'niv') return this.lancerOuvrage('lot', { L: this.nivPlan(q, pid).L.map(([a, c]) => [a, c]) }, pid);
     if (k === 'rte') return this.lancerOuvrage('route', { L: this.rtePlan(q, pid).L.map((r) => [r.a, r.b]) }, pid);
     if (k === 'lot') return q.L.map(([i, c]) => (this.build(i, c, pid) ? S[i].queue[S[i].queue.length - 1] : null)).filter(Boolean);
@@ -239,6 +244,6 @@ export const chantiers = {
     const p = this.polities[pid]; if (p.palaceQ) add({ sorte: 'bati', nom: 'Palais', reste: p.palaceQ.left, site: this.capitalOf(pid), palais: p.palaceQ.k });
     return L.sort((a, b) => a.reste - b.reste);
   },
-  travailNom(s, q) { return q.kind === 'monument' ? this.monumentName(s) : q.kind === 'faubourg' ? 'Quartier neuf' : q.kind === 'irrig' ? 'Canaux d’arrosage' : q.cat === 'wall' ? `Enceinte niveau ${q.lv}` : `${this.slotLabel(s, q.cat)}${q.lv > 1 ? `, niveau ${q.lv}` : ''}`; },
+  travailNom(s, q) { return q.kind === 'monument' ? this.monumentName(s) : q.kind === 'faubourg' ? 'Quartier neuf' : q.kind === 'atelier' ? 'Atelier' : EAUX[q.kind] ? EAUX[q.kind].nom : q.kind === 'irrig' ? 'Canaux d’arrosage' : q.cat === 'wall' ? `Enceinte niveau ${q.lv}` : `${this.slotLabel(s, q.cat)}${q.lv > 1 ? `, niveau ${q.lv}` : ''}`; },
   prixVivre: GRAIN_PRICE,
 };

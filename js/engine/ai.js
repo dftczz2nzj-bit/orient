@@ -454,7 +454,7 @@ export const ai = {
     this.monthEconomy(notes);
     this.metropoleMonth(notes);
     this.palaceMonth(notes); this.chargesMonth(); this.careersMonth(notes); this.furyMonth(notes); this.elitesMonth(notes); this.peuplesMonth(notes);
-    this.captMois(notes); this.gcMois(notes); this.canauxMois(notes); this.liensMois(notes); this.implantMois(notes); this.roadsMonth(notes); this.gcFin(notes); this.projetsMois(notes); this.oeuvreMois(notes); this.valeurMois(notes); this.marcheMois(); this.confAffaires(notes); this.tradeMonth(notes); this.netMonth(notes); this.confMois(notes); this.expeMois(notes); this.congresMois(notes);
+    this.captMois(notes); this.gcMois(notes); this.canauxMois(notes); this.liensMois(notes); this.implantMois(notes); this.roadsMonth(notes); this.gcFin(notes); this.projetsMois(notes); this.oeuvreMois(notes); this.privMois(notes); this.envoisMois(notes); this.valeurMois(notes); this.marcheMois(); this.confAffaires(notes); this.tradeMonth(notes); this.netMonth(notes); this.confMois(notes); this.expeMois(notes); this.congresMois(notes);
     this.payMonth(notes);
     this.debtMonth(notes); this.nameMonth(notes);
     this.diploMonth(notes);
@@ -524,7 +524,7 @@ export const ai = {
 
   // ---------- sauvegarde ----------
   saveData() {
-    const SF = ['owner', 'lv', 'wall', 'pop', 'content', 'food', 'reserve', 'vets', 'tech', 'techPts', 'queue', 'garrison', 'conquered', 'comptoir', 'siege', 'building', 'pillaged', 'monument', 'fort', 'slots', 'colony', 'scorch', 'course', 'redoutes', 'relais', 'quai', 'rang', 'veut', 'veutNav', 'depot', 'cdt', 'vie', 'prep', 'ouvrage', 'horsDef', 'freed', 'foodIn', 'canal', 'defr', 'defrR', 'culture', 'qs', 'qm', 'law', 'lawT', 'relC', 'cm', 'col', 'colC', 'faub', 'raz', 'irr', 'fri', 'gis', 'mv', 'reg', 'resX', 'promu', 'kind0', 'atel'];
+    const SF = ['owner', 'lv', 'wall', 'pop', 'content', 'food', 'reserve', 'vets', 'tech', 'techPts', 'queue', 'garrison', 'conquered', 'comptoir', 'siege', 'building', 'pillaged', 'monument', 'fort', 'slots', 'colony', 'scorch', 'course', 'redoutes', 'relais', 'quai', 'rang', 'veut', 'veutNav', 'depot', 'cdt', 'vie', 'prep', 'ouvrage', 'horsDef', 'freed', 'foodIn', 'canal', 'defr', 'defrR', 'culture', 'qs', 'qm', 'law', 'lawT', 'relC', 'cm', 'col', 'colC', 'faub', 'raz', 'irr', 'fri', 'gis', 'mv', 'reg', 'resX', 'promu', 'kind0', 'atel', 'eau', 'dig', 'aqua'];
     return {
       v: 2, regle: this.regle, mar: this.mar, era: this.era, player: this.player, seed: this.seed, t: this.t, nextId: this.nextId, noCore: this.noCore || 0, endless: !!this.endless, hadCore: this.hadCore, evDone: [...(this.evDone || [])], knownReg: [...(this.knownReg || [])],
       sites: this.sites.map((s) => { const o = {}; for (const k of SF) o[k] = s[k]; return o; }),

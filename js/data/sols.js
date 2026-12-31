@@ -47,6 +47,6 @@ const F = {
   sel: 'sel', bois: 'teck caoutchouc petrole', etoffes: 'coton laine indigo fourrures', outils: 'fer cuivre etain zinc wootz', douceurs: 'canne the cafe tabac opium trepang ginseng', epices: 'poivre cardamome cannelle safran girofle muscade',
   luxe: 'soie porcelaine laque papier perles diamants rubis jade lapis turquoise ivoire argent or', parfums: 'santal encens benjoin camphre bois_aigle musc', guerre: 'salpetre soufre chevaux elephants',
 };
-export const FAMILLE = Object.fromEntries(Object.entries(F).flatMap(([f, l]) => l.split(' ').map((r) => [r, f])));
+export const FAMILLE = Object.fromEntries(Object.entries(F).flatMap(([f, l]) => [...l.split(' '), `fab_${f}`].map((r) => [r, f])));
 /** Part perdue par mois de voyage : ce qui se gâte, ce qui se vole. */
 export const PERTE = { sel: 0.02, bois: 0.02, etoffes: 0.02, outils: 0.01, douceurs: 0.05, epices: 0.02, luxe: 0.03, parfums: 0.02, guerre: 0.03, vivres: 0.07 };

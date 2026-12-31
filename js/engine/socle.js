@@ -32,7 +32,7 @@ export const socle = {
     const o = s.owner, p = this.polities[o], L = [['Humeur ordinaire', 50]], add = (n, v) => { if (Math.abs(v) >= 0.05) L.push([n, v]); };
     add(s.food >= 0 ? 'Greniers garnis' : 'Famine', s.food >= 0 ? 8 : -20); add('Vivres venus d’ailleurs', 5 * this.fedOf(s)); add('Quartiers, élites et statuts', this.cultMood(s)); if (s.lv.rel > 0) add('Lieux de culte', 4 + 2 * s.lv.rel);
     add('Avantages du royaume', this.nv(o, 'content')); add(p.tax ? 'Impôts lourds' : 'Impôts légers', [10, 0, -12][p.tax]); add('Gouverneur', this.govBonus(o, s.region, 'order') * 1.5); add('Empire trop vaste', -Math.min(26, Math.max(0, ((p.nsites || 0) - 40) / 9)));
-    add('Monuments', this.monumentJoy(s)); if (s.colony) add('Colonie militaire', 10); if (this.ransomed(s)) add('Région rançonnée', -18); if (s.conquered > 0) add('Conquête récente', -Math.min(25, s.conquered)); if (s.pillaged > 0) add('Pillage', -15); if (this.gcs?.length && this.enCorvee(s)) add('Corvée des grands travaux', -GC.humeur); if (this._dw?.has(o + '|' + s.region)) add('Percepteurs étrangers', -4); return L;
+    add('Monuments', this.monumentJoy(s)); if (s.colony) add('Colonie militaire', 10); if (s.aqua) add('Eau de la ville', 4); if (this.ransomed(s)) add('Région rançonnée', -18); if (s.conquered > 0) add('Conquête récente', -Math.min(25, s.conquered)); if (s.pillaged > 0) add('Pillage', -15); if (this.gcs?.length && this.enCorvee(s)) add('Corvée des grands travaux', -GC.humeur); if (this._dw?.has(o + '|' + s.region)) add('Percepteurs étrangers', -4); return L;
   },
   moodAim(s) { return this.moodParts(s).reduce((a, x) => a + x[1], 0); },
 };
