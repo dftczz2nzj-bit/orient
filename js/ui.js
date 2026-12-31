@@ -64,6 +64,7 @@ import { LOGI_UI, actsLogistique } from './ui_logistique.js';
 import { OEUVRE_UI, actsOeuvre, chgOeuvre } from './ui_oeuvre.js';
 import { MONDE_UI, actsMonde, chgMonde } from './ui_monde.js';
 import { unproject } from './geo.js';
+import { SAVOIR_UI, actsSavoir } from './ui_savoir.js';
 import { VALEUR_UI, actsValeur } from './ui_valeur.js';
 import { PANEL, surPC } from './pc.js';
 import { provinceEn } from './carte.js';
@@ -465,7 +466,6 @@ export class UI {
   tRoyaumes() { return this.vDiplo().body; }
   tGuerres() { return this.congresHtml() + this.peaceOffers() + this.warsHtml() + this.captHtml() + this.medHtml(); }
   tDettes() { const c = this.g.concPay(); return this.loansHtml() + (c >= 0.5 ? `<div class="row link" data-act="tab" data-t="encours"><span>Concessions<br><small class="muted">part de vos gains marchands laissée aux confréries qui ont bâti pour vous</small></span><b class="neg">−${n0(c)} ›</b></div>` : ''); }
-  tTechno() { return this.savoirHtml(); }
   tGrandes() { this.g.refreshNat(); return this.voiesHtml(); }
   /** Se comparer aux autres puissances. */
   tStats() {
@@ -1080,7 +1080,7 @@ export class UI {
   /** Dernier recours : vendre la recherche du royaume contre de l'or comptant, ou en acheter. */
   savoirHtml() {
     const g = this.g, me = g.player, c = g.savoirDeal(me), rate = g.researchRate(me);
-    let b = `<h4>Savoir-faire technique <small class="muted">${n0(rate)} points de recherche par mois</small></h4>`;
+    let b = `<h4>Vendre ou acheter de la recherche</h4>`;
     if (c) {
       const left = c.end - g.t, cost = g.savoirBuyback(me);
       return b + `<p class="small ${c.k === 'vend' ? 'neg' : 'pos'}">${c.k === 'vend' ? 'Recherche vendue : la technologie n’avance plus' : 'Recherche achetée : elle avance deux fois plus vite'} pendant encore ${left} mois.</p>` + (cost ? `<div class="btns"><button class="mini ${this.me().gold < cost ? 'dis' : ''}" ${this.me().gold < cost ? 'data-why="Or insuffisant"' : ''} data-act="savoirRedeem">Racheter · ${n0(cost)} or</button></div>` : '');
@@ -1533,7 +1533,7 @@ export class UI {
   get acts() {
     const g = this.g;
     return {
-      ...actsChantiers(g), ...actsLogistique(), ...actsOeuvre(g), ...actsMonde(g), ...actsValeur(g),
+      ...actsChantiers(g), ...actsLogistique(), ...actsOeuvre(g), ...actsMonde(g), ...actsValeur(g), ...actsSavoir(g),
       view(d) { const v = d.view; this.dropMulti(); if (this.view === v) return this.closeSheet(); this.g.selected = null; if (v === 'diplo') this.diploTarget = null; this.open(v); },
       close() { this.dropMulti(); this.closeSheet(); },
       tab(d) { if (d.t === 'mer') return this.acts.armTab.call(this, { t: 'marine' }); if (d.t === 'forces') return this.acts.armTab.call(this, { t: 'forces' }); this.tab = d.t; const v = VUE[d.t] || 'royaume'; if (this.view !== v) { g.selected = null; this.open(v); } else this.renderSheet(); $('sheetBody').scrollTop = 0; { const o = document.querySelector('.tabs.sub .on'); if (o) o.parentNode.scrollLeft = o.offsetLeft - 90; } this.renderer.requestDraw(); },
@@ -2114,4 +2114,4 @@ delete this.chSlider[key]; this.openFin('lot', { L: items.slice(0, n).map((it) =
   }
 }
 function lv0(lv, name) { return lv === 0 ? `${name} : nouveaux (niveau 1)` : `${name} niveau ${lv}`; }
-Object.assign(UI.prototype, CARTES, CHANTIERS_UI, LOGI_UI, OEUVRE_UI, MONDE_UI, VALEUR_UI);
+Object.assign(UI.prototype, CARTES, CHANTIERS_UI, LOGI_UI, OEUVRE_UI, MONDE_UI, VALEUR_UI, SAVOIR_UI);
