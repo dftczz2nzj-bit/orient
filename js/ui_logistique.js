@@ -110,7 +110,7 @@ export const LOGI_UI = {
       }
       // lieux : un point selon l'importance, puis le temps, puis le nom s'il reste de la place
       const pris = [], libre = (x, y, w, h) => !pris.some((q) => Math.abs(q[0] - x) < (q[2] + w) / 2 && Math.abs(q[1] - y) < (q[3] + h) / 2), L = [], fixes = new Set([A.vers, ...(A.de.length > 1 ? [] : A.de)]);
-      for (const s of S) { if (s.kind === 'mer' || !g.isKnown(s.index)) continue; const x = sx(s.x), y = sy(s.y); if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue; const m = mien(s); if (!m && e < 14) continue; L.push({ s, x, y, m, t: s.kind === 'pont' ? 0 : importance(s) }); }
+      for (const s of S) { if (s.kind === 'mer' || !g.isKnown(s.index) || (g.vierge(s) && !fixes.has(s.index))) continue; const x = sx(s.x), y = sy(s.y); if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue; const m = mien(s); if (!m && e < 14) continue; L.push({ s, x, y, m, t: s.kind === 'pont' ? 0 : importance(s) }); }
       L.sort((a, b) => (fixes.has(b.s.index) - fixes.has(a.s.index)) || (b.m - a.m) || b.t - a.t || b.s.pop - a.s.pop);
       for (const q of [...L].reverse()) { const r = q.m ? 2 + q.t * 0.9 : 1.8; ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, 7); ctx.fillStyle = q.m ? '#fffaf0' : '#b9ad92'; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = '#2a1a10'; ctx.stroke(); }
       if (A.eau) for (const i of quais) { const x = sx(S[i].x), y = sy(S[i].y); ctx.beginPath(); ctx.arc(x, y, 7.5, 0, 7); ctx.strokeStyle = '#1f68a6'; ctx.lineWidth = 2; ctx.stroke(); }

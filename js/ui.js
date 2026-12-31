@@ -99,7 +99,7 @@ const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 const avg = (L, f) => (L.length ? L.reduce((a, x) => a + f(x), 0) / L.length : 0);
 const NAVLV = { leg: 1, tra: 2, gue: 4 }, NAV_COURT = { leg: 'léger', gue: 'de guerre', tra: 'transport' };
 // accords que les autres cours proposent au joueur
-const ACCORDS = { coop: ['une coopération technologique', 'Vous progressez tous deux plus vite dans les techniques.'], passage: ['un droit de passage', 'Vos armées traversent ses terres, et les siennes les vôtres.'], alliance: ['une alliance', 'Vous vous devez secours en cas de guerre.'] };
+const ACCORDS = { coop: ['une coopération technologique', 'Toute la recherche de chacun avance plus vite : de 2 à 10 % selon l’avance du partenaire.'], passage: ['un droit de passage', 'Vos armées traversent ses terres, et les siennes les vôtres.'], alliance: ['une alliance', 'Vous vous devez secours en cas de guerre.'] };
 export class UI {
   constructor(game, renderer, camera, onRestart) {
     this.bindSheetDrag();
@@ -267,18 +267,18 @@ export class UI {
     if (!known) return { title: esc(s.name), sub: prov, body: '<p class="muted">Terre inconnue. Envoyez des éclaireurs.</p>' };
     let b = this.cityHero(s, own, seen);
     if (!seen) b += `<p class="muted">Hors de vue — renseignements vieux de ${g.infoAge(s.index)} mois (propriétaire : ${esc(g.polityName(g.known[s.index].owner))}).</p>`;
-    b += `<div class="stats">
+    const nue = g.vierge(s); if (nue) { if (own || seen) b += this.terreHtml(s, own); } else b += `<div class="stats">
       <div><i>Population</i><b>${n0(s.pop)}</b></div>
       <div><i>Contentement</i><b class="${s.content < 30 ? 'neg' : ''}">${Math.round(s.content)}</b></div>
       <div><i>Technologie</i><b>${s.tech} <small>${'IVXLC'.slice(0, 0)}</small></b></div>
       <div><i>Nourriture</i><b class="${s.foodNet < 0 ? 'neg' : 'pos'}">${sgn(s.foodNet)}</b></div>
       <div><i>Or</i><b>${sgn(s.gold)}</b></div>
       <div><i>Hommes à lever (province)</i><b>${n0(s.owner ? g.levyPool(s.owner, s.region) : s.reserve)}</b></div></div>`;
-    if (own && s.kind !== 'pont') b += this.whyHtml('Pourquoi ce contentement', g.moodParts(s), 'il tend vers');
-    if (own) { const P = g.siteParts(s), L = [['Impôts', P.taxCity + P.taxRural], ['Ateliers et marchés', P.craft], ['Port', P.port], ['Ressource', P.resGold + P.resBase], ['Comptoir', P.comptoir], ['Rançon', P.ransom], ['Culte', -P.relCost], ['Entretien des ouvrages', -P.up]].filter((x) => Math.abs(x[1]) >= 0.05); b += `<details class="eco"><summary><small>D’où vient l’or de la ville ?</small></summary>${L.map(([n, v]) => `<div class="row"><small>${n}</small><small class="${v < 0 ? 'neg' : 'pos'}">${sgn(v)}</small></div>`).join('')}<div class="row"><small><b>Solde</b></small><small><b>${sgn(g.siteNet(s))} or</b></small></div><div class="row"><small>Habitants ce mois</small><small class="${(s.popD || 0) < 0 ? 'neg' : 'pos'}">${sgn(s.popD || 0)}</small></div></details><div class="row link" data-act="openProv" data-r="${s.region}"><small>Province : <b>${esc(g.regions[s.region].name)}</b></small><small>›</small></div>`; }
+    if (own && !nue && s.kind !== 'pont') b += this.whyHtml('Pourquoi ce contentement', g.moodParts(s), 'il tend vers');
+    if (own && !nue) { const P = g.siteParts(s), L = [['Impôts', P.taxCity + P.taxRural], ['Ateliers et marchés', P.craft], ['Port', P.port], ['Ressource', P.resGold + P.resBase], ['Comptoir', P.comptoir], ['Rançon', P.ransom], ['Culte', -P.relCost], ['Entretien des ouvrages', -P.up]].filter((x) => Math.abs(x[1]) >= 0.05); b += `<details class="eco"><summary><small>D’où vient l’or de la ville ?</small></summary>${L.map(([n, v]) => `<div class="row"><small>${n}</small><small class="${v < 0 ? 'neg' : 'pos'}">${sgn(v)}</small></div>`).join('')}<div class="row"><small><b>Solde</b></small><small><b>${sgn(g.siteNet(s))} or</b></small></div><div class="row"><small>Habitants ce mois</small><small class="${(s.popD || 0) < 0 ? 'neg' : 'pos'}">${sgn(s.popD || 0)}</small></div></details><div class="row link" data-act="openProv" data-r="${s.region}"><small>Province : <b>${esc(g.regions[s.region].name)}</b></small><small>›</small></div>`; }
     if (s.qs && (seen || own)) b += this.quartiersHtml(s, own);
     if (own && g.cultOf(me) !== s.culture && s.kind === 'ville') b += `<div class="muted">Peuple conquis (${esc(g.cultName(facCult(s.culture)))}) : ${Math.round(g.accept(me, s.culture))} % d’acceptation, contentement ${sgn(g.cultMood(s))}.</div>`;
-    if (g.regle >= 2 && s.kind !== 'ville') { if (own || seen) b += this.terreHtml(s, own); } else if (s.res) {
+    if (nue) b += ''; else if (g.regle >= 2 && s.kind !== 'ville') { if (own || seen) b += this.terreHtml(s, own); } else if (s.res) {
       const r = RESOURCES[s.res];
       b += `<div class="res c${r.cat}">${resImg(s.res, 'big')}<b>${r.name}</b> <small>catégorie ${r.cat}</small><br><span class="muted">${s.lv.res ? 'Exploitée' : 'Non exploitée'} · avantage national : ${esc(r.text)}</span></div>`;
     }
@@ -403,8 +403,8 @@ export class UI {
   /** Range la fiche en quatre onglets : vue d'ensemble, bâtiments, commerce, armée. Les chantiers en cours restent visibles dans les deux premiers. */
   cityTabs(b, s) {
     const g = this.g, i = b.indexOf('</div></div>') + 12, hero = b.slice(0, i), T = { vue: '', com: '', bat: '', arm: '', file: '' }, L = ('vue-->' + b.slice(i)).split('<!--'); for (const x of L) { const j = x.indexOf('-->'); T[x.slice(0, j)] += x.slice(j + 3); }
-    const t = ['vue', 'bat', 'com', 'arm'].includes(this.cityTab) ? this.cityTab : 'vue', free = g.openSlots(s) + (s.coastal && !s.lv.port && g.canBuild(s.index, 'port', 1).ok ? 1 : 0), gar = g.garrisonUnits(s).reduce((a, x) => a + (x.cls === 'ship' ? 0 : x.men), 0), tabs = [['vue', 'Ville', ''], ['bat', 'Bâtir', free ? free : ''], ['com', 'Commerce', ''], ['arm', 'Armée', gar ? (gar >= 1000 ? `${Math.round(gar / 1000)} k` : gar) : '']];
-    return hero + `<div class="ctabs">${tabs.map(([k, n, c]) => `<button data-act="cityTab" data-t="${k}" class="${k === t ? 'on' : ''}">${n}${c !== '' ? ` <i>${c}</i>` : ''}</button>`).join('')}</div>` + (T[t] || '<p class="muted small">Rien pour l’instant.</p>') + (t === 'vue' || t === 'bat' ? T.file : '');
+    const nue = g.vierge(s), t = (nue ? ['vue', 'arm'] : ['vue', 'bat', 'com', 'arm']).includes(this.cityTab) ? this.cityTab : 'vue', free = g.openSlots(s) + (s.coastal && !s.lv.port && g.canBuild(s.index, 'port', 1).ok ? 1 : 0), gar = g.garrisonUnits(s).reduce((a, x) => a + (x.cls === 'ship' ? 0 : x.men), 0), tabs = [['vue', nue ? 'Terre' : 'Ville', ''], ...(nue ? [] : [['bat', 'Bâtir', free ? free : ''], ['com', 'Commerce', '']]), ['arm', 'Armée', gar ? (gar >= 1000 ? `${Math.round(gar / 1000)} k` : gar) : '']];
+    return (nue ? '' : hero) + `<div class="ctabs">${tabs.map(([k, n, c]) => `<button data-act="cityTab" data-t="${k}" class="${k === t ? 'on' : ''}">${n}${c !== '' ? ` <i>${c}</i>` : ''}</button>`).join('')}</div>` + (T[t] || '<p class="muted small">Rien pour l’instant.</p>') + (t === 'vue' || t === 'bat' ? T.file : '');
   }
   freeChoices(s) {
     const g = this.g;

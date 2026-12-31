@@ -126,7 +126,7 @@ export class Overlay {
     const g = this.game, cam = this.cam, L = this.layer;
     if (L === 'provinces') return;
     for (const s of g.sites) {
-      if (s.kind === 'pont' || !g.isKnown(s.index)) continue;
+      if (s.kind === 'pont' || !g.isKnown(s.index) || g.vierge(s)) continue;
       const [x, y] = cam.toScreen(s.x, s.y);
       if (x < -20 || y < -20 || x > cam.w + 20 || y > cam.h + 20) continue;
       let col = null, txt = '';

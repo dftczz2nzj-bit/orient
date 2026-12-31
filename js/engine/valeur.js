@@ -61,6 +61,8 @@ export const valeur = {
     }
   },
   friche(s) { return !!s.fri && !(s.lv.res > 0); },
+  /** Rien n'y est bâti : ce n'est pas encore un lieu habité, et les cartes ne le montrent pas comme tel. */
+  vierge(s) { return this.regle >= 2 && !!s.fri && !(s.lv.res > 0 || s.lv.urb > 0 || s.lv.def > 0 || s.lv.rel > 0 || s.lv.port > 0); },
 
   // ---------- accès ----------
   /** À combien de mois de route de sa ville la plus proche se trouve chaque lieu ; par terre et par eau, chez soi ou en terre libre. */

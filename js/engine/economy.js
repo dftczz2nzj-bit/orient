@@ -254,6 +254,7 @@ export const economy = {
     const s = this.sites[i];
     const no = (reason) => ({ ok: false, reason });
     if (!s || !(s.owner === polity || ((cat === 'quai' || cat === 'relais') && this.aMoi(s, polity)))) return no('Ce lieu n’est pas à vous');
+    if (cat !== 'relais' && cat !== 'quai' && this.vierge(s)) return no('Terre à mettre en valeur d’abord');
     if (cat === 'wall') {
       if (s.lv.def < 1) return no('Il faut un bâtiment de défense');
       if (lv !== s.wall + 1 || lv > 3) return no('Niveau invalide');
@@ -493,7 +494,7 @@ export const economy = {
       // courbe historique : les lieux en retard rattrapent plus vite, ceux en avance sur leur siècle ralentissent
       const curve = 1 + ((this.year - 1498) * 49) / 409;
       const pace = s.tech >= curve + 6 ? 0.15 : s.tech < curve - 4 ? 1.3 : 1;
-      s.techPts += (e.tech + diffusion) * pace * this.savoirMult(owner);
+      s.techPts += (e.tech + diffusion) * (1 + this.coopMois(owner) / 100) * pace * this.savoirMult(owner);
       if (s.tech < this.natTech(owner) - 2) s.techPts += 6; // les terres conquises rattrapent le royaume
       const techCost = 25 + 1.6 * s.tech;
       if (s.tech < 50 && s.techPts >= techCost) { s.techPts -= techCost; s.tech++; if (owner === this.player && s.lv.rel) notes.push({ type: 'tech', site: s.index, text: `${s.name} : technologie niveau ${s.tech}` }); }

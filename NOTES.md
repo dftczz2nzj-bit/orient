@@ -241,3 +241,5 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 
 ## 35. Savoir
 - `js/engine/savoirbilan.js` (compte des points, bonus, voisins, gain d'un accord, conseils, paliers) et `js/ui_savoir.js` (Royaume → Finances → Savoir). Il explique sans rien changer : toute nouvelle source de technologie doit y être ajoutée, `tools/test_savoir.mjs` vérifie que l'annoncé égale l'obtenu.
+- Accords : `coopPct(pid)` ajoute un % à toute la recherche (COOP : 4 à niveau égal, 10 au plus, 2 au moins, ×0,7 pour chaque accord suivant, moitié pour alliance ou protectorat seuls) si frontière, ports reliés ou commerce ; en plus de l'ancienne diffusion de lieu à lieu.
+- Terre vierge : `vierge(s)` (rien de bâti) ; n'accepte que relais et embarcadère avant d'être ouverte, petit losange sur les cartes, fiche réduite.

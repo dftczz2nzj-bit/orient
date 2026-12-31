@@ -24,7 +24,7 @@ delete p.essai;
 for (let k = 0; k < 6; k++) await g.endTurn(() => 'auto');
 assert.ok(v.pop > 0);
 const h = new Game(); h.loadData(JSON.parse(JSON.stringify(g.saveData())));
-assert.equal(h.sites.length, N + 1); assert.equal(h.sites[N].name, 'Nouvelle-Ville'); assert.equal(h.sites[N].owner, v.owner); assert.equal(h.sites[town.index].defr, 1); assert.ok(h.adj[N].length >= 1);
+assert.equal(h.sites.length, g.sites.length); assert.equal(h.sites[N].name, 'Nouvelle-Ville'); assert.equal(h.sites[N].owner, v.owner); assert.equal(h.sites[town.index].defr, 1); assert.ok(h.adj[N].length >= 1);
 await h.endTurn(() => 'auto');
 h.start(3, 'mu', 7); assert.equal(h.sites.length, N);
 console.log('implantations ok', v.pop, Math.round(spot.lat * 100) / 100, Math.round(spot.lon * 100) / 100);

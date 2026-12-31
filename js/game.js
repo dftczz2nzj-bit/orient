@@ -168,7 +168,7 @@ export class Game {
     this.initArmies();
     for (const id of Object.keys(this.polities)) this.capitalOf(id);
     this.initKnowledge(); this.refreshNat(); this.initEmbassies();
-    this.recompute(); this.initPeuples(); this.marcheMois(true); this.recompute(); this.fairStart(); this.recompute();
+    this.recompute(); this.initPeuples(); this.marcheMois(true); this.recompute(); this.fairStart(); this._nt = this._ce = this._cpm = null; this.recompute();
     this.emit(true);
   }
 

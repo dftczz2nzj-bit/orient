@@ -6,7 +6,7 @@ export const savoir = {
   /** Points de recherche que le royaume produit par mois. */
   researchRate(pid = this.player) {
     let n = 0; for (const s of this.sites) if (s.owner === pid && s.tech < 50) n += this.siteEco(s).tech + this.techDiffusion(s);
-    return n;
+    return n * (1 + this.coopPct(pid).pct / 100);
   },
   /** Le contrat en cours, ou null. */
   savoirDeal(pid = this.player) { const c = this.polities[pid]?.savoir; return c && c.end > this.t ? c : null; },

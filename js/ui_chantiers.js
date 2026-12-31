@@ -158,6 +158,7 @@ export const CHANTIERS_UI = {
         let b = tete + `<p class="small muted">${s.kind === 'pont' ? 'Pont ou passage' : pl(s.pop, 'habitant')}${esc(g.regions[s.region] ? ` · ${g.regions[s.region].name}` : '')}</p><div class="btns">${btn('fiche', 'Ouvrir la fiche')}`;
         if (g.claimable(s)) b += btn('occ:fort', 'Occuper', 'place forte') + btn('occ:cit', 'Occuper', 'citadelle'); if (s.owner) b += btn('diplo', 'Diplomatie'); return b + '</div>';
       }
+      if (g.vierge(s)) return tete + this.terreHtml(s, true) + `<div class="btns">${btn('m:lien', 'Relier par une route…')}${btn('fiche', 'Ouvrir la fiche')}</div>`;
       const men = g.menAt(s), W = g.nextWork(s);
       let b = tete + `<p class="small muted">${s.kind === 'pont' ? 'Pont' : `${pl(s.pop, 'habitant')} · contentement ${Math.round(s.content)}`} · ${n0(men)} hommes${R ? ` · ${R.name.toLowerCase()}` : ''}${s.queue.length ? ` · ${pl(s.queue.length, 'chantier')} en cours` : ''}</p>`;
       if (A.bat) {
