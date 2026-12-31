@@ -4,7 +4,7 @@
 // Un projet se lance par tronçons et se paie mois après mois, selon le budget choisi, sans descendre sous la réserve.
 import { CLASSES } from '../data/troops.js';
 import { KM } from './util.js';
-import { CITE } from './implantations.js';
+import { CITE, BAC } from './implantations.js';
 import { CANAL, ISTHMES } from './canaux.js';
 import { ROAD } from './routes.js';
 import { FLUVIAL, QUAI, NAVIGABLES } from './fleuves.js';
@@ -30,7 +30,7 @@ export const projets = {
   /** Un lieu d'un projet : une ville (son numéro), ou une cité à naître ({ lat, lon }), avec sa place sur la carte. */
   lieuP(e) { if (typeof e !== 'object') return this.sites[e]; const [x, y] = project(e.lat, e.lon); return { lat: e.lat, lon: e.lon, x, y, neuf: true }; },
   /** La ville née à cet endroit, ou null si elle n'existe pas encore. */
-  neeIci(e, pid = this.player) { if (typeof e !== 'object') return e; let b = null, v = CITE.pres; for (const s of this.sites) if (s.kind === 'ville' && s.owner === pid && Math.abs(s.lat - e.lat) < 0.3) { const k = kmL(s, e); if (k < v) { v = k; b = s.index; } } return b; },
+  neeIci(e, pid = this.player) { if (typeof e !== 'object') return e; let b = null, v = CITE.pres; for (const s of this.sites) if ((s.kind === 'ville' || s.bac) && s.owner === pid && Math.abs(s.lat - e.lat) < 0.3) { const k = kmL(s, e); if (k < v) { v = k; b = s.index; } } return b; },
   /** L'ouvrage avec de vrais numéros de villes à la place des cités à naître ; null s'il faut encore les attendre. */
   surPlace(k, q, pid = this.player) { if (k !== 'canal' || (typeof q.i !== 'object' && typeof q.j !== 'object')) return q; const i = this.neeIci(q.i, pid), j = this.neeIci(q.j, pid); return i == null || j == null ? null : { ...q, i, j }; },
   /** Les ouvrages des tronçons déjà lancés de vos projets : partout où l'on cherche des améliorations, ils comptent comme achevés. */
@@ -122,6 +122,7 @@ export const projets = {
     const part = (l, k) => { const m = mar ? Math.sqrt(QUAI.mul[l]) : QUAI.mul[l], p = Math.min(k / 2, QUAI.portee) / Math.max(1, k); return 1 - p + p / m; };
     const N = C.map((c) => {
       let x = 0, b = Infinity; R.P.forEach((p, n) => { const e = (p[0] - c.q.lat) ** 2 + (p[1] - c.q.lon) ** 2; if (e < b) { b = e; x = n; } });
+      if (!c.terre && c.q.bac?.length) c.terre = c.q.bac.map((i) => { const [px, py] = project(c.q.lat, c.q.lon); return [i, d(S[i], { x: px, y: py })]; });
       if (!c.terre) { const [px, py] = project(c.q.lat, c.q.lon), ici = { x: px, y: py }; c.terre = [S[c.mere], ...this.voisinsNeufs(c.q.lat, c.q.lon, c.mere)].map((s) => [s.index, d(s, ici)]); }
       return { x, lv: c.lv || 1, D: this.riverDepuis(x).dist, T: c.terre.map(([i, k]) => [i, k * (this.isRough(S[i]) ? 1.5 : 1) * ROAD[this.logiNeuve(S[i], { tier: 4, lat: c.q.lat, lon: c.q.lon })].k * (o.arme === 'art' ? ROAD[1].gun : 1) / V * l(i)]) };
     });
@@ -288,6 +289,13 @@ export const projets = {
       const P = this.sansCompter(() => this.citePlan(a.lat, a.lon, pid, Math.max(CITE.rive, Math.min(60, r))), pid)[0]; if (!P.ok) return non(P.reason); if (L.some((w) => w.k === 'cite' && kmL(w.q, P) < CITE.pres)) return non('Une cité est déjà prévue ici');
       return { w: { k: 'cite', sorte: 'cite', q: { lat: P.lat, lon: P.lon, nom: '' }, pt: project(P.lat, P.lon), mere: P.mere, eau: P.fleuve, cote: P.cote, vue: [P.mere], cost: P.cost, months: P.months, nom: 'Cité' } };
     }, pid);
+    if (outil === 'quai') return this.avecOuvrages(L, o, () => {   // un embarcadère : dans un lieu à vous au bord de l'eau, au croisement d'une route, ou sur la rive nue
+      const deja = quaisDe(L), z = Math.max(18, Math.min(60, r)); let b = null, v = z; for (const s of S) if (this.aMoi(s, pid) && this.riverOf(s.index) && !deja.has(s.index) && !this.hasQuai(s.index)) { const k = kmL(s, a); if (k < v) { v = k; b = s.index; } }
+      if (b != null) { const w = this.halageDe([b], `Embarcadère à ${S[b].name}`, pid); if (w) return { w }; }
+      const pris = (p) => L.some((x) => x.k === 'cite' && kmL(x.q, p) < BAC.pres), X = this.croisements(null, pid, 999).filter((c) => kmL(c, a) < z && !pris(c)).sort((x, y) => kmL(x, a) - kmL(y, a))[0]; if (X) return { w: this.ouvrageBac(X) };
+      const P = this.sansCompter(() => this.citePlan(a.lat, a.lon, pid, Math.max(CITE.rive, z), []), pid)[0]; if (!P.ok) return non(/Touchez/.test(P.reason) ? 'Touchez un cours d’eau navigable, ou que ce projet rend navigable' : P.reason); if (pris(P)) return non('Un embarcadère est déjà prévu ici');
+      return { w: this.ouvrageBac({ lat: P.lat, lon: P.lon, bac: [], mere: P.mere, eau: P.fleuve }) };
+    }, pid);
     if (outil === 'fleuve') {
       const F = this.fleuveA(a.lat, a.lon); if (!F) return non('Touchez un cours d’eau'); if (F.deja) return non(`${F.nom} est déjà navigable`); if (L.some((w) => w.fleuve === F.nom)) return non(`${F.nom} est déjà dans le projet : retirez-le pour changer son arrêt`);
       const c = this.surCours(F.nom, a.lat, a.lon); let vers = null, v = 30; for (const s of S) if (this.aMoi(s, pid) && this.coursDe(s.index).includes(F.nom)) { const k = kmL(s, c); if (k < v) { v = k; vers = s.index; } } vers ??= { lat: Math.round(c.lat * 1000) / 1000, lon: Math.round(c.lon * 1000) / 1000 };
@@ -306,6 +314,7 @@ export const projets = {
     const pris = L.filter((x) => x.k === 'voie').flatMap((x) => x.q.L.map(([u, v]) => [u, v].sort((m, n) => m - n).join())), rel = new Set(L.filter((x) => x.k === 'voie').flatMap((x) => x.q.R.map((y) => y[0])));
     const q = { ...w.q, L: w.q.L.filter(([u, v]) => !pris.includes([u, v].sort((m, n) => m - n).join())), R: w.q.R.filter(([i]) => !rel.has(i)) }; if (!q.L.length) return non('Cette route est déjà dans le projet'); w = { ...w, q, cost: this.voiePlan(q, pid).total }; return { w };
   },
+  ouvrageBac(c) { return { k: 'cite', sorte: 'bac', q: { lat: c.lat, lon: c.lon, nom: '', bac: c.bac }, pt: project(c.lat, c.lon), mere: c.mere, eau: c.eau, cote: false, vue: [c.mere], cost: BAC.or, months: BAC.mois, nom: 'Embarcadère' }; },
   /** Met en forme un projet dessiné : tronçons, noms, prix. ecartes : ce qui a perdu l'ouvrage dont il dépendait. */
   monterProjet(L, nom = null, pid = this.player) {
     const V = this.viables(L, pid), p = { L: V, libre: 1 }, perdus = new Set(L.filter((w) => !V.includes(w)).map((w) => w.lot)); if (!V.length) return { L: [], tr: [], cost: 0, nom, perdus }; this.troncons(p, pid); this.nommer(p, pid); delete p.libre; return { ...p, cost: prix(p.L), nom: nom || this.nomProjet(p.L), perdus };
@@ -315,7 +324,7 @@ export const projets = {
   /** Donne leur nom aux cités à naître, puis aux canaux et aux fleuves qui y mènent. */
   nommer(p, pid = this.player) {
     const pris = new Set(), N = [], nomDe = (e) => (typeof e === 'object' ? N.find((c) => kmL(c, e) < 1)?.nom || 'la cité' : this.sites[e].name);
-    for (const w of p.L) if (w.k === 'cite') { let k = 0, nom; do nom = this.nomVille(w.q.lat, w.q.lon, w.cote, pid, { fluv: true, k: k++ }); while (pris.has(nom) && k < 9); pris.add(nom); w.q = { ...w.q, nom }; N.push(w.q); w.nom = `Fonder ${nom}, sur ${/^Canal/.test(w.eau) ? 'le canal' : w.eau}`; w.sub = ''; }
+    for (const w of p.L) if (w.k === 'cite') { let k = 0, nom; if (w.q.bac) { nom = this.nomBac(w.q.lat, w.q.lon, w.q.bac, [...pris]); pris.add(nom); w.q = { ...w.q, nom }; N.push(w.q); w.nom = `${nom}, sur ${/^Canal/.test(w.eau) ? 'le canal' : w.eau}`; w.sub = ''; continue; } do nom = this.nomVille(w.q.lat, w.q.lon, w.cote, pid, { fluv: true, k: k++ }); while (pris.has(nom) && k < 9); pris.add(nom); w.q = { ...w.q, nom }; N.push(w.q); w.nom = `Fonder ${nom}, sur ${/^Canal/.test(w.eau) ? 'le canal' : w.eau}`; w.sub = ''; }
     for (const w of p.L) if (w.k === 'voie' && w.q.Q?.length === 1) { const [e, l] = w.q.Q[0]; w.nom = `${QUAI.nom[l]} à ${nomDe(e)}`; w.q = { ...w.q, nom: w.nom }; }
     for (const w of p.L) { if (w.k === 'canal') w.nom = `Canal ${nomDe(w.q.i)} – ${nomDe(w.q.j)}`; if (w.k === 'fleuve' && w.q.vers?.lat != null) { const nom = nomDe(w.q.vers); w.q = { ...w.q, vers: { ...w.q.vers, nom } }; w.nom = `${w.q.nom} navigable jusqu’à ${nom}`; } }
     p.tr.forEach((t, k) => { const c = p.L.find((w) => w.tr === k); if (!t.T && c.k === 'cite') t.nom = c.nom; });
@@ -337,13 +346,14 @@ export const projets = {
     const lot = { id: ++noLot }, H0 = neuves(w).filter((e) => ![...this.engages(pid), ...L].some((x) => x.k === 'cite' && kmL(x.q, e) < 1)), nomP = (e) => (typeof e === 'object' ? '?' : S[e].name);
     const legs = (T) => T.slice(1).map((j, k) => ({ k: 'canal', q: { i: T[k], j }, sorte: 'canal', nom: `Canal ${nomP(T[k])} – ${nomP(j)}`, vue: [...new Set([T[k], j].map((e) => (typeof e === 'object' ? e.mere : e)))], ...(typeof T[k] === 'object' || typeof j === 'object' ? { ligne: [T[k], j].map((e) => { const z = this.lieuP(e); return [z.x, z.y]; }) } : {}), cost: this.canalTerrain(this.lieuP(T[k]), this.lieuP(j)).cost || 0, months: 0 }));
     const cites = w.k === 'cite' ? [] : H0.map((e) => ({ k: 'cite', sorte: 'cite', q: { lat: e.lat, lon: e.lon, nom: '' }, pt: project(e.lat, e.lon), mere: e.mere, eau: e.eau, cote: false, vue: [e.mere], cost: CITE.or, months: CITE.mois, nom: 'Cité' }));
-    const { suite, ...w0 } = w, P = suite ? [{ ...w0, cost: w.cost - suite.cost }, ...cites, ...legs(suite.etapes)] : w.etapes ? [...cites, ...legs(w.etapes)] : [w0]; if (w.k === 'cite') H0[0] = { ...w.q, mere: w.mere };
+    const { suite, ...w0 } = w, P = suite ? [{ ...w0, cost: w.cost - suite.cost }, ...cites, ...legs(suite.etapes)] : w.etapes ? [...cites, ...legs(w.etapes)] : [w0]; if (w.k === 'cite') { if (w.q.bac) H0.length = 0; else H0[0] = { ...w.q, mere: w.mere }; }
     if (['canal', 'fleuve', 'lit', 'cite'].includes(w.k)) {   // toutes les villes que l'eau atteint reçoivent un embarcadère, au meilleur niveau, tout le long de l'ouvrage
       w.sans ||= w.k === 'cite' ? [] : this.avecOuvrages([...L, ...P], o, () => S.filter((s) => this.aMoi(s, pid) && !s.siege && this.riverOf(s.index) && !this.hasQuai(s.index)).map((s) => s.index), pid).filter((i) => !this.riverOf(i));
       const deja = quaisDe(L), T = [...new Set([...(w.k === 'cite' ? [] : w.suite ? [...w.vue.filter((i) => w.sans.includes(i)), ...w.suite.etapes] : w.etapes || (w.k === 'canal' ? [w.q.i, w.q.j] : w.vue.filter((i) => w.sans.includes(i) || this.riverOf(i)))).filter((e) => typeof e !== 'object'), ...w.sans])].filter((i) => !deja.has(i)).concat(H0.map((e) => ({ lat: e.lat, lon: e.lon, mere: e.mere }))), h = this.halageDe(T, `Embarcadères ${['', 'I', 'II', 'III'][Math.max(1, ...T.map((i) => this.quaiMax(i)))]} et halage`, pid); if (h) P.push({ ...h, sorte: 'halage' });
     }
+    if (w.k === 'fleuve') for (const c of this.avecOuvrages([...L, ...P], o, () => this.croisements(w.fleuve, pid), pid)) if (![...L, ...P].some((x) => x.k === 'cite' && kmL(x.q, c) < BAC.pres)) P.push(this.ouvrageBac(c));   // là où vos routes croisent le fleuve
     if (w.sorte === 'halage' || w.sorte === 'quai') { const deja = quaisDe(L), Q = w.q.Q.filter(([i]) => !deja.has(i)); if (Q.length < w.q.Q.length) { const h = this.halageDe(Q.map((x) => x[0]), w.nom, pid); if (h) P[0] = { ...h, sorte: w.sorte }; } }
-    for (const x of P) x.lot = lot; lot.nom = w.nom; lot.T = w.suite?.etapes || w.etapes; lot.eau = w.suite ? w.fleuve : null; lot.sorte = w.k === 'voie' ? w.sorte : w.k; return P;
+    for (const x of P) x.lot = lot; lot.nom = w.nom; lot.T = w.suite?.etapes || w.etapes; lot.eau = w.suite ? w.fleuve : null; lot.sorte = w.k === 'voie' || w.q.bac ? w.sorte : w.k; return P;
   },
   /** Range les ouvrages en tronçons : chaque fleuve, canal ou route avec ses embarcadères et ses cités, dans un ordre où chacun peut s'ouvrir après les précédents. */
   troncons(p, pid = this.player) {
@@ -378,7 +388,7 @@ export const projets = {
     if (w.k === 'voie') { const P = this.sansCompter(() => this.voiePlan(q, pid), pid)[0]; return P.cours && !P.ok ? { e: 'cours', reste: P.cours, tot: P.total } : P.ok ? { e: 'pret', cost: P.cost, months: P.months, tot: P.total, vague: P.cours > 0 } : P.total > 0 ? { e: 'attend', why: P.reason, cost: P.total, tot: P.total } : { e: 'fait', tot: 0 }; }
     if (w.k === 'canal' || w.k === 'lit') r = de(X.find(meme)); else if (w.k === 'fleuve') r = de(X.find((c) => c.brins && c.lit === q.nom && (c.vers == null || enCle(c.vers) === enCle(q.vers ?? null)))); else if (w.k === 'isthme') r = de(X.find((c) => c.grand === q.k));
     else if (w.k === 'lot') { const s = S[q.L[0][0]], t = s.queue.find((x) => x.cat === 'quai'); r = s.quai || this.hasQuai(s.index) ? { e: 'fait', tot: 0 } : t ? { e: 'cours', reste: t.left, tot: 0 } : null; }
-    else if (w.k === 'cite') { const f = (this.fondations || []).find((x) => kmL(x, q) < CITE.pres); r = f ? { e: 'cours', reste: f.reste, tot: 0 } : S.some((s) => s.kind === 'ville' && kmL(s, q) < CITE.pres) ? { e: 'fait', tot: 0 } : null; }
+    else if (w.k === 'cite') { const pr = q.bac ? BAC.pres : CITE.pres, f = (this.fondations || []).find((x) => kmL(x, q) < pr); r = f ? { e: 'cours', reste: f.reste, tot: 0 } : S.some((s) => (q.bac ? s.bac : s.kind === 'ville') && kmL(s, q) < pr) ? { e: 'fait', tot: 0 } : null; }
     if (r) return r; const P = this.ouvragePlan(w.k, q, pid); return P.ok ? { e: 'pret', cost: P.cost, months: P.months, tot: P.cost } : /déjà/.test(P.reason || '') && !/lancés/.test(P.reason) ? { e: 'fait', tot: 0 } : { e: 'attend', why: P.reason, cost: w.cost, tot: w.cost };
   },
   gcsProjet(p) { return (this.gcs || []).filter((c) => c.pj === p.id); },

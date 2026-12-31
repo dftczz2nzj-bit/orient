@@ -244,3 +244,7 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - Accords : `coopPct(pid)` ajoute un % à toute la recherche (COOP : 4 à niveau égal, 10 au plus, 2 au moins, ×0,7 pour chaque accord suivant, moitié pour alliance ou protectorat seuls) si frontière, ports reliés ou commerce ; en plus de l'ancienne diffusion de lieu à lieu.
 - Terre vierge : `vierge(s)` (rien de bâti) ; n'accepte que relais et embarcadère avant d'être ouverte, petit losange sur les cartes, fiche réduite.
 - Cartes : `cachee(s)` (vierge, sans chantier ni gisement trouvé) n'est pas dessinée ; `cheminsVides()` = routes non dessinées ; calque « Terres à ouvrir ». iPhone : bandeau `#bande` et barre d'état `default` contre le flou d'iOS 26 (icône à réinstaller).
+
+## 36. Éclaireurs et embarcadères aux croisements
+- `js/engine/eclaireurs.js` : `coins(région)` (sous-régions autour de vos villes), `envoyerEcl`, `eclMois` → `polities[me].ecl` = { lat, lon, nom, but, left, C: [{ lat, lon, tr }] }. `TRAITS` change prix, délai, risque, habitants (`terreEcl`, `traitPlan`). Toucher la campagne n'ouvre plus une terre : on y envoie des éclaireurs.
+- `BAC` (implantations.js) : lieu `pont` avec `s.bac`, né d'une `fondation` avec `bac: [a, b]` (route coupée en deux, `d.coupe`) ou `[]` (rive nue). `croisements(fleuve)` les trouve ; `composer` les ajoute à un fleuve qu'on aménage ; outil `quai` du projet dessiné. Tests `test_bacs.mjs`, `test_eclaireurs.mjs`.

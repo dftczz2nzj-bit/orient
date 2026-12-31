@@ -3,12 +3,16 @@ import { FERT, BESOINS, SANS_FIN, FAMILLE } from './data/sols.js';
 import { RESOURCES } from './data/resources.js';
 import { NETS } from './data/reseaux.js';
 import { MODES } from './engine/valeur.js';
+import { ECL, QUETES, TRAITS } from './engine/eclaireurs.js';
 import { ATELIERS } from './engine/ateliers.js';
 import { TOLLS } from './engine/trade.js';
 import { EAUX } from './engine/eaux.js';
 import { PRIVS, SEUIL } from './engine/privileges.js';
 import { PROS, prosLv } from './engine/peuples.js';
 import { resImg } from './icons.js';
+import { project } from './geo.js';
+
+const $s = (id) => document.getElementById(id);
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const n0 = (v) => Math.round(v).toLocaleString('fr-FR'), n1 = (v) => (Math.round(v * 10) / 10).toLocaleString('fr-FR'), bas = (r) => RESOURCES[r].name.toLowerCase();
@@ -20,11 +24,32 @@ const acces = (a) => (a === Infinity ? 'aucune route vers vos villes' : a < 0.3 
 
 export const VALEUR_UI = {
   /** Une terre où rien n'est encore bâti, touchée sur la carte : les mêmes choix qu'ailleurs. */
-  libreHtml(lat, lon) {
-    const g = this.g, s = g.terreLibre(lat, lon); if (s.non) return `<p class="small muted">${esc(s.non)}.</p>`; const P = g.prospPlan(s), R = s.route;
+  libreHtml(lat, lon, tr = null) {
+    const g = this.g, s = g.terreEcl(lat, lon, tr); if (s.non) return `<p class="small muted">${esc(s.non)}.</p>`; const P = g.prospPlan(s), R = s.route;
     return this.terreHtml(s, true) + `<div class="btns">${bt('libreProsp', `Y chercher plutôt un gisement · ${n0(P.cost)} or, ${P.mois} mois`, { ll: `${lat},${lon}` }, P.ok ? '' : P.reason)}</div><p class="muted small">Prix et durées comprennent le chemin depuis ${esc(g.sites[R.de].name)} : ${n0(R.km)} km, ${n0(R.cost)} or, ${R.mois} mois.</p>`;
   },
-  vTerre() { const [lat, lon] = this.terrePt || [0, 0], s = this.g.terreLibre(lat, lon); return { title: 'Terre libre', sub: `<span class="muted">${esc(this.g.regions[s.region]?.name || '')}</span>`, body: this.libreHtml(lat, lon) }; },
+  /** Ce que vaut une proposition des éclaireurs, en deux lignes. */
+  eclCarte(c, k) {
+    const g = this.g, s = g.terreEcl(c.lat, c.lon, c.tr); if (s.non) return ''; const T = TRAITS[c.tr], vente = g.cultures(s).filter((r) => !RESOURCES[r].food).sort((a, b) => g.prixDe(s.region, b) - g.prixDe(s.region, a)).slice(0, 2).map(bas);
+    return `<div class="card"><div class="row"><span class="grow"><b>${k + 1}. Sol ${FERT[g.fertilite(s)].nom.toLowerCase()}${s._riv ? ', au bord de l’eau' : s.cote ? ', sur la côte' : ''}${g.isRough(s) ? ', en montagne' : ''}</b><br><small class="fx">${n0(s.route.km)} km de ${esc(g.sites[s.route.de].name)}${vente.length ? ` · ${vente.join(', ')}` : ''}</small>${T ? `<br><small class="${c.tr === 'marais' ? 'neg' : 'pos'}">${T.nom} : ${T.text}</small>` : ''}</span>${bt('eclVoir', 'Choisir', { ll: `${c.lat},${c.lon}`, tr: c.tr || '' }, '', 'mini')}</div></div>`;
+  },
+  /** Rapports rentrés et équipes en route. */
+  eclRapports(L = this.g.eclsDe()) {
+    return L.map((e) => (e.left > 0 ? `<div class="row"><span class="grow"><b>Éclaireurs ${esc(e.nom)}</b><small>${QUETES[e.but][0].toLowerCase()} · retour dans ${e.left} mois</small></span></div>` : `<div class="row"><span class="grow"><b>Rapport : ${esc(e.nom)}</b></span>${bt('eclFin', 'Oublier', { id: e.id }, '', 'mini')}</div>${e.C.map((c, k) => this.eclCarte(c, k)).join('')}`)).join('');
+  },
+  eclButs() { const b = this.eclBut || 'vivres'; return `<div class="btns">${Object.entries(QUETES).map(([k, [n]]) => `<button data-act="eclBut" data-k="${k}" class="${k === b ? 'on' : ''}">${n}</button>`).join('')}</div><p class="muted small">Ils chercheront ${QUETES[b][1]}.</p>`; },
+  /** Envoyer quelqu'un dans ce coin de pays. */
+  eclIci(lat, lon) { const P = this.g.eclPlan(lat, lon); return `<h4>Envoyer des éclaireurs ${esc(P.nom)}</h4>${this.eclButs()}<div class="btns">${bt('eclPart', `Envoyer · ${P.cost} or, ${P.mois} mois`, { ll: `${lat},${lon}` }, P.ok ? '' : P.reason, 'primary')}</div><p class="muted small">Ils reviennent avec deux ou trois emplacements dans un rayon de ${ECL.rayon} km. Vous choisirez.</p>`; },
+  /** Travaux, Fonder : les nouveaux villages. */
+  eclHtml() {
+    const g = this.g, R = [...new Set(g.sites.filter((s) => s.owner === g.player && s.kind === 'ville').map((s) => s.region))]; if (!R.length) return ''; const r = R.includes(this.eclReg) ? this.eclReg : R.includes(g.sites[g.capitalOf(g.player)]?.region) ? g.sites[g.capitalOf(g.player)].region : R[0], C = g.coins(r), L = g.eclsDe();
+    return `<h4>Nouveaux villages</h4><p class="muted small">Choisissez une sous-région : vos éclaireurs y cherchent la bonne place.</p>${this.eclRapports(L)}${R.length > 1 ? `<div class="row"><span>Province</span><select data-chg="eclReg">${R.map((x) => `<option value="${x}" ${x === r ? 'selected' : ''}>${esc(g.regions[x]?.name || '')}</option>`).join('')}</select></div>` : ''}${this.eclButs()}`
+      + (C.length ? C.slice(0, this.eclTout ? 12 : 5).map((c) => { const P = g.eclPlan(c.lat, c.lon); return `<div class="row"><span class="grow"><b>${esc(c.nom[0].toUpperCase() + c.nom.slice(1))}</b><small>sol ${FERT[Math.round(c.sol)].nom.toLowerCase()}${c.eau > 0.3 ? ', bien arrosé' : ''}${c.rude > 0.4 ? ', montagneux' : ''}${c.cul.length ? ` · ${c.cul.map(bas).join(', ')}` : ''}${c.libre < 0.4 ? ' · peu de place' : ''}</small></span>${bt('eclPart', `${P.cost} or`, { ll: `${c.lat},${c.lon}` }, P.ok ? '' : P.reason, 'mini')}</div>`; }).join('') + (C.length > 5 && !this.eclTout ? `<div class="btns">${bt('eclTout', 'Voir les autres')}</div>` : '') : '<p class="small">Plus de place dans cette province.</p>') + '<div class="btns"><button data-act="atlas" data-m="village">Choisir l’endroit sur la carte…</button></div>';
+  },
+  vTerre() {
+    const g = this.g, [lat, lon] = this.terrePt || [0, 0], s = g.terreLibre(lat, lon), tr = this.terreTr, sub = `<span class="muted">${esc(g.regions[s.region]?.name || '')}</span>`; if (tr !== undefined && tr !== null) { const F = g.fondPlan(lat, lon); return { title: 'Ouvrir un village', sub, body: (TRAITS[tr] ? `<p class="small"><b>${TRAITS[tr].nom}</b> : ${TRAITS[tr].text}.</p>` : '') + this.libreHtml(lat, lon, tr) + (F.ok ? `<div class="btns">${bt('eclVille', `Y fonder plutôt une ville · ${n0(F.cost)} or, ${F.colons} colons`, { ll: `${lat},${lon}` })}</div>` : '') + `<div class="btns">${bt('eclRet', '‹ Les autres emplacements')}</div>` }; }
+    const P = g.terrePres(lat, lon), L = g.eclsDe().filter((e) => Math.hypot(e.lat - lat, e.lon - lon) < 0.6); return { title: 'Campagne', sub, body: `<div>${L.length ? this.eclRapports(L) : this.eclIci(lat, lon)}${P ? `<div class="row link" data-act="goSite" data-i="${P.index}"><span class="grow"><b>${esc(P.name)}</b><small>une terre déjà repérée tout près</small></span><small>›</small></div>` : ''}</div>` };
+  },
   /** Fiche d'une terre : ce qu'elle vaut, ce qu'on peut en faire, où en est son exploitation. */
   terreHtml(s, own) {
     const g = this.g; if (g.regle < 2 || s.kind === 'ville' || s.kind === 'pont' || s.kind === 'mer') return ''; const mine = !!s.gis, a = g.accesMois(s), w = s.mv, lv = s.lv.res;
@@ -47,7 +72,7 @@ export const VALEUR_UI = {
     return b + E;
   },
   /** Le lieu existe désormais : on ouvre sa fiche. */
-  terreNee(P, ok) { this.toast(P.ok ? `${P.nom} : ${ok[0].toLowerCase()}${ok.slice(1)}` : P.reason); if (!P.ok) return; this.terrePt = null; if (document.getElementById('carte')) { this.atlRedraw?.(); this.renderer.requestDraw(); return; } this.g.select(P.i); this.cityTab = 'ville'; this.open('site'); this.renderer.requestDraw(); },
+  terreNee(P, ok) { this.toast(P.ok ? `${P.nom} : ${ok[0].toLowerCase()}${ok.slice(1)}` : P.reason); if (!P.ok) return; this.terrePt = this.terreTr = null; if (document.getElementById('carte')) { this.atlRedraw?.(); this.renderer.requestDraw(); return; } this.g.select(P.i); this.cityTab = 'ville'; this.open('site'); this.renderer.requestDraw(); },
   /** L'eau : ce qu'on peut faire ici. */
   eauHtml(s, own) {
     const g = this.g; if (g.regle < 2 || !own || s.kind === 'pont' || s.kind === 'mer') return ''; const L = [], fait = Object.keys(EAUX).filter((k) => s[EAUX[k].champ]).map((k) => EAUX[k].nom.toLowerCase());
@@ -100,9 +125,16 @@ export const actsValeur = (g) => {
   const fait = (ui, P, ok) => { ui.toast(P.ok ? ok : P.reason); ui.renderSheet(); };
   return {
     culSel(d) { (this.culSel ||= {})[d.i] = d.r; this.renderSheet(); this.atlRedraw?.(true); },
-    libreProsp(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); this.terreNee(g.ouvrirIci(...d.ll.split(',').map(Number), 'prosp'), 'Les prospecteurs partent'); },
+    eclBut(d) { this.eclBut = d.k; this.renderSheet(); this.atlRedraw?.(true); },
+    eclTout() { this.eclTout = true; this.renderSheet(); },
+    eclPart(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); const P = g.envoyerEcl(...d.ll.split(',').map(Number), this.eclBut || 'vivres'); this.toast(P.ok ? `Vos éclaireurs partent ${P.nom} : retour dans ${P.mois} mois` : P.reason); this.renderSheet(); this.atlRedraw?.(true); this.renderer.requestDraw(); },
+    eclFin(d) { g.eclRenvoyer(d.id); this.renderSheet(); this.renderer.requestDraw(); },
+    eclVoir(d) { document.getElementById('carte')?.remove(); this.terrePt = d.ll.split(',').map(Number); this.terreTr = d.tr; g.selected = null; const [x, y] = project(...this.terrePt); this.open('terre'); this.renderer.cam.focus(x, y, Math.max(60, this.renderer.cam.scale)); this.revealPt(x, y); $s('sheetBody').scrollTop = 0; this.renderer.requestDraw(); },
+    eclRet() { this.terrePt = this.terreTr = null; this.open('travaux', { tab: 'fonder' }); },
+    eclVille(d) { const P = g.fonder(...d.ll.split(',').map(Number), ''); this.toast(P.ok ? `${P.nom} : les colons partent` : P.reason); if (P.ok) this.acts.eclRet.call(this); },
+    libreProsp(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); this.terreNee(g.ouvrirIci(...d.ll.split(',').map(Number), 'prosp', null, g.player, this.terreTr || null), 'Les prospecteurs partent'); },
     prosp(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); fait(this, g.prospecter(Number(d.i)), 'Les prospecteurs partent'); },
-    ouvrirTerre(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); if (d.ll) return this.terreNee(g.ouvrirIci(...d.ll.split(',').map(Number), d.m, d.r), 'Le convoi se met en route'); fait(this, g.mettreEnValeur(Number(d.i), d.m, d.r), 'Le convoi se met en route'); },
+    ouvrirTerre(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); if (d.ll) return this.terreNee(g.ouvrirIci(...d.ll.split(',').map(Number), d.m, d.r, g.player, this.terreTr || null), 'Le convoi se met en route'); fait(this, g.mettreEnValeur(Number(d.i), d.m, d.r), 'Le convoi se met en route'); },
     changeCul(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); fait(this, g.changerCulture(Number(d.i), d.r), 'Première récolte dans six mois'); },
     atelier(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); fait(this, g.batirAtelier(Number(d.i), d.k), 'Atelier en construction'); },
     eauFaire(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); fait(this, g.eauFaire(d.k, Number(d.i)), 'Le chantier commence'); },

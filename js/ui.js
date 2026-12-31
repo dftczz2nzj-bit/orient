@@ -63,7 +63,7 @@ import { DIRECT, CHANTIERS_UI, actsChantiers, inpChantiers } from './ui_chantier
 import { LOGI_UI, actsLogistique } from './ui_logistique.js';
 import { OEUVRE_UI, actsOeuvre, chgOeuvre } from './ui_oeuvre.js';
 import { MONDE_UI, actsMonde, chgMonde } from './ui_monde.js';
-import { unproject } from './geo.js';
+import { unproject, project } from './geo.js';
 import { SAVOIR_UI, actsSavoir } from './ui_savoir.js';
 import { VALEUR_UI, actsValeur } from './ui_valeur.js';
 import { PANEL, surPC } from './pc.js';
@@ -125,6 +125,7 @@ export class UI {
       this.guard(() => { if (this.acts[a]) this.acts[a].call(this, el.dataset, el, e); });
     });
     document.addEventListener('change', (e) => {
+      if (e.target.dataset?.chg === 'eclReg') { this.eclReg = Number.isNaN(+e.target.value) ? e.target.value : +e.target.value; this.eclTout = false; this.renderSheet(); return; }
       const el = e.target.closest('[data-chg]');
       if (el && this.chg[el.dataset.chg]) this.touched(el); if (el && this.chg[el.dataset.chg]) this.guard(() => this.chg[el.dataset.chg].call(this, el.dataset, el.value, el));
     });
@@ -2005,7 +2006,7 @@ delete this.chSlider[key]; this.openFin('lot', { L: items.slice(0, n).map((it) =
     if (site) this.reveal(site.index);
     else if (ov?.layer === 'provinces') { const r = provinceEn(g, ...this.renderer.cam.toWorld(sx, sy)); if (r != null) this.toast(g.regions[r].name); }
     // toucher un coin de campagne chez soi, de près et sans rien d'ouvert : ce que vaut cette terre
-    if (!site && !this.multiMode && g.regle >= 2 && (!this.view || this.view === 'terre') && (!ov || ov.layer === 'politique') && this.renderer.cam.scale >= 45) { const [wx, wy] = this.renderer.cam.toWorld(sx, sy), p = unproject(wx, wy), z = g.terrePres(...p), t = z ? { non: 1 } : g.terreLibre(...p); if (z) { this.terrePt = null; this.cityTab = 'vue'; this.reveal(z.index); g.select(z.index); return; } if (!t.non) { this.terrePt = p; g.selected = null; this.open('terre'); this.revealPt(wx, wy); this.renderer.requestDraw(); return; } if (this.view === 'terre') this.terrePt = null; }
+    if (!site && !this.multiMode && g.regle >= 2 && (!this.view || this.view === 'terre') && (!ov || ov.layer === 'politique') && this.renderer.cam.scale >= 45) { const [wx, wy] = this.renderer.cam.toWorld(sx, sy), p = unproject(wx, wy), c = g.eclsDe().flatMap((e) => e.C || []).find((c) => { const [x, y] = this.renderer.cam.toScreen(...project(c.lat, c.lon)); return Math.hypot(x - sx, y - sy) < 26; }), t = c || g.terrePres(...p) ? {} : g.terreLibre(...p); if (c) { this.acts.eclVoir.call(this, { ll: `${c.lat},${c.lon}`, tr: c.tr || '' }); return; } this.terreTr = null; if (!t.non) { this.terrePt = p; g.selected = null; this.open('terre'); this.revealPt(wx, wy); this.renderer.requestDraw(); return; } if (this.view === 'terre') this.terrePt = null; }
     g.select(site ? site.index : null);
     if (!site && !ARBRE[this.view] && this.view !== 'diplo') { this.closeSheet(); }
   }

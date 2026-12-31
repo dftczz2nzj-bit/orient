@@ -105,6 +105,7 @@ export const valeur = {
   /** Coût, durée et risque pour mettre en valeur, selon la façon choisie. */
   valeurPlan(i, m, res = null, pid = this.player) {
     const s = this.lieuOu(i), M = MODES[m], a = this.accesMois(s), loin = Math.min(a, 8), rude = this.harsh(s) ? 1.4 : 1, P = { m, res: res || s.res, acces: a, cost: Math.round(M.or * (1 + loin / 3) * rude / 10) * 10 + (s.route?.cost || 0), mois: Math.round(M.mois * (1 + loin / 5) * rude) + (s.route?.mois || 0), risque: Math.round(100 * clamp(0.04 * (a - 2) * rude * (m === 'mil' ? 0.4 : 1), 0, 0.6)) }, no = (reason) => ({ ...P, ok: false, reason });
+    this.traitPlan(s, P);
     if (!s || s.owner !== pid || !rural(s)) return no('Il faut une terre à vous'); if (s.lv.res > 0) return no('Déjà en valeur'); if (s.mv) return no('Travaux en cours'); if (s.siege) return no('Lieu assiégé');
     if (s.gis && !s.gis.c) return no('Il faut d’abord chercher un gisement'); if (!(a < (m === 'mil' ? 14 : 8))) return no('Trop loin de vos villes : aucun convoi n’y arrive'); if (!this.cultures(s).includes(P.res)) return no('Cette terre ne le permet pas');
     if (m === 'conf') { P.k = this.confrerieIci(s, pid); if (!P.k) return no('Aucune confrérie amie dans les environs'); if (RESOURCES[P.res].food) return no('Les confréries ne financent que ce qui se vend au loin'); }
@@ -133,7 +134,7 @@ export const valeur = {
       }
       if (!(s.lv.res > 0)) continue;
       const r = s.reg; if (r?.fin && r.fin === this.t) { dit(s, 'gold', r.m === 'mil' ? `${s.name} : les soldats-colons sont devenus des villageois, plus de solde à payer` : r.m === 'pion' ? `${s.name} : les pionniers paient désormais l’impôt` : `${s.name} : le bail de la confrérie (${NETS[r.k]?.name || ''}) s’achève, tout le revenu vous revient`); }
-      if (r?.m === 'mil' && r.fin > this.t) { if (this.polities[s.owner].unpaid > 0) { r.late = (r.late || 0) + 1; if (r.late === 3) dit(s, 'revolt', `${s.name} : les soldats-colons réclament leur solde`); if (r.late >= 8) { s.lv.res = 0; s.fri = 1; s.reg = null; s.pop = Math.round(s.pop * 0.5); dit(s, 'revolt', `${s.name} : la colonie militaire est abandonnée, faute de solde`); this.dirty = true; continue; } } else r.late = 0; }
+      if (r?.m === 'mil' && r.fin > this.t) { if (this.polities[s.owner]?.unpaid > 0) { r.late = (r.late || 0) + 1; if (r.late === 3) dit(s, 'revolt', `${s.name} : les soldats-colons réclament leur solde`); if (r.late >= 8) { s.lv.res = 0; s.fri = 1; s.reg = null; s.pop = Math.round(s.pop * 0.5); dit(s, 'revolt', `${s.name} : la colonie militaire est abandonnée, faute de solde`); this.dirty = true; continue; } } else r.late = 0; }
       if (r?.fin > this.t) { const A = MODES[r.m].auto; if ((this.t - r.t) % A[0] === A[0] - 1 && s.lv.res < Math.min(A[1], this.resMax(s)) && s.content >= 40 && !s.siege) { s.lv.res++; dit(s, 'build', `${s.name} s’agrandit : ${this.etapeNom(s).toLowerCase()}`); this.dirty = true; } }
       if (g && !SANS_FIN.has(s.res) && g.q > 0) { const a = g.q; g.q = Math.max(0, g.q - s.lv.res); if (a > 150 && g.q <= 150) dit(s, 'gold', `${s.name} : le filon s’amincit, il s’épuisera dans quelques années`); if (!g.q) dit(s, 'gold', `${s.name} : le filon est épuisé, la mine ne rend presque plus rien`); }
       if (this.t % 12 === s.index % 12) this.devenirVille(s, notes);

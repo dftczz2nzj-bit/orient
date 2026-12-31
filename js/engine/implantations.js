@@ -10,6 +10,8 @@ const TRACE = new WeakMap();   // les fleuves, en coordonnées de la carte
 export const DEFR = { max: 3, or: [300, 600, 1200], colons: [100, 200, 300], mois: [6, 9, 12], vivres: 4, place: 1500 };
 export const VILLE = { or: 5000, colons: 200, mois: 24, pres: 25, hab: 600, routes: 200 };
 /** La cité fluviale : un comptoir de bateliers au bord de l'eau, sans colons, avec son embarcadère. */
+/** Le simple embarcadère : un ponton là où une route croise l'eau. Pas une ville, un lieu de passage comme un pont. */
+export const BAC = { or: 150, mois: 3, pres: 8 };
 export const CITE = { or: 800, mois: 6, hab: 300, pres: 20, rive: 20 };
 /** Une route neuve entre deux de ses lieux qui n'en avaient pas. */
 export const LIEN = { or: 200, kmMois: 40 };
@@ -78,8 +80,8 @@ export const implantations = {
     return { ...P, ok: true };
   },
   /** Une cité fluviale près de (lat, lon) : on la pose sur le cours navigable le plus proche. */
-  citePlan(lat, lon, pid = this.player, doigt = CITE.rive) {
-    const p = this.polities[pid], P = { lat, lon, cost: CITE.or, colons: 0, months: CITE.mois, fluv: true }, no = (reason) => ({ ...P, ok: false, reason });
+  citePlan(lat, lon, pid = this.player, doigt = CITE.rive, bac = null) {
+    const p = this.polities[pid], loin = bac ? BAC.pres : CITE.pres, P = { lat, lon, cost: bac ? BAC.or : CITE.or, colons: 0, months: bac ? BAC.mois : CITE.mois, fluv: true }, no = (reason) => ({ ...P, ok: false, reason });
     const R = this.riverNet(); let best = null, v = doigt;
     for (let n = 0; n < R.P.length; n++) { if (R.lac.has(n) || Math.abs(R.P[n][0] - lat) > doigt / 60) continue; const d = km({ lat, lon }, { lat: R.P[n][0], lon: R.P[n][1] }); if (d < v) { v = d; best = n; } }
     const lac = lacPres(lat, lon, doigt), au = lac && (lac.dans || lac.d < v);   // au bord d'un lac, on bâtit sur la rive la plus proche, même en montagne
@@ -89,7 +91,7 @@ export const implantations = {
     if (!au && !isLandAt(P.lat, P.lon)) return no('C’est la mer');
     if (!au && this.isRough(ici)) return no('Trop escarpé pour des barges');
     const L = this.sites.filter((s) => s.kind !== 'mer').map((s) => [km(ici, s), s]).sort((a, b) => a[0] - b[0]);
-    if (L[0][0] < CITE.pres || (this.fondations || []).some((f) => km(ici, f) < CITE.pres)) return no(`Trop près d’un autre lieu (${CITE.pres} km au moins)`);
+    if (L[0][0] < loin || (this.fondations || []).some((f) => km(ici, f) < loin)) return no(`Trop près d’un autre lieu (${loin} km au moins)`);
     if (L[0][1].owner && L[0][1].owner !== pid) return no('Vous n’êtes pas chez vous ici');
     const mere = L.find(([, s]) => s.owner === pid && s.kind !== 'pont'); if (!mere) return no('Il vous faut au moins un lieu à vous');
     P.mere = mere[1].index;
@@ -97,8 +99,22 @@ export const implantations = {
     if (p.gold < P.cost) return no(`Or insuffisant (${P.cost})`);
     return { ...P, ok: true };
   },
-  fonderCite(lat, lon, nom, pid = this.player) {
-    const P = this.citePlan(lat, lon, pid); if (!P.ok) return P;
+  /** « Embarcadère de Gondar » : du nom du lieu le plus proche. */
+  nomBac(lat, lon, bac = [], pris = []) {
+    const L = (bac?.length ? bac.map((i) => this.sites[i]) : this.sites.filter((s) => s.kind === 'ville')).sort((a, b) => km({ lat, lon }, a) - km({ lat, lon }, b)), court = L[0].name.replace(/^(Pont|Passage|Gué|Embarcadère) d(e |u |’)/, ''), base = `Embarcadère ${/^[AEIOUYÉÈÊÂÎÔH]/i.test(court) ? 'd’' : 'de '}${court}`, tous = new Set([...this.sites.map((s) => s.name), ...(this.fondations || []).map((f) => f.nom), ...pris]); let n = base; for (let k = 2; tous.has(n); k++) n = `${base} ${['', '', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][k] || k}`; return n;
+  },
+  /** Où vos routes croisent ce cours d'eau, là où aucun lieu à vous n'a déjà les pieds dans l'eau : [{ lat, lon, bac: [a, b], mere, eau }]. À appeler dans le monde où l'eau est navigable. */
+  croisements(nom, pid = this.player, max = 8) {
+    const S = this.sites, R = this.riverNet(), vide = this.regle >= 2 ? this.cheminsVides() : new Set(), neufs = new Set((this.liens || []).map((l) => `${Math.min(l.a, l.b)}|${Math.max(l.a, l.b)}`)), au = S.filter((s) => this.aMoi(s, pid) && this.riverOf(s.index)), C = [];
+    for (const r of this.roads) {
+      if (r.kind !== 'land' || vide.has(r) || neufs.has(`${Math.min(r.a, r.b)}|${Math.max(r.a, r.b)}`)) continue; const a = S[r.a], b = S[r.b]; if (a.kind === 'mer' || b.kind === 'mer' || !(this.aMoi(a, pid) || this.aMoi(b, pid))) continue;
+      for (const p of this.passages(r.a, r.b)) { if (nom && p.nom !== nom) continue; if (au.some((s) => km(s, p) < 15)) continue; const P = this.sansCompter(() => this.citePlan(p.lat, p.lon, pid, 12, [r.a, r.b]), pid)[0]; if (P.ok) C.push({ lat: P.lat, lon: P.lon, bac: [r.a, r.b], mere: P.mere, eau: P.fleuve, v: (this.fluxAt?.(r.a)?.length || 0) + 5 - Math.min(a.tier || 4, b.tier || 4) }); }
+    }
+    const G = []; for (const c of C.sort((x, y) => y.v - x.v)) if (G.length < max && !G.some((x) => km(x, c) < 25)) G.push(c); return G;
+  },
+  fonderCite(lat, lon, nom, pid = this.player, bac = null) {
+    const P = this.citePlan(lat, lon, pid, CITE.rive, bac); if (!P.ok) return P;
+    if (bac) { const n = nom || this.nomBac(P.lat, P.lon, bac); this.polities[pid].gold -= P.cost; (this.fondations ||= []).push({ lat: P.lat, lon: P.lon, nom: n, owner: pid, mere: P.mere, cote: false, reste: P.months, fluv: true, bac }); this.emit(); return { ...P, nom: n }; }
     const n = String(nom || '').replace(/[<>&"]/g, '').trim().slice(0, 30) || this.nomVille(P.lat, P.lon, P.cote, pid, { fluv: true });
     this.polities[pid].gold -= P.cost;
     (this.fondations ||= []).push({ lat: P.lat, lon: P.lon, nom: n, owner: pid, mere: P.mere, cote: P.cote, reste: P.months, fluv: true }); this.emit(); return { ...P, nom: n };
@@ -119,13 +135,14 @@ export const implantations = {
     for (const f of [...(this.fondations || [])]) {
       const m = this.sites[f.mere]; if (m.owner !== f.owner || m.siege || !this.gcFeu(f, f.reste) || --f.reste > 0) continue;
       this.fondations.splice(this.fondations.indexOf(f), 1); const s = this.naissance(f);
-      if (f.owner === this.player) notes.push({ type: 'build', site: s.index, text: `La ville de ${s.name} est fondée` });
+      if (f.owner === this.player) notes.push({ type: 'build', site: s.index, text: f.bac ? `${s.name} est ouvert : vos barges et vos marchands y chargent` : `La ville de ${s.name} est fondée` });
     }
   },
   /** Les deux lieux, outre la ville d'origine, auxquels une ville neuve sera reliée. */
   voisinsNeufs(lat, lon, mere) { const ici = { lat, lon }; return this.sites.filter((s) => s.kind !== 'mer' && s.index !== mere && km(ici, s) <= VILLE.routes && terre(ici, s)).sort((a, b) => km(ici, a) - km(ici, b)).slice(0, 2); },
   /** La ville sort de terre : un hameau relié aux chemins voisins. */
   naissance(f) {
+    if (f.bac) return this.poserBac(f);
     const ici = { lat: f.lat, lon: f.lon }, mere = this.sites[f.mere];
     const V = this.voisinsNeufs(f.lat, f.lon, f.mere);
     const d = { id: `f${(this.fondees || []).length + 1}`, name: f.nom, lat: Math.round(f.lat * 1000) / 1000, lon: Math.round(f.lon * 1000) / 1000, coastal: !!f.cote, voisins: [f.mere, ...V.map((s) => s.index)], ...(f.fluv ? { fluv: 1 } : {}) };
@@ -135,6 +152,19 @@ export const implantations = {
     if (s.qs[1].c === c) s.qs = [{ c, n: 1, p: 55, m: 65, t: this.t }];
     if (f.fluv) { s.pop = CITE.hab; s.reserve = Math.round(s.pop * 0.15); s.quai = true; s.qs = [{ c: s.culture, n: 1, p: 50, m: 60, t: this.t }]; }   // des gens du pays, pas de colons
     this.recompute(); return s;
+  },
+  /** L'embarcadère coupe la route en deux : on passe par lui, avec le même niveau de route de part et d'autre. */
+  poserBac(f) {
+    const [a, b] = f.bac, coupe = a != null && !!this.roadAt(a, b), k = coupe ? Math.min(a, b) * 4096 + Math.max(a, b) : 0, u = coupe ? this.roadUp[k] : null, V = coupe ? [a, b] : [f.mere, ...this.voisinsNeufs(f.lat, f.lon, f.mere).slice(0, 1).map((s) => s.index)];
+    const s = this.ajouterLieu({ id: `f${(this.fondees || []).length + 1}`, kind: 'pont', bac: 1, name: f.nom, lat: Math.round(f.lat * 1000) / 1000, lon: Math.round(f.lon * 1000) / 1000, coastal: false, voisins: V, ...(coupe ? { coupe: 1 } : {}) }), n = s.index;
+    s.owner = f.owner; s.quai = true; s.content = 65; s.building = 'none'; s.tech = this.sites[f.mere].tech;
+    if (coupe) {
+      if (u) { for (const v of [a, b]) this.roadUp[v * 4096 + n] = { n: u.n || 0, by: u.by, left: u.left || 0 }; delete this.roadUp[k]; }
+      const refaire = (T, de = null) => { for (let q = de == null ? 1 : 0; q < T.length; q++) { const x = q ? T[q - 1] : de, y = T[q]; if ((x === a && y === b) || (x === b && y === a)) { T.splice(q, 0, n); q++; } } };
+      for (const p of Object.values(this.polities)) for (const r of p.routes || []) refaire(r.path); for (const v of Object.values(this.voies || {})) if (Array.isArray(v.path)) refaire(v.path); for (const x of this.forces.values()) if (x.route?.length && x.at != null) refaire(x.route, x.edge ? null : x.at);
+      this._re = null; this.initRoads();
+    }
+    this.voieNeuve?.(n); this.recompute(); return s;
   },
   // ---------- routes neuves ----------
   lienPlan(i, j, pid = this.player) {
@@ -170,7 +200,7 @@ export const implantations = {
     const a = this.sites[i], b = this.sites[j], o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]), A = [a.x, a.y], B = [b.x, b.y], x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y), X = [];
     for (const r of RIVERS) {
       if (!r.name) continue; const P = TRACE.get(r) || (TRACE.set(r, r.pts.map(([la, lo]) => project(la, lo))), TRACE.get(r));
-      for (let k = 1; k < P.length; k++) { const c = P[k - 1], d = P[k]; if (Math.max(c[0], d[0]) < x0 || Math.min(c[0], d[0]) > x1 || Math.max(c[1], d[1]) < y0 || Math.min(c[1], d[1]) > y1) continue; const d3 = o(A, B, c), d4 = o(A, B, d); if (o(c, d, A) > 0 === o(c, d, B) > 0 || d3 > 0 === d4 > 0) continue; const t = d3 / (d3 - d4), x = c[0] + (d[0] - c[0]) * t, y = c[1] + (d[1] - c[1]) * t, [lat, lon] = unproject(x, y); X.push({ x, y, lat, lon, t: Math.hypot(x - a.x, y - a.y) }); }
+      for (let k = 1; k < P.length; k++) { const c = P[k - 1], d = P[k]; if (Math.max(c[0], d[0]) < x0 || Math.min(c[0], d[0]) > x1 || Math.max(c[1], d[1]) < y0 || Math.min(c[1], d[1]) > y1) continue; const d3 = o(A, B, c), d4 = o(A, B, d); if (o(c, d, A) > 0 === o(c, d, B) > 0 || d3 > 0 === d4 > 0) continue; const t = d3 / (d3 - d4), x = c[0] + (d[0] - c[0]) * t, y = c[1] + (d[1] - c[1]) * t, [lat, lon] = unproject(x, y); X.push({ x, y, lat, lon, nom: r.name, t: Math.hypot(x - a.x, y - a.y) }); }
     }
     const R = []; for (const p of X.sort((u, v) => u.t - v.t)) if (Math.hypot(p.x - a.x, p.y - a.y) * KM > 12 && Math.hypot(p.x - b.x, p.y - b.y) * KM > 12 && !R.some((q) => Math.hypot(p.x - q.x, p.y - q.y) * KM < 20)) R.push(p); return R.slice(0, 4);
   },
@@ -221,7 +251,8 @@ export const implantations = {
     };
     (this.fondees ||= []).push(d);
     this.sites = [...this.sites, s]; this.byId.set(s.id, s); this.adj = [...this.adj, []];
-    const roads = [...this.roads];
+    if (d.bac) s.bac = 1; let roads = [...this.roads];
+    if (d.coupe) { const [a, b] = d.voisins, x = (u, v) => (u === a && v === b) || (u === b && v === a); roads = roads.filter((r) => !(r.kind === 'land' && x(r.a, r.b))); for (const u of [a, b]) this.adj[u] = this.adj[u].filter((e) => !(e.kind === 'land' && x(u, e.to))); }
     for (const v of d.voisins) {
       const a = this.sites[v], len = Math.hypot(a.x - x, a.y - y), r = { a: v, b: i, kind: 'land', len, km: len * KM, path: [[a.lat, a.lon], [s.lat, s.lon]] };
       roads.push(r); this.adj[v].push({ to: i, kind: 'land', len, km: r.km }); this.adj[i].push({ to: v, kind: 'land', len, km: r.km });

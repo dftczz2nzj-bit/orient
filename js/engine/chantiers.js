@@ -57,7 +57,7 @@ export const chantiers = {
       else if (k === 'fleuve') { P = this.fleuvePlan(q.nom, q.vers ?? null, pid); nom = `${q.nom} navigable${q.vers != null ? ` jusqu’à ${q.vers.lat != null ? q.vers.nom || 'la cité' : n(q.vers)}` : ''}`; i = P.mere; }
       else if (k === 'lien') { P = this.lienPlan(q.i, q.j, pid); nom = `Route ${n(q.i)} – ${n(q.j)}`; i = q.i; }
       else if (k === 'ville') { P = this.fondPlan(q.lat, q.lon, pid); nom = P.ok ? `Fonder ${q.nom || this.nomVille(q.lat, q.lon, P.cote, pid)}` : 'Fonder une ville'; i = P.mere; }
-      else if (k === 'cite') { P = this.citePlan(q.lat, q.lon, pid); nom = P.ok ? `Fonder ${q.nom || this.nomVille(P.lat, P.lon, P.cote, pid, { fluv: true })}` : 'Cité fluviale'; i = P.mere; }
+      else if (k === 'cite') { P = this.citePlan(q.lat, q.lon, pid, undefined, q.bac); nom = q.bac ? q.nom || 'Embarcadère' : P.ok ? `Fonder ${q.nom || this.nomVille(P.lat, P.lon, P.cote, pid, { fluv: true })}` : 'Cité fluviale'; i = P.mere; }
       else if (k === 'monument') { P = this.canMonument(q.i, pid); nom = `${this.monumentName(S[q.i])} de ${n(q.i)}`; i = q.i; }
       else if (k === 'faubourg') { P = this.faubourgPlan(q.i, pid); nom = `Quartier neuf à ${n(q.i)}`; i = q.i; }
       else if (k === 'irrig') { P = this.irrigPlan(q.i, pid); nom = `Irrigation à ${n(q.i)}`; i = q.i; }
@@ -86,7 +86,7 @@ export const chantiers = {
     if (k === 'fleuve') return this.amenagerFleuve(q.nom, q.vers ?? null, pid).ok && dernier(this.canaux_);
     if (k === 'lien') return this.relier(q.i, q.j, pid).ok && dernier(this.liens);
     if (k === 'ville') return this.fonder(q.lat, q.lon, q.nom, pid).ok && dernier(this.fondations);
-    if (k === 'cite') return this.fonderCite(q.lat, q.lon, q.nom, pid).ok && dernier(this.fondations);
+    if (k === 'cite') return this.fonderCite(q.lat, q.lon, q.nom, pid, q.bac).ok && dernier(this.fondations);
     if (k === 'voie') return this.voieLancer(q, pid);
     if (k === 'monument') return this.buildMonument(q.i, pid) && dernier(S[q.i].queue);
     if (k === 'faubourg') return this.faubourg(q.i, pid).ok && dernier(S[q.i].queue);
@@ -234,7 +234,7 @@ export const chantiers = {
     const S = this.sites, L = [], add = (o) => L.push(o);
     for (const c of this.canaux_ || []) if (c.owner === pid && c.reste > 0) add({ sorte: 'eau', nom: this.nomCanal(c), reste: c.reste, site: c.mere ?? c.a, gc: c.gc, stop: c.brins ? { k: 'fleuveStop', d: { k: c.lit } } : { k: 'canalStop', d: { a: c.a, b: c.b } }, arret: c.brins ? S[c.mere].owner !== pid || !!S[c.mere].siege : [c.a, c.b].some((i) => S[i].owner !== pid || S[i].siege) });
     for (const l of this.liens || []) if (l.owner === pid && l.reste > 0) add({ sorte: 'route', nom: `Route ${S[l.a].name} – ${S[l.b].name}`, reste: l.reste, site: l.a, gc: l.gc, stop: { k: 'lienStop', d: { a: l.a, b: l.b } }, arret: [l.a, l.b].some((i) => S[i].owner !== pid || S[i].siege) });
-    for (const f of this.fondations || []) if (f.owner === pid) add({ sorte: 'ville', nom: `Fondation de ${f.nom}`, reste: f.reste, site: f.mere, gc: f.gc, arret: S[f.mere].owner !== pid || !!S[f.mere].siege });
+    for (const f of this.fondations || []) if (f.owner === pid) add({ sorte: 'ville', nom: f.bac ? f.nom : `Fondation de ${f.nom}`, reste: f.reste, site: f.mere, gc: f.gc, arret: S[f.mere].owner !== pid || !!S[f.mere].siege });
     for (const s of S) if (s.owner === pid) {
       s.queue.forEach((q, k) => { if (q.kind !== 'recruit') add({ sorte: 'bati', nom: `${this.travailNom(s, q)} à ${s.name}`, reste: q.left, site: s.index, gc: q.gc }); });
       if (s.defrR > 0) add({ sorte: 'terre', nom: `Défrichement à ${s.name}`, reste: s.defrR, site: s.index });

@@ -6,8 +6,9 @@ import { isLandAt } from '../terrain.js';
 import { lacPres } from '../lacs.js';
 import { LIEN } from './implantations.js';
 import { PROSP } from './valeur.js';
+import { TRAITS } from './eclaireurs.js';
 
-export const LIBRE = { pres: 25, chemin: 200, max: 3200, ia: 120 };   // km entre deux lieux ; longueur du chemin ; lieux que la carte supporte ; villages ouverts par l'ordinateur
+export const LIBRE = { pres: 25, cachee: 12, chemin: 200, max: 3200, ia: 120 };   // km entre deux lieux ; longueur du chemin ; lieux que la carte supporte ; villages ouverts par l'ordinateur
 const kmE = (a, b) => { const R = Math.PI / 180, x = (b.lon - a.lon) * R * Math.cos((a.lat + b.lat) * R / 2), y = (b.lat - a.lat) * R; return 6371 * Math.hypot(x, y); };
 const sec = (a, b) => [0.2, 0.35, 0.5, 0.65, 0.8].every((t) => isLandAt(a.lat + (b.lat - a.lat) * t, a.lon + (b.lon - a.lon) * t));
 const hasard = (t) => { let h = 2166136261; for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h = Math.imul(h ^ (h >>> 13), 1540483477); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
@@ -21,7 +22,7 @@ export const villages = {
     const k = `${lat.toFixed(3)}|${lon.toFixed(3)}|${pid}|${this.t}|${this._ov}|${this.sites.length}`; if (this._tl?.k === k) return this._tl.v;
     const ici = { lat, lon }, fin = (v) => { this._tl = { k, v }; return v; }, non = (t) => fin({ non: t }); if (this.regle < 2) return non('Possible seulement dans une partie commencée avec les nouvelles règles');
     if (lacPres(lat, lon, 1)?.dans) return non('C’est un lac'); if (!isLandAt(lat, lon)) return non('C’est la mer'); if (this.sites.length >= LIBRE.max) return non('La carte est pleine');
-    const L = this.sites.filter((s) => s.kind !== 'mer').map((s) => [kmE(ici, s), s]).sort((a, b) => a[0] - b[0]), pres = L.find(([, s]) => s.kind !== 'pont')[1];
+    const L = this.sites.filter((s) => s.kind !== 'mer' && !(this.cachee(s) && kmE(ici, s) >= LIBRE.cachee)).map((s) => [kmE(ici, s), s]).sort((a, b) => a[0] - b[0]), pres = L.find(([, s]) => s.kind !== 'pont')[1];
     if (L[0][0] < LIBRE.pres || (this.fondations || []).some((f) => kmE(ici, f) < LIBRE.pres)) return non(`Trop près de ${L[0][0] < LIBRE.pres ? L[0][1].name : 'la ville en fondation'} (${LIBRE.pres} km au moins)`);
     if (pres.owner !== pid) return non('Vous n’êtes pas chez vous ici'); const m = L.find(([d, s]) => d <= LIBRE.chemin && s.owner === pid && s.kind !== 'pont' && !s.siege && sec(ici, s)); if (!m) return non('Aucun chemin possible vers un de vos lieux');
     const [x, y] = project(lat, lon), s = { neuf: 1, id: `l${cle(lat, lon)}`, sol: `l${cle(lat, lon)}`, lat, lon, x, y, index: -1, name: '', kind: 'ferme', owner: pid, region: pres.region, culture: pres.culture, pop: 0, food: 0, content: 60, slots: 2, lv: { res: 0, urb: 0, def: 0, rel: 0, port: 0 }, queue: [], garrison: [], resource: null };
@@ -32,11 +33,11 @@ export const villages = {
   /** Y a-t-il un gisement par ici ? Toujours la même réponse pour un même coin de pays : plus souvent en montagne. */
   gisementLibre(s) { const c = `${this.seed}|${cle(s.lat, s.lon)}`, alt = this.climatDe(s).alt, L = GISEMENTS(s.lat, s.lon), d = hasard(c + 'r'); return { r: L[d < 0.45 ? 0 : d < 0.7 ? 1 : d < 0.87 ? 2 : 3], n: 2 + Math.floor(hasard(c + 'n') * 4), q: Math.round(500 + 700 * hasard(c + 'q')), c: 0, ...(hasard(c + 'v') < (this.isRough(s) ? 0.6 : alt >= 6 ? 0.45 : 0.25) ? {} : { vide: 1 }) }; },
   /** Chercher un gisement ou ouvrir la terre à cet endroit. m : une façon de mettre en valeur, ou 'prosp'. */
-  ouvrirIci(lat, lon, m, res = null, pid = this.player) {
-    const s = this.terreLibre(lat, lon, pid); if (s.non) return { ok: false, reason: s.non }; const P = m === 'prosp' ? this.prospPlan(s, pid) : this.valeurPlan(s, m, res, pid); if (!P.ok) return P; const p = this.polities[pid], R = s.route;
+  ouvrirIci(lat, lon, m, res = null, pid = this.player, tr = null) {
+    const s = this.terreEcl(lat, lon, tr, pid); if (s.non) return { ok: false, reason: s.non }; const P = m === 'prosp' ? this.prospPlan(s, pid) : this.valeurPlan(s, m, res, pid); if (!P.ok) return P; const p = this.polities[pid], R = s.route;
     const z = this.ajouterLieu({ id: `f${(this.fondees || []).length + 1}`, kind: m === 'prosp' ? 'mine' : 'ferme', sol: s.sol, name: this.nomVille(lat, lon, s.cote, pid, { style: 'pays' }), lat: Math.round(lat * 1000) / 1000, lon: Math.round(lon * 1000) / 1000, coastal: s.cote, voisins: [R.de] });
-    z.owner = pid; z.region = s.region; z.fri = 1; z.pop = 40; z.food = 5; z.res = z.resX = s.res; z.tech = this.sites[R.de].tech; if (m === 'prosp') z.gis = this.gisementLibre(s);
-    p.gold -= R.cost; const Q = m === 'prosp' ? this.prospecter(z.index, pid) : this.mettreEnValeur(z.index, m, res, pid); if (z.mv) z.mv.left += R.mois; if (this.known && pid === this.player && this.vis) this.vis[z.index] = 1; this._acc = this._pt = null; this.recompute(); this.emit(false); return { ...P, ok: Q.ok !== false, i: z.index, nom: z.name };
+    z.owner = pid; z.region = s.region; z.fri = 1; if (s.tr) z.tr = s.tr; z.pop = 40 + (TRAITS[s.tr]?.pop || 0); z.food = 5; z.res = z.resX = s.res; z.tech = this.sites[R.de].tech; if (m === 'prosp') z.gis = this.gisementLibre(s);
+    p.gold -= R.cost; const Q = m === 'prosp' ? this.prospecter(z.index, pid) : this.mettreEnValeur(z.index, m, res, pid); delete z.tr; if (z.mv) z.mv.left += R.mois; if (this.known && pid === this.player && this.vis) this.vis[z.index] = 1; this._acc = this._pt = null; this.recompute(); this.emit(false); return { ...P, ok: Q.ok !== false, i: z.index, nom: z.name };
   },
   /** Les prospecteurs n'ont rien trouvé : il reste une terre à cultiver. */
   rienTrouve(s) { s.gis = null; s.kind = 'ferme'; s._cult = null; s.res = s.resX = vivrier(s); const d = this.fondees?.find((x) => x.id === s.id); if (d) d.kind = 'ferme'; },

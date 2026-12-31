@@ -11,7 +11,7 @@ ok(L.some((p) => p.L.some((w) => ['fleuve', 'lit', 'canal'].includes(w.k))) && L
 ok(L.every((p) => p.tr.map((t) => t.sorte).join().replace(/[^,]*voie.*$/, '').includes('voie') === false && !/voie,(canal|fleuve|lit)/.test(p.tr.map((t) => t.sorte).join())), 'l’eau d’abord, les routes en dernier');
 // un canal ne frôle pas une de vos villes sans s'y arrêter
 const dkm = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) * KM; ok(L.flatMap((p) => p.L).filter((w) => w.k === 'canal').every((w) => { const E = g.etapesEntre(w.q.i, w.q.j) || [], T = [w.q.i, ...E, w.q.j], bon = !E.length || T.slice(1).some((j, k) => { return !g.canalTerrain(g.lieuP(T[k]), g.lieuP(j)).ok; }); if (!bon) console.log('   ', w.nom, E.map((i) => S[i].name)); return bon; }), 'les canaux s’arrêtent dans les villes qu’ils longent');
-ok(L.flatMap((p) => p.L).filter((w) => w.k === 'cite').every((w) => S.every((s) => s.kind !== 'ville' || dkm(s, { x: w.pt[0], y: w.pt[1] }) >= 40)), 'pas de cité neuve au pied d’une ville existante');
+ok(L.flatMap((p) => p.L).filter((w) => w.k === 'cite' && !w.q.bac).every((w) => S.every((s) => s.kind !== 'ville' || dkm(s, { x: w.pt[0], y: w.pt[1] }) >= 40)), 'pas de cité neuve au pied d’une ville existante');
 // réserve, budget, tronçons, pause
 const n1 = grand.tr.length; P.gold = 5000; const a = g.adopterProjet(grand, { garde: 5000, budget: 1000, tr: [0] }), pj = a.p; ok(!a.ouverts.length && P.gold === 5000, 'rien ne s’ouvre sous la réserve');
 P.gold = 1e6; g.avancerProjet(pj); ok(P.gold === 1e6 - 1000 && g.gcsProjet(pj).length === 1, 'budget de 1 000 : un chantier s’ouvre, 1 000 or dépensés'); g.avancerProjet(pj); ok(P.gold === 1e6 - 1000, 'pas deux fois dans le même tour');
