@@ -1310,7 +1310,7 @@ export class MapRenderer {
       const tw = ctx.measureText(text).width;
       const spr = siteBuildingKey(c.site) && this.bimgs.get(siteBuildingKey(c.site)) && this.bimgs.get(siteBuildingKey(c.site)).complete;
       const cap = c.site.owner && game.polities && game.polities[c.site.owner]?.capital === c.site.index, prod = c.site.kind !== 'ville' && c.site.kind !== 'pont' && s >= 30;
-      const r = spr ? Math.max(this.spriteW(c.site) * 0.12, this.fanionR(c.site) * 0.75) : this.markerSize(c.site);
+      const r = game.regle >= 2 && game.friche(c.site) && !c.site.lv.def ? Math.max(3.5, this.spriteW(c.site) * 0.13) * 1.45 : spr ? Math.max(this.spriteW(c.site) * 0.12, this.fanionR(c.site) * 0.75) : this.markerSize(c.site);
       const x = c.sx;
       const y = c.sy + r + (spr ? 1 : 3);
       const box = [x - tw / 2 - 2, y - 1, x + tw / 2 + 2, y + size + (prod ? size : 0) + 2];

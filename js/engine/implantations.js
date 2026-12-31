@@ -44,7 +44,7 @@ export const implantations = {
 
   // ---------- défrichements ----------
   /** Terres arrosées : au bord d'un fleuve ou d'un canal, les défrichements rendent bien plus. */
-  arrose(s) { return !!(s.canal || s.eau || (this.riverOf(s.index) && !(this.auLac(s.index) && lacPres(s.lat, s.lon)?.l.sale))); },
+  arrose(s) { return !!(s.canal || s.eau || (s.neuf ? s._riv : this.riverOf(s.index) && !(this.auLac(s.index) && lacPres(s.lat, s.lon)?.l.sale))); },
   defrVivres(s) { return (s.defr || 0) * DEFR.vivres * (this.arrose(s) ? 2 : 1); },
   defrPlace(s) { return (s.defr || 0) * DEFR.place * (this.arrose(s) ? 1.5 : 1); },
   defrPlan(i, pid = this.player) {
@@ -215,7 +215,7 @@ export const implantations = {
     const avant = this.sites.length, i = avant, [x, y] = project(d.lat, d.lon);
     const pres = this.sites.filter((s) => s.kind !== 'mer' && s.kind !== 'pont').reduce((a, s) => (km(d, s) < km(d, a) ? s : a));
     const s = {
-      id: d.id, name: d.name, lat: d.lat, lon: d.lon, kind: d.kind || 'ville', coastal: d.coastal, port: false, spec: null, polity: null, building: d.kind === 'pont' ? 'none' : 'village', tier: d.tier || 4, index: i, x, y, foundee: 1,
+      id: d.id, name: d.name, lat: d.lat, lon: d.lon, kind: d.kind || 'ville', coastal: d.coastal, port: false, spec: null, polity: null, building: d.kind ? 'none' : 'village', tier: d.tier || 4, index: i, x, y, foundee: 1, ...(d.sol ? { sol: d.sol } : {}),
       owner: null, culture: pres.culture, resource: null, res: null, slots: d.fluv || d.kind === 'pont' ? 1 : 2, lv: { res: 0, urb: 0, def: 0, rel: 0, port: 0 }, wall: 0,
       pop: 0, content: 60, food: 0, reserve: 0, vets: 0, tech: pres.tech, techPts: 0, queue: [], garrison: [], region: pres.region, conquered: 0, comptoir: null, siege: null, gold: 0, foodNet: 0, order: 0, seenBy: null,
     };

@@ -1,0 +1,17 @@
+// Ouvrir une terre n'importe où chez soi : même prix qu'un lieu prévu, le chemin en plus ; ensuite un lieu comme les autres.
+import { Game } from '../js/game.js';
+let ko = 0; const ok = (c, t) => { console.log(c ? 'ok ' : 'ÉCHEC', t); if (!c) ko++; }, relu = (g) => { const h = new Game(); h.loadData(JSON.parse(JSON.stringify(g.saveData()))); return h; };
+const g = new Game(); g.start(2, 'mu', 5); const p = g.polities.mu, me = 'mu'; p.gold = 50000;
+const T = [], V = g.sites.filter((s) => s.owner === me && s.kind === 'ville'); for (const s of V) for (let a = 0; a < 6.2; a += 0.7) { const t = g.terreLibre(s.lat + 0.4 * Math.sin(a), s.lon + 0.4 * Math.cos(a)); if (!t.non) T.push(t); }
+ok(T.length > 80, `${T.length} endroits possibles autour de ${V.length} villes`); { const F = [0, 0, 0, 0]; T.forEach((t) => F[g.fertilite(t)]++); ok(F.filter(Boolean).length >= 3, `sols variés : ${F.join(' / ')}`); } ok(T.some((t) => t._riv), 'certains au bord de l’eau');
+ok(!!g.terreLibre(V[0].lat, V[0].lon).non && !!g.terreLibre(10, 65).non && !!g.terreLibre(30, 110).non, 'ni sur une ville, ni en mer, ni chez les autres');
+const pire = []; for (const t of T.filter((_, k) => k % 12 === 0).slice(0, 9)) {
+  if (g.terreLibre(t.lat, t.lon).non) continue; const f = g.fertilite(t), c = g.cultures(t), P = g.valeurPlan(t, 'etat', c.at(-1)), a = p.gold, n = g.sites.length, x = g.ouvrirIci(t.lat, t.lon, 'etat', c.at(-1)), s = g.sites[x.i]; if (!x.ok) { pire.push(x.reason); continue; }
+  if (Math.round(a - p.gold) !== P.cost || g.sites.length !== n + 1 || g.fertilite(s) !== f || g.cultures(s).join() !== c.join() || s.mv.left !== P.mois) pire.push(`${s.name} ${a - p.gold}/${P.cost} sol ${g.fertilite(s)}/${f} ${g.cultures(s)}/${c} mois ${s.mv.left}/${P.mois}`); } ok(!pire.length, `ce qu’on annonce est ce qu’on obtient ${pire.join(' ; ')}`);
+const N = g.sites.filter((s) => s.sol), A = N[0]; ok(g.friche(A) && A.owner === me && g.accesMois(A) < 5 && g.adj[A.index].length > 0, `${N.map((s) => s.name).join(', ')} : reliés, en travaux`);
+{ const h = relu(g), b = h.sites[A.index]; ok(b.sol === A.sol && b.mv?.res === A.mv.res && h.fertilite(b) === g.fertilite(A) && b.kind === 'ferme' && h.friche(b), 'la sauvegarde les garde'); }
+const mines = []; for (const t of T.slice().reverse()) { if (mines.length >= 14 || g.terreLibre(t.lat, t.lon).non) continue; p.gold = 50000; const x = g.ouvrirIci(t.lat, t.lon, 'prosp'); if (x.ok) mines.push(g.sites[x.i]); } g.rand = () => 0.99; for (let i = 0; i < 9; i++) g.valeurMois([]);
+{ const o = mines.filter((s) => s.gis?.c).length, v = mines.filter((s) => s.kind === 'ferme').length; ok(o + v === mines.length && o && v, `prospection : ${o} gisements, ${v} fois rien`); const r = mines.find((s) => s.kind === 'ferme'), h = relu(g); ok(h.sites[r.index].kind === 'ferme' && !h.sites[r.index].gis && g.valeurPlan(r.index, 'etat', g.cultures(r)[0]).ok, 'sans gisement, la terre se cultive'); }
+for (let i = 0; i < 14; i++) { p.gold = 50000; await g.endTurn(() => 'auto'); } ok(A.lv.res >= 1 || A.owner !== me, 'le village vit'); if (A.lv.res) { A.lv.res = 3; A.pop = 1500; A.content = 70; A.foodNet = 5; if (!g.villeManque(A).length) { g.devenirVille(A, []); ok(A.kind === 'ville' && relu(g).sites[A.index].kind === 'ville', 'il devient une ville'); } }
+{ const h = new Game(); h.start(2, 'mu', 5, 1); ok(!!h.terreLibre(A.lat, A.lon).non, 'pas dans une ancienne partie'); }
+console.log(ko ? `${ko} échec(s)` : 'tout va bien'); process.exit(ko ? 1 : 0);

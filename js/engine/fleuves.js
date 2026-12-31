@@ -127,6 +127,8 @@ export const fleuves = {
     if (!R || R.v !== v) { R = reseau(this.sites, (s) => this.isRough(s), this.canauxEau()); R.v = v; C[k] = R; } return R;
   },
   /** Le fleuve qui baigne ce lieu, ou null. */
+  /** Le fleuve ou le lac doux au bord duquel se trouve un point sans nom. */
+  eauLibre(lat, lon) { if (this.isRough({ lat, lon })) return null; const l = lacPres(lat, lon); if (l) return l.l.sale ? null : l.l.nom; const R = this.riverNet(); let v = RIVE, n = -1; for (let k = 0; k < R.P.length; k++) if (Math.abs(R.P[k][0] - lat) < 0.3) { const x = km(R.P[k], [lat, lon]); if (x < v) { v = x; n = k; } } return n < 0 ? null : R.noms[n]; },
   riverOf(i) { const R = this.riverNet(), n = R.at.get(i); return n == null ? null : R.noms[n]; },
   /** Ce lieu a-t-il son port sur un lac ? */
   auLac(i) { const R = this.riverNet(), n = R.at.get(i); return n != null && R.lac.has(n); },

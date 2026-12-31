@@ -63,6 +63,7 @@ import { DIRECT, CHANTIERS_UI, actsChantiers, inpChantiers } from './ui_chantier
 import { LOGI_UI, actsLogistique } from './ui_logistique.js';
 import { OEUVRE_UI, actsOeuvre, chgOeuvre } from './ui_oeuvre.js';
 import { MONDE_UI, actsMonde, chgMonde } from './ui_monde.js';
+import { unproject } from './geo.js';
 import { VALEUR_UI, actsValeur } from './ui_valeur.js';
 import { PANEL, surPC } from './pc.js';
 import { provinceEn } from './carte.js';
@@ -234,7 +235,7 @@ export class UI {
     const v = this.view;
     if (!v) { sh.classList.remove('on'); return; }
     if (v === 'site' && this.g.selected == null) { this.view = null; sh.classList.remove('on', 'tall', 'full'); return; }
-    const R = { site: () => this.vSite(), royaume: () => this.vArbre('royaume'), travaux: () => this.vArbre('travaux'), monde: () => this.vArbre('monde'), armees: () => this.vArmees(), force: () => this.vForce(), route: () => this.vRoute(), flux: () => this.vFlux(), person: () => this.vPerson(), diplo: () => this.vDiplo(), alertes: () => this.vAlertes(), govs: () => this.vGovs(), rally: () => this.vRally(), voie: () => this.vVoie(), cour: () => this.vArbre('cour'), prov: () => this.vProv(), rang: () => this.vRang(), quotas: () => this.vQuotas(), cits: () => this.vCits() }[v];
+    const R = { terre: () => this.vTerre(), site: () => this.vSite(), royaume: () => this.vArbre('royaume'), travaux: () => this.vArbre('travaux'), monde: () => this.vArbre('monde'), armees: () => this.vArmees(), force: () => this.vForce(), route: () => this.vRoute(), flux: () => this.vFlux(), person: () => this.vPerson(), diplo: () => this.vDiplo(), alertes: () => this.vAlertes(), govs: () => this.vGovs(), rally: () => this.vRally(), voie: () => this.vVoie(), cour: () => this.vArbre('cour'), prov: () => this.vProv(), rang: () => this.vRang(), quotas: () => this.vQuotas(), cits: () => this.vCits() }[v];
     if (!R) return;
     const fx0 = this.fluxShow; this.fluxShow = null; const { title, body, sub } = R(); if (fx0 !== this.fluxShow) this.renderer.requestDraw();
     { const S = $('sheetSub'), T = [...S.querySelectorAll('.tabs')].map((x) => x.scrollLeft); $('sheetTitle').innerHTML = title; S.innerHTML = sub || ''; S.querySelectorAll('.tabs').forEach((x, i) => { if (T[i]) x.scrollLeft = T[i]; }); }
@@ -2002,6 +2003,8 @@ delete this.chSlider[key]; this.openFin('lot', { L: items.slice(0, n).map((it) =
     if (!site && !this.multiMode) { const x = ov && ov.pickLine(sx, sy); if (x) { if (x.flux) { this.fluxSel = x.flux; this.renderSheet(); this.renderer.requestDraw(); } else { g.selected = null; this.voieCur = x.voie; this.fluxSel = null; this.open('route'); } return; } }
     if (site) this.reveal(site.index);
     else if (ov?.layer === 'provinces') { const r = provinceEn(g, ...this.renderer.cam.toWorld(sx, sy)); if (r != null) this.toast(g.regions[r].name); }
+    // toucher un coin de campagne chez soi, de près et sans rien d'ouvert : ce que vaut cette terre
+    if (!site && !this.multiMode && g.regle >= 2 && (!this.view || this.view === 'terre') && (!ov || ov.layer === 'politique') && this.renderer.cam.scale >= 45) { const [wx, wy] = this.renderer.cam.toWorld(sx, sy), p = unproject(wx, wy), t = g.terreLibre(...p); if (!t.non) { this.terrePt = p; g.selected = null; this.open('terre'); this.revealPt(wx, wy); this.renderer.requestDraw(); return; } if (this.view === 'terre') this.terrePt = null; }
     g.select(site ? site.index : null);
     if (!site && !ARBRE[this.view] && this.view !== 'diplo') { this.closeSheet(); }
   }

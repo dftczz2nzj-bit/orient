@@ -4,7 +4,7 @@ const g = new Game(); g.start(3, 'mu', 7); let bad = 0; const ok = (c, m) => { c
 const depart = g.sites.map((s) => s.owner || 0);
 for (let i = 0; i < 36; i++) await g.endTurn(() => 'auto');
 const fin = g.sites.map((s) => s.owner || 0);
-ok(g.ownersAt(g.terres.t0).every((o, i) => o === depart[i]), 'état de départ retrouvé');
+ok(g.ownersAt(g.terres.t0).every((o, i) => (i < depart.length ? o === depart[i] : !o)), 'état de départ retrouvé');
 ok(g.ownersAt(g.t).every((o, i) => o === fin[i]), `état présent retrouvé (${g.terres.d.length / 3} changements)`);
 const h = new Game(); h.loadData(JSON.parse(JSON.stringify(g.saveData())));
 ok(h.terres.d.length === g.terres.d.length && h.terres.t0 === g.terres.t0, 'conservée par la sauvegarde');

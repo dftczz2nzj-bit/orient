@@ -233,7 +233,8 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - `js/engine/confreries.js` : rang 0 à 4 (confiance, demandes satisfaites `serv`, charte), demandes tirées de la situation réelle (`confTrouver`), missions, maison mère. Mêmes règles pour les onze.
 - Écrans dans `js/ui_monde.js`. Test : `tools/test_monde.mjs`.
 
-## 34. Refonte (branche `refonte`, non publiée)
+## 34. Refonte (publiée en v2.525)
 - `game.regle` : 2 = règle nouvelle, 1 = parties d'avant (loadData met 1 si absent). Tout est conditionné par `this.regle`.
 - `js/data/sols.js`, `js/engine/valeur.js` (sols, friches, gisements, modes etat/pion/conf, accès, vocation, devenirVille), `js/engine/marche.js` (offre, demande, prix par province, porteurs), `js/engine/ateliers.js`, `js/ui_valeur.js`, `tools/test_valeur.mjs`.
 - `js/engine/eaux.js` (dérivation `s.eau`, digues `s.dig`, eau de la ville `s.aqua`, projets « Amener l'eau » et « Peupler la province »), `js/engine/envois.js` (convois d'État, `p.envois`), `js/engine/privileges.js` (`nets[k].priv[pid]`, emprise, grève d'un an), mode `mil` et étapes camp-village-bourg-ville dans valeur.js, produits finis `fab_*` (`r.fini` sur les routes), ordre « terre » du maître d'œuvre, `tools/test_valeur2.mjs`.
+- `js/engine/villages.js` : ouvrir une terre hors des lieux prévus (`terreLibre`, `ouvrirIci`, `gisementLibre`), même prix plus le chemin ; ensuite un lieu ordinaire (`s.sol` = clé du coin de pays, `fondees[].kind/sol`). Carte principale : toucher la campagne (zoom ≥ 45, rien d'ouvert) ; carte des décisions : mode `village`. `tools/test_villages.mjs`.

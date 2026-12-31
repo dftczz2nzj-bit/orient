@@ -19,14 +19,14 @@ export const PROSP = { or: 60, mois: 3 };
 const rural = (s) => s.kind !== 'ville' && s.kind !== 'pont' && s.kind !== 'mer';
 const SOUS = new Set(['mine', 'saline', 'perles']);
 /** Tirage fixe d'un lieu, le même d'une partie à l'autre pour une même graine. */
-const des = (s, seed, n) => { let h = 2166136261 ^ (seed * 131 + n * 7919); for (const c of s.id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h = Math.imul(h ^ (h >>> 13), 1540483477); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
+const des = (s, seed, n) => { let h = 2166136261 ^ (seed * 131 + n * 7919); for (const c of s.sol || s.id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h = Math.imul(h ^ (h >>> 13), 1540483477); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 
 export const valeur = {
   // ---------- sols ----------
   climatDe(s) { if (s._cli) return s._cli; let T = 0; for (let m = 0; m < 12; m++) T += weatherOfSite(s, m).T / 12; const w = weatherOfSite(s, 0); return (s._cli = { T, ar: w.ar, alt: w.alt, lat: s.lat, lon: s.lon }); },
   /** Fertilité de 0 (pauvre) à 3 (très bonne). */
   fertilite(s) {
-    if (s._fert != null) return s._fert; const c = this.climatDe(s), eau = !!this.riverOf(s.index);
+    if (s._fert != null) return s._fert; const c = this.climatDe(s), eau = !!(s.neuf ? s._riv : this.riverOf(s.index));
     const v = 44 + (eau ? 18 : 0) - c.ar * (eau ? 18 : 48) - 2.4 * Math.max(0, c.alt - 5) - (c.T < 3 ? 25 : c.T < 9 ? 10 : 0) + (TERROIR[this.regions[s.region]?.name] || 0) + 26 * (des(s, 1, 1) - 0.5);
     return (s._fert = Math.min(3, (v < 26 ? 0 : v < 46 ? 1 : v < 64 ? 2 : 3) + (s.dig ? 1 : 0)));
   },
@@ -70,25 +70,25 @@ export const valeur = {
     while (H.size) { const [d, u] = H.pop(); if (d > D[u] || d > 3000) continue; const o = S[de[u]].owner; for (const e of this.adj[u]) { const t = S[e.to]; if (e.kind === 'ocean' || (t.kind !== 'mer' && t.owner && t.owner !== o)) continue; const k = d + (e.kind === 'land' ? this.pasTerre(u, e) : e.km * 0.6 + (S[u].kind === 'mer' ? 0 : 60)); if (k < D[e.to]) { D[e.to] = k; de[e.to] = de[u]; H.push(k, e.to); } } }
     return (this._acc = { t: this.t, v: this._ov, n, D, de });
   },
-  accesMois(s) { return this.accesMap().D[s.index] / PAS; },
+  accesMois(s) { return s.neuf ? s._am : this.accesMap().D[s.index] / PAS; },
   villeProche(s) { const i = this.accesMap().de[s.index]; return i >= 0 ? this.sites[i] : null; },
 
   // ---------- ouvrir une terre ----------
   /** La confrérie prête à exploiter ici : présente dans la province ou tout près, et bien disposée. */
   confrerieIci(s, pid) {
-    let b = null, v = 0; for (const k in NETS) { if (this.netBanned(k, pid) || this.netPol(k, pid) === 'taxe' || this.netOp(k, pid) < 0) continue; const d = this.netNear(k, s.index); if (d > 12) continue; const x = (this.netOp(k, pid) + 20) * (NETS[k].res.includes(s.res) ? 1.8 : 1) / (4 + d); if (x > v) { v = x; b = k; } } return b;
+    let b = null, v = 0; for (const k in NETS) { if (this.netBanned(k, pid) || this.netPol(k, pid) === 'taxe' || this.netOp(k, pid) < 0) continue; const d = this.netNear(k, s.neuf ? s.route.de : s.index); if (d > 12) continue; const x = (this.netOp(k, pid) + 20) * (NETS[k].res.includes(s.res) ? 1.8 : 1) / (4 + d); if (x > v) { v = x; b = k; } } return b;
   },
   prospPlan(i, pid = this.player) {
-    const s = this.sites[i], P = { cost: Math.round(PROSP.or * (1 + this.accesMois(s) / 3) / 10) * 10, mois: PROSP.mois }, no = (reason) => ({ ...P, ok: false, reason }); if (!s?.gis || s.owner !== pid) return no('Impossible ici'); if (s.gis.c) return no('Gisement déjà connu'); if (s.mv) return no('Recherches en cours'); if (this.polities[pid].gold < P.cost) return no(`Or insuffisant (${P.cost})`); return { ...P, ok: true };
+    const s = this.lieuOu(i), P = { cost: Math.round(PROSP.or * (1 + this.accesMois(s) / 3) / 10) * 10 + (s.route?.cost || 0), mois: PROSP.mois + (s.route?.mois || 0) }, no = (reason) => ({ ...P, ok: false, reason }); if (s.neuf) return this.polities[pid].gold < P.cost ? no(`Or insuffisant (${P.cost})`) : { ...P, ok: true }; if (!s?.gis || s.owner !== pid) return no('Impossible ici'); if (s.gis.c) return no('Gisement déjà connu'); if (s.mv) return no('Recherches en cours'); if (this.polities[pid].gold < P.cost) return no(`Or insuffisant (${P.cost})`); return { ...P, ok: true };
   },
   prospecter(i, pid = this.player) { const P = this.prospPlan(i, pid); if (!P.ok) return P; this.polities[pid].gold -= P.cost; this.sites[i].mv = { m: 'prosp', left: P.mois }; this.emit(false); return P; },
   /** Coût, durée et risque pour mettre en valeur, selon la façon choisie. */
   valeurPlan(i, m, res = null, pid = this.player) {
-    const s = this.sites[i], M = MODES[m], a = this.accesMois(s), loin = Math.min(a, 8), rude = this.harsh(s) ? 1.4 : 1, P = { m, res: res || s.res, acces: a, cost: Math.round(M.or * (1 + loin / 3) * rude / 10) * 10, mois: Math.round(M.mois * (1 + loin / 5) * rude), risque: Math.round(100 * clamp(0.04 * (a - 2) * rude * (m === 'mil' ? 0.4 : 1), 0, 0.6)) }, no = (reason) => ({ ...P, ok: false, reason });
+    const s = this.lieuOu(i), M = MODES[m], a = this.accesMois(s), loin = Math.min(a, 8), rude = this.harsh(s) ? 1.4 : 1, P = { m, res: res || s.res, acces: a, cost: Math.round(M.or * (1 + loin / 3) * rude / 10) * 10 + (s.route?.cost || 0), mois: Math.round(M.mois * (1 + loin / 5) * rude) + (s.route?.mois || 0), risque: Math.round(100 * clamp(0.04 * (a - 2) * rude * (m === 'mil' ? 0.4 : 1), 0, 0.6)) }, no = (reason) => ({ ...P, ok: false, reason });
     if (!s || s.owner !== pid || !rural(s)) return no('Il faut une terre à vous'); if (s.lv.res > 0) return no('Déjà en valeur'); if (s.mv) return no('Travaux en cours'); if (s.siege) return no('Lieu assiégé');
     if (s.gis && !s.gis.c) return no('Il faut d’abord chercher un gisement'); if (!(a < (m === 'mil' ? 14 : 8))) return no('Trop loin de vos villes : aucun convoi n’y arrive'); if (!this.cultures(s).includes(P.res)) return no('Cette terre ne le permet pas');
     if (m === 'conf') { P.k = this.confrerieIci(s, pid); if (!P.k) return no('Aucune confrérie amie dans les environs'); if (RESOURCES[P.res].food) return no('Les confréries ne financent que ce qui se vend au loin'); }
-    if (m === 'mil' && (this.polities[pid].col || 0) < 200 && this.garrisonUnits(s).filter((u) => u.cls !== 'ship').length < 2) return no('Il faut 200 colons volontaires ou 2 unités en garnison ici');
+    if (m === 'mil' && (this.polities[pid].col || 0) < 200 && (s.neuf ? [] : this.garrisonUnits(s)).filter((u) => u.cls !== 'ship').length < 2) return no('Il faut 200 colons volontaires ou 2 unités en garnison ici');
     if (m === 'pion' && this.fertilite(s) < 1 && !s.gis && s.kind !== 'foret') return no('Terre trop pauvre pour attirer des pionniers'); if (this.polities[pid].gold < P.cost) return no(`Or insuffisant (${P.cost})`); return { ...P, ok: true };
   },
   mettreEnValeur(i, m, res = null, pid = this.player) { const P = this.valeurPlan(i, m, res, pid); if (!P.ok) return P; const s = this.sites[i]; this.polities[pid].gold -= P.cost; if (m === 'mil') { const p = this.polities[pid]; if ((p.col || 0) >= 200) { p.col -= 200; this.addPeople(s, this.cultOf(pid), 200); } else for (const u of this.garrisonUnits(s).filter((u) => u.cls !== 'ship').sort((x, y) => x.men - y.men).slice(0, 2)) { this.addPeople(s, u.cult, u.men); this.removeUnit(u.id); } } s.mv = { m, res: P.res, left: P.mois, k: P.k || undefined, by: pid, r: P.risque }; this.emit(false); return P; },
@@ -104,6 +104,7 @@ export const valeur = {
       if (s.mv) {
         const w = s.mv; if (!s.owner || (w.by && w.by !== s.owner)) { s.mv = null; continue; } if (s.siege || this.cutBy(s)) continue;
         if (--w.left > 0) continue; s.mv = null;
+        if (w.m === 'prosp' && g.vide) { this.rienTrouve(s); dit(s, 'gold', `${s.name} : pas de gisement ici, mais la terre reste à cultiver`); continue; }
         if (w.m === 'prosp') { g.c = 1; dit(s, 'build', `${s.name} : on a trouvé ${RESOURCES[g.r].name.toLowerCase()}, un gisement ${['', '', 'modeste', 'correct', 'riche', 'exceptionnel'][g.n]}`); continue; }
         if (w.m === 'cult') { s.res = w.res; s.resX = w.res; dit(s, 'build', `${s.name} : premières récoltes (${RESOURCES[w.res].name.toLowerCase()})`); this.dirty = true; continue; }
         if (this.rand() * 100 < w.r) { dit(s, 'revolt', `${s.name} : l’installation a échoué, trop loin de tout ravitaillement`); continue; }
@@ -157,6 +158,7 @@ export const valeur = {
   // ---------- ordinateur ----------
   /** Une terre à la fois, celle qui manque le plus au royaume : du grain s'il a faim, sinon ce qui se vend le mieux. */
   aiValeur(pid, p) {
+    this.aiVillage(pid, p);
     if (p.gold < 90) return; let L = this.sites.filter((s) => s.owner === pid && rural(s) && !(s.lv.res > 0) && !s.mv && !s.siege && this.accesMois(s) < 4); if (!L.length || this.rand() > Math.min(0.25, 0.0045 * L.length * (p.gold > 2500 ? 1.6 : p.gold > 700 ? 1 : 0.6))) return; if (L.length > 12) { const k = Math.floor(this.rand() * L.length); L = [...L.slice(k), ...L.slice(0, k)].slice(0, 12); }
     const b = this.meilleureTerre(pid, L, (p.foodNet || 0) < 0 ? 'nourrir' : null); if (!b) return; const [s, r] = b; if (!r) return this.prospecter(s.index, pid); const h = this.rand(); for (const m of p.gold > 700 && (this.harsh(s) || this.accesMois(s) > 2.5) ? ['mil', 'etat', 'conf'] : p.gold > 700 && h < 0.45 ? ['etat', 'conf', 'pion'] : h < 0.75 ? ['conf', 'pion', 'etat'] : ['pion', 'conf', 'etat']) if (this.mettreEnValeur(s.index, m, r, pid).ok) return;
   },

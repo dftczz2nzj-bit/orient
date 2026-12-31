@@ -34,7 +34,9 @@ export class Overlay {
     const g = this.game; if (!g.sites || !g.vis) return; if (this.layer !== 'politique') this.drawLayer(ctx); this.cercles(ctx); this.drawWar(ctx); this.drawForces(ctx); this.drawPath(ctx);
   }
   cercles(ctx) {
-    const g = this.game, cam = this.cam; if (!this.ui.multi.size) return; ctx.save(); ctx.lineWidth = 3; ctx.strokeStyle = '#ffd34d';
+    const g = this.game, cam = this.cam;
+    if (this.ui.view === 'terre' && this.ui.terrePt) { const s = g.terreLibre(...this.ui.terrePt), [x, y] = cam.toScreen(...project(...this.ui.terrePt)); ctx.save(); ctx.lineWidth = 2; if (s.route) { const m = g.sites[s.route.de]; ctx.setLineDash([5, 5]); ctx.strokeStyle = '#7a4a1c'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(...cam.toScreen(m.x, m.y)); ctx.stroke(); ctx.setLineDash([]); } ctx.translate(x, y); ctx.rotate(Math.PI / 4); ctx.fillStyle = '#e9c65a'; ctx.strokeStyle = '#fff'; ctx.fillRect(-7, -7, 14, 14); ctx.strokeRect(-7, -7, 14, 14); ctx.restore(); }
+    if (!this.ui.multi.size) return; ctx.save(); ctx.lineWidth = 3; ctx.strokeStyle = '#ffd34d';
     for (const i of this.ui.multi) { const s = g.sites[i], [x, y] = cam.toScreen(s.x, s.y); ctx.beginPath(); ctx.arc(x, y, 15, 0, 7); ctx.stroke(); } ctx.restore();
   }
   /** Les canaux : bleus en service, en pointillés pendant les travaux. */

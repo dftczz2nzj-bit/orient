@@ -19,17 +19,23 @@ const RICHE = ['', '', 'modeste', 'correct', 'riche', 'exceptionnel'];
 const acces = (a) => (a === Infinity ? 'aucune route vers vos villes' : a < 0.3 ? 'tout près d’une ville' : `${n1(a)} mois de route de la ville`);
 
 export const VALEUR_UI = {
+  /** Une terre où rien n'est encore bâti, touchée sur la carte : les mêmes choix qu'ailleurs. */
+  libreHtml(lat, lon) {
+    const g = this.g, s = g.terreLibre(lat, lon); if (s.non) return `<p class="small muted">${esc(s.non)}.</p>`; const P = g.prospPlan(s), R = s.route;
+    return this.terreHtml(s, true) + `<div class="btns">${bt('libreProsp', `Y chercher plutôt un gisement · ${n0(P.cost)} or, ${P.mois} mois`, { ll: `${lat},${lon}` }, P.ok ? '' : P.reason)}</div><p class="muted small">Prix et durées comprennent le chemin depuis ${esc(g.sites[R.de].name)} : ${n0(R.km)} km, ${n0(R.cost)} or, ${R.mois} mois.</p>`;
+  },
+  vTerre() { const [lat, lon] = this.terrePt || [0, 0], s = this.g.terreLibre(lat, lon); return { title: 'Terre libre', sub: `<span class="muted">${esc(this.g.regions[s.region]?.name || '')}</span>`, body: this.libreHtml(lat, lon) }; },
   /** Fiche d'une terre : ce qu'elle vaut, ce qu'on peut en faire, où en est son exploitation. */
   terreHtml(s, own) {
     const g = this.g; if (g.regle < 2 || s.kind === 'ville' || s.kind === 'pont' || s.kind === 'mer') return ''; const mine = !!s.gis, a = g.accesMois(s), w = s.mv, lv = s.lv.res;
-    const E = own ? this.envoiHtml({ i: s.index }, (w && w.r > 5) || (lv > 0 && s.food < 0)) + this.eauHtml(s, own) : '';
+    const E = own && !s.neuf ? this.envoiHtml({ i: s.index }, (w && w.r > 5) || (lv > 0 && s.food < 0)) + this.eauHtml(s, own) : '';
     let b = `<h4>${lv ? esc(g.etapeNom(s)) : mine ? 'Gisement' : 'Terre à mettre en valeur'}</h4><p class="small">${mine ? (s.gis.c ? `${resImg(s.gis.r)}<b>${RESOURCES[s.gis.r].name}</b>, gisement ${RICHE[s.gis.n]}` : 'Le sous-sol n’a pas encore été exploré') : s.kind === 'foret' ? `${resImg(s.res)}<b>${RESOURCES[s.res].name}</b>` : `Sol : <b>${FERT[g.fertilite(s)].nom.toLowerCase()}</b>${g.arrose(s) ? ', arrosé' : ''}`} · ${acces(a)}</p>`;
     if (w) return b + `<p class="small"><b>${{ prosp: 'Recherche du gisement', cult: 'Changement de culture' }[w.m] || `${MODES[w.m].nom} : installation en cours`}</b>${w.res ? ` (${bas(w.res)})` : ''}, encore ${w.left} mois${w.r > 5 ? `, risque d’échec ${w.r} %` : ''}.</p>${E}`;
     if (!lv) {
       if (!own) return b; if (mine && !s.gis.c) { const P = g.prospPlan(s.index); return b + `<div class="btns">${bt('prosp', `Chercher un gisement · ${n0(P.cost)} or, ${P.mois} mois`, { i: s.index }, P.ok ? '' : P.reason, 'primary')}</div>`; }
-      const C = g.cultures(s), r = C.includes(this.culSel?.[s.index]) ? this.culSel[s.index] : C.find((x) => !RESOURCES[x].food) && s.kind !== 'ferme' ? C.find((x) => !RESOURCES[x].food) : C[0];
-      if (C.length > 1) b += `<div class="btns">${C.map((x) => { const p = prixTxt(g.prixDe(s.region, x)); return `<button data-act="culSel" data-i="${s.index}" data-r="${x}" class="${x === r ? 'on' : ''}">${resImg(x)}${RESOURCES[x].name}<br><small class="${RESOURCES[x].food ? 'muted' : ''}">${RESOURCES[x].food ? 'nourrit la province' : `prix ${{ 'très cher': 'très élevé', cher: 'élevé', ordinaire: 'ordinaire', 'bon marché': 'bas', 'bradé': 'très bas' }[p[0]]} ici`}</small></button>`; }).join('')}</div>`;
-      return b + Object.entries(MODES).map(([m, M]) => { const P = g.valeurPlan(s.index, m, r); return `<div class="card"><div class="row"><span class="grow"><b>${M.nom}</b>${P.k ? ` <small>${esc(NETS[P.k].full)}</small>` : ''}<br><small class="fx">${M.text}</small></span></div>${bt('ouvrirTerre', `${P.cost ? `${n0(P.cost)} or` : 'Gratuit'} · ${P.mois} mois${P.risque ? ` · ${P.risque} % d’échec` : ''}`, { i: s.index, m, r }, P.ok ? '' : P.reason)}</div>`; }).join('') + (a > 2 ? '<p class="muted small">C’est loin : les convois coûtent plus cher et l’installation peut échouer. Une route, un relais ou un canal rapproche.</p>' : '') + E;
+      const cle = s.neuf ? s.sol : s.index, C = g.cultures(s), r = C.includes(this.culSel?.[cle]) ? this.culSel[cle] : C.find((x) => !RESOURCES[x].food) && s.kind !== 'ferme' ? C.find((x) => !RESOURCES[x].food) : C[0];
+      if (C.length > 1) b += `<div class="btns">${C.map((x) => { const p = prixTxt(g.prixDe(s.region, x)); return `<button data-act="culSel" data-i="${cle}" data-r="${x}" class="${x === r ? 'on' : ''}">${resImg(x)}${RESOURCES[x].name}<br><small>${RESOURCES[x].food ? 'nourrit la province' : `prix ${{ 'très cher': 'très élevé', cher: 'élevé', ordinaire: 'ordinaire', 'bon marché': 'bas', 'bradé': 'très bas' }[p[0]]} ici`}</small></button>`; }).join('')}</div>`;
+      return b + Object.entries(MODES).map(([m, M]) => { const P = g.valeurPlan(s.neuf ? s : s.index, m, r); return `<div class="card"><div class="row"><span class="grow"><b>${M.nom}</b>${P.k ? ` <small>${esc(NETS[P.k].full)}</small>` : ''}<br><small class="fx">${M.text}</small></span></div>${bt('ouvrirTerre', `${P.cost ? `${n0(P.cost)} or` : 'Gratuit'} · ${P.mois} mois${P.risque ? ` · ${P.risque} % d’échec` : ''}`, { ...(s.neuf ? { ll: `${s.lat},${s.lon}` } : { i: s.index }), m, r }, P.ok ? '' : P.reason)}</div>`; }).join('') + (a > 2 ? '<p class="muted small">C’est loin : les convois coûtent plus cher et l’installation peut échouer. Une route, un relais ou un canal rapproche.</p>' : '') + E;
     }
     const mx = g.resMax(s), R = s.reg?.fin > g.t ? s.reg : null, tr = g.routesOf(s.owner).find((x) => x.a === s.index && !x.fini); b += `<p class="small">Niveau ${lv} sur ${mx} possible${mx > 1 ? 's' : ''} ici${!mine && s.kind !== 'foret' && !s.irr && mx < 5 ? (g.arrose(s) ? ' : l’irrigation en ajouterait un' : '') : ''}.</p>`;
     b += `<p class="small st-l">${['Camp', 'Village', 'Bourg', 'Ville'].map((n, i) => (i === g.stade(s) ? `<b>${n}</b>` : `<span class="muted">${n}</span>`)).join(' › ')}</p>`;
@@ -40,6 +46,8 @@ export const VALEUR_UI = {
     if (own) { const C = g.cultures(s).filter((x) => x !== s.res); if (!mine && s.kind !== 'foret' && C.length && !R) b += `<div class="btns">${C.map((x) => { const P = g.changerPlan(s.index, x); return bt('changeCul', `Cultiver plutôt : ${bas(x)} · ${P.cost} or`, { i: s.index, r: x }, P.ok ? '' : P.reason, 'mini'); }).join('')}</div>`; const M = g.villeManque(s); b += `<p class="muted small">${M.length ? `Pour devenir une ville, il manque : ${M.join(', ')}.` : 'Ce lieu deviendra une ville dans l’année.'}</p>`; }
     return b + E;
   },
+  /** Le lieu existe désormais : on ouvre sa fiche. */
+  terreNee(P, ok) { this.toast(P.ok ? `${P.nom} : ${ok[0].toLowerCase()}${ok.slice(1)}` : P.reason); if (!P.ok) return; this.terrePt = null; if (document.getElementById('carte')) { this.atlRedraw?.(); this.renderer.requestDraw(); return; } this.g.select(P.i); this.cityTab = 'ville'; this.open('site'); this.renderer.requestDraw(); },
   /** L'eau : ce qu'on peut faire ici. */
   eauHtml(s, own) {
     const g = this.g; if (g.regle < 2 || !own || s.kind === 'pont' || s.kind === 'mer') return ''; const L = [], fait = Object.keys(EAUX).filter((k) => s[EAUX[k].champ]).map((k) => EAUX[k].nom.toLowerCase());
@@ -91,9 +99,10 @@ export const VALEUR_UI = {
 export const actsValeur = (g) => {
   const fait = (ui, P, ok) => { ui.toast(P.ok ? ok : P.reason); ui.renderSheet(); };
   return {
-    culSel(d) { (this.culSel ||= {})[d.i] = d.r; this.renderSheet(); },
+    culSel(d) { (this.culSel ||= {})[d.i] = d.r; this.renderSheet(); this.atlRedraw?.(true); },
+    libreProsp(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); this.terreNee(g.ouvrirIci(...d.ll.split(',').map(Number), 'prosp'), 'Les prospecteurs partent'); },
     prosp(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); fait(this, g.prospecter(Number(d.i)), 'Les prospecteurs partent'); },
-    ouvrirTerre(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); fait(this, g.mettreEnValeur(Number(d.i), d.m, d.r), 'Le convoi se met en route'); },
+    ouvrirTerre(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); if (d.ll) return this.terreNee(g.ouvrirIci(...d.ll.split(',').map(Number), d.m, d.r), 'Le convoi se met en route'); fait(this, g.mettreEnValeur(Number(d.i), d.m, d.r), 'Le convoi se met en route'); },
     changeCul(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); fait(this, g.changerCulture(Number(d.i), d.r), 'Première récolte dans six mois'); },
     atelier(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); fait(this, g.batirAtelier(Number(d.i), d.k), 'Atelier en construction'); },
     eauFaire(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); fait(this, g.eauFaire(d.k, Number(d.i)), 'Le chantier commence'); },
