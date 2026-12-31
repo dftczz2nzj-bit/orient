@@ -118,7 +118,7 @@ export const marine = {
       if (!idle) return; const S = this.sites, N = S.length, pts = new Map(); for (const r of this.routesOf(A.to)) if (r.sea && !r.stop) for (const u of r.path) if (u >= N) pts.set(u % N, (pts.get(u % N) || 0) + (r.v || 0));
       const L = [...pts].map(([i, v]) => [S[i], v / (1 + Math.hypot(S[i].x - s.x, S[i].y - s.y) / 25)]).filter(([x]) => !x.owner || !W.has(x.owner)).sort((a, b) => b[1] - a[1]).map(([x]) => x); if (L.length && f.task !== 'crs' && !near(L[0], s, 5)) this.autoGo(f, L); else stay('crs');
     } else if (A.k === 'cotes' && idle) {
-      const def = (x) => this.unitsPower(this.garrisonUnits(x)) * (1 + this.fortBonus(x)), L = ports(A.to).filter((x) => !foes.some((o) => o.at === x.index && this.forcePower(o) > pw)).sort((a, b) => def(a) - def(b) || here(a, b)); if (!L.length) { this.autoEnd(f, notes, `plus un port à atteindre chez ${this.polityName(A.to)}`); return; }
+      const def = (x) => this.placeDef(x), L = ports(A.to).filter((x) => !foes.some((o) => o.at === x.index && this.forcePower(o) > pw)).sort((a, b) => def(a) - def(b) || here(a, b)); if (!L.length) { this.autoEnd(f, notes, `plus un port à atteindre chez ${this.polityName(A.to)}`); return; }
       if (s.owner === A.to && (f.taskN || 0) < 4) stay(s.wall > 0 || s.lv.def > 1 ? 'bomb' : 'raz'); else this.autoGo(f, L.filter((x) => x !== s).concat(L));
     }
   },

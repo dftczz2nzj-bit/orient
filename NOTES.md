@@ -248,3 +248,9 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 ## 36. Éclaireurs et embarcadères aux croisements
 - `js/engine/eclaireurs.js` : `coins(région)` (sous-régions autour de vos villes), `envoyerEcl`, `eclMois` → `polities[me].ecl` = { lat, lon, nom, but, left, C: [{ lat, lon, tr }] }. `TRAITS` change prix, délai, risque, habitants (`terreEcl`, `traitPlan`). Toucher la campagne n'ouvre plus une terre : on y envoie des éclaireurs.
 - `BAC` (implantations.js) : lieu `pont` avec `s.bac`, né d'une `fondation` avec `bac: [a, b]` (route coupée en deux, `d.coupe`) ou `[]` (rive nue). `croisements(fleuve)` les trouve ; `composer` les ajoute à un fleuve qu'on aménage ; outil `quai` du projet dessiné. Tests `test_bacs.mjs`, `test_eclaireurs.mjs`.
+
+## 37. Défense sans garnison, armées limitées, troupes étrangères, cour à places comptées
+- `js/engine/milice.js` : `miliceDe(s)`, `tientMois(s, ap)` (mois sans garnison), `famineMois`, `assautMilice`, `placeDef(s)` (garnison + milice derrière les murs, à employer partout où l'on juge une place). `armee(pid)` = { men, pop, aise, max }, `surArmee` renchérit l'entretien (25 % au plus dans les parties d'avant, `regle` 1).
+- `js/engine/etrangers.js` : `forceEtr(u, cadres)` (0,5 ; 0,38 sans cadres ; 0,75 au plus avec un général des leurs), `FACTIONS` (2 à 7 places selon les lieux), `facEntrer(fam, out)`, `facSortir`. Qui arrive quand la cour est pleine rejoint une faction présente.
+- Européens : régiments bien plus forts (`quality`), renforts de métropole rares (`colony.js`).
+- `petit(pid)` : dix lieux au plus, terres 20 % moins chères. `js/ui_listes.js` : `pli`, `parProvince`. Test : `tools/test_defense.mjs`.

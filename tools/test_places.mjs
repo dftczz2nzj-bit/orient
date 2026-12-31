@@ -21,7 +21,7 @@ const f = g.createForce(foe, [u.id], u.site); f.at = home.index; f.route = [];
 assert.ok(g.sendHome() >= 1); assert.notEqual(g.sites[f.at].owner, 'mu');
 console.log('places : tout va bien');
 const many = g.sites.filter((s) => s.owner === 'mu' && s.kind === 'ville').slice(0, 5).map((s) => s.index);
-assert.equal(g.setRanks(many, 'fort', 'mu'), 5); assert.equal(g.addWanted(many, 5000, 'mu'), 5); assert.ok(many.every((i) => g.wanted(g.sites[i]) === 15000));
+assert.equal(g.setRanks(many, 'fort', 'mu'), 5); assert.equal(g.addWanted(many, 5000, 'mu'), 5); assert.ok(many.every((i) => g.wanted(g.sites[i]) >= 5500));
 console.log('rangs groupés : tout va bien');
 // quotas, répartition, recrutement, ports
 {
@@ -165,7 +165,7 @@ console.log('rangs groupés : tout va bien');
 // la cour : autant de candidats et de recrues qu'on veut
 {
   const g = new Game(); g.start(3, 'mu', 5); g.polities.mu.gold = 1e6;
-  let hired = 0; for (let k = 0; k < 12; k++) for (const x of g.callCandidates('war')) if (g.hire(x.id, 'mu').ok) hired++;
+  let hired = 0; for (let k = 0; k < 12; k++) for (const x of g.callCandidates('war')) if ((x.fam = g.facPresentes('mu')[0]) && g.hire(x.id, 'mu').ok) hired++;
   assert.equal(hired, 96, 'sans plafond'); assert.ok(g.courtOf('mu').length > g.courtMax('mu'));
   for (let k = 0; k < 20; k++) g.callCandidates('gov'); assert.ok([...g.gen.values()].filter((x) => x.called != null && x.status === 'free').length <= 60);
   assert.equal(g.callCandidates('sea').length, 8);
@@ -176,8 +176,8 @@ console.log('rangs groupés : tout va bien');
 {
   const g = new Game(); g.start(3, 'mu', 5); g.polities.mu.gold = 1e6;
   const c = g.invitable('mu')[0], fam = c.facs[0];
-  assert.ok(g.inviteFact(fam, 'mu').ok); const x = g.courtOf('mu').filter((y) => y.fam === fam && y.conq)[0];
-  assert.ok(g.isHome(x, 'mu')); assert.deepEqual(g.joined('mu'), [fam]);
+  assert.ok(g.inviteFact(fam, 'mu', g.facPlein('mu', fam) ? g.facFaible('mu') : null).ok); const x = g.courtOf('mu').filter((y) => y.fam === fam && y.conq)[0];
+  assert.ok(g.isHome(x, 'mu')); assert.ok(g.joined('mu').includes(fam));
   const L = g.callCandidates(fam, 'mu'); assert.ok(L.length === 8 && L.every((y) => y.fam === fam && g.isHome(y, 'mu') && y.status === 'free'));
   assert.ok(g.hire(L[0].id, 'mu').ok);
   g.loadData(JSON.parse(JSON.stringify(g.saveData()))); assert.ok(g.isHome(g.gen.get(L[0].id), 'mu'));

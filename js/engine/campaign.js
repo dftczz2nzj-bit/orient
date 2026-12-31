@@ -26,8 +26,8 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const AGGR = { expansionniste: 1, opportuniste: 0.8, religieux: 0.7, marchand: 0.45, defensif: 0.3 };
 
 export const campaign = {
-  /** Plafond de soldats d'un royaume : part de la population (15 % en paix, 30 % en guerre), avec un minimum pour les petits. */
-  menCap(pop, mob) { return Math.max(3000, pop * (mob ? 0.45 : 0.22)); },
+  /** Soldats que l'ordinateur cherche à avoir : part de la population, avec un minimum pour les petits. */
+  menCap(pop, mob) { return Math.max(3000, pop * (mob ? 0.24 : 0.13)); },
   /** Nombre d'armées en campagne qu'un royaume peut mener de front. */
   maxForces(pid, owned) { return Math.round(clamp(4 + owned.length / 10 + this.polities[pid].gold / 8000, 8, 24)); },
   inCampaign(pid, q) { const c = this.polities[pid].camp; return !!c && c.foes.includes(q); },
@@ -64,7 +64,7 @@ export const campaign = {
     const S = this.sites.filter((s) => s.owner === pid && s.kind !== 'pont' && (s.lv.urb >= 1 || s.lv.def >= 1) && dist(s, B) < 6).sort((a, b) => (b.index === c.base) - (a.index === c.base) || dist(a, B) - dist(b, B)).slice(0, 4);
     for (let i = 0; S.length && n > 0; i++, n--) {
       const s = S[i % S.length], r = this.rand(), cls = r < 0.25 && s.lv.urb >= 3 ? 'cav' : r < 0.4 && s.tech >= 6 && s.lv.def >= 2 ? 'art' : 'inf', cost = this.recruitCost(pid, cls, s, true);
-      if (men + 500 > cap * (1.15 + 0.35 * clamp(p.gold / 200000, 0, 1)) || p.gold < cost + 300) break;
+      if (men + 500 > cap * (1.05 + 0.1 * clamp(p.gold / 200000, 0, 1)) || p.gold < cost + 300) break;
       p.gold -= cost; men += this.makeUnit(pid, cls, s, { merc: true }).men;
     }
   },
@@ -119,7 +119,7 @@ export const campaign = {
     let made = 0; const lim = this.maxForces(pid, owned);
     if (land.filter((f) => f.role !== 'camp').length < lim) for (const s of owned.map((s) => [dist(s, B), s]).filter(([d]) => d < 26).sort((a, b) => a[0] - b[0]).map((x) => x[1])) {
       if (made >= 8) break;
-      const units = this.garrisonUnits(s).filter((u) => u.cls !== 'ship'), front = this.neighborsAtWar(pid, s), need = front ? Math.max(1, Math.ceil((s.lv.def + s.wall) / 3)) : 1; if (units.length < need + 1) continue;
+      const units = this.garrisonUnits(s).filter((u) => u.cls !== 'ship'), front = this.neighborsAtWar(pid, s), need = front ? Math.max(1, Math.ceil((s.lv.def + s.wall) / 3)) : s.content < 40 || s.tier === 1 ? 1 : 0; if (units.length < need + 1) continue;
       const g = this.generalsOf(pid).find((x) => !x.force) || (this.generalsOf(pid).length < Math.min(10, 4 + owned.length / 30) && this.courtRoom(pid) > 0 ? this.newGeneral(pid) : null);
       land.push(this.createForce(pid, units.slice(need).map((u) => u.id), s.index, g ? g.id : null)); made++;
     }
@@ -136,7 +136,7 @@ export const campaign = {
       for (const s of S) {
         if (!s.owner || s.kind === 'pont' || !c.foes.includes(s.owner)) continue;
         const d = dist(s, here); if (d > 32) continue;
-        const def = this.unitsPower(this.garrisonUnits(s)) * (1 + this.fortBonus(s)); if (def > P * 1.1) continue;
+        const def = this.placeDef(s); if (def > P * 1.1) continue;
         L.push([this.weight(s) * 2 + (s.owner === c.to ? 3 : 0) + (this.polities[s.owner].capital === s.index ? 4 + Math.min(8, this.polities[s.owner].gold / 5000) : 0) - d * 1.3 - dist(s, G) * 0.25 - 4 * def / Math.max(1, P), s]);
       }
       // petite colonne : rejoint une armée de campagne proche au lieu d'attaquer seule
@@ -169,7 +169,7 @@ export const campaign = {
     for (let k = ships, cost = this.recruitCost(pid, 'ship:tra', B, true); k < Math.max(2, need) && k < ships + 3 && p.gold > cost + 300; k++) { p.gold -= cost; this.makeUnit(pid, k % 3 === 0 ? 'ship:gue' : 'ship:tra', B, { merc: true }); }   // navires affrétés
     if (!army || !fleet || ships < need || this.t - c.t0 < 7 || army.morale < 45) return;
     const P = this.forcePower(army), L = [], d = this.seaDist(c.base, this.oceanCapable(pid));
-    for (const i of this.coastIdx()) { const s = S[i]; if (!c.foes.includes(s.owner) || d[i] > 3000) continue; const def = this.unitsPower(this.garrisonUnits(s)) * (1 + this.fortBonus(s)); if (def * 1.15 > P) continue; L.push([this.weight(s) * 2 - d[i] / 250 - 6 * def / Math.max(1, P) - this.siegeNeed(s) / 12, i]); }
+    for (const i of this.coastIdx()) { const s = S[i]; if (!c.foes.includes(s.owner) || d[i] > 3000) continue; const def = this.placeDef(s); if (def * 1.15 > P) continue; L.push([this.weight(s) * 2 - d[i] / 250 - 6 * def / Math.max(1, P) - this.siegeNeed(s) / 12, i]); }
     L.sort((a, b) => b[0] - a[0]);
     for (const [, i] of L.slice(0, 3)) if (this.route(c.base, i, pid, true)) { if (!this.embark(army.id, fleet.id)) return; if (this.seaOrder(fleet, i)) { fleet.role = 'land'; this.landN = (this.landN || 0) + 1; } return; }
   },

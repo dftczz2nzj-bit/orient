@@ -205,7 +205,7 @@ export const economy = {
     // en guerre, plein tarif en campagne ; en paix, tout coûte moitié moins : une armée prête ne ruine plus
     const solde = (u.force ? 1 : u.site != null && this.sites[u.site].colony ? 0.2 : 0.5) * (this.warring?.has(u.owner) ? 1 : 0.5);
     const chantiers = u.site != null && this.sites[u.site].cdt ? 1 - this.workUp(this.sites[u.site]) : 1;
-    return base * solde * chantiers * (1 + nat / 100) * (u.merc ? 1.0 : 1);
+    return base * solde * chantiers * (u.cls === 'ship' ? 1 : this.surArmee(u.owner)) * (1 + nat / 100) * (u.merc ? 1.0 : 1);
   },
 
 
@@ -318,6 +318,7 @@ export const economy = {
     const s = this.sites[i]; const q = s.queue[k];
     if (!q || s.owner !== this.player) return;
     this.polities[this.player].gold += Math.round(q.cost * 0.5);
+    if (q.kind === 'recruit') this._arm = null;
     if (q.kind === 'recruit') for (const [j, n] of q.from || [[i, q.men]]) { const x = this.sites[j]; x.reserve += n; if (q.cult) this.addPeople(x, q.cult, n); else x.pop += n; }
     s.queue.splice(k, 1); this.emit(false);
   },
@@ -369,6 +370,7 @@ export const economy = {
       ship: nav === 'leg' || nav === 'tra' ? 'Port requis' : 'Port de niveau 2 requis', spe: SPE[cult || s.culture]?.[0] || 'Aucune spécialité ici',
     }[cls];
     const men = CLASSES[cls].men;
+    if (cls !== 'ship') { const A = this.armee(polity); if (A.men + men > A.max) return 'Votre pays ne peut pas porter plus de soldats'; }
     const cap = forced ? 2 : 1;
     if (s.siege && !forced) return 'Lieu assiégé';
     if (this.levyPool(polity, s.region) * cap < men) return 'Réserve d’hommes insuffisante dans la province';
@@ -391,6 +393,7 @@ export const economy = {
     // la ville donne ce qu'elle a, le reste vient des autres lieux de la province, les mieux pourvus d'abord
     let left = c.men; for (const x of [s, ...this.levyTowns(polity, s.region).filter((x) => x !== s).sort((a, b) => b.reserve - a.reserve)]) { const n = Math.min(left, Math.max(0, x.reserve)); if (n <= 0) continue; x.reserve -= n; left -= n; from.push([x.index, n]); if (cult && x.qs && this.quarter(x, cult)) this.takePeople(x, cult, n); else x.pop = Math.max(20, x.pop - n); if (left <= 0) break; }
     if (forced) { s.content -= 10; }
+    if (cls.split(':')[0] !== 'ship' && this._arm?.M?.[polity]) this._arm.M[polity].men += c.men;
     s.queue.push({ kind: 'recruit', cls, left: c.months, men: c.men, cost, from, ...(Q ? { cult, xp } : {}) });
     this.recompute(); this.emit(false);
     return true;
@@ -400,8 +403,8 @@ export const economy = {
     const cls = full.split(':')[0], nav = full.split(':')[1];
     const s = this.sites[i]; if (!s || s.owner !== pid || s.kind === 'pont') return 'Impossible ici'; const L = s.lv;
     if (!(cls === 'inf' ? L.urb >= 1 || L.def >= 1 : cls === 'cav' ? L.urb >= 3 : cls === 'art' ? L.def >= 2 && this.effTech(s) >= TECH_ART_MIN : cls === 'ship' ? L.port >= (nav === 'gue' ? 2 : 1) : false)) return 'Bâtiment insuffisant';
-    if (s.siege) return 'Lieu assiégé'; let men = 0, pop = 0; for (const u of this.units.values()) if (u.owner === pid && u.cls !== 'ship') men += u.men; for (const x of this.sites) if (x.owner === pid) pop += x.pop;
-    if (cls !== 'ship' && men + CLASSES[cls].men > this.menCap(pop, true)) return 'Votre pays ne peut pas porter plus de soldats'; if (this.polities[pid].gold < this.recruitCost(pid, full, s, true)) return 'Or insuffisant'; return null;
+    if (s.siege) return 'Lieu assiégé'; const A = this.armee(pid);
+    if (cls !== 'ship' && A.men + CLASSES[cls].men > A.max) return 'Votre pays ne peut pas porter plus de soldats'; if (this.polities[pid].gold < this.recruitCost(pid, full, s, true)) return 'Or insuffisant'; return null;
   },
   hireMerc(i, cls, pid = this.player) { if (this.mercReq(i, cls, pid)) return false; const s = this.sites[i]; this.polities[pid].gold -= this.recruitCost(pid, cls, s, true); this.makeUnit(pid, cls, s, { merc: true }); this.recompute(); this.emit(false); return true; },
   makeUnit(owner, cls, site, opts = {}) {
@@ -510,6 +513,7 @@ export const economy = {
       const need = (s.pop / 2000) * 3 + this.hostile(s) - this.govBonus(owner, s.region, 'order') * 0.5;
       if (s.content < 20 && s.order < need && (pol.nsites || 0) > 2 && this.rand() < 0.04) this.revolt(s, notes); // un dernier bastion ne se soulève pas
       // vétérans et réserve
+      if (s.milU > 0) s.milU = s.milU < 3 ? 0 : Math.floor(s.milU * 0.93);
       s.reserve = Math.min(Math.round(s.pop * 0.3), s.reserve + Math.round(s.pop * 0.06));
     }
     this.flowFood(notes); this.grainMonth(notes);

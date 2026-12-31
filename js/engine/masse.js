@@ -28,8 +28,8 @@ export const masse = {
   },
   /** Combien de lieux peuvent suivre l'ordre, et pour quel prix. */
   massPlan(k, ids, pid = this.player) {
-    let n = 0, cost = 0, colons = this.polities[pid].col || 0; const [t, a] = k.split('|'), pool = {}, men = t === 'r' ? CLASSES[a.split(':')[0]].men : 0;
-    for (const i of this.massOrder(ids)) { const o = this.massOne(k, i, pid); if (!o) continue; if (o.colons) { if (o.colons > colons) continue; colons -= o.colons; } if (men) { const r = this.sites[i].region; pool[r] ??= this.levyPool(pid, r); if (pool[r] < men) continue; pool[r] -= men; } n++; cost += o.cost; }
+    let n = 0, cost = 0, colons = this.polities[pid].col || 0; const [t, a] = k.split('|'), pool = {}, men = t === 'r' ? CLASSES[a.split(':')[0]].men : 0, reste = men ? this.resteArmee(a, pid) : Infinity;
+    for (const i of this.massOrder(ids)) { const o = this.massOne(k, i, pid); if (!o) continue; if (o.colons) { if (o.colons > colons) continue; colons -= o.colons; } if (men) { if (n >= reste) break; const r = this.sites[i].region; pool[r] ??= this.levyPool(pid, r); if (pool[r] < men) continue; pool[r] -= men; } n++; cost += o.cost; }
     return { n, cost: Math.round(cost) };
   },
   massOrder(ids) { return [...ids].sort((a, b) => this.sites[a].tier - this.sites[b].tier || this.sites[b].pop - this.sites[a].pop); },
@@ -50,6 +50,8 @@ export const masse = {
     p.gold = g0; L.sort((a, b) => this.sites[a.i].tier - this.sites[b.i].tier || this.sites[b.i].pop - this.sites[a.i].pop);
     // chaque province partage ses hommes entre ses lieux de levée
     for (const e of L) { const r = this.sites[e.i].region; pool[r] ??= Math.floor(this.levyPool(pid, r) / c.men); e.k = Math.min(e.k, pool[r]); pool[r] -= e.k; }
+    // et le pays ne porte pas plus de soldats que sa limite : on sert chacun à tour de rôle, les lieux importants d'abord
+    let reste = this.resteArmee(cls, pid); if (L.reduce((a, e) => a + e.k, 0) > reste) { const D = L.map((e) => e.k); for (const e of L) e.k = 0; for (let t = 0, mu = true; mu && reste > 0; t++) { mu = false; for (let j = 0; j < L.length && reste > 0; j++) if (D[j] > t) { L[j].k++; reste--; mu = true; } } }
     return L.filter((e) => e.k > 0);
   },
   /** Les n premières levées, réparties : une par lieu, puis une deuxième, etc. */

@@ -28,9 +28,9 @@ export const war = {
       for (let k = 0; k < armies; k++) {
         const s = ranked[k * 3] || ranked[0];
         const ids = [];
-        for (let i = 0; i < Math.ceil(S * 0.5); i++) ids.push(this.makeUnit(pid, 'inf', s).id);
-        for (let i = 0; i < Math.ceil(S * 0.3); i++) ids.push(this.makeUnit(pid, 'cav', s).id);
-        if (s.tech >= TECH_ART_MIN) for (let i = 0; i < Math.ceil(S * 0.15); i++) ids.push(this.makeUnit(pid, 'art', s).id);
+        for (let i = 0; i < Math.ceil(S * 0.5); i++) ids.push(this.makeUnit(pid, 'inf', s, { cult: this.cultOf(pid) }).id);
+        for (let i = 0; i < Math.ceil(S * 0.3); i++) ids.push(this.makeUnit(pid, 'cav', s, { cult: this.cultOf(pid) }).id);
+        if (s.tech >= TECH_ART_MIN) for (let i = 0; i < Math.ceil(S * 0.15); i++) ids.push(this.makeUnit(pid, 'art', s, { cult: this.cultOf(pid) }).id);
         if (this.recruitReq(s.index, 'spe', pid, true) !== 'Bâtiment de la spécialité requis' && POLITIES[pid].culture !== 'eu') ids.push(this.makeUnit(pid, 'spe', s).id);
         const gen = this.generalsOf(pid).find((g) => !g.force) || this.newGeneral(pid);
         this.createForce(pid, ids, s.index, gen.id);
@@ -173,13 +173,13 @@ export const war = {
     this.emit(false); return true;
   },
   // ---------- puissance ----------
-  unitPower(u) {
-    let p = (u.men / 100) * CLASSES[u.cls].k * this.quality(u);
+  unitPower(u, cadres = 1) {
+    let p = (u.men / 100) * CLASSES[u.cls].k * this.quality(u) * this.forceEtr(u, cadres);
     if (u.cls === 'inf') p *= 1 + this.nv(u.owner, 'infPower') / 100; else if (u.cls === 'ship') p *= navOf(u).k;
     return p;
   },
-  forcePower(f) { return this.forceUnits(f).reduce((a, u) => a + this.unitPower(u), 0); },
-  unitsPower(us) { return us.reduce((a, u) => a + this.unitPower(u), 0); },
+  forcePower(f) { return this.unitsPower(this.forceUnits(f)); },
+  unitsPower(us, c = this.cadresDe(us)) { return us.reduce((a, u) => a + this.unitPower(u, c), 0); },
 
   // ---------- itinéraires ----------
   edgeKm(from, to, e) { const a = this.sites[from]; const b = this.sites[to]; return e.kind === 'sea' ? e.km : e.km * (this.isRough(a) || this.isRough(b) ? 1.5 : 1) * ROAD[e.rl ?? 1].k; },
@@ -438,9 +438,9 @@ export const war = {
   sidePower(us, enemyUs, stance, estance, ctx, defending) {
     const tot = this.unitsPower(enemyUs) || 1;
     const eshare = (c) => this.unitsPower(enemyUs.filter((u) => u.cls === c)) / tot;
-    let P = 0;
+    let P = 0; const cadres = this.cadresDe(us);
     for (const u of us) {
-      let p = this.unitPower(u);
+      let p = this.unitPower(u, cadres);
       const c = u.cls;
       if (BEATS[c]) p *= 1 + 0.3 * eshare(BEATS[c]);
       if (BEATEN_BY[c]) p *= 1 - 0.3 * eshare(BEATEN_BY[c]);
@@ -620,8 +620,7 @@ export const war = {
       if (m && !this.forces.has(loseF.id)) this.prendre(vq, vc, cu, m * 0.6);   // cernée, l'armée se rend
     }
     if (winF && b.site && winF.owner !== b.site.owner && this.atWar(winF.owner, b.site.owner)) {
-      const g = this.garrisonUnits(b.site);
-      if (!g.length && !(b.site.lv.def > 0 || b.site.wall > 0)) this.capture(winF, b.site, notes, false);
+      if (this.ouverte(b.site)) this.capture(winF, b.site, notes, false);
       else { winF.mode = 'siege'; if (!b.site.siege) b.site.siege = { breach: 0, months: 0, starve: 0 }; }
     }
   },
@@ -664,15 +663,16 @@ export const war = {
       if (s.food <= 0) { sg.starve++; for (const u of this.garrisonUnits(s)) u.men = Math.max(10, Math.round(u.men * 0.95)); }
       this.warSiege(f.owner, s.owner, w0, gu0); const garrison = this.garrisonUnits(s);
       const gp = this.unitsPower(garrison); const ap = this.forcePower(f);
+      const seule = !garrison.length;
+      if (seule && (mode === 'assault' || (f.siegeMode === 'auto' && this.miliceDe(s) >= 30 && ap > this.placeDef(s) * 6 && sg.months > 2))) { if (this.assautMilice(f, s, notes)) { this.capture(f, s, notes, true); continue; } }
       const wantAssault = mode === 'assault' || (f.siegeMode === 'auto' && ap > gp * 2.2 && sg.months > 1);
-      const holdOut = 1 + s.lv.def + s.wall + (s.tier <= 2 ? 1 : 0);
-      if (sg.starve >= 2 || (!garrison.length && sg.months >= holdOut)) { this.capture(f, s, notes, false); continue; }
+      if (sg.starve >= this.famineMois(s) || (seule && sg.months >= this.tientMois(s, ap))) { this.capture(f, s, notes, false); continue; }
       if (!garrison.length) continue;
       if (wantAssault) {
         const res = this.fight(f, null, { site: s, garrison, assault: true });
         const r = res.rep; this.reports.unshift(r); this.reports.length = Math.min(this.reports.length, 40); this.warBattle(r, { site: s });
         const left = this.garrisonUnits(s);
-        if (res.attWins && !left.length) this.capture(f, s, notes, true);
+        if (res.attWins && !left.length) { if (sg.months * 2 >= this.tientMois(s, ap)) this.capture(f, s, notes, true); }   // la garnison est tombée : les habitants tiennent encore un peu
         else if (res.attWins) { const w0 = left.reduce((a, u) => a + u.men, 0); for (const u of left) u.men = Math.max(10, Math.round(u.men * 0.5)); this.warSiege(f.owner, s.owner, w0, left); }
         else this.retreatSiege(f, s);
         if (f.owner === this.player || s.owner === this.player) notes.push({ type: 'battle', site: s.index, text: `Assaut de ${s.name} : ${res.attWins ? 'les assiégeants percent' : 'repoussé'}${r.fleuve ? ' (fleuve à franchir)' : ''}`, won: (f.owner === this.player) === !!res.attWins, bt: { lieu: s.name, contre: f.owner === this.player ? s.owner : f.owner, moi: f.owner === this.player ? r.casA : r.casD, eux: f.owner === this.player ? r.casD : r.casA } });
@@ -687,8 +687,8 @@ export const war = {
     if (!f || f.at == null || f.mode !== 'siege') return false;
     const s = this.sites[f.at];
     const sg = s.siege || { breach: 0 };
-    const ratio = this.forcePower(f) / Math.max(1, this.unitsPower(this.garrisonUnits(s)));
-    if ((sg.breach >= this.siegeNeed(s) * 0.7 && ratio > 1.5) || s.food <= 0 || ratio > 5) { const notes = []; this.capture(f, s, notes, false); (this.pendingNotes ||= []).push(...notes); this.recompute(); this.emit(true); return true; }
+    const ratio = this.forcePower(f) / Math.max(1, this.placeDef(s));
+    if ((sg.breach >= this.siegeNeed(s) * 0.7 && ratio > 1.5) || (s.food <= 0 && sg.starve > 1) || (ratio > 5 && (sg.months || 0) > 1)) { const notes = []; this.capture(f, s, notes, false); (this.pendingNotes ||= []).push(...notes); this.recompute(); this.emit(true); return true; }
     return false;
   },
   /** Prise d'un lieu par une force. */

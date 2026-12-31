@@ -95,9 +95,9 @@ export const colony = {
         p.gold += this.metroSub(pid);
       }
       if (mine.length <= 18 || S >= 2) {
-        const land = [...this.units.values()].filter((u) => u.owner === pid && u.cls !== 'ship').length;
-        if (this.t % 6 === 0 && land < 4 + 2 * Math.min(mine.length, 14 + 4 * S)) {
-          const n = (harbours >= 2 ? 3 : 2) + (S >= 4 ? 2 : S >= 3 ? 1 : 0), tech = Math.min(50, Math.max(hub.tech, this.natTech(pid)) + (S >= 3 ? 2 : 0));
+        const land = [...this.units.values()].filter((u) => u.owner === pid && u.cls !== 'ship' && u.cult === 'eu').length;
+        if (this.t % 6 === 0 && land < 6 + Math.min(mine.length, 4 + 3 * S)) {
+          const n = S >= 4 ? 3 : S >= 2 || land < 4 ? 2 : 1, tech = Math.min(50, Math.max(hub.tech, this.natTech(pid)) + (S >= 3 ? 2 : 0));
           for (let i = 0; i < n; i++) this.makeUnit(pid, i === 2 && hub.tech >= TECH_ART_MIN ? 'art' : 'inf', hub, { cult: 'eu', tech });
           if (me) notes.push({ type: 'recruit', site: hub.index, text: `Renforts de la métropole à ${hub.name} (${n} unités)` });
         }

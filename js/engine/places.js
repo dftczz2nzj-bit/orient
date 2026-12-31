@@ -18,7 +18,12 @@ export const RANG_MAX = 100000;
 export const places = {
   /** Poids d'un lieu pour les fortifications : la citadelle d'abord, la ville sans défense en dernier. */
   rankWeight(s) { return s.rang === 'cit' ? 3 : s.rang === 'fort' || s.rang === 'bast' ? 2 : s.rang === 'nu' ? 0 : 1; },
-  wanted(s) { return s.rang ? s.veut ?? RANGS[s.rang].men : null; },
+  /** Hommes voulus dans une place : ce qu'on a réglé, sinon le compte de son rang, réduit à ce que le pays peut porter. */
+  wanted(s) { return s.rang ? s.veut ?? Math.min(RANGS[s.rang].men, this.partRang(s)) : null; },
+  partRang(s) {
+    if (this.regle < 2 || !s.owner || s.rang === 'nu') return Infinity; const c = `${this.t}|${this._ov}|${s.owner}|${this.sites.reduce((a, x) => a + (x.owner === s.owner && x.rang ? RANGS[x.rang].men : 0), 0)}`;
+    if (this._rg?.c !== c) { let n = 0; for (const x of this.sites) if (x.owner === s.owner && x.rang) n += RANGS[x.rang].men; this._rg = { c, k: Math.min(1, 0.6 * this.armee(s.owner).aise / Math.max(1, n)) }; } return Math.max(500, Math.round(RANGS[s.rang].men * this._rg.k / 500) * 500);
+  },
   /** Un pont sans maître au bord de vos terres : il suffit de l'occuper. On remonte les ponts et gués libres qui se suivent. */
   claimable(s, pid = this.player) {
     if (!s || s.kind === 'mer' || s.owner || s.siege) return false;
@@ -256,16 +261,16 @@ export const places = {
   /** Les levées à lancer pour combler ce qui manque, au-delà de ce qui est disponible : trois régiments d'infanterie pour une batterie. */
   recruitPlan(pid = this.player, only = null) {
     const Q = this.quotas(pid), out = [], p = this.polities[pid], g0 = p.gold; p.gold = 1e9;
-    const pool = {}, slots = new Map(), towns = this.sites.filter((s) => s.owner === pid && s.kind !== 'pont' && s.kind !== 'mer' && !s.siege && (!only || only.has(s.index)));
+    let hommes = this.armee(pid); hommes = hommes.max - hommes.men; const pool = {}, slots = new Map(), towns = this.sites.filter((s) => s.owner === pid && s.kind !== 'pont' && s.kind !== 'mer' && !s.siege && (!only || only.has(s.index)));
     const free = (s) => slots.get(s.index) ?? this.levySlots(s) - s.queue.filter((q) => q.kind === 'recruit').length;
     const take = (dest, cls) => {
-      const men = CLASSES[cls.split(':')[0]].men;
+      const men = CLASSES[cls.split(':')[0]].men, mer = cls.startsWith('ship'); if (!mer && hommes < men) return false;
       // dans la place elle-même, sinon dans une ville sans défense voisine (ses recrues la rejoindront)
       for (const s of [dest, ...towns.filter((s) => s.rang === 'nu' && Z(s.index) === Z(dest.index)).sort((a, b) => d2(dest, a) - d2(dest, b)).slice(0, 8)]) {
         if (free(s) <= 0 || this.recruitReq(s.index, cls, pid)) continue;
         if (cls.startsWith('ship') && s !== dest) continue;
         pool[s.region] ??= this.levyPool(pid, s.region); if (pool[s.region] < men) continue;
-        pool[s.region] -= men; slots.set(s.index, free(s) - 1); out.push({ i: s.index, cls, men, cost: this.recruitCost(pid, cls, s) }); return true;
+        pool[s.region] -= men; if (!mer) hommes -= men; slots.set(s.index, free(s) - 1); out.push({ i: s.index, cls, men, cost: this.recruitCost(pid, cls, s) }); return true;
       }
       return false;
     };

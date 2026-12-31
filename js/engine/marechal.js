@@ -108,7 +108,7 @@ export const marechal = {
     const goals = G.att.length && !(G.posture === 'def' && (T.length || weak)) ? this.sites.filter((s) => G.att.includes(s.region) && s.owner && W.has(s.owner) && s.kind !== 'pont' && s.kind !== 'mer' && this.isKnown(s.index)) : [];
     // devant une place, on compte aussi les armées ennemies des environs : pas de petit paquet à leur portée
     const around = (s, d) => foes.filter((o) => d2(this.forceSite(o), s) <= d).reduce((a, o) => a + this.forcePower(o), 0);
-    const need = (s) => Math.max(1.2 * this.unitsPower(this.garrisonUnits(s)) * (1 + this.fortBonus(s)) + around(s, 0), 1.1 * around(s, 2.5));
+    const need = (s) => Math.max(1.2 * this.placeDef(s) + around(s, 0), 1.1 * around(s, 2.5));
     const left = new Set(goals), made = [];
     const attack = (s, chosen) => {
       left.delete(s);

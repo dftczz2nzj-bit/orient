@@ -102,10 +102,12 @@ export const valeur = {
     const s = this.lieuOu(i), P = { cost: Math.round(PROSP.or * (1 + this.accesMois(s) / 3) / 10) * 10 + (s.route?.cost || 0), mois: PROSP.mois + (s.route?.mois || 0) }, no = (reason) => ({ ...P, ok: false, reason }); if (s.neuf) return this.polities[pid].gold < P.cost ? no(`Or insuffisant (${P.cost})`) : { ...P, ok: true }; if (!s?.gis || s.owner !== pid) return no('Impossible ici'); if (s.gis.c) return no('Gisement déjà connu'); if (s.mv) return no('Recherches en cours'); if (this.polities[pid].gold < P.cost) return no(`Or insuffisant (${P.cost})`); return { ...P, ok: true };
   },
   prospecter(i, pid = this.player) { const P = this.prospPlan(i, pid); if (!P.ok) return P; this.polities[pid].gold -= P.cost; this.sites[i].mv = { m: 'prosp', left: P.mois }; this.emit(false); return P; },
+  /** Dix lieux au plus : un petit royaume ouvre ses terres un cinquième moins cher. */
+  petit(pid) { return this.countOwned(pid) <= 10; },
   /** Coût, durée et risque pour mettre en valeur, selon la façon choisie. */
   valeurPlan(i, m, res = null, pid = this.player) {
     const s = this.lieuOu(i), M = MODES[m], a = this.accesMois(s), loin = Math.min(a, 8), rude = this.harsh(s) ? 1.4 : 1, P = { m, res: res || s.res, acces: a, cost: Math.round(M.or * (1 + loin / 3) * rude / 10) * 10 + (s.route?.cost || 0), mois: Math.round(M.mois * (1 + loin / 5) * rude) + (s.route?.mois || 0), risque: Math.round(100 * clamp(0.04 * (a - 2) * rude * (m === 'mil' ? 0.4 : 1), 0, 0.6)) }, no = (reason) => ({ ...P, ok: false, reason });
-    this.traitPlan(s, P);
+    this.traitPlan(s, P); if (this.petit(pid)) { const r = s?.route?.cost || 0; P.cost = Math.round((P.cost - r) * 0.8 / 10) * 10 + r; }   // un petit pays connaît chaque vallée
     if (!s || s.owner !== pid || !rural(s)) return no('Il faut une terre à vous'); if (s.lv.res > 0) return no('Déjà en valeur'); if (s.mv) return no('Travaux en cours'); if (s.siege) return no('Lieu assiégé');
     if (s.gis && !s.gis.c) return no('Il faut d’abord chercher un gisement'); if (!(a < (m === 'mil' ? 14 : 8))) return no('Trop loin de vos villes : aucun convoi n’y arrive'); if (!this.cultures(s).includes(P.res)) return no('Cette terre ne le permet pas');
     if (m === 'conf') { P.k = this.confrerieIci(s, pid); if (!P.k) return no('Aucune confrérie amie dans les environs'); if (RESOURCES[P.res].food) return no('Les confréries ne financent que ce qui se vend au loin'); }
@@ -180,7 +182,7 @@ export const valeur = {
   /** Une terre à la fois, celle qui manque le plus au royaume : du grain s'il a faim, sinon ce qui se vend le mieux. */
   aiValeur(pid, p) {
     this.aiVillage(pid, p);
-    if (p.gold < 90) return; let L = this.sites.filter((s) => s.owner === pid && rural(s) && !(s.lv.res > 0) && !s.mv && !s.siege && this.accesMois(s) < 4); if (!L.length || this.rand() > Math.min(0.25, 0.0045 * L.length * (p.gold > 2500 ? 1.6 : p.gold > 700 ? 1 : 0.6))) return; if (L.length > 12) { const k = Math.floor(this.rand() * L.length); L = [...L.slice(k), ...L.slice(0, k)].slice(0, 12); }
+    if (p.gold < 90) return; let L = this.sites.filter((s) => s.owner === pid && rural(s) && !(s.lv.res > 0) && !s.mv && !s.siege && this.accesMois(s) < 4); if (!L.length || this.rand() > Math.max(this.petit(pid) ? 0.03 : 0.008, Math.min(0.25, 0.0045 * L.length * (p.gold > 2500 ? 1.6 : p.gold > 700 ? 1 : 0.6)))) return; if (L.length > 12) { const k = Math.floor(this.rand() * L.length); L = [...L.slice(k), ...L.slice(0, k)].slice(0, 12); }
     const b = this.meilleureTerre(pid, L, (p.foodNet || 0) < 0 ? 'nourrir' : null); if (!b) return; const [s, r] = b; if (!r) return this.prospecter(s.index, pid); const h = this.rand(); for (const m of p.gold > 700 && (this.harsh(s) || this.accesMois(s) > 2.5) ? ['mil', 'etat', 'conf'] : p.gold > 700 && h < 0.45 ? ['etat', 'conf', 'pion'] : h < 0.75 ? ['conf', 'pion', 'etat'] : ['pion', 'conf', 'etat']) if (this.mettreEnValeur(s.index, m, r, pid).ok) return;
   },
 };

@@ -7,7 +7,7 @@ ok(fr.length > 0 && fr.length < mine.length, `frontières : ${fr.length}`);
 ok(arr.length <= mine.length && arr.length > 0, `sans voisin étranger : ${arr.length}`);
 ok(arr.length + fr.length === mine.length, 'arrière et frontières se complètent');
 ok(g.setRanks(mine.map((s) => s.index), 'bast') === cote.length, 'seules les côtes deviennent bastions');
-const Q = g.quotas(); ok(Q.rows.length === cote.length && Q.rows.every((r) => r.want === 5000), 'bastions dans le tableau des quotas');
+const Q = g.quotas(); ok(Q.rows.length === cote.length && Q.rows.every((r) => r.want >= 500 && r.want <= 5000), 'bastions dans le tableau des quotas');
 ok(g.selection('cotes', 'mu', true).length === 0 && g.selection('cotes').length === cote.length, 'bastions actuels exclus sur demande');
 for (let i = 0; i < 6; i++) await g.endTurn(() => 'auto');
 ok(true, 'six tours');

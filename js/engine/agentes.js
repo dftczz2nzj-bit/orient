@@ -74,7 +74,7 @@ export const agentes = {
     const me = this.player, { q, odds } = a.mis, P = this.polities, pr = this.pair(me, q), N = this.polityName(q), say = (text) => notes.push({ type: 'diplo', p: [me, q], text }); a.mis = null; const mark = a.spec === 'sed' ? this.specTarget(q) : null;
     if (a.spec === 'sed' && (!mark || this.courtRoom(me) <= 0)) { say(`${a.name} revient de chez ${N} sans avoir trouvé personne à rallier`); return; }
     if (this.rand() < odds) {
-      if (a.spec === 'sed') { this.vacate(mark, 2); mark.owner = me; mark.loy = 55; mark.watch = mark.known = null; mark.stu = mark.stg = null; mark.seen = this.t; say(`${a.name} convainc ${mark.name} de quitter ${N} : il rejoint votre cour`); }
+      if (a.spec === 'sed') { this.vacate(mark, 2); mark.owner = me; this.rallie(mark, me); mark.loy = 55; mark.watch = mark.known = null; mark.stu = mark.stg = null; mark.seen = this.t; say(`${a.name} convainc ${mark.name} de quitter ${N} : il rejoint votre cour`); }
       else if (a.spec === 'esp') { pr.eyes = { by: me, end: this.t + 24 }; const c = this.sites[this.capitalOf(me)], n = this.natTech(q) > this.natTech(me) ? 120 : 50; if (c) c.techPts += n; say(`${a.name} copie les archives de ${N} : trésor et armées visibles deux ans, et des savoirs pour votre capitale`); }
       else { for (const y of this.courtOf(q)) y.loy = Math.max(0, y.loy - 8); const o = this.bestFriend(q, me); if (o) { const r = this.pair(q, o); r.rel = clamp(r.rel - 15, -100, 100); } say(`Les rumeurs de ${a.name} divisent la cour de ${N}${o ? ` et la brouillent avec ${this.polityName(o)}` : ''}`); }
       this.agentBack(a.id, true, false, notes, q); return;

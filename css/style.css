@@ -272,3 +272,4 @@ button.primary small,button.primary small.muted{color:#3a2a12}
 .chips.fin-ch{display:flex;flex-wrap:wrap;gap:6px;overflow:visible;margin:6px 0}.chips.fin-ch button{min-height:40px;padding:4px 12px}
 
 #carte button.on small { color: inherit; opacity: .8; }
+.pli { cursor: pointer; min-height: 42px; }

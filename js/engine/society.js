@@ -68,7 +68,7 @@ export const society = {
   poach(id, pid = this.player, notes = this.pendingNotes) {
     const x = this.gen.get(id), w = this.canPoach(x, pid); if (w) return { ok: false, reason: w }; const q = x.owner, c = this.poachCost(x, pid), p = this.pair(pid, q), win = this.rand() < this.poachOdds(x); x.poach = this.t;
     this.polities[pid].gold -= win ? c : Math.round(c * 0.2); p.rel = clamp(p.rel - (win ? 12 : 5), -100, 100);
-    if (win) { this.vacate(x, 2); x.watch = x.known = null; x.owner = pid; x.loy = 58; x.seen = this.t; this.poachN = (this.poachN || 0) + 1; }
+    if (win) { this.vacate(x, 2); x.watch = x.known = null; x.owner = pid; this.rallie(x, pid); x.loy = 58; x.seen = this.t; this.poachN = (this.poachN || 0) + 1; }
     if (notes && q === this.player) notes.push({ type: 'gov', person: x.id, p: [pid, q], text: win ? `${x.name} vous quitte pour la cour de ${this.polityName(pid)}` : `${this.polityName(pid)} a tenté d’acheter ${x.name}, qui a refusé` });
     this.recompute(); this.emit(false); return { ok: true, win };
   },
