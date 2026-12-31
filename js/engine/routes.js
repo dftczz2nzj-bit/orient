@@ -52,7 +52,7 @@ export const routes = {
   surPath(path) { return new Set([...this.pathRoads(path).map((r) => key(r.a, r.b)), ...this.pathPorts(path).map((i) => `p${i}`)]); },
   roadUse(r) { const k = key(r.a, r.b), l = (this.roadLoad?.get(k) || 0) + (this.convLoad?.get(k) || 0); return { l, cap: ROAD[r.l].cap, u: l / ROAD[r.l].cap }; },
   /** Ce que coûte, en temps ressenti, un passage engorgé : autant que les marchandises qui n'y passeraient pas. */
-  gene(l, cap) { return l > cap ? ENGORGE * Math.min(1.05, Math.log(l / Math.max(1, cap))) : 0; },
+  gene(l, cap) { return l > cap ? ENGORGE * Math.max(0, Math.min(1.05, Math.log(l / Math.max(1, cap)))) : 0; },
   crowdRoad(a, b, more = 0, deja = null) { const x = key(a, b), r = this._re.get(x), l = (this.roadLoad?.get(x) || 0) + (deja?.has(x) ? 0 : more); return r && l ? this.gene(l, ROAD[r.l].cap - (this.convLoad?.get(x) || 0)) : 0; },
   crowdPort(i, more = 0, deja = null) { const l = (this.portLoad?.get(i) || 0) + (deja?.has(`p${i}`) ? 0 : more); return l ? this.gene(l, this.portCap(i)) : 0; },
   /** Tronçons encombrés, les pires d'abord ; pid : ceux qu'il peut élargir. */
