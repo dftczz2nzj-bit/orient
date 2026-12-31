@@ -1,7 +1,7 @@
 // Marchands : ils prennent le plus rapide, vendent mieux ce qui arrive vite, et viennent là où l'on ouvre mieux.
 import { Game } from '../js/game.js';
 import { RESOURCES } from '../js/data/resources.js';
-const g = new Game(); g.start(3, 'mu', 7); let bad = 0; const ok = (c, m) => { console.log((c ? 'ok  ' : 'ÉCHEC ') + m); if (!c) bad++; };
+const g = new Game(); g.start(3, 'mu', 7, 1); let bad = 0; const ok = (c, m) => { console.log((c ? 'ok  ' : 'ÉCHEC ') + m); if (!c) bad++; };
 for (let i = 0; i < 30; i++) await g.endTurn(() => 'auto');
 const me = 'mu', S = g.sites, n = S.length, p = g.polities[me]; p.gold = 1e6;
 const L = Object.values(g.polities).filter((q) => q.alive).flatMap((q) => (q.routes || []).map((r) => ({ q: q.id, r })));
