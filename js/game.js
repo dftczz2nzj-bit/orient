@@ -67,6 +67,7 @@ import { ateliers } from './engine/ateliers.js';
 import { eaux } from './engine/eaux.js';
 import { villages } from './engine/villages.js';
 import { raccords } from './engine/raccords.js';
+import { forts } from './engine/forts.js';
 import { milice } from './engine/milice.js';
 import { recherche } from './engine/recherche.js';
 import { etrangers } from './engine/etrangers.js';
@@ -261,4 +262,4 @@ export class Game {
   recompute() { if (this.busy) return; this.economyPreview(); this.refreshFog(); this.buildAlerts(); }
 }
 
-Object.assign(Game.prototype, lacustre, passage, financement, valeur, marche, ateliers, eaux, villages, raccords, eclaireurs, milice, etrangers, recherche, savoirBilan, envois, privileges, prisonniers, congres, expeditions, confreries, desseins, logistique, projets, oeuvre, canaux, chantiers, implantations, socle, charges, carrieres, agentes, routes, marches, sympathies, solidarite, guerres, coalition, batir, effectifs, gouverneurs, ralliement, retour, rappel, savoir, places, commandants, marechal, bilan, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, dettes, noms, terres, fleuves, transports, fog, events);
+Object.assign(Game.prototype, lacustre, passage, financement, valeur, marche, ateliers, eaux, villages, raccords, forts, eclaireurs, milice, etrangers, recherche, savoirBilan, envois, privileges, prisonniers, congres, expeditions, confreries, desseins, logistique, projets, oeuvre, canaux, chantiers, implantations, socle, charges, carrieres, agentes, routes, marches, sympathies, solidarite, guerres, coalition, batir, effectifs, gouverneurs, ralliement, retour, rappel, savoir, places, commandants, marechal, bilan, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, dettes, noms, terres, fleuves, transports, fog, events);

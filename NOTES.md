@@ -265,3 +265,8 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - Couper une route : les moitiés héritent du tracé, du niveau de base (`l0`), de `dur` et du numéro d'origine `hi`. Ne jamais employer l'indice dans `roads` : il change quand une route est coupée.
 - `rivePres`, `rivages` : toutes les rivières nommées, navigables ou non, et les lacs doux. Un lieu fondé au bord de l'eau garde `rv` et compte comme arrosé.
 - Éclaireurs : `eclFiche` et `eclTableau` (comparaison), `eclCadre` (zoom). Menu Travaux : En cours, À bâtir (Nouveaux, Améliorer, Quartiers, Maître d'œuvre), Villages, Routes, Projets.
+
+## 40. Forts fondés
+- `js/engine/forts.js` : `fortPlan(lat, lon, t, colle)`, `fonderFort`, `poserFort`. Un fort est un lieu de passage (`kind: 'pont', car: 1, ft: 1`) né avec `lv.def` (et une enceinte pour « fort »). `colle` : posé sur la route la plus proche (`surRoute`), qu'il coupe ; sinon relié par un chemin (`raccords`). Chaque fort coûte 10 % de plus que le précédent.
+- `weight` d'un carrefour ou d'un fort : 0, pour qu'on ne gagne pas la partie en semant des forts. Les royaumes de l'ordinateur n'en fondent pas.
+- Carte des nations : terres vierges et carrefours nus tus, sauf « Terres à ouvrir ».

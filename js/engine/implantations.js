@@ -135,7 +135,7 @@ export const implantations = {
     for (const f of [...(this.fondations || [])]) {
       const m = this.sites[f.mere]; if (m.owner !== f.owner || m.siege || !this.gcFeu(f, f.reste) || --f.reste > 0) continue;
       this.fondations.splice(this.fondations.indexOf(f), 1); const s = this.naissance(f);
-      if (f.owner === this.player) notes.push({ type: 'build', site: s.index, text: f.bac ? `${s.name} est ouvert : vos barges et vos marchands y chargent` : `La ville de ${s.name} est fondée` });
+      if (f.owner === this.player) notes.push({ type: 'build', site: s.index, text: f.ft ? `${s.name} est achevé : ${f.colle ? 'il ferme la route' : 'il garde le pays alentour'}` : f.bac ? `${s.name} est ouvert : vos barges et vos marchands y chargent` : `La ville de ${s.name} est fondée` });
     }
   },
   /** Les chemins qui relieront une ville neuve : un ou deux, chacun vers la route ou le lieu le plus proche de son côté. */
@@ -144,7 +144,7 @@ export const implantations = {
   arcsNeufs(lat, lon, pid = this.player) { const S = this.sites; return this.cheminsNeufs(lat, lon, pid).flatMap((c) => (c.sur ? c.sur.map((i) => [i, c.km + Math.hypot(S[i].x - c.x, S[i].y - c.y) * KM]) : [[c.i, c.km]])); },
   /** La ville sort de terre : un hameau relié aux chemins voisins. */
   naissance(f) {
-    if (f.bac) return this.poserBac(f);
+    if (f.bac) return this.poserBac(f); if (f.ft) return this.poserFort(f);
     const ici = { lat: f.lat, lon: f.lon }, mere = this.sites[f.mere];
     const R = this.cheminsNeufs(f.lat, f.lon, f.owner), B = this.brancher(R.length ? R : [{ i: f.mere, km: km(ici, mere) }], f.owner);
     const d = { id: `f${(this.fondees || []).length + 1}`, name: f.nom, lat: Math.round(f.lat * 1000) / 1000, lon: Math.round(f.lon * 1000) / 1000, coastal: !!f.cote, ...B.d, ...(f.fluv ? { fluv: 1 } : {}), ...(this.rivePres(f.lat, f.lon) ? { rv: this.rivePres(f.lat, f.lon) } : {}) };
@@ -247,7 +247,7 @@ export const implantations = {
     const avant = this.sites.length, i = avant, [x, y] = project(d.lat, d.lon);
     const pres = this.sites.filter((s) => s.kind !== 'mer' && s.kind !== 'pont').reduce((a, s) => (km(d, s) < km(d, a) ? s : a));
     const s = {
-      id: d.id, name: d.name, lat: d.lat, lon: d.lon, kind: d.kind || 'ville', coastal: d.coastal, port: false, spec: null, polity: null, building: d.kind ? 'none' : 'village', tier: d.tier || 4, index: i, x, y, foundee: 1, ...(d.sol ? { sol: d.sol } : {}), ...(d.car ? { car: 1 } : {}), ...(d.rv ? { rv: d.rv } : {}),
+      id: d.id, name: d.name, lat: d.lat, lon: d.lon, kind: d.kind || 'ville', coastal: d.coastal, port: false, spec: null, polity: null, building: d.kind ? 'none' : 'village', tier: d.tier || 4, index: i, x, y, foundee: 1, ...(d.sol ? { sol: d.sol } : {}), ...(d.car ? { car: 1 } : {}), ...(d.ft ? { ft: 1 } : {}), ...(d.rv ? { rv: d.rv } : {}),
       owner: null, culture: pres.culture, resource: null, res: null, slots: d.fluv || d.kind === 'pont' ? 1 : 2, lv: { res: 0, urb: 0, def: 0, rel: 0, port: 0 }, wall: 0,
       pop: 0, content: 60, food: 0, reserve: 0, vets: 0, tech: pres.tech, techPts: 0, queue: [], garrison: [], region: pres.region, conquered: 0, comptoir: null, siege: null, gold: 0, foodNet: 0, order: 0, seenBy: null,
     };

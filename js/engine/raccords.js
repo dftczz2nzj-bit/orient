@@ -49,6 +49,14 @@ export const raccords = {
       if (!sec(ici, c)) continue; R.push(c); for (const i of B) prises.add(i);
     } return R;
   },
+  /** Le point le plus proche sur une route de terre dessinée, à qui qu'elle soit, assez loin de ses deux bouts : { sur, lat, lon, km, nom }. */
+  surRoute(lat, lon, max = 120, bout = 12) {
+    const [x, y] = project(lat, lon), S = this.sites, V = this.regle >= 2 ? this.cheminsVides() : new Set(), g = max / KM + 1; let m = null;
+    for (const r of this.roads) {
+      if (r.kind !== 'land' || V.has(r) || this.roadUp[cle(r.a, r.b)]?.left) continue; const a = S[r.a], b = S[r.b]; if (a.kind === 'mer' || b.kind === 'mer' || Math.max(a.x, b.x) < x - g || Math.min(a.x, b.x) > x + g || Math.max(a.y, b.y) < y - g || Math.min(a.y, b.y) > y + g) continue;
+      const P = traceDe(r, S), p = plusPres(P, { x, y }); if (p.k > max || (m && p.k >= m.km) || Math.min(long(p, a), long(p, b)) < bout) continue; const [la, lo] = unproject(p.x, p.y); m = { sur: [r.a, r.b], x: p.x, y: p.y, lat: la, lon: lo, km: p.k, nom: `la route ${a.name} – ${b.name}` };
+    } return m;
+  },
   /** Un carrefour sur la route [a, b], au point c. */
   poserCarrefour(c, pid) {
     const [a, b] = c.sur, S = this.sites, v = S.filter((s) => s.kind === 'ville' && s.owner === pid).reduce((m, s) => (!m || long(s, c) < long(m, c) ? s : m), null) || S[c.de], base = `Carrefour ${/^[AEIOUYÉÈÊÂÎÔH]/i.test(v.name) ? 'd’' : 'de '}${v.name}`, pris = new Set(S.map((s) => s.name)); let nom = base; for (let k = 2; pris.has(nom); k++) nom = `${base} ${k}`;

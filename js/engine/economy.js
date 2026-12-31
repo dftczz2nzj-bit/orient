@@ -33,7 +33,7 @@ export const economy = {
   inIndia(s) {
     return true; // v2 : toute la carte compte (de Suez au Japon)
   },
-  weight(s) { return s.kind === 'pont' ? 1 : TIER_W[clamp(s.tier, 1, 4) - 1]; },
+  weight(s) { return s.kind === 'pont' ? (s.car ? 0 : 1) : TIER_W[clamp(s.tier, 1, 4) - 1]; },
   /** Points de domination : lieux de l'Inde (tous les lieux si `all`), la moitié pour les protectorats. */
   points(polity, all = false) {
     // totaux de tous les royaumes gardés tant que ni les propriétaires ni les protectorats ne changent
@@ -272,7 +272,7 @@ export const economy = {
     } else {
       const cur = s.lv[cat];
       if (lv !== cur + 1 || lv > 5) return no('Niveau invalide');
-      if (s.kind === 'pont' && cat !== 'def') return no('Un pont ne reçoit que des défenses');
+      if (s.kind === 'pont' && cat !== 'def') return no(s.ft ? 'Un fort ne reçoit que des défenses' : 'Un pont ne reçoit que des défenses');
       if (cat === 'res' && !s.res) return no('Pas de ressource ici');
       if (cat === 'res' && cur === 0 && this.friche(s)) return no('Terre à mettre en valeur');
       if (cat === 'res' && lv > this.resMax(s)) return no(s.gis ? 'Gisement trop petit pour aller plus loin' : s.kind === 'ville' ? 'Les environs de la ville ne donnent pas plus' : 'Le sol ne donne pas plus : amenez l’eau');

@@ -214,6 +214,11 @@ function fleuves() {
 }
 
 /** Un pont : tablier et deux arches. Clair sur l'écu d'une place, sombre sur fond clair sinon. */
+/** Une petite tour crénelée : un fort fondé hors des villes. */
+export function dessinerFort(ctx, x, y, k = 1) {
+  const w = 6 * k, h = 7 * k; ctx.beginPath(); ctx.moveTo(x - w, y + h); for (const [a, b] of [[-1, -1], [-0.5, -1], [-0.5, -0.55], [-0.2, -0.55], [-0.2, -1], [0.2, -1], [0.2, -0.55], [0.5, -0.55], [0.5, -1], [1, -1], [1, 1]]) ctx.lineTo(x + a * w, y + b * h); ctx.closePath();
+  ctx.fillStyle = '#8f3a24'; ctx.fill(); ctx.strokeStyle = '#fff4d8'; ctx.lineWidth = 2.4; ctx.stroke(); ctx.strokeStyle = '#1c120a'; ctx.lineWidth = 1.2; ctx.stroke();
+}
 function dessinerPont(ctx, x, y, clair) {
   const arches = () => { ctx.beginPath(); ctx.moveTo(x - 7, y - 2.5); ctx.lineTo(x + 7, y - 2.5); ctx.moveTo(x - 6, y - 2.5); ctx.lineTo(x - 6, y + 3.5); ctx.arc(x - 3, y + 3.5, 3, Math.PI, 0); ctx.arc(x + 3, y + 3.5, 3, Math.PI, 0); ctx.lineTo(x + 6, y - 2.5); };
   ctx.lineCap = 'round';
@@ -330,7 +335,7 @@ export function carteStrategique(ov, ctx) {
     if (rang === 'bast') { const q = Math.max(9, R + 4); ctx.beginPath(); ctx.moveTo(x, y - q); ctx.lineTo(x + q, y); ctx.lineTo(x, y + q); ctx.lineTo(x - q, y); }
     if (rang === 'cit' || rang === 'fort') { const q = rang === 'cit' ? Math.max(10, R + 5) : Math.max(7, R + 3); ctx.beginPath(); if (rang === 'cit') { ctx.moveTo(x, y - q - 2); ctx.lineTo(x + q, y - q / 2); ctx.lineTo(x + q, y + q / 3); ctx.lineTo(x, y + q + 1); ctx.lineTo(x - q, y + q / 3); ctx.lineTo(x - q, y - q / 2); } else ctx.rect(x - q, y - q, 2 * q, 2 * q); }
     ctx.closePath(); ctx.fillStyle = simple ? 'transparent' : rang === 'cit' ? '#c8372d' : rang === 'fort' ? '#2f5d8c' : rang === 'bast' ? '#178a86' : rang === 'nu' ? 'rgba(251,244,222,0.25)' : cap ? '#ffd34d' : '#fbf4de'; ctx.fill(); ctx.strokeStyle = '#1c120a'; ctx.lineWidth = 1.4; if (simple) ctx.beginPath(); else { if (!pont || rang) ctx.stroke(); }
-    if (pont) dessinerPont(ctx, x, y, !!rang && rang !== 'nu' && rang !== 'camp');
+    if (t.ft && t.lv.def > 0) { if (!rang || rang === 'nu' || rang === 'camp') dessinerFort(ctx, x, y); } else if (pont) dessinerPont(ctx, x, y, !!rang && rang !== 'nu' && rang !== 'camp');
     if (camp) { ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x, y - 24); ctx.strokeStyle = '#1c120a'; ctx.lineWidth = 2; ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y - 24); ctx.lineTo(x + 14, y - 19); ctx.lineTo(x, y - 14); ctx.closePath(); ctx.fillStyle = '#f4f0e0'; ctx.fill(); ctx.lineWidth = 1.5; ctx.stroke(); }
     if (t.owner && loin) { if (simple || (rang === 'nu' && !pont)) pastille(ctx, t.owner, x, y, Math.max(3.5, R)); else if (rang && rang !== 'nu' && !pont) pastille(ctx, t.owner, x, y, 4); }
     else if (t.owner) { if (simple) pavillon(ctx, t.owner, x - fw / 2, y - fw / 3, fw); else pavillon(ctx, t.owner, x + R * 0.5, y - R - fw * 0.6, fw); }

@@ -11,6 +11,7 @@ import { PRET_ANS } from './engine/dettes.js';
 import { NETS } from './data/reseaux.js';
 import { VILLE, CITE, LIEN } from './engine/implantations.js';
 import { CANAL, LIT } from './engine/canaux.js';
+import { FORTS } from './engine/forts.js';
 import { CATS } from './data/slots.js';
 import { project, unproject } from './geo.js';
 import { POLITIES } from './data/polities.js';
@@ -143,7 +144,7 @@ export const CHANTIERS_UI = {
   // ---------- la carte des décisions ----------
   /** m : ce qu'on vient y faire ('ville', 'cite', 'lien', 'canal', 'fleuve'), sel : objet déjà choisi. */
   openAtlas(m = null, sel = null) {
-    const g = this.g, me = g.player, S = g.sites, A = this.atl = { sel: sel ? [sel] : [], ici: [], pt: null, mode: m, de: null, vers: null, plus: false, bat: false, nav: null, nk: 0, ns: null };
+    const g = this.g, me = g.player, S = g.sites, A = this.atl = { sel: sel ? [sel] : [], ici: [], pt: null, mode: m, de: null, vers: null, plus: false, bat: false, nav: null, nk: 0, ns: null, colle: true };
     const mien = (i) => S[i].owner === me, un = () => (A.sel.length === 1 ? A.sel[0] : null), pareil = (a, b) => a.t === b.t && (a.t === 'ville' ? a.i === b.i : a.t === 'route' ? a.a === b.a && a.b === b.b : a.nom === b.nom);
     const nomDe = (q) => (q.t === 'ville' ? S[q.i].name : q.t === 'route' ? `${S[q.a].name} – ${S[q.b].name}` : q.nom), ico = (q) => ({ ville: '⌂', route: '═', fleuve: '≈' })[q.t];
     const remise = () => { A.mode = null; A.de = A.vers = null; A.bat = false; };
@@ -158,18 +159,18 @@ export const CHANTIERS_UI = {
       if (A.mode === 'village') { const t = g.terreLibre(lat, lon); return { P: t.non ? {} : { mere: t.route.de }, q: { lat, lon }, nom: t.non ? '' : g.nomVille(lat, lon, t.cote, me, { style: 'pays' }), xy: project(lat, lon), seul: 1 }; }
       return { P, q: { lat: P.lat ?? lat, lon: P.lon ?? lon, nom }, nom, xy: project(P.lat ?? lat, P.lon ?? lon) };
     };
-    const vise = () => { const q = un(); if (A.mode === 'cite' || (q?.t === 'fleuve' && portable(g, q.nom))) return lieuNeuf(true); return !A.sel.length && A.pt ? lieuNeuf(false) : null; };
+    const vise = () => { const q = un(); if (A.mode === 'fort') { if (!A.pt) return null; const [lat, lon] = unproject(A.pt.x, A.pt.y), P = g.ouvragePlan('fort', { lat, lon, t: 'fortin', colle: A.colle }); return { P, q: { lat, lon }, nom: g.nomFort(P.lat, P.lon, 'fortin').replace(/^Fortin/, 'Fort'), xy: project(P.lat, P.lon), fort: 1 }; } if (A.mode === 'cite' || (q?.t === 'fleuve' && portable(g, q.nom))) return lieuNeuf(true); return !A.sel.length && A.pt ? lieuNeuf(false) : null; };
     const baptiser = (X, fluv) => { const st = A.ns || (fluv ? 'pays' : 'colons'); return `<div class="row"><span class="grow"><b>${esc(X.nom)}</b><small>${st === 'pays' ? 'nom du pays' : 'nom donné par vos colons'}</small></span><button data-cact="nom">Autre nom</button><button data-cact="nomS">${st === 'pays' ? 'Nom de chez nous' : 'Nom du pays'}</button></div>`; };
     const relies = (P) => (P.mere == null ? '' : ` Son chemin partira de ${esc(g.cheminsNeufs(P.lat, P.lon).map((c) => c.nom).join(' et de ') || S[P.mere].name)}.`);
     const pVille = (i) => {
       const s = S[i], R = RANGS[s.rang], tete = `<h3>${esc(s.name)} <small class="own" style="background:${s.owner ? POLITIES[s.owner].css : '#777'}">${esc(s.owner ? POLITIES[s.owner].short : 'Libre')}</small></h3>`;
       if (s.owner !== me) {
-        let b = tete + `<p class="small muted">${s.kind === 'pont' ? 'Pont ou passage' : pl(s.pop, 'habitant')}${esc(g.regions[s.region] ? ` · ${g.regions[s.region].name}` : '')}</p><div class="btns">${btn('fiche', 'Ouvrir la fiche')}`;
+        let b = tete + `<p class="small muted">${s.kind === 'pont' ? (s.ft ? 'Fort' : 'Pont ou passage') : pl(s.pop, 'habitant')}${esc(g.regions[s.region] ? ` · ${g.regions[s.region].name}` : '')}</p><div class="btns">${btn('fiche', 'Ouvrir la fiche')}`;
         if (g.claimable(s)) b += btn('occ:fort', 'Occuper', 'place forte') + btn('occ:cit', 'Occuper', 'citadelle'); if (s.owner) b += btn('diplo', 'Diplomatie'); return b + '</div>';
       }
       if (g.vierge(s)) return tete + this.terreHtml(s, true) + `<div class="btns">${btn('m:lien', 'Relier par une route…')}${btn('fiche', 'Ouvrir la fiche')}</div>`;
       const men = g.menAt(s), W = g.nextWork(s);
-      let b = tete + `<p class="small muted">${s.kind === 'pont' ? 'Pont' : `${pl(s.pop, 'habitant')} · contentement ${Math.round(s.content)}`} · ${n0(men)} hommes${R ? ` · ${R.name.toLowerCase()}` : ''}${s.queue.length ? ` · ${pl(s.queue.length, 'chantier')} en cours` : ''}</p>`;
+      let b = tete + `<p class="small muted">${s.kind === 'pont' ? (s.ft ? 'Fort' : 'Pont') : `${pl(s.pop, 'habitant')} · contentement ${Math.round(s.content)}`} · ${n0(men)} hommes${R ? ` · ${R.name.toLowerCase()}` : ''}${s.queue.length ? ` · ${pl(s.queue.length, 'chantier')} en cours` : ''}</p>`;
       if (A.bat) {
         const L = ['res', 'urb', 'def', 'wall', 'rel', 'port', 'relais', 'quai'].map((c) => [c, g.canBuild(i, c, g.lvOf(s, c) + 1)]).filter(([, c]) => c.ok);
         return b + `<div class="btns col ords">${L.map(([c, P]) => `<button data-act="fin" data-at="1" data-k="lot" data-q="${json({ L: [[i, c]] })}">${CATS[c] ? catIcon(c, s.culture) + ' ' : ''}${esc(c === 'wall' ? 'Enceinte' : g.lvOf(s, c) ? g.slotLabel(s, c) : CATS[c]?.name || g.slotLabel(s, c))} → niveau ${g.lvOf(s, c) + 1}<br><small>${n0(P.cost)} or · ${P.months} mois · ${esc(g.effectText(s, c, g.lvOf(s, c), g.lvOf(s, c) + 1))}</small></button>`).join('') || '<p class="muted small">Rien à bâtir ici pour l’instant.</p>'}</div><div class="btns">${btn('bat', '‹ Retour')}</div>`;
@@ -180,7 +181,7 @@ export const CHANTIERS_UI = {
     };
     const pRoute = (q) => {
       const r = g.roadAt(q.a, q.b); if (!r) return ''; const u = g.roadUse(r), max = g.roadMax(r), tr = g.roadUp[Math.min(q.a, q.b) * 4096 + Math.max(q.a, q.b)], c = g.gcs?.find((x) => x.id === tr?.gc), P = { L: [[q.a, q.b]] };
-      return `<h3>${esc(nomDe(q))}</h3><p class="small muted"><i class="trait" style="background:${TEINTE_ROUTE[r.l]}"></i>${ROAD[r.l].name} · ${n0(r.km)} km${r.rough ? ' de montagne' : ''} · charge <span class="${u.u > 1 ? 'neg' : ''}">${n0(u.l)} / ${n0(u.cap)}</span></p>${tr?.left ? `<p class="small">Travaux en cours${c ? ` : ${esc(c.nom)}` : `, encore ${tr.left} mois`}.</p>` : r.l >= max ? `<p class="small">${r.rough ? 'La montagne ne permet pas mieux.' : 'Déjà au mieux.'}</p>` : `<div class="btns">${ouv('route', P, `Passer en ${ROAD[r.l + 1].name.toLowerCase()}`, 'primary')}</div>`}<div class="btns">${btn('iti', 'Tout un itinéraire…', 'jusqu’à une autre ville')}</div>`;
+      return `<h3>${esc(nomDe(q))}</h3><p class="small muted"><i class="trait" style="background:${TEINTE_ROUTE[r.l]}"></i>${ROAD[r.l].name} · ${n0(r.km)} km${r.rough ? ' de montagne' : ''} · charge <span class="${u.u > 1 ? 'neg' : ''}">${n0(u.l)} / ${n0(u.cap)}</span></p>${tr?.left ? `<p class="small">Travaux en cours${c ? ` : ${esc(c.nom)}` : `, encore ${tr.left} mois`}.</p>` : r.l >= max ? `<p class="small">${r.rough ? 'La montagne ne permet pas mieux.' : 'Déjà au mieux.'}</p>` : `<div class="btns">${ouv('route', P, `Passer en ${ROAD[r.l + 1].name.toLowerCase()}`, 'primary')}</div>`}<div class="btns">${btn('iti', 'Tout un itinéraire…', 'jusqu’à une autre ville')}${btn('m:fort', 'Un fort ici…', 'pour fermer la route')}</div>`;
     };
     const pFleuve = (q) => {
       const nav = portable(g, q.nom), C = (g.canaux_ || []).find((c) => c.brins && c.lit === q.nom && c.reste > 0), L = nav ? [] : g.arretsDe(q.nom), x = q.x != null ? unproject(q.x, q.y) : null, V = nav && x ? lieuNeuf(true) : null;
@@ -190,21 +191,26 @@ export const CHANTIERS_UI = {
     const pTerre = () => {
       const V = lieuNeuf(false), v = V.P, [lat, lon] = unproject(A.pt.x, A.pt.y), c = g.ouvragePlan('cite', { lat, lon });
       const T = A.mode !== 'ville' && g.regle >= 2 ? g.terreLibre(lat, lon) : { non: 1 }, terre = !T.non ? this.eclIci(lat, lon) : ''; if (A.mode === 'village') return this.eclIci(lat, lon);
-      return `${terre}<h3>Fonder une ville ici</h3>${v.mere != null ? baptiser(V, false) : ''}<p class="small muted">${v.cote ? 'Au bord de la mer : la ville aura un port. ' : ''}${VILLE.colons} colons pour une ville (${n0(Math.floor(this.me().col || 0))} volontaires), aucun pour une cité fluviale. Touchez ailleurs pour déplacer l’épingle.${relies(v)}</p><div class="btns">${ouv('ville', V.q, 'Fonder une ville', 'primary')}${c.fleuve ? ouv('cite', { lat, lon }, `Cité fluviale sur ${esc(eauDite(c.fleuve))}`) : ''}</div>`;
+      return `${terre}<h3>Fonder une ville ici</h3>${v.mere != null ? baptiser(V, false) : ''}<p class="small muted">${v.cote ? 'Au bord de la mer : la ville aura un port. ' : ''}${VILLE.colons} colons pour une ville (${n0(Math.floor(this.me().col || 0))} volontaires), aucun pour une cité fluviale. Touchez ailleurs pour déplacer l’épingle.${relies(v)}</p><div class="btns">${ouv('ville', V.q, 'Fonder une ville', 'primary')}${c.fleuve ? ouv('cite', { lat, lon }, `Cité fluviale sur ${esc(eauDite(c.fleuve))}`) : ''}${btn('m:fort', 'Un fort ici…')}</div>`;
     };
+    const pFort = () => {
+      const V = vise(), P = V.P, q = (t) => ({ ...V.q, t, colle: A.colle }), dit = P.sur || (P.R?.sur && P.R.km <= 7) ? `Il fermera ${esc(P.route || P.R.nom)} : une armée ennemie devra l’assiéger pour passer.` : P.R ? `Un chemin de ${n0(P.R.km)} km le reliera à ${esc(P.R.nom)}.` : '';
+      return `<h3>${esc(P.mere != null ? V.nom : 'Fonder un fort')}</h3>${colleSeg()}<p class="small muted">${dit} Touchez ailleurs pour le déplacer.</p><div class="btns grille">${ouv('fort', q('fortin'), 'Fortin, défense I')}${ouv('fort', q('fort'), 'Fort, défense II et enceinte', 'primary')}</div><p class="small muted">Sans garnison, il retarde l’ennemi quelques mois. Une fois bâti, vous pouvez le renforcer et lui donner un rang de défense pour qu’on y poste des troupes.</p>`;
+    };
+    const colleSeg = () => `<div class="seg">${btn('colle:1', 'Coller aux routes', '', A.colle ? 'on' : '')}${btn('colle:0', 'Emplacement libre', '', A.colle ? '' : 'on')}</div>`;
     const pPlusieurs = () => {
       const V = A.sel.filter((q) => q.t === 'ville' && mien(q.i)).map((q) => q.i), R = A.sel.filter((q) => q.t === 'route').map((q) => [q.a, q.b]);
       if (!A.sel.length) return '<p class="small">Touchez des villes et des routes pour les ajouter.</p>';
       return `<h3>${[V.length ? pl(V.length, 'ville') : '', R.length ? pl(R.length, 'route') : ''].filter(Boolean).join(' et ') || 'Rien à vous'}</h3><div class="btns grille">${V.length ? `${ouv('lot', { L: V.map((i) => [i, 'def']) }, 'Monter les défenses')}${ouv('lot', { L: V.map((i) => [i, 'wall']) }, 'Monter les enceintes')}${btn('masse', 'Autres ordres groupés…')}${btn('rangs', 'Rang de défense…')}` : ''}${R.length ? ouv('route', { L: R }, 'Refaire ces routes', 'primary') : ''}</div><div class="btns">${btn('vide', 'Tout décocher')}</div>`;
     };
-    const NOMM = { village: 'Ouvrir une terre', ville: 'Fonder une ville', cite: 'Fonder une cité fluviale', lien: 'Relier par une route', canal: 'Creuser un canal', fleuve: 'Rendre un fleuve navigable', iti: 'Refaire tout un itinéraire' };
+    const NOMM = { fort: 'Fonder un fort', village: 'Ouvrir une terre', ville: 'Fonder une ville', cite: 'Fonder une cité fluviale', lien: 'Relier par une route', canal: 'Creuser un canal', fleuve: 'Rendre un fleuve navigable', iti: 'Refaire tout un itinéraire' };
     const carte = openCarte(g, {
       get title() { return A.mode ? NOMM[A.mode] : 'Carte des décisions'; },
-      hint: () => (A.mode === 'lien' || A.mode === 'canal' || A.mode === 'iti' ? (A.de == null ? 'Touchez le lieu de départ.' : A.vers == null ? 'Touchez le lieu d’arrivée.' : '') : A.mode === 'ville' || A.mode === 'village' ? 'Touchez l’emplacement.' : A.mode === 'cite' ? 'Touchez un fleuve bleu foncé ou un lac.' : A.mode === 'fleuve' ? 'Touchez un fleuve bleu pâle.' : A.plus ? 'Touchez pour ajouter ou retirer.' : 'Touchez une ville, une route, un fleuve ou un terrain.'),
+      hint: () => (A.mode === 'lien' || A.mode === 'canal' || A.mode === 'iti' ? (A.de == null ? 'Touchez le lieu de départ.' : A.vers == null ? 'Touchez le lieu d’arrivée.' : '') : A.mode === 'fort' ? (A.colle ? 'Touchez une route, ou près d’une route.' : 'Touchez l’emplacement.') : A.mode === 'ville' || A.mode === 'village' ? 'Touchez l’emplacement.' : A.mode === 'cite' ? 'Touchez un fleuve bleu foncé ou un lac.' : A.mode === 'fleuve' ? 'Touchez un fleuve bleu pâle.' : A.plus ? 'Touchez pour ajouter ou retirer.' : 'Touchez une ville, une route, un fleuve ou un terrain.'),
       terres: () => this.renderer.voirTerres, detail: true, sel: () => false, choix: () => A.sel, tete: () => (A.mode ? '<button data-cact="quit">Annuler</button>' : `<button data-cact="plus" class="${A.plus ? 'on' : ''}">Plusieurs</button>`),
       focus: sel ? (sel.t === 'ville' ? [S[sel.i]] : sel.t === 'route' ? [S[sel.a], S[sel.b]] : boiteFleuve(sel.nom)) : null,
       dots: () => (A.mode === 'lien' || A.mode === 'canal' ? (A.de == null ? [] : [{ i: A.de, on: true }, ...dest().map((i) => ({ i, on: i === A.vers }))]) : []),
-      pin: () => { const V = vise(); return V && [...V.xy, V.P.mere != null ? V.nom : '', V.P.mere != null ? (V.seul ? g.raccords(V.q.lat, V.q.lon) : g.cheminsNeufs(V.q.lat, V.q.lon)).map((s) => [s.x, s.y]) : []]; },
+      pin: () => { const V = vise(); return V && [...V.xy, V.P.mere != null ? V.nom : '', V.P.mere != null ? (V.fort ? (V.P.R ? [V.P.R] : []) : V.seul ? g.raccords(V.q.lat, V.q.lon) : g.cheminsNeufs(V.q.lat, V.q.lon)).map((s) => [s.x, s.y]) : []]; },
       trait: () => {
         if ((A.mode === 'lien' || A.mode === 'canal') && A.vers != null) { const D = g.ouvragePlan(A.mode, { i: A.de, j: A.vers }).dep; return D ? [[D.x, D.y], [S[D.vers].x, S[D.vers].y]] : [[S[A.de].x, S[A.de].y], [S[A.vers].x, S[A.vers].y]]; }
         const q = un(); if (q?.t === 'fleuve' && !portable(g, q.nom)) { const P = g.ouvragePlan('fleuve', { nom: q.nom, vers: A.nav ?? null }); return P.brins ? g.tracesCanal({ brins: P.brins }) : null; } return null;
@@ -218,6 +224,7 @@ export const CHANTIERS_UI = {
           A.vers = v.i; A.sel = A.mode === 'iti' ? g.landPath(A.de, v.i).map((r) => ({ t: 'route', a: r.a, b: r.b })) : [v]; if (A.mode === 'iti' && !A.sel.length) { A.vers = null; A.sel = [{ t: 'ville', i: A.de }]; this.toast('Aucun chemin par terre'); } return;
         }
         if (A.mode === 'fleuve' || A.mode === 'cite') { const F = L.filter((q) => q.t === 'fleuve' && !(q.lac && A.mode === 'fleuve')), f = (A.mode === 'cite' && F.find((q) => portable(g, q.nom))) || F[0]; if (!f) return this.toast(A.mode === 'cite' ? 'Touchez un fleuve ou un lac' : 'Touchez un fleuve'); A.sel = [f]; A.pt = { ...p, x: f.x, y: f.y }; if (A.mode === 'cite') setTimeout(() => carte.proche(f)); return; }
+        if (A.mode === 'fort') { A.pt = p; A.sel = []; const V = vise(); setTimeout(() => carte.proche({ ...p, x: V.xy[0], y: V.xy[1] })); return; }
         if (A.mode === 'ville' || A.mode === 'village') { if (!p.terre) return this.toast('C’est la mer');  A.pt = p; A.sel = []; setTimeout(() => carte.proche(p)); return; }
         if (A.plus) { const q = L.find((x) => x.t !== 'fleuve'); if (!q) return; const k = A.sel.findIndex((x) => pareil(x, q)); if (k >= 0) A.sel.splice(k, 1); else A.sel.push(q); return; }
         A.ici = L; if (L.length) { A.sel = [L[0]]; A.pt = p; } else { const z = p.terre && g.terrePres(...unproject(p.x, p.y)); A.sel = z ? [{ t: 'ville', i: z.index }] : []; A.pt = p.terre && !z ? p : null; }
@@ -225,12 +232,13 @@ export const CHANTIERS_UI = {
       panel: () => {
         if (A.mode === 'lien' || A.mode === 'canal') { if (A.de == null) return ''; if (A.vers == null) return `<p class="small">Depuis <b>${esc(S[A.de].name)}</b> : ${pl(dest().length, 'lieu').replace(/s$/, 'x')} à portée, cerclés de vert.</p>`; return `<h3>${esc(S[A.de].name)} – ${esc(S[A.vers].name)}</h3>${((D) => (D ? `<p class="small muted">Elle part de ${esc(D.nom)}, au plus près de ${esc(S[D.vers].name)}.</p>` : ''))(g.ouvragePlan(A.mode, { i: A.de, j: A.vers }).dep)}<div class="btns">${ouv(A.mode, { i: A.de, j: A.vers }, A.mode === 'lien' ? 'Construire la route' : 'Creuser le canal', 'primary')}</div>`; }
         if (A.mode === 'iti') { if (A.vers == null) return A.de == null ? '' : `<p class="small">Depuis <b>${esc(S[A.de].name)}</b>.</p>`; const R = A.sel.map((q) => [q.a, q.b]); return `<h3>${esc(S[A.de].name)} – ${esc(S[A.vers].name)}</h3><p class="small muted">${pl(R.length, 'tronçon')} · ${n0(R.reduce((a, [x, y]) => a + (g.roadAt(x, y)?.km || 0), 0))} km</p><div class="btns">${ouv('route', { L: R, nom: `Itinéraire ${S[A.de].name} – ${S[A.vers].name}` }, 'Monter chaque tronçon d’un niveau', 'primary')}</div>`; }
+        if (A.mode === 'fort') return A.pt ? pFort() : colleSeg();
         if (A.plus) return pPlusieurs();
         const q = un(), autres = A.ici.length > 1 ? `<div class="chips">${A.ici.map((x, k) => `<button data-cact="o:${k}" class="${q && pareil(x, q) ? 'on' : ''}">${ico(x)} ${esc(nomDe(x))}</button>`).join('')}</div>` : '';
         if (q) return autres + (q.t === 'ville' ? pVille(q.i) : q.t === 'route' ? pRoute(q) : pFleuve(q));
         if (A.pt) return pTerre(); if (A.mode) return '';
         const W = g.warGroups?.() || [];
-        return `<div class="btns grille">${['lien', 'canal', 'fleuve', ...(g.regle >= 2 ? ['village'] : []), 'ville', 'cite', 'iti'].map((k) => btn(`m:${k}`, NOMM[k])).join('')}</div><div class="btns">${btn('prov', 'Provinces')}${btn('rally', 'Rassembler')}${W.map((G) => btn(`paix:${G.lead}`, `Paix avec ${esc(POLITIES[G.lead].short)}`)).join('')}</div><p class="small muted">Routes : ${ROAD.map((r, i) => `<span class="nw"><i class="trait" style="background:${TEINTE_ROUTE[i]};height:${2 + i}px"></i>${r.name.toLowerCase()}</span>`).join(' ')}</p>`;
+        return `<div class="btns grille">${['lien', 'canal', 'fleuve', ...(g.regle >= 2 ? ['village'] : []), 'ville', 'cite', 'fort', 'iti'].map((k) => btn(`m:${k}`, NOMM[k])).join('')}</div><div class="btns">${btn('prov', 'Provinces')}${btn('rally', 'Rassembler')}${W.map((G) => btn(`paix:${G.lead}`, `Paix avec ${esc(POLITIES[G.lead].short)}`)).join('')}</div><p class="small muted">Routes : ${ROAD.map((r, i) => `<span class="nw"><i class="trait" style="background:${TEINTE_ROUTE[i]};height:${2 + i}px"></i>${r.name.toLowerCase()}</span>`).join(' ')}</p>`;
       },
       act: (k, b) => {
         if (b.dataset.why) return this.toast(b.dataset.why, 2800); const q = un(), [c, v] = [k.split(':')[0], k.slice(k.indexOf(':') + 1)], sortir = () => $('carte').remove();
@@ -238,7 +246,8 @@ export const CHANTIERS_UI = {
         if (k === 'plus') { A.plus = !A.plus; A.ici = []; A.pt = null; A.sel = A.sel.filter((x) => x.t !== 'fleuve'); if (!A.plus) A.sel = A.sel.slice(0, 1); }
         else if (k === 'quit') { remise(); A.sel = []; A.pt = null; } else if (k === 'vide') A.sel = [];
         else if (c === 'o') { A.sel = [A.ici[+v]]; A.bat = A.rang = false; } else if (k === 'bat') A.bat = !A.bat; else if (k === 'rang') A.rang = !A.rang; else if (c === 'n') A.nav = v === '' ? null : +v;
-        else if (c === 'm') { A.mode = v; A.ici = []; A.pt = null; A.vers = null; A.de = (v === 'lien' || v === 'canal') && q?.t === 'ville' && mien(q.i) ? q.i : null; if (A.de == null) A.sel = []; if (A.de != null) { const L = dest(); if (!L.length) { this.toast('Aucun de vos lieux n’est à portée'); remise(); } else carte.vers([S[A.de], ...L.map((i) => S[i])], 400); } }
+        else if (c === 'colle') A.colle = v === '1';
+        else if (c === 'm') { A.mode = v; A.ici = []; if (v !== 'fort') A.pt = null; A.vers = null; A.de = (v === 'lien' || v === 'canal') && q?.t === 'ville' && mien(q.i) ? q.i : null; if (A.de == null) A.sel = []; if (A.de != null) { const L = dest(); if (!L.length) { this.toast('Aucun de vos lieux n’est à portée'); remise(); } else carte.vers([S[A.de], ...L.map((i) => S[i])], 400); } }
         else if (k === 'iti') { const r = q; A.mode = 'iti'; A.de = mien(r.a) ? r.a : mien(r.b) ? r.b : null; A.vers = null; A.sel = A.de == null ? [] : [{ t: 'ville', i: A.de }]; }
         else if (c === 'r') { g.setRank(q.i, v); this.renderer.requestDraw(); } else if (c === 'occ') { this.toast(g.setRank(q.i, v) ? `${S[q.i].name} est à vous` : 'Impossible'); this.renderer.requestDraw(); }
         else if (k === 'fiche') { sortir(); this.goSite(q.i); } else if (k === 'lever') { sortir(); this.cityTab = 'arm'; this.muster = q.i; this.goSite(q.i); }

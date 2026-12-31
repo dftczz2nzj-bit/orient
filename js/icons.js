@@ -41,6 +41,7 @@ export const buildingKey = (cat, culture, lv) => {
 /** Image de bâtiment représentant un lieu sur la carte (urbain d'abord, sinon défense), ou null. */
 const RURAL = { ferme: 'b_ferme', plantation: 'b_plant', mine: 'b_mine', saline: 'b_saline', perles: 'b_perles', foret: 'b_foret' };
 export function siteBuildingKey(site) {
+  if (site.ft && site.lv?.def > 0) { const k = buildingKey('def', site.culture || 'hi', site.lv.def); if (k) return k; }
   if (site.kind === 'pont') {
     const n = { none: 1, fort: 2 }[site.building] || 3, la = site.lat, lo = site.lon;
     // style selon la région : Himalaya, Asie de l'Est, Asie du Sud-Est, sinon Perse / Inde / monde ottoman

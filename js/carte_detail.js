@@ -7,7 +7,7 @@ import { NAVIGABLES } from './engine/fleuves.js';
 import { lacs, lacPres } from './lacs.js';
 import { KM } from './engine/util.js';
 import { POLITIES } from './data/polities.js';
-import { partage, lignes, aires, importance } from './frontieres.js';
+import { partage, lignes, aires, importance, dessinerFort } from './frontieres.js';
 import { getLandMask } from './territory.js';
 import { traceRoute, pointsRoute } from './traces.js';
 import { siteBuildingKey } from './icons.js';
@@ -61,7 +61,7 @@ const IMG = new Map();
 function image(k, redraw) { let i = IMG.get(k); if (!i) { i = new Image(); i.onload = redraw; i.src = `assets/v2/buildings/${k}_1.webp?v=12`; IMG.set(k, i); } return i.complete && i.naturalWidth ? i : null; }
 /** La taille d'une ville à l'écran, selon son importance et le zoom (e : pixels par unité de carte). 0 : pas encore visible, −1 : un simple point. */
 function taille(v, e) {
-  if (v.cache) return 0; if (v.vierge) return e >= 30 ? -3 : 0; const t = importance(v.s); if (v.pont) return e >= 45 ? -2 : 0;
+  if (v.cache) return 0; if (v.vierge) return e >= 30 ? -3 : 0; const t = importance(v.s); if (v.s.ft && v.s.lv.def > 0) return e >= 10 ? -4 : 0; if (v.pont) return e >= 45 ? -2 : 0;
   if (v.cap) return Math.min(26, 12 + e / 12); const min = t >= 4 ? 5 : t >= 3 ? 9 : t >= 2 ? 20 : 34;
   return e < min * 0.55 ? 0 : e < min ? -1 : Math.min(22, 6 + t * 1.6 + e / 16);
 }
@@ -109,7 +109,7 @@ export function dessinerScene(ctx, g, C, V, o) {
   // villes
   ecran(); const N = [], eluV = new Set(choisis('ville').map((q) => q.i)); C.vus = [];
   for (const v of C.villes) {
-    const { s } = v; if (s.x < x0 - 1 || s.x > x1 + 1 || s.y < y0 - 1 || s.y > y1 + 1) continue; const on = eluV.has(s.index) || o.force?.has(s.index); let h = taille(v, e); if (on && h < 8) h = v.vierge ? -3 : 9; if (!h) continue;
+    const { s } = v; if (s.x < x0 - 1 || s.x > x1 + 1 || s.y < y0 - 1 || s.y > y1 + 1) continue; const on = eluV.has(s.index) || o.force?.has(s.index); let h = taille(v, e); if (on && h < 8 && h !== -4) h = v.vierge ? -3 : 9; if (!h) continue;
     const x = sx(s.x), y = sy(s.y);
     if (on && eluV.has(s.index)) { ctx.beginPath(); ctx.arc(x, y - (h > 0 ? h * 0.3 : 0), Math.max(14, h * 1.35), 0, 7); ctx.fillStyle = 'rgba(244,190,40,.35)'; ctx.fill(); ctx.strokeStyle = '#f4be28'; ctx.lineWidth = 3; ctx.stroke(); }
     C.vus.push(s.index);
@@ -117,6 +117,7 @@ export function dessinerScene(ctx, g, C, V, o) {
       if (!on && !libre(x, y, 8, 8)) { C.vus.pop(); continue; } const r = on ? 6 : 4; ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fillStyle = s.mv ? '#ffd66e' : s.gis ? '#bfb19e' : ['#dec896', '#c4c480', '#8cb060', '#549646'][g.fertilite(s)]; ctx.fill(); ctx.strokeStyle = 'rgba(42,26,16,.7)'; ctx.lineWidth = 1; ctx.stroke(); if (on || e > 90) N.push([s.name, x, y + 12, 10, 0]); continue;
     }
     if (h === -1) { if (!libre(x, y, 5, 5) && !on) continue; ctx.beginPath(); ctx.arc(x, y, 2.4, 0, 7); ctx.fillStyle = s.owner ? col(s.owner) : PAPIER; ctx.fill(); ctx.strokeStyle = ENCRE; ctx.lineWidth = 1; ctx.stroke(); continue; }
+    if (h === -4) { dessinerFort(ctx, x, y, e > 45 ? 1.2 : 0.9); if (e > 40) N.push([s.name, x, y + 16, 10, 0]); continue; }
     if (h === -2) { ctx.beginPath(); ctx.moveTo(x - 6, y + 3); ctx.quadraticCurveTo(x, y - 6, x + 6, y + 3); ctx.strokeStyle = PAPIER; ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = s.owner ? col(s.owner, 0.8) : '#6b5a44'; ctx.lineWidth = 2.6; ctx.stroke(); if (e > 110) N.push([s.name, x, y + 13, 10, 0]); continue; }
     if (!on && !libre(x, y - h * 0.2, h * 1.3, h * 1.1)) { if (libre(x, y, 4, 4)) { ctx.beginPath(); ctx.arc(x, y, 2.2, 0, 7); ctx.fillStyle = PAPIER; ctx.fill(); ctx.strokeStyle = ENCRE; ctx.lineWidth = 1; ctx.stroke(); } continue; }
     // de tout près, la ville peinte du jeu
