@@ -70,7 +70,7 @@ export class Toponymes {
   /** Centre et taille de chaque puissance, d'après les lieux que le joueur connaît. */
   powers() {
     const g = this.r.game, k = `${g._ov}|${g.t}|${g.fogVer || 0}`; if (this.pk === k && this.pg === g) return this.pw; this.pk = k; this.pg = g;
-    const by = new Map(); for (const s of g.sites) if (s.owner && s.kind !== 'pont' && s.kind !== 'mer' && this.r.siteShown(s)) { if (!by.has(s.owner)) by.set(s.owner, []); by.get(s.owner).push(s); }
+    const by = new Map(); for (const s of g.sites) if (s.owner && s.kind !== 'pont' && s.kind !== 'mer' && this.r.connu(s)) { if (!by.has(s.owner)) by.set(s.owner, []); by.get(s.owner).push(s); }
     const out = [];
     for (const [id, S] of by) {
       let b = S[0], bn = -1; for (const s of S) { let n = 0; for (const t of S) if (Math.hypot(t.x - s.x, t.y - s.y) < 9) n++; if (n > bn) { bn = n; b = s; } }

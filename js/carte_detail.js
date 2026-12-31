@@ -31,15 +31,15 @@ function geographie() {
 }
 
 /** La scène d'une partie, préparée une fois à l'ouverture de la carte. */
-export function scene(g) {
+export function scene(g, terres = false) {
   geographie(); const S = g.sites, vu = (i) => g.isKnown(i);
   const p = partage({ polities: g.polities, sites: S.map((s) => (s.owner && !vu(s.index) ? { index: s.index, x: s.x, y: s.y, tier: s.tier, kind: s.kind, owner: null } : s)) }, getLandMask());
   const pays = []; for (const [n, rings] of aires(lignes(p))) { const f = new Path2D(); for (const R of rings) { R.forEach(([x, y], m) => (m ? f.lineTo(x, y) : f.moveTo(x, y))); f.closePath(); } pays.push({ q: p.ids[n], f }); }
-  const routes = g.roads.filter((r) => r.kind === 'land' && (vu(r.a) || vu(r.b))).map((r) => {
+  const routes = g.roads.filter((r) => r.kind === 'land' && (vu(r.a) || vu(r.b)) && (terres || g.regle < 2 || !g.cheminsVides().has(r))).map((r) => {
     const path = new Path2D(), pts = pointsRoute(r, S[r.a], S[r.b]); traceRoute(path, r, S[r.a], S[r.b]);
     return { r, path, pts, x0: Math.min(...pts.map((q) => q[0])), x1: Math.max(...pts.map((q) => q[0])), y0: Math.min(...pts.map((q) => q[1])), y1: Math.max(...pts.map((q) => q[1])) };
   });
-  const villes = S.filter((s) => s.kind !== 'mer' && vu(s.index)).map((s) => ({ s, cap: !!s.owner && g.polities[s.owner]?.capital === s.index, pont: s.kind === 'pont', vierge: g.vierge(s) })).sort((a, b) => (b.cap - a.cap) || (a.vierge - b.vierge) || (a.pont - b.pont) || importance(b.s) - importance(a.s) || b.s.pop - a.s.pop);
+  const villes = S.filter((s) => s.kind !== 'mer' && vu(s.index)).map((s) => ({ s, cap: !!s.owner && g.polities[s.owner]?.capital === s.index, pont: s.kind === 'pont', vierge: g.vierge(s), cache: !terres && g.cachee(s) })).sort((a, b) => (b.cap - a.cap) || (a.vierge - b.vierge) || (a.pont - b.pont) || importance(b.s) - importance(a.s) || b.s.pop - a.s.pop);
   return { pays, routes, villes, ameno: new Set(g.canauxEau().map((c) => c.nom)) };
 }
 /** Ce fleuve porte-t-il déjà les barges d'un bout à l'autre ? */
@@ -61,7 +61,7 @@ const IMG = new Map();
 function image(k, redraw) { let i = IMG.get(k); if (!i) { i = new Image(); i.onload = redraw; i.src = `assets/v2/buildings/${k}_1.webp?v=12`; IMG.set(k, i); } return i.complete && i.naturalWidth ? i : null; }
 /** La taille d'une ville à l'écran, selon son importance et le zoom (e : pixels par unité de carte). 0 : pas encore visible, −1 : un simple point. */
 function taille(v, e) {
-  if (v.vierge) return e >= 30 ? -3 : 0; const t = importance(v.s); if (v.pont) return e >= 45 ? -2 : 0;
+  if (v.cache) return 0; if (v.vierge) return e >= 30 ? -3 : 0; const t = importance(v.s); if (v.pont) return e >= 45 ? -2 : 0;
   if (v.cap) return Math.min(26, 12 + e / 12); const min = t >= 4 ? 5 : t >= 3 ? 9 : t >= 2 ? 20 : 34;
   return e < min * 0.55 ? 0 : e < min ? -1 : Math.min(22, 6 + t * 1.6 + e / 16);
 }

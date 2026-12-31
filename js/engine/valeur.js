@@ -61,6 +61,24 @@ export const valeur = {
     }
   },
   friche(s) { return !!s.fri && !(s.lv.res > 0); },
+  /** Tant que personne n'y travaille et qu'on n'y a rien trouvé, une terre vierge reste hors des cartes. */
+  cachee(s) { return this.vierge(s) && !s.mv && !s.gis?.su; },
+  /** Les chemins qui ne servent qu'à la campagne vide : on ne les dessine pas. Restent ceux qui, à travers elle, mènent d'un lieu habité à un autre, au plus court. */
+  cheminsVides() {
+    const k = `${this.version}|${this.roads.length}|${this.sites.length}`; if (this._imp?.k === k && this._imp.R === this.roads) return this._imp.v; const S = this.sites, H = S.map((s) => this.cachee(s)), V = new Map(), cote = (a, b, r, d) => { if (!V.has(a)) V.set(a, []); V.get(a).push([b, r, d]); }, tout = [], pere = S.map((_, i) => i), chef = (i) => { while (pere[i] !== i) i = pere[i] = pere[pere[i]]; return i; };
+    for (const r of this.roads) if (r.kind === 'land') { if (!H[r.a] && !H[r.b]) { pere[chef(r.a)] = chef(r.b); continue; } const d = Math.hypot((S[r.a].lat - S[r.b].lat) * 111, (S[r.a].lon - S[r.b].lon) * 111 * Math.cos(S[r.a].lat * Math.PI / 180)); tout.push([r, d]); cote(r.a, r.b, r, d); cote(r.b, r.a, r, d); }
+    // chaque terre vierge se rattache au lieu habité le plus proche par les chemins
+    const D = new Map(), de = new Map(), par = new Map(), F = []; for (const i of V.keys()) if (!H[i]) { D.set(i, 0); de.set(i, i); F.push([0, i]); }
+    while (F.length) { let m = 0; for (let i = 1; i < F.length; i++) if (F[i][0] < F[m][0]) m = i; const [d, i] = F[m]; F[m] = F[F.length - 1]; F.pop(); if (d > D.get(i)) continue; for (const [j, r, l] of V.get(i)) if (H[j] && d + l < (D.get(j) ?? 1e9)) { D.set(j, d + l); de.set(j, de.get(i)); par.set(j, [i, r]); F.push([d + l, j]); } }
+    // là où deux de ces voisinages se touchent passe un chemin entre deux lieux ; on garde les courts, et les longs s'il n'y en a pas d'autre
+    const P = new Map(); for (const [r, l] of tout) { const x = de.get(r.a), y = de.get(r.b); if (x == null || y == null || x === y) continue; const c = x < y ? `${x}|${y}` : `${y}|${x}`, d = D.get(r.a) + D.get(r.b) + l; if (d < (P.get(c)?.d ?? 1e9)) P.set(c, { d, r, x, y }); }
+    const garde = new Set(); for (const e of [...P.values()].sort((a, b) => a.d - b.d)) { const x = chef(e.x), y = chef(e.y); if (x === y && e.d > 300) continue; pere[x] = y; garde.add(e.r); for (let i of [e.r.a, e.r.b]) while (par.has(i)) { const [j, r] = par.get(i); garde.add(r); i = j; } }
+    const v = new Set(); for (const [r] of tout) if (!garde.has(r) && (this.roadAt(r.a, r.b)?.l ?? 1) < 2) v.add(r); this._imp = { k, v, R: this.roads }; return v;
+  },
+  /** La terre vierge du royaume la plus proche de ce point, à portée d'un village (25 km). */
+  terrePres(lat, lon, pid = this.player) {
+    let b = null, d = 25; for (const s of this.sites) if (s.owner === pid && this.cachee(s)) { const q = Math.hypot((s.lat - lat) * 111, (s.lon - lon) * 111 * Math.cos(lat * Math.PI / 180)); if (q < d) { d = q; b = s; } } return b;
+  },
   /** Rien n'y est bâti : ce n'est pas encore un lieu habité, et les cartes ne le montrent pas comme tel. */
   vierge(s) { return this.regle >= 2 && !!s.fri && !(s.lv.res > 0 || s.lv.urb > 0 || s.lv.def > 0 || s.lv.rel > 0 || s.lv.port > 0); },
 
@@ -107,7 +125,7 @@ export const valeur = {
         const w = s.mv; if (!s.owner || (w.by && w.by !== s.owner)) { s.mv = null; continue; } if (s.siege || this.cutBy(s)) continue;
         if (--w.left > 0) continue; s.mv = null;
         if (w.m === 'prosp' && g.vide) { this.rienTrouve(s); dit(s, 'gold', `${s.name} : pas de gisement ici, mais la terre reste à cultiver`); continue; }
-        if (w.m === 'prosp') { g.c = 1; dit(s, 'build', `${s.name} : on a trouvé ${RESOURCES[g.r].name.toLowerCase()}, un gisement ${['', '', 'modeste', 'correct', 'riche', 'exceptionnel'][g.n]}`); continue; }
+        if (w.m === 'prosp') { g.c = 1; g.su = 1; dit(s, 'build', `${s.name} : on a trouvé ${RESOURCES[g.r].name.toLowerCase()}, un gisement ${['', '', 'modeste', 'correct', 'riche', 'exceptionnel'][g.n]}`); continue; }
         if (w.m === 'cult') { s.res = w.res; s.resX = w.res; dit(s, 'build', `${s.name} : premières récoltes (${RESOURCES[w.res].name.toLowerCase()})`); this.dirty = true; continue; }
         if (this.rand() * 100 < w.r) { dit(s, 'revolt', `${s.name} : l’installation a échoué, trop loin de tout ravitaillement`); continue; }
         s.res = w.res; s.resX = w.res; s.lv.res = 1; s.fri = 0; if (w.m === 'mil') { s.slots = Math.max(2, s.slots); if (!s.lv.def) s.lv.def = 1; } else s.pop += 180 + 60 * this.fertilite(s); s.content = Math.max(s.content, 55); s.reg = { m: w.m, k: w.k, t: this.t, fin: MODES[w.m].ans ? this.t + 12 * MODES[w.m].ans : 0 }; this.dirty = true; this._ov++;

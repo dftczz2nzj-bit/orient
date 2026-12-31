@@ -370,9 +370,13 @@ export class MapRenderer {
 
   // ---------- routes ----------
   /** Brouillard : un lieu inconnu n'est ni dessiné ni relié (seul le fond de carte apparaît). */
-  fogKey() { const g = this.game; return (this.overlayObj && this.overlayObj.fogOn ? 1 : 0) + '|' + (g.fogN || 0) + '|' + (g.fogVer || 0); }
+  fogKey() { const g = this.game; return (this.overlayObj && this.overlayObj.fogOn ? 1 : 0) + '|' + (g.fogN || 0) + '|' + (g.fogVer || 0) + (g.regle >= 2 && !this.voirTerres ? `|${this.cleImp()}` : ''); }
+  /** Change seulement quand un de ces chemins apparaît ou disparaît : les routes ne sont pas redessinées pour rien. */
+  cleImp() { const v = this.game.cheminsVides(); if (this._impV !== v) { this._impV = v; let h = v.size; for (const r of v) h = (h + Math.imul(r.a * 4099 + r.b + 1, 2654435761)) | 0; this._impH = h; } return this._impH; }
+  routeVue(r) { const g = this.game; return this.connu(g.sites[r.a]) && this.connu(g.sites[r.b]) && (this.voirTerres || g.regle < 2 || !g.cheminsVides().has(r)); }
 
-  siteShown(site) {
+  siteShown(site) { return this.connu(site) && (this.voirTerres || this.game.selected === site.index || !this.game.cachee(site)); }
+  connu(site) {
     const g = this.game;
     if (!this.overlayObj || !this.overlayObj.fogOn || !g.vis || site.kind === 'mer') return true;
     return g.vis[site.index] >= 1;
@@ -386,7 +390,7 @@ export class MapRenderer {
     for (const r of g.roads) {
       const a = g.sites[r.a];
       const b = g.sites[r.b];
-      if (!this.siteShown(a) || !this.siteShown(b)) continue;
+      if (!this.routeVue(r)) continue;
       const lvl = a.kind === 'pont' && b.kind !== 'pont' ? siteLevel(b)
         : b.kind === 'pont' && a.kind !== 'pont' ? siteLevel(a)
         : Math.max(siteLevel(a), siteLevel(b));
@@ -996,7 +1000,7 @@ export class MapRenderer {
     if (this._trK !== cle) {
       this._trK = cle; this._tr = []; const S = game.sites, G = new Map();
       for (const rd of game.roads) {
-        if (rd.kind !== 'land') continue; const a = S[rd.a], b = S[rd.b]; if (a.kind === 'mer' || b.kind === 'mer' || !this.siteShown(a) || !this.siteShown(b)) continue; const pts = roadPoints(rd, a, b); if (pts.length < 2) continue;
+        if (rd.kind !== 'land') continue; const a = S[rd.a], b = S[rd.b]; if (a.kind === 'mer' || b.kind === 'mer' || !this.routeVue(rd)) continue; const pts = roadPoints(rd, a, b); if (pts.length < 2) continue;
         // par niveau, par importance des lieux desservis, et par grands carrés : on ne trace que ce qui est à l'écran
         const l = game.roadAt?.(rd.a, rd.b)?.l ?? 1, d = Math.max(siteLevel(a), siteLevel(b)), i = Math.floor(pts[0][0] / 16), j = Math.floor(pts[0][1] / 16), k = `${l}|${d}|${i}|${j}`; let g = G.get(k); if (!g) { g = { l, d, p: new Path2D(), x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }; G.set(k, g); this._tr.push(g); }
         pts.forEach(([x, y], n) => { if (n) g.p.lineTo(x, y); else g.p.moveTo(x, y); if (x < g.x0) g.x0 = x; if (x > g.x1) g.x1 = x; if (y < g.y0) g.y0 = y; if (y > g.y1) g.y1 = y; });
@@ -1025,7 +1029,7 @@ export class MapRenderer {
     const T = this.roadTex, tex = this.useSprites && T && s >= 9;
     if (tex) {
       { const k = this.voieKey(); if (k !== this._vkey) { this._vkey = k; this.roadSprites = null; this.roadSide = null; } }
-      if (!this.roadSprites) { this.roadSprites = buildRoadSprites(this.game, T, (st) => this.siteShown(st)); let hq = 7; for (const q of this.roadSprites) hq = (Math.imul(hq, 31) + q.ri * 8 + q.lv) | 0; this._rsig = hq; }
+      if (!this.roadSprites) { this.roadSprites = buildRoadSprites(this.game, T, (r) => this.routeVue(r)); let hq = 7; for (const q of this.roadSprites) hq = (Math.imul(hq, 31) + q.ri * 8 + q.lv) | 0; this._rsig = hq; }
 // routes rendues une fois par tuile, puis réutilisées ; secondaires pâlies à 30 %
       this._rvis = vis; const minor = (q) => !q.hid && !q.big && q.lv < 3 && Math.max(siteLevel(q.a), siteLevel(q.b)) > this._rvis;
       if (!this.tcRoad) this.tcRoad = new TileCache((c, x, y, S, K) => {

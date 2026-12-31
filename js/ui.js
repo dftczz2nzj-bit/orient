@@ -253,7 +253,7 @@ export class UI {
   }
 
   // ---------- vue : lieu ----------
-  siteOrder() { return this.g.sites.filter((s) => s.owner === this.g.player && s.kind !== 'pont').sort((a, b) => a.tier - b.tier || a.name.localeCompare(b.name)); }
+  siteOrder() { return this.g.sites.filter((s) => s.owner === this.g.player && s.kind !== 'pont' && (!this.g.cachee(s) || s.index === this.g.selected)).sort((a, b) => a.tier - b.tier || a.name.localeCompare(b.name)); }
   vSite() {
     const g = this.g; const s = g.sites[g.selected]; const me = g.player; if (s.kind === 'mer') return this.vMer(s);
     const own = s.owner === me; const known = g.isKnown(s.index); const seen = g.isVisible(s.index);
@@ -479,7 +479,7 @@ export class UI {
       ${vus.map((e) => `<div class="stat-l${e.id === me ? ' moi' : ''}"><div class="row"><span>${L.indexOf(e) + 1}. ${esc(g.polityName(e.id))}</span><b>${n0(e[k])}</b></div><div class="stat-b"><i style="width:${Math.max(1, Math.round(100 * e[k] / max))}%;background:hsl(${POLITIES[e.id].hsl[0]} ${POLITIES[e.id].hsl[1]}% ${POLITIES[e.id].hsl[2]}%)"></i></div></div>`).join('')}`;
   }
   tLieux() {
-    const g = this.g; let list = g.sites.filter((s) => s.owner === g.player && s.kind !== 'pont');
+    const g = this.g; let list = g.sites.filter((s) => s.owner === g.player && s.kind !== 'pont' && !g.cachee(s));
     const f = this.filter;
     if (f === 'villes') list = list.filter((s) => s.kind === 'ville'); else if (f === 'ruraux') list = list.filter((s) => s.kind !== 'ville');
     else if (f === 'alerte') list = list.filter((s) => s.content < 40 || s.foodNet < 0 || s.siege);
@@ -1873,6 +1873,7 @@ roadBulk(d) { this.openFin('route', { L: this.bulkRoads(d.k).map((r) => [r.a, r.
       layers() { const el = $('layerMenu'); $('reglMenu').hidden = true; el.hidden = !el.hidden; for (const b of el.querySelectorAll('[data-act=layer]')) b.classList.toggle('actif', b.dataset.l !== 'fog' && b.dataset.l === this.overlay.layer); },
       fluide() { const R = this.renderer; R.fluide = !R.fluide; try { localStorage.setItem('inde2_fluide', R.fluide ? '1' : '0'); } catch (_) {} $('fluideBtn').textContent = `Affichage fluide : ${R.fluide ? 'oui' : 'non'}`; R.resize(); },
       pays() { this.renderer.sansPays = !this.renderer.sansPays; try { localStorage.setItem('inde2_pays', this.renderer.sansPays ? '0' : '1'); } catch (_) {} $('paysBtn').textContent = `Noms des pays : ${this.renderer.sansPays ? 'non' : 'oui'}`; $('layerMenu').hidden = true; this.renderer.requestDraw(); },
+      terresVues() { const r = this.renderer; r.voirTerres = !r.voirTerres; try { localStorage.setItem('inde2_terres', r.voirTerres ? '1' : '0'); } catch (_) {} $('terresBtn').textContent = `Terres à ouvrir : ${r.voirTerres ? 'oui' : 'non'}`; $('layerMenu').hidden = true; r.requestDraw(); },
       layer(d) { this.dropMulti(); this.layerName = d.l; this.overlay.layer = d.l === 'fog' ? this.overlay.layer : d.l; if (d.l === 'fog') this.overlay.fogOn = !this.overlay.fogOn; $('layerMenu').hidden = true; this.stratBar(); this.renderer.requestDraw(); },
       ask(d) { const r = g.answerAsk(d.id, Number(d.c)); this.toast(r.ok ? r.text : r.reason, 2600); if (this._sum) this.showSummary(this._sum); else this.showAsks(); },
       askMode(d) { this.me().askMode = Number(d.v); if (this._sum) this.showSummary(this._sum); else this.showAsks(); },
@@ -2004,7 +2005,7 @@ delete this.chSlider[key]; this.openFin('lot', { L: items.slice(0, n).map((it) =
     if (site) this.reveal(site.index);
     else if (ov?.layer === 'provinces') { const r = provinceEn(g, ...this.renderer.cam.toWorld(sx, sy)); if (r != null) this.toast(g.regions[r].name); }
     // toucher un coin de campagne chez soi, de près et sans rien d'ouvert : ce que vaut cette terre
-    if (!site && !this.multiMode && g.regle >= 2 && (!this.view || this.view === 'terre') && (!ov || ov.layer === 'politique') && this.renderer.cam.scale >= 45) { const [wx, wy] = this.renderer.cam.toWorld(sx, sy), p = unproject(wx, wy), t = g.terreLibre(...p); if (!t.non) { this.terrePt = p; g.selected = null; this.open('terre'); this.revealPt(wx, wy); this.renderer.requestDraw(); return; } if (this.view === 'terre') this.terrePt = null; }
+    if (!site && !this.multiMode && g.regle >= 2 && (!this.view || this.view === 'terre') && (!ov || ov.layer === 'politique') && this.renderer.cam.scale >= 45) { const [wx, wy] = this.renderer.cam.toWorld(sx, sy), p = unproject(wx, wy), z = g.terrePres(...p), t = z ? { non: 1 } : g.terreLibre(...p); if (z) { this.terrePt = null; this.cityTab = 'vue'; this.reveal(z.index); g.select(z.index); return; } if (!t.non) { this.terrePt = p; g.selected = null; this.open('terre'); this.revealPt(wx, wy); this.renderer.requestDraw(); return; } if (this.view === 'terre') this.terrePt = null; }
     g.select(site ? site.index : null);
     if (!site && !ARBRE[this.view] && this.view !== 'diplo') { this.closeSheet(); }
   }

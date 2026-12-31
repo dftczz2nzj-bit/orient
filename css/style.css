@@ -203,6 +203,7 @@ details.eco{border-top:1px solid #4a3f2a;margin-top:6px}details.eco>summary{list
 .prow .fx { display: inline; }
 
 /* application ouverte depuis l'écran d'accueil : la page descend jusqu'en bas de l'écran */
+#bande { display: none; } html.bande { --safe-top: 10px; } html.bande #bande { display: block; position: fixed; top: 0; left: 0; width: 100%; height: 12px; background-color: #2a2118; z-index: 90; pointer-events: none; }
 html.app { min-height: calc(100% + env(safe-area-inset-top, 0px)); }
 
 /* écran des guerres */

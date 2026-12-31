@@ -55,7 +55,7 @@ export function openCarte(g, o) {
   const cv = el.querySelector('canvas'), ctx = cv.getContext('2d'), foot = el.querySelector('.c-foot');
   const { near, centres } = cells(g), land = getLandMask(), S = g.sites;
   const img = document.createElement('canvas'); img.width = TW; img.height = TH; const ictx = img.getContext('2d'), data = ictx.createImageData(TW, TH);
-  const view = { k: 1, x: 0, y: 0 }; let W = 0, H = 0, raf = 0, C = scene(g);
+  const view = { k: 1, x: 0, y: 0 }; let W = 0, H = 0, raf = 0, C = scene(g, o.terres?.());
   // pendant le geste, on déplace la dernière image ; la carte nette revient dès que le doigt s'arrête
   const photo = document.createElement('canvas'), pctx = photo.getContext('2d'); let pv = null, repos = 0, dernier = 0;
   const ZMAX = 9000 / K, ZMIN = () => Math.min(W / TW, H / TH) * 0.9;
@@ -138,7 +138,7 @@ export function openCarte(g, o) {
   }
   const draw = () => { if (raf) cancelAnimationFrame(raf); raf = requestAnimationFrame(dessiner); }, geste = () => { if (!raf) raf = requestAnimationFrame(glisser); };
   const panneau = () => { el.querySelector('.c-head b').textContent = o.title; el.querySelector('.c-head small').textContent = o.hint ? o.hint() : ''; el.querySelector('.c-tete').innerHTML = o.tete ? o.tete() : ''; const y = foot.scrollTop; foot.innerHTML = o.panel ? o.panel() : ''; foot.scrollTop = y; foot.hidden = !foot.innerHTML; el.style.setProperty('--foot', `${foot.offsetHeight}px`); };
-  const redraw = (neuf = false) => { if (neuf) C = scene(g); panneau(); taille(); if (!o.detail) peindre(); draw(); };
+  const redraw = (neuf = false) => { if (neuf) C = scene(g, o.terres?.()); panneau(); taille(); if (!o.detail) peindre(); draw(); };
   const close = () => { el.remove(); clearTimeout(repos); removeEventListener('resize', onSize); o.onClose?.(); };
   function taille() {
     const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h || (w === W && h === H)) return;

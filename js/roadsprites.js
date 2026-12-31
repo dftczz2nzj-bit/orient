@@ -37,7 +37,7 @@ export function roadPoints(rd, a, b) {
 }
 
 const WID = { 1: 0.24, 2: 0.32, 3: 0.44 }, WLV = [0.2, 0.26, 0.38, 0.62, 0.9];
-/** Prépare les routes terrestres (points + texture) ; `shown(site)` filtre selon le brouillard. */
+/** Prépare les routes terrestres (points + texture) ; `shown(route)` filtre selon le brouillard et la campagne vide. */
 export function buildRoadSprites(game, T, shown) {
   const hist = new Map(); ROUTES_HIST.forEach((rt, ri) => rt.routes.forEach((q) => hist.set(q, rt.id)));
   // routes nées ou fondées pendant la partie : chacune a son propre sprite, que les chemins ordinaires n'emploient plus
@@ -49,7 +49,7 @@ export function buildRoadSprites(game, T, shown) {
   };
   game.roads.forEach((rd, ri) => {
     if (rd.kind !== 'land') return;
-    const a = S[rd.a], b = S[rd.b]; if (a.kind === 'mer' || b.kind === 'mer' || !shown(a) || !shown(b)) return;
+    const a = S[rd.a], b = S[rd.b]; if (a.kind === 'mer' || b.kind === 'mer' || !shown(rd)) return;
     const pts = roadPoints(rd, a, b); if (pts.length < 2) return;
     const tier = Math.min(a.tier || 3, b.tier || 3), st = game.roadAt?.(rd.a, rd.b), imp = st ? [1, 1, 2, 3, 3][st.l] : tier <= 1 ? 3 : tier === 2 ? 2 : 1;
     const hid = hist.get(ri);
