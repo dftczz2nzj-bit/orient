@@ -36,7 +36,7 @@ export const VALEUR_UI = {
       + lig('Eau', (x) => (x.eau ? esc(x.eau) : x.cote ? 'côte' : 'non'), (x) => (x.eau ? 2 : x.cote ? 1 : 0)) + lig('Sol', (x) => FERT[x.sol].nom.toLowerCase(), (x) => x.sol) + lig('Prix', (x) => or(x.cost), (x) => x.cost, true) + lig('Travaux', (x) => `${x.mois} mois`, (x) => x.mois, true) + lig('Échec', (x) => `${x.risque} %`, (x) => x.risque, true)
       + lig('Habitants', (x) => n0(x.pop), (x) => x.pop) + lig('Trouvaille', (x) => (x.tr ? esc(TRAITS[x.tr].court) : '–')) + lig('À vendre', (x) => x.vente.map(bas).join(', ') || 'rien') + lig('Relief', (x) => (x.rude ? 'montagne' : 'plaine'))
       + lig('Chemin', (x) => (x.surRoute ? 'sur la route' : `${n0(x.km)} km`), (x) => (x.surRoute ? 0 : x.km), true) + lig('Il part de', (x) => esc(x.depart)) + lig('Ville', (x) => `à ${n1(x.acces)} mois`, (x) => Math.round(x.acces * 10), true)
-      + `</tbody></table><p class="muted small">Touchez un numéro pour le voir de près. Prix et durée : une terre ouverte par la couronne, chemin compris. En vert, le meilleur de chaque ligne.</p>`;
+      + `</tbody></table><p class="muted small">Vous ne pouvez en choisir qu’un : les autres seront abandonnés. Touchez un numéro pour le voir de près. Prix et durée : une terre ouverte par la couronne, chemin compris. En vert, le meilleur de chaque ligne.</p>`;
   },
   /** La carte se cale sur les emplacements (et sur l'un d'eux si k est donné), dans la partie que la fiche ne couvre pas. */
   eclCadre(e, k = null) {

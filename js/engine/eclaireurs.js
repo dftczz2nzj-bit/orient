@@ -43,6 +43,8 @@ export const eclaireurs = {
   envoyerEcl(lat, lon, but = 'vivres', pid = this.player) {
     const P = this.eclPlan(lat, lon, pid); if (!P.ok) return P; const p = this.polities[pid]; p.gold -= P.cost; (p.ecl ||= []).push({ id: this.newId('e'), lat, lon, nom: P.nom, but: QUETES[but] ? but : 'vivres', left: P.mois, C: null }); this.emit(false); return P;
   },
+  /** Un rapport ne sert qu'une fois : l'emplacement choisi, les autres sont abandonnés. */
+  eclChoisi(lat, lon, pid = this.player) { const p = this.polities[pid]; if (p.ecl) p.ecl = p.ecl.filter((e) => !e.C?.some((c) => Math.abs(c.lat - lat) < 1e-6 && Math.abs(c.lon - lon) < 1e-6)); },
   eclRenvoyer(id, pid = this.player) { const p = this.polities[pid]; p.ecl = (p.ecl || []).filter((e) => e.id !== id); this.emit(false); },
   /** La terre d'une proposition, telle qu'on la mettrait en valeur, avec ce que les éclaireurs y ont trouvé. */
   terreEcl(lat, lon, tr = null, pid = this.player) { const s = this.terreLibre(lat, lon, pid); if (s.non || !TRAITS[tr]) return s; return { ...s, tr, route: TRAITS[tr].chemin ? { ...s.route, cost: 0 } : s.route }; },

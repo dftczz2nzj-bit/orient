@@ -122,7 +122,7 @@ export const implantations = {
   fonder(lat, lon, nom, pid = this.player) {
     const P = this.fondPlan(lat, lon, pid); if (!P.ok) return P;
     const n = String(nom || '').replace(/[<>&"]/g, '').trim().slice(0, 30) || this.nomVille(lat, lon, P.cote, pid);
-    const p = this.polities[pid]; p.gold -= P.cost; p.col -= P.colons;
+    const p = this.polities[pid]; p.gold -= P.cost; p.col -= P.colons; this.eclChoisi(lat, lon, pid);
     (this.fondations ||= []).push({ lat, lon, nom: n, owner: pid, mere: P.mere, cote: P.cote, reste: P.months }); this.emit(); return { ...P, nom: n };
   },
   /** Les travaux avancent tant que la ville d'origine reste à vous et n'est pas assiégée. */
