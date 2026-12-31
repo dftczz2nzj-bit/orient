@@ -21,6 +21,9 @@ export const DEF_UP = [0, 1, 2, 5, 12, 25], WALL_UP = [0, 1, 3, 8];
 export const DEF_BONUS = [0, 0.08, 0.2, 0.5, 0.9, 1.3], WALL_BONUS = [0, 0.1, 0.35, 0.7];
 export const BUILD_MONTHS = [0, 1, 2, 3, 4, 6];
 export const TECH_REQ = [0, 1, 3, 8, 16, 26];
+/** Les lieux d'étude s'ouvrent plus tôt que le reste : c'est par eux qu'on avance. */
+export const TECH_ETUDE = [0, 1, 2, 5, 11, 19];
+export const techReq = (cat, lv) => (cat === 'rel' ? TECH_ETUDE : TECH_REQ)[lv];
 export const POP_MAX = [400, 1000, 3000, 8000, 20000, 50000];
 
 const URB = ['Hameau', 'Village', 'Bourg', 'Ville', 'Grande ville'];

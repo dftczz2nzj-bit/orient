@@ -78,7 +78,7 @@ import { REGION_LABELS } from './data/labels.js';
 import { project } from './geo.js';
 import { ERAS, assignOwners, eraPolities } from './data/eras.js';
 import { assignResources, activeResource } from './data/resources.js';
-import { POP_MAX, TECH_REQ, displayBuilding } from './data/slots.js';
+import { POP_MAX, techReq, displayBuilding } from './data/slots.js';
 import { cultureOf } from './data/cultures.js';
 import { mulberry, clamp, KM } from './engine/util.js';
 import { economy } from './engine/economy.js';
@@ -219,7 +219,7 @@ export class Game {
   }
 
   finish(s) {
-    for (const cat of ['res', 'urb', 'def', 'rel', 'port']) while (s.lv[cat] > 0 && TECH_REQ[s.lv[cat]] > s.tech) s.lv[cat]--;
+    for (const cat of ['res', 'urb', 'def', 'rel', 'port']) while (s.lv[cat] > 0 && techReq(cat, s.lv[cat]) > s.tech) s.lv[cat]--;
     if (!s.resource) s.lv.res = 0;
     const rural = s.kind !== 'ville' && s.kind !== 'pont';
     const popMax = POP_MAX[s.lv.urb];

@@ -4,7 +4,7 @@ import { stockMax } from './grain.js';
 import { COLONY_UP } from './colony.js';
 import { POLITIES } from '../data/polities.js';
 import { RESOURCES, FOOD_PROD, GOLD_MULT, NAT_CAP } from '../data/resources.js';
-import { COST, PORT_COST, WALL_COST, DEF_COST, DEF_UP, WALL_UP, DEF_BONUS, WALL_BONUS, RELAY_COST, RELAY_TECH, RELAY_MONTHS, RELAY_UP, BUILD_MONTHS, TECH_REQ, POP_MAX, displayBuilding, slotName, wallName } from '../data/slots.js';
+import { COST, PORT_COST, WALL_COST, DEF_COST, DEF_UP, WALL_UP, DEF_BONUS, WALL_BONUS, RELAY_COST, RELAY_TECH, RELAY_MONTHS, RELAY_UP, BUILD_MONTHS, techReq, POP_MAX, displayBuilding, slotName, wallName } from '../data/slots.js';
 import { NAVS, navOf, CLASSES, TECH_ART_MIN } from '../data/troops.js';
 import { TROOP_NAMES, ART_NAMES, SHIP_NAMES, tierOf } from '../data/cultures.js';
 import { weatherOfSite } from '../climat.js';
@@ -149,7 +149,7 @@ export const economy = {
     const trade = (p.trade || 0) - tribIn - (p.grainIn || 0) + (p.grainOut || 0);
     return {
       sites: n, natTech: this.natTech(pid), men,
-      gold: { ...R, trade, tribIn, tribOut, admin: p.admin || 0, road: p.roadC || 0, units, gens, ng, grant, dom, grainIn: p.grainIn || 0, grainOut: p.grainOut || 0, income: p.income, upkeep: p.upkeep, court: p.court || 0, metro: p.metroC || 0, rech: p.rechC || 0, debt: p.debtC || 0, dipIn: (p.dipIn || 0) - (p.tollIn || 0), toll: p.tollIn || 0, dipOut: p.dipOut || 0, emb: p.embC || 0, imp: p.impC || 0, other: p.income - listed, net: p.income - p.upkeep - (p.court || 0) - (p.metroC || 0) - (p.rechC || 0) + (p.trade || 0) + (p.dipIn || 0) - (p.dipOut || 0) - (p.embC || 0) - (p.impC || 0) - (p.debtC || 0) },
+      gold: { ...R, trade, tribIn, tribOut, admin: p.admin || 0, road: p.roadC || 0, units, gens, ng, grant, dom, grainIn: p.grainIn || 0, grainOut: p.grainOut || 0, income: p.income, upkeep: p.upkeep, court: p.court || 0, metro: p.metroC || 0, debt: p.debtC || 0, dipIn: (p.dipIn || 0) - (p.tollIn || 0), toll: p.tollIn || 0, dipOut: p.dipOut || 0, emb: p.embC || 0, imp: p.impC || 0, other: p.income - listed, net: p.income - p.upkeep - (p.court || 0) - (p.metroC || 0) + (p.trade || 0) + (p.dipIn || 0) - (p.dipOut || 0) - (p.embC || 0) - (p.impC || 0) - (p.debtC || 0) },
       byCls, perRes: Object.values(perRes).sort((a, b) => b.gold + b.farm - a.gold - a.farm),
       top: sitesGold.slice(0, 5), worst: sitesGold.slice(-3).reverse(), regions: Object.values(regions).sort((a, b) => b.pop - a.pop),
       food: { farm: R.farm, base: R.base, need: R.need, relFood: R.relFood, net: p.foodNet, granary: p.granary || 0, cap: this.granCap(pid) },
@@ -166,7 +166,6 @@ export const economy = {
     const owner = s.owner;
     const P = this.siteParts(s); out.gold = P.craft + P.taxCity + P.taxRural + P.port + P.resGold + P.resBase + P.comptoir + P.ransom - P.relCost; out.food = P.base + P.farm - P.need - P.relFood; out.up = P.up;
     if (s.lv.rel > 0) out.tech += this.cultePts(s) * (1 + (owner ? this.nv(owner, 'techPts') : 0) / 100);
-    if (s.lv.urb > 0 || s.lv.rel > 0) out.tech += 0.1;
     if (s.qs && this._ct) for (const q of s.qs) if (q.c !== s.culture && (this._ct[q.c] || 0) > s.tech + 1) out.tech += 0.8 * Math.min(0.5, q.n);   // des savoirs venus d'ailleurs
     return out;
   },
@@ -236,7 +235,7 @@ export const economy = {
       this.polities[pr.vassal].upkeep += tribute; this.polities[pr.lord].trade += tribute;
     }
     this.roadUpkeep(); this.pactFlows(); this.tradeFlows(); this.importFlows(); this.embFlows(); this.envCheck();
-    for (const p of Object.values(this.polities)) { p.court = p.alive ? this.courtCost(p.id) : 0; p.metroC = p.alive ? this.metroCost(p.id) : 0; p.rechC = p.alive ? this.effortOr(p.id) : 0; p.debtC = p.debts?.length || p.conc?.length ? this.debtPay(p.id) + this.concPay(p.id) : 0; p.net = p.income + p.trade + p.dipIn - p.dipOut - p.upkeep - p.court - p.metroC - p.rechC - p.embC - p.impC - p.debtC; }
+    for (const p of Object.values(this.polities)) { p.court = p.alive ? this.courtCost(p.id) : 0; p.metroC = p.alive ? this.metroCost(p.id) : 0; p.debtC = p.debts?.length || p.conc?.length ? this.debtPay(p.id) + this.concPay(p.id) : 0; p.net = p.income + p.trade + p.dipIn - p.dipOut - p.upkeep - p.court - p.metroC - p.embC - p.impC - p.debtC; }
   },
   /** Un royaume commence toujours avec un budget qui tient : le domaine du souverain comble l'écart, des unités partent si cela ne suffit pas. */
   fairStart() {
@@ -281,7 +280,7 @@ export const economy = {
       if (cat === 'rel' && cur === 0 && this.shareOf(s, this.cultOf(polity)) < 0.15) return no('Il faut un quartier de votre peuple (15 % des habitants)');
       const enCours = s.queue.filter((q) => q.kind === 'build' && q.cat !== 'port' && q.cat !== 'wall' && q.cat !== 'relais' && q.cat !== 'quai' && s.lv[q.cat] === 0).length;   // les chantiers en cours réservent leur emplacement
       if (cur === 0 && cat !== 'port' && this.freeSlots(s) - enCours <= 0) return no('Aucun emplacement libre');
-      if (this.effTech(s) < TECH_REQ[lv]) return no(`Technologie ${TECH_REQ[lv]} requise`);
+      if (this.effTech(s) < techReq(cat, lv)) return no(`Technologie ${techReq(cat, lv)} requise`);
       if (cat === 'urb' && lv >= 2 && s.pop < 0.6 * POP_MAX[lv - 1]) return no('Population insuffisante');
     }
     if (s.queue.some((q) => q.kind === 'build' && q.cat === cat)) return no('Chantier en cours');
@@ -498,7 +497,7 @@ export const economy = {
       // technologie
       const diffusion = this.techDiffusion(s);
       // personne ne rattrape tout seul ; devancer son siècle coûte de plus en plus cher, sans limite
-      s.techPts += (e.tech + diffusion + this.techMetro(s)) * (1 + this.coopMois(owner) / 100) * this.effortMul(owner) * this.techAllure(s) * this.savoirMult(owner);
+      s.techPts += (e.tech + diffusion + this.techMetro(s)) * (1 + this.coopMois(owner) / 100) * this.techAllure(s) * this.savoirMult(owner);
       if (s.tech < this.natTech(owner) - 2) s.techPts += RECH.conquis; // les terres conquises rattrapent le royaume
       const techCost = this.techCout(s.tech);
       if (s.tech < 50 && s.techPts >= techCost) { s.techPts -= techCost; s.tech++; if (owner === this.player && s.lv.rel) notes.push({ type: 'tech', site: s.index, text: `${s.name} : technologie niveau ${s.tech}` }); }
