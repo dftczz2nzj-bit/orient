@@ -1,6 +1,7 @@
 // Grandes routes : communes à tous les royaumes. Elles vivent du passage des marchands, naissent d'elles-mêmes ou sont fondées, prospèrent, déclinent et disparaissent.
 import { ROUTES_HIST } from '../data/routes_hist.js';
 import { VOIES_HIST } from '../data/voies_hist.js';
+import { ROADS } from '../data/sites.js';
 import { RESOURCES } from '../data/resources.js';
 import { POLITIES } from '../data/polities.js';
 import { roadTerrain } from '../roadsprites.js';
@@ -41,11 +42,11 @@ export const voies = {
   voieJoin(L) { const p = []; for (const q of L) for (const u of q) if (p[p.length - 1] !== u) p.push(u); return p; },
   voieKm(path) { const n = this.sites.length, sea = this.seaNet(); let l = 0, w = 0; for (let i = 1; i < path.length; i++) { const a = path[i - 1], b = path[i]; if ((a < n) !== (b < n)) continue; const e = (a < n ? this.adj[a] : sea[a % n]).find((x) => x.to === b % n && (a >= n || x.kind === 'land')), k = e ? e.km : 0; if (a < n) l += k; else w += k; } return { km: Math.round(l + w), sea: w > l }; },
   histVoies() {
-    if (HIST) return HIST; const by = new Map(this.sites.map((s) => [s.name, s.index])), fav = new Map(ROUTES_HIST.map((R) => { const F = new Set(); for (const q of R.routes) { const r = this.roads[q]; F.add(r.a * K + r.b); F.add(r.b * K + r.a); } return [R.id, F]; }));
+    if (HIST) return HIST; const by = new Map(this.sites.map((s) => [s.name, s.index])), fav = new Map(ROUTES_HIST.map((R) => { const F = new Set(); for (const q of R.routes) { const [a, b] = ROADS[q]; F.add(a * K + b); F.add(b * K + a); } return [R.id, F]; }));
     return (HIST = VOIES_HIST.map((V) => { const et = V.et.map((n) => by.get(n)).filter((i) => i != null), L = []; for (let i = 1; i < et.length; i++) { const p = this.voieLeg(et[i - 1], et[i], V.mode, fav.get(V.id)); if (p) L.push(p); } const path = this.voieJoin(L); return { V, et, path, ...this.voieKm(path) }; }));
   },
   initVoies() {
-    this.voies = {}; for (const h of this.histVoies()) { const p = h.V.pros[this.era - 1]; this.voies[h.V.id] = { id: h.V.id, nom: h.V.nom, h: 1, et: [...h.et], path: h.path, km: h.km, sea: h.sea ? 1 : 0, pros: p, off: p ? 0 : 1, t: 0, by: null, eq: {}, low: 0 }; }
+    this.voies = {}; for (const h of this.histVoies()) { const p = h.V.pros[this.era - 1]; this.voies[h.V.id] = { id: h.V.id, nom: h.V.nom, h: 1, et: [...h.et], path: [...h.path], km: h.km, sea: h.sea ? 1 : 0, pros: p, off: p ? 0 : 1, t: 0, by: null, eq: {}, low: 0 }; }
     for (const v of Object.values(this.voies)) this.voieLook(v);
     this.voieNet();
   },

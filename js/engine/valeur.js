@@ -26,7 +26,7 @@ export const valeur = {
   climatDe(s) { if (s._cli) return s._cli; let T = 0; for (let m = 0; m < 12; m++) T += weatherOfSite(s, m).T / 12; const w = weatherOfSite(s, 0); return (s._cli = { T, ar: w.ar, alt: w.alt, lat: s.lat, lon: s.lon }); },
   /** Fertilité de 0 (pauvre) à 3 (très bonne). */
   fertilite(s) {
-    if (s._fert != null) return s._fert; const c = this.climatDe(s), eau = !!(s.neuf ? s._riv : this.riverOf(s.index));
+    if (s._fert != null) return s._fert; const c = this.climatDe(s), eau = !!(s.neuf ? s._riv : s.rv || this.riverOf(s.index));
     const v = 44 + (eau ? 18 : 0) - c.ar * (eau ? 18 : 48) - 2.4 * Math.max(0, c.alt - 5) - (c.T < 3 ? 25 : c.T < 9 ? 10 : 0) + (TERROIR[this.regions[s.region]?.name] || 0) + 26 * (des(s, 1, 1) - 0.5);
     return (s._fert = Math.min(3, (v < 26 ? 0 : v < 46 ? 1 : v < 64 ? 2 : 3) + (s.dig ? 1 : 0)));
   },
@@ -90,7 +90,7 @@ export const valeur = {
     while (H.size) { const [d, u] = H.pop(); if (d > D[u] || d > 3000) continue; const o = S[de[u]].owner; for (const e of this.adj[u]) { const t = S[e.to]; if (e.kind === 'ocean' || (t.kind !== 'mer' && t.owner && t.owner !== o)) continue; const k = d + (e.kind === 'land' ? this.pasTerre(u, e) : e.km * 0.6 + (S[u].kind === 'mer' ? 0 : 60)); if (k < D[e.to]) { D[e.to] = k; de[e.to] = de[u]; H.push(k, e.to); } } }
     return (this._acc = { t: this.t, v: this._ov, n, D, de });
   },
-  accesMois(s) { return s.neuf ? s._am : this.accesMap().D[s.index] / PAS; },
+  accesMois(s) { return s.neuf ? s._am : s._am0 != null ? s._am0 : this.accesMap().D[s.index] / PAS; },
   villeProche(s) { const i = this.accesMap().de[s.index]; return i >= 0 ? this.sites[i] : null; },
 
   // ---------- ouvrir une terre ----------
@@ -103,7 +103,7 @@ export const valeur = {
   },
   prospecter(i, pid = this.player) { const P = this.prospPlan(i, pid); if (!P.ok) return P; this.polities[pid].gold -= P.cost; this.sites[i].mv = { m: 'prosp', left: P.mois }; this.emit(false); return P; },
   /** Dix lieux au plus : un petit royaume ouvre ses terres un cinquième moins cher. */
-  petit(pid) { return this.countOwned(pid) <= 10; },
+  petit(pid) { if (this._ptF?.pid === pid) return this._ptF.v; let n = 0; for (const s of this.sites) if (s.owner === pid && !s.car) n++; return n <= 10; },
   /** Coût, durée et risque pour mettre en valeur, selon la façon choisie. */
   valeurPlan(i, m, res = null, pid = this.player) {
     const s = this.lieuOu(i), M = MODES[m], a = this.accesMois(s), loin = Math.min(a, 8), rude = this.harsh(s) ? 1.4 : 1, P = { m, res: res || s.res, acces: a, cost: Math.round(M.or * (1 + loin / 3) * rude / 10) * 10 + (s.route?.cost || 0), mois: Math.round(M.mois * (1 + loin / 5) * rude) + (s.route?.mois || 0), risque: Math.round(100 * clamp(0.04 * (a - 2) * rude * (m === 'mil' ? 0.4 : 1), 0, 0.6)) }, no = (reason) => ({ ...P, ok: false, reason });

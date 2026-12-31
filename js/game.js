@@ -66,6 +66,7 @@ import { marche } from './engine/marche.js';
 import { ateliers } from './engine/ateliers.js';
 import { eaux } from './engine/eaux.js';
 import { villages } from './engine/villages.js';
+import { raccords } from './engine/raccords.js';
 import { milice } from './engine/milice.js';
 import { recherche } from './engine/recherche.js';
 import { etrangers } from './engine/etrangers.js';
@@ -148,7 +149,7 @@ export class Game {
       };
     });
     this.byId = new Map(this.sites.map((s) => [s.id, s]));
-    this.roads = ROADS.map(([a, b, kind, len, path]) => ({ a, b, kind, len, km: len * KM, path }));
+    this.roads = ROADS.map(([a, b, kind, len, path], hi) => ({ a, b, kind, len, km: len * KM, path: path?.length > 1 ? path : undefined, hi }));   // hi : son numéro d'origine, même quand la liste change
     this.adj = this.sites.map(() => []);
     for (const r of this.roads) {
       this.adj[r.a].push({ to: r.b, kind: r.kind, len: r.len, km: r.km });
@@ -260,4 +261,4 @@ export class Game {
   recompute() { if (this.busy) return; this.economyPreview(); this.refreshFog(); this.buildAlerts(); }
 }
 
-Object.assign(Game.prototype, lacustre, passage, financement, valeur, marche, ateliers, eaux, villages, eclaireurs, milice, etrangers, recherche, savoirBilan, envois, privileges, prisonniers, congres, expeditions, confreries, desseins, logistique, projets, oeuvre, canaux, chantiers, implantations, socle, charges, carrieres, agentes, routes, marches, sympathies, solidarite, guerres, coalition, batir, effectifs, gouverneurs, ralliement, retour, rappel, savoir, places, commandants, marechal, bilan, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, dettes, noms, terres, fleuves, transports, fog, events);
+Object.assign(Game.prototype, lacustre, passage, financement, valeur, marche, ateliers, eaux, villages, raccords, eclaireurs, milice, etrangers, recherche, savoirBilan, envois, privileges, prisonniers, congres, expeditions, confreries, desseins, logistique, projets, oeuvre, canaux, chantiers, implantations, socle, charges, carrieres, agentes, routes, marches, sympathies, solidarite, guerres, coalition, batir, effectifs, gouverneurs, ralliement, retour, rappel, savoir, places, commandants, marechal, bilan, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, dettes, noms, terres, fleuves, transports, fog, events);

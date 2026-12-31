@@ -142,6 +142,8 @@ export function visibleLevel(scale) {
   return level;
 }
 
+/** Un carrefour où rien n'est bâti : les routes qui s'y rejoignent suffisent à le montrer. */
+export const carNu = (s) => !!s.car && !(s.lv.def > 0 || s.wall > 0 || s.relais > 0);
 export function siteLevel(site) {
   const rank = BUILDINGS[site.building].rank;
   if (site.kind === 'mer') return 1;
@@ -1161,7 +1163,7 @@ export class MapRenderer {
   /** Les fanions, au coin des villes, les plus importantes par-dessus ; ils ne grossissent pas avec la carte. */
   drawFanions() {
     const { ctx, cam } = this, L = this.lieuxVus(); this.vus = new Set(L.map((s) => s.index)); if (!this.enFab) this.aVoir = this.vus;
-    for (const s of L.sort((a, b) => rangLieu(b) - rangLieu(a) || a.y - b.y)) { if (s.kind === 'mer') continue; const [x, y] = cam.toScreen(s.x, s.y), w = this.spriteW(s), f = this.fanionR(s), k = Math.max(0, w * 0.46 - f * 0.25); ctx.drawImage(flagDisc(s.owner, s.owner ? POLITIES[s.owner].css : NEUTRAL), x + k - f, y - f, f * 2, f * 2); }
+    for (const s of L.sort((a, b) => rangLieu(b) - rangLieu(a) || a.y - b.y)) { if (s.kind === 'mer' || carNu(s)) continue; const [x, y] = cam.toScreen(s.x, s.y), w = this.spriteW(s), f = this.fanionR(s), k = Math.max(0, w * 0.46 - f * 0.25); ctx.drawImage(flagDisc(s.owner, s.owner ? POLITIES[s.owner].css : NEUTRAL), x + k - f, y - f, f * 2, f * 2); }
   }
   /** Les noms suivent aussi la carte, sans devenir illisibles de loin ni énormes de près. */
   nomPx(site) { return LIEU[rangLieu(site)].n * (this.nameSize || 1) * clamp(this.cam.scale / REF, 0.76, 1.9); }
@@ -1169,7 +1171,7 @@ export class MapRenderer {
   /** Les lieux à dessiner dans la vue : plus on s'approche, plus il y en a. */
   lieuxVus() {
     const { cam, game } = this, vis = visibleLevel(cam.scale), L = [], sel = game.selected;
-    for (const s of game.sites) { if ((siteLevel(s) > vis && sel !== s.index) || !this.siteShown(s)) continue; const [x, y] = cam.toScreen(s.x, s.y), m = 40 + this.spriteW(s); if (x < -m || y < -m || x > cam.w + m || y > cam.h + m) continue; L.push(s); }
+    for (const s of game.sites) { if (((siteLevel(s) > vis || (cam.scale < 45 && carNu(s))) && sel !== s.index) || !this.siteShown(s)) continue; const [x, y] = cam.toScreen(s.x, s.y), m = 40 + this.spriteW(s); if (x < -m || y < -m || x > cam.w + m || y > cam.h + m) continue; L.push(s); }
     return L;
   }
   drawSites() {
@@ -1187,6 +1189,7 @@ export class MapRenderer {
       }
       const color = site.owner ? POLITIES[site.owner].css : NEUTRAL;
       const rural = site.kind !== 'ville';
+      if (carNu(site)) { ctx.save(); ctx.beginPath(); ctx.arc(sx, sy, game.selected === site.index ? 6 : 4, 0, 7); ctx.fillStyle = 'rgba(222,200,150,0.95)'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#4a3218'; ctx.stroke(); ctx.restore(); continue; }   // simple carrefour
       if (game.vierge(site)) {
         if (this.cam.scale < 18 && game.selected !== site.index) continue;   // terre vierge : une simple borne ; plus claire quand on y travaille
         const w = Math.max(3.5, this.spriteW(site) * 0.13), sel = game.selected === site.index; ctx.save(); ctx.translate(sx, sy); ctx.rotate(Math.PI / 4); ctx.lineWidth = sel ? 3 : 1.5; ctx.fillStyle = site.mv ? 'rgba(255,214,110,0.95)' : site.gis ? 'rgba(190,176,158,0.9)' : ['rgba(222,200,150,0.9)', 'rgba(196,196,128,0.9)', 'rgba(140,176,96,0.9)', 'rgba(84,150,70,0.95)'][game.fertilite(site)]; ctx.strokeStyle = sel ? '#fff' : 'rgba(40,30,16,0.8)'; ctx.fillRect(-w, -w, 2 * w, 2 * w); ctx.strokeRect(-w, -w, 2 * w, 2 * w); ctx.restore(); continue;
@@ -1287,7 +1290,7 @@ export class MapRenderer {
       const rural = site.kind !== 'ville';
       const selected = game.selected === site.index;
       if (this.vus && !this.vus.has(site.index) && !selected) continue;
-      if (!this.siteShown(site)) continue;
+      if (!this.siteShown(site) || (carNu(site) && this.game.selected !== site.index)) continue;
       let priority;
       if (site.kind === 'mer') { if (!selected) continue; }
       if (selected) priority = 100;

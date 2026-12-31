@@ -123,7 +123,7 @@ export const projets = {
     const N = C.map((c) => {
       let x = 0, b = Infinity; R.P.forEach((p, n) => { const e = (p[0] - c.q.lat) ** 2 + (p[1] - c.q.lon) ** 2; if (e < b) { b = e; x = n; } });
       if (!c.terre && c.q.bac?.length) c.terre = c.q.bac.map((i) => { const [px, py] = project(c.q.lat, c.q.lon); return [i, d(S[i], { x: px, y: py })]; });
-      if (!c.terre) { const [px, py] = project(c.q.lat, c.q.lon), ici = { x: px, y: py }; c.terre = [S[c.mere], ...this.voisinsNeufs(c.q.lat, c.q.lon, c.mere)].map((s) => [s.index, d(s, ici)]); }
+      if (!c.terre) { const [px, py] = project(c.q.lat, c.q.lon), ici = { x: px, y: py }; c.terre = this.arcsNeufs(c.q.lat, c.q.lon, pid); if (!c.terre.length) c.terre = [[c.mere, d(S[c.mere], ici)]]; }
       return { x, lv: c.lv || 1, D: this.riverDepuis(x).dist, T: c.terre.map(([i, k]) => [i, k * (this.isRough(S[i]) ? 1.5 : 1) * ROAD[this.logiNeuve(S[i], { tier: 4, lat: c.q.lat, lon: c.q.lon })].k * (o.arme === 'art' ? ROAD[1].gun : 1) / V * l(i)]) };
     });
     N.forEach((c, k) => {
@@ -336,8 +336,8 @@ export const projets = {
     return this.avecOuvrages(faits, { arme: 'inf' }, () => this.ouvragePlan(w.k, w.q, pid).ok, pid);
   },
   /** Écarte ce qui ne pourrait jamais s'ouvrir, faute d'un ouvrage dont il dépend. */
-  viables(L, pid = this.player) {
-    const lots = [...new Set(L.map((w) => w.lot))], faits = []; for (let k = 0; k < lots.length;) { const P = L.filter((w) => w.lot === lots[k]); if (P[0].k === 'voie' || this.ouvrable(P[0], faits, pid)) { faits.push(...P); lots.splice(k, 1); k = 0; } else k++; }
+  viables(L, pid = this.player) {   // la cité d'où part un canal doit elle-même être du projet
+    const lots = [...new Set(L.map((w) => w.lot))], faits = [], cites = (P) => P.every((w) => w.k !== 'canal' || [w.q.i, w.q.j].every((e) => typeof e !== 'object' || this.neeIci(e, pid) != null || [...this.engages(pid), ...faits, ...P].some((x) => x.k === 'cite' && kmL(x.q, e) < 5)));   for (let k = 0; k < lots.length;) { const P = L.filter((w) => w.lot === lots[k]); if (P[0].k === 'voie' || (cites(P) && this.ouvrable(P[0], faits, pid))) { faits.push(...P); lots.splice(k, 1); k = 0; } else k++; }
     return L.filter((w) => faits.includes(w));
   },
   /** L'ouvrage et ce qui va avec : un canal s'arrête dans les villes qu'il longe, et chaque ville que l'eau atteint reçoit un embarcadère. */

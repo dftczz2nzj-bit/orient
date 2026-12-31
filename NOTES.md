@@ -259,3 +259,9 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - `js/engine/recherche.js` remplace l'ancienne courbe : `techCout`, `techAllure` (frein ×1,09 par niveau au-delà de `techFront`, rien pour les retardataires), `ETUDE` (points par niveau de lieu de culte ou d'étude : la technologie se gagne avec des bâtiments, jamais avec un budget), `techMetro` (ports des Européens soutenus par la métropole, vers `europe()`), `savoirOr` (±2 % par niveau sur ateliers, ports, produits), `foule(pop)` (armées des très grands pays).
 - Niveau du royaume : un lieu sur cinq, au plus 1,5 × √lieux (`TETE`). Départs : écart avec l'Europe croissant selon l'époque (`loinE` dans game.js).
 - `techFoule(pid)` = (habitants / 60 000)^0,7, au moins 0,75 : le savoir se dilue dans la population. `TECH_ETUDE` : paliers des lieux d'étude, plus tôt que les autres bâtiments.
+
+## 39. Raccords, rives et menu Travaux
+- `js/engine/raccords.js` : `raccords(lat, lon, pid, n)` rend le départ des chemins neufs, sur la route dessinée ou dans le lieu le plus proche. À moins de 7 km, le village coupe la route (`coupe`) ; sinon naît un carrefour (`kind: 'pont', car: 1`), invisible sur la carte tant que rien n'y est bâti. `departLien` fait de même pour une route entre deux lieux ; `l.ponts` garde toute la chaîne.
+- Couper une route : les moitiés héritent du tracé, du niveau de base (`l0`), de `dur` et du numéro d'origine `hi`. Ne jamais employer l'indice dans `roads` : il change quand une route est coupée.
+- `rivePres`, `rivages` : toutes les rivières nommées, navigables ou non, et les lacs doux. Un lieu fondé au bord de l'eau garde `rv` et compte comme arrosé.
+- Éclaireurs : `eclFiche` et `eclTableau` (comparaison), `eclCadre` (zoom). Menu Travaux : En cours, À bâtir (Nouveaux, Améliorer, Quartiers, Maître d'œuvre), Villages, Routes, Projets.

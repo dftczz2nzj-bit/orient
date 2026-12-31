@@ -51,7 +51,7 @@ import { ZONES } from './engine/ralliement.js';
 import { CANAL } from './engine/canaux.js';
 import { FLUVIAL, QUAI } from './engine/fleuves.js';
 import { ISTHMES } from './engine/canaux.js';
-import { DEFR } from './engine/implantations.js';
+import { DEFR, LIEN } from './engine/implantations.js';
 import { FAUBOURG } from './engine/chantiers.js';
 import { LAWS, PROS, prosLv, SETTLE_MIN } from './engine/peuples.js';
 import { netBg, cityBg, galanteUrl, band } from './fonds.js';
@@ -70,12 +70,12 @@ import { VALEUR_UI, actsValeur } from './ui_valeur.js';
 import { PANEL, surPC } from './pc.js';
 import { provinceEn } from './carte.js';
 /** Onglets : méthode qui les écrit, et bannière à défaut de la leur. */
-const TABF = { apercu: 'tApercu', stats: 'tStats', lieux: 'tLieux', libres: 'tLibres', chantiers: 'tChantiers', forces: 'tForces', gens: 'tGens', factions: 'tFactions', savoir: 'tSavoir', intrigue: 'tIntrigue', peuples: 'tPeuples', palais: 'tPalais', regions: 'tRegions', commerce: 'tCommerce', monde: 'tMonde', voies: 'tVoies', confreries: 'tConfreries', vivres: 'tVivres', mer: 'tMer', tresor: 'tTresor', eco: 'tEco', encours: 'tEncours', oeuvre: 'tOeuvre', fonder: 'tFonder', dettes: 'tDettes', techno: 'tTechno', royaumes: 'tRoyaumes', guerres: 'tGuerres', achats: 'tAchats', grandes: 'tGrandes', expe: 'tExpe' };
-const PARENT = { intrigue: 'gens', factions: 'gens', savoir: 'gens', peuples: 'gens', monde: 'commerce', grandes: 'commerce', achats: 'commerce', confreries: 'commerce', vivres: 'commerce', voies: 'commerce', apercu: 'regions', dettes: 'tresor', techno: 'eco', encours: 'chantiers', oeuvre: 'chantiers', fonder: 'chantiers' };
+const TABF = { apercu: 'tApercu', stats: 'tStats', lieux: 'tLieux', libres: 'tLibres', chantiers: 'tChantiers', forces: 'tForces', gens: 'tGens', factions: 'tFactions', savoir: 'tSavoir', intrigue: 'tIntrigue', peuples: 'tPeuples', palais: 'tPalais', regions: 'tRegions', commerce: 'tCommerce', monde: 'tMonde', voies: 'tVoies', confreries: 'tConfreries', vivres: 'tVivres', mer: 'tMer', tresor: 'tTresor', eco: 'tEco', encours: 'tEncours', oeuvre: 'tOeuvre', fonder: 'tFonder', faubourgs: 'tFaubourgs', projets: 'tProjets', dettes: 'tDettes', techno: 'tTechno', royaumes: 'tRoyaumes', guerres: 'tGuerres', achats: 'tAchats', grandes: 'tGrandes', expe: 'tExpe' };
+const PARENT = { intrigue: 'gens', factions: 'gens', savoir: 'gens', peuples: 'gens', monde: 'commerce', grandes: 'commerce', achats: 'commerce', confreries: 'commerce', vivres: 'commerce', voies: 'commerce', apercu: 'regions', dettes: 'tresor', techno: 'eco', encours: 'chantiers', oeuvre: 'chantiers', fonder: 'chantiers', faubourgs: 'chantiers', projets: 'chantiers' };
 /** Le rangement des écrans : écran → rubriques [clé, nom, icône, onglets [[clé, nom]…]]. */
 const ARBRE = {
   royaume: [['apercu', 'Aperçu', 'apercu', [['apercu', 'À régler'], ['stats', 'Statistiques']]], ['prov', 'Provinces', 'provinces', [['regions', 'Provinces'], ['lieux', 'Lieux']]], ['peuples', 'Peuples', 'royaume', [['peuples', 'Peuples']]], ['or', 'Finances', 'finances', [['tresor', 'Trésor'], ['dettes', 'Emprunts'], ['eco', 'Comptes'], ['vivres', 'Vivres'], ['techno', 'Savoir']]]],
-  travaux: [['encours', 'En cours', '', [['encours', 'En cours']]], ['oeuvre', 'Maître d’œuvre', '', [['oeuvre', 'Maître d’œuvre']]], ['batir', 'À bâtir', '', [['libres', 'Nouveaux'], ['chantiers', 'Améliorer']]], ['voies', 'Routes', '', [['voies', 'Routes']]], ['fonder', 'Fonder', '', [['fonder', 'Fonder']]]],
+  travaux: [['encours', 'En cours', '', [['encours', 'En cours']]], ['batir', 'À bâtir', '', [['libres', 'Nouveaux'], ['chantiers', 'Améliorer'], ['faubourgs', 'Quartiers'], ['oeuvre', 'Maître d’œuvre']]], ['fonder', 'Villages', '', [['fonder', 'Villages']]], ['voies', 'Routes', '', [['voies', 'Routes']]], ['projets', 'Projets', '', [['projets', 'Projets']]]],
   monde: [['royaumes', 'Royaumes', '', [['royaumes', 'Royaumes']]], ['guerres', 'Guerres', '', [['guerres', 'Guerres']]], ['com', 'Commerce', '', [['commerce', 'Marchands'], ['achats', 'Achats'], ['monde', 'Au loin'], ['grandes', 'Grandes routes']]], ['confreries', 'Confréries', '', [['confreries', 'Confréries']]], ['expe', 'Explorer', '', [['expe', 'Explorer']]]],
   cour: [['gens', 'Personnes', '', [['gens', 'Personnes']]], ['factions', 'Factions', '', [['factions', 'Factions']]], ['savoir', 'Écoles', '', [['savoir', 'Écoles']]], ['intrigue', 'Intrigues', '', [['intrigue', 'Intrigues']]], ['palais', 'Palais', '', [['palais', 'Palais']]]],
 };
@@ -359,7 +359,7 @@ export class UI {
       b += `<h4>Agrandir et peupler</h4>` + ligne(`Terres défrichées : ${n}/${DEFR.max}`, `${n ? `+${g.defrVivres(s)} vivres, +${n0(g.defrPlace(s))} habitants possibles` : `+${DEFR.vivres * (eau ? 2 : 1)} vivres et +${n0(DEFR.place * (eau ? 1.5 : 1))} habitants par niveau`}${eau ? ' (terres arrosées)' : ' (le double de vivres au bord de l’eau)'}${P.colons && !(s.defrR > 0) ? ` · ${P.colons} colons, ${P.months} mois` : ''}`, P.ok ? `<button class="mini" data-act="defr" data-i="${s.index}">Défricher · ${n0(P.cost)} or</button>` : `<small class="why">${esc(P.reason)}</small>`);
       b += ligne(`Quartiers neufs : ${s.faub || 0}/${FAUBOURG.max}`, `${s.slots < 4 ? '+1 emplacement et ' : ''}+${n0(FAUBOURG.place)} habitants possibles`, fin('faubourg', { i: s.index }, g.faubourgPlan(s.index), 'Bâtir'));
       { const mc = g.canMonument(s.index); if (s.monument) b += `<div class="row"><span>${bImg('b_mon_' + g.cultOf(s.owner)) || ICON.star} <b>${esc(s.monument)}</b><br><small class="fx">contentement +15 ici, +2 dans tout le royaume</small></span></div>`; else if (s.lv.urb >= 4 && !s.queue.some((q) => q.kind === 'monument')) b += ligne(`${ICON.star} ${esc(g.monumentName(s))}`, 'contentement +15 ici, +2 partout · réputation +10 · 24 mois', fin('monument', { i: s.index }, mc, 'Bâtir')); }
-      if (s.foundee) b += `<div class="row"><span>${s.kind === 'pont' ? 'Pont bâti avec la route' : 'Ville que vous avez fondée'}</span><button class="mini" data-act="villeNom" data-i="${s.index}">Renommer</button></div>`;
+      if (s.foundee) b += `<div class="row"><span>${s.kind === 'pont' ? (s.car ? 'Carrefour, là où votre route rejoint l’autre' : s.bac ? 'Embarcadère que vous avez bâti' : 'Pont bâti avec la route') : 'Ville que vous avez fondée'}</span><button class="mini" data-act="villeNom" data-i="${s.index}">Renommer</button></div>`;
       const T = g.enTravaux().filter((o) => ['eau', 'route', 'ville'].includes(o.sorte) && (o.site === s.index || o.stop?.d.b === s.index)), W = g.canauxDe(s.index).filter((c) => !(c.reste > 0));
       b += `<h4>Routes et eaux</h4>` + T.map((o) => `<div class="row"><span class="grow">${esc(o.nom)}<br><small class="fx">${o.arret ? 'arrêté : il faut tenir les deux bouts, sans siège' : `en travaux, encore ${o.reste} mois`}</small></span>${o.gc ? '<button class="mini" data-act="tab" data-t="encours">Voir ›</button>' : o.stop ? `<button class="mini bad" data-act="${o.stop.k}" ${Object.entries(o.stop.d).map(([a, v]) => `data-${a}="${esc(v)}"`).join(' ')}>Abandonner</button>` : ''}</div>`).join('') + (W.length ? `<p class="small muted">En service : ${W.map((c) => esc(g.nomCanal(c))).join(', ')}.</p>` : '');
       for (const [k, G] of Object.entries(ISTHMES)) if ((s.id === G.a || s.id === G.b) && !g.canaux_.some((c) => c.grand === k)) b += ligne(esc(G.nom), `les navires passent d’une mer à l’autre · ${G.mois} mois`, fin('isthme', { k }, g.isthmePlan(k), 'Percer'));
@@ -420,8 +420,8 @@ export class UI {
     const where = (s, x = '') => `<span class="grow link" data-act="goBat" data-i="${s.index}"><b>${esc(s.name)}</b> <small>${n0(s.pop)} h · tech ${s.tech}${s.res ? ` · ${RESOURCES[s.res].name}` : ''}${x}</small></span>`, btn = (s, o) => `<button class="mini gainb" data-act="build" data-i="${s.index}" data-cat="${o.cat}">${name(s, o)}<small class="fx nx">${esc(g.effectText(s, o.cat, o.cat === 'wall' ? s.wall : s.lv[o.cat], (o.cat === 'wall' ? s.wall : s.lv[o.cat]) + 1))}</small></button>`;
     const part = (k, t, sub, L, row) => { if (!L.length) return ''; const all = this.batAll === k, n = all ? L.length : 12; return `<details class="eco" ${k === first ? 'open' : ''}><summary><b>${t}</b> <small class="muted">${L.length}</small></summary><p class="muted small">${sub}</p>${L.slice(0, n).map(row).join('')}${L.length > n ? `<button data-act="batAll" data-k="${k}">Voir les ${L.length - n} autres</button>` : ''}</details>`; };
     const line = (x) => `<div class="row col">${where(x.s)}${btn(x.s, x.o)}</div>`;
-    return `<p class="muted">Tout ce que vous pouvez bâtir maintenant. Prix en or ; vous en avez ${n0(P.gold)}.</p>${B.up ? `<div class="row link" data-act="tab" data-t="chantiers"><span class="grow"><b>${pl(B.up, 'amélioration')} possible${B.up > 1 ? 's' : ''}</b><small>de bâtiments déjà debout, dans Chantiers</small></span><span>›</span></div>` : ''}`
-      + this.terresLibres() + part('forts', 'Vos places à fortifier', 'Citadelles d’abord, puis places fortes et bastions.', B.forts, (x) => `<div class="row col">${where(x.s, ` · ${RANGS[x.s.rang].name.toLowerCase()} · défense ${x.s.lv.def}`)}<div class="choices">${x.O.map((o) => btn(x.s, o)).join('')}</div></div>`)
+    return `<p class="muted">Tout ce que vous pouvez bâtir maintenant. Prix en or ; vous en avez ${n0(P.gold)}.</p>${B.up ? `<div class="row link" data-act="tab" data-t="chantiers"><span class="grow"><b>${pl(B.up, 'amélioration')} possible${B.up > 1 ? 's' : ''}</b><small>de bâtiments déjà debout, dans Améliorer</small></span><span>›</span></div>` : ''}`
+      + part('forts', 'Vos places à fortifier', 'Citadelles d’abord, puis places fortes et bastions.', B.forts, (x) => `<div class="row col">${where(x.s, ` · ${RANGS[x.s.rang].name.toLowerCase()} · défense ${x.s.lv.def}`)}<div class="choices">${x.O.map((o) => btn(x.s, o)).join('')}</div></div>`)
       + part('neuf', 'Nouveaux bâtiments', 'Lieux avec un emplacement libre.', B.neuf, (x) => `<div class="row col">${where(x.s, ` · ${pl(x.n, 'place')} à prendre`)}<div class="choices">${x.O.map((o) => btn(x.s, o)).join('')}</div></div>`)
       + part('port', 'Ports', 'Un port ne prend pas d’emplacement.', B.port, line)
       + part('quai', 'Embarcadères', 'Sur un fleuve ou un lac : les armées y prennent les barges. Pas d’emplacement non plus.', B.quai, (x) => `<div class="row">${where(x.s, ` · ${esc(g.riverOf(x.s.index))}`)}<button class="mini" data-act="build" data-i="${x.s.index}" data-cat="quai">Bâtir · ${n0(x.o.cost)}</button></div>`) + part('mur', 'Enceintes', 'Pour les lieux qui ont déjà une défense. Pas d’emplacement non plus.', B.mur, line) + part('pont', 'Ponts à fortifier', 'Un pont ne reçoit que des défenses.', B.pont, line)
@@ -460,9 +460,9 @@ export class UI {
   vArbre(v) {
     const g = this.g, me = g.player, G = ARBRE[v].filter((x) => x[0] !== 'intrigue' || window.__dev); let cur = G.find((x) => x[3].some(([t]) => t === this.tab)); if (!cur) { cur = G[0]; this.tab = cur[0] === 'com' ? 'commerce' : cur[3][0][0]; }
     const last = (this._last ||= {}); last[cur[0]] = this.tab; (this._lastV ||= {})[v] = this.tab;
-    const n = { guerres: v === 'monde' ? g.warGroups().length : 0, encours: v === 'travaux' ? (g.gcs || []).length : 0, royaumes: (g.demands || []).length, expe: g.expes().filter((x) => x.ev).length, confreries: g.confDemandes().length };
+    const n = { guerres: v === 'monde' ? g.warGroups().length : 0, encours: v === 'travaux' ? (g.gcs || []).length : 0, royaumes: (g.demands || []).length, expe: g.expes().filter((x) => x.ev).length, confreries: g.confDemandes().length, fonder: v === 'travaux' && g.regle >= 2 ? g.eclsDe().filter((e) => e.C).length : 0 };
     const sub = `<div class="tabs grp">${G.map(([k, nom, ic, T]) => `<button data-act="tab" data-t="${last[k] || T[0][0]}" class="${k === cur[0] ? 'on' : ''}">${ic ? uiIcon(ic) : ''}${nom}${n[k] ? ` <i class="nb">${n[k]}</i>` : ''}</button>`).join('')}</div>${cur[3].length > 1 ? `<div class="tabs sub">${cur[3].map(([k, nom]) => `<button data-act="tab" data-t="${k}" class="${this.tab === k ? 'on' : ''}">${nom}</button>`).join('')}</div>` : ''}`;
-    const t = this.tab, par = PARENT[t], fam = famOf(me), nu = ['apercu', 'gens', 'royaumes', 'guerres', 'encours', 'oeuvre', 'fonder'].includes(t);
+    const t = this.tab, par = PARENT[t], fam = famOf(me), nu = ['apercu', 'gens', 'royaumes', 'guerres', 'encours', 'oeuvre', 'fonder', 'projets', 'faubourgs'].includes(t);
     return { title: { royaume: esc(POLITIES[me].name), travaux: 'Travaux', monde: 'Le monde', cour: `Cour · ${esc(POLITIES[me].short)}` }[v], sub, body: (nu ? '' : band([`t_${t}_${fam}`, `t_${t}`, ...(par ? [`t_${par}_${fam}`, `t_${par}`] : [])])) + this[TABF[t]]() };
   }
   tRoyaumes() { return this.vDiplo().body; }
@@ -531,9 +531,6 @@ export class UI {
       b += `<div class="chant"><div class="ch-h"><span>${catIcon(gr.cat, POLITIES[me].culture)} <b>${label}</b> : ${gr.items.length} lieux</span><button class="mini" data-act="upAll" data-k="${key}">Tout améliorer</button></div>
         <div class="ch-s"><input type="range" min="1" max="${gr.items.length}" value="${n}" data-inp="chs" data-k="${key}"><span>${n} lieux · ${n0(total)} or</span></div><small class="fx nx gain">${esc(this.gainText(sorted.slice(0, n), gr.cat, gr.lv))}</small></div>`;
     }
-    const ongoing = [];
-    for (const s of g.sites) if (s.owner === me) for (const q of s.queue) if (q.kind === 'build') ongoing.push({ s, q });
-    b += `<h4>Chantiers en cours (${ongoing.length})</h4>` + (ongoing.map(({ s, q }) => `<div class="row link" data-act="goSite" data-i="${s.index}"><span>${esc(s.name)} · ${q.cat === 'wall' ? 'Enceinte' : esc(g.slotLabel(s, q.cat))} → niv. ${q.lv}</span><span>${q.left} m</span></div>`).join('') || '<p class="muted">Aucun.</p>');
     return b;
   }
   tForces() {
@@ -1023,7 +1020,7 @@ export class UI {
     if (this.itiA != null && this.itiB != null && this.itiA !== this.itiB) { const L = this.bulkRoads('path'); b += !L.length ? '<p class="small muted">Aucun trajet par terre.</p>' : `<p class="small muted">${pl(L.length, 'tronçon')}, ${n0(L.reduce((a, r) => a + r.km, 0))} km : ${[0, 1, 2, 3, 4].map((l) => [l, L.filter((r) => r.l === l).length]).filter((x) => x[1]).map(([l, n]) => `${n} ${ROAD[l].name.toLowerCase()}`).join(', ')}.</p>` + (this.bulkBtn('path', 'Améliorer l’itinéraire') || '<p class="small muted">Déjà au mieux, en travaux ou bloqué.</p>'); }
     return b;
   }
-  tVoies() { this.g.refreshNat(); return `<div class="btns col"><button class="primary" data-act="atlas">🗺 Choisir les routes sur la carte<br><small>une route, plusieurs, ou tout un itinéraire</small></button></div>` + this.roadsHtml() + this.bulkRoadsHtml(); }
+  tVoies() { this.g.refreshNat(); return `<h4>Une route neuve</h4>${this.surCarte('lien', 'Relier deux de vos lieux', `${LIEN.or} or pour 100 km ; elle part de la route la plus proche`)}` + this.roadsHtml() + this.bulkRoadsHtml(); }
   tConfreries() { return this.netsHtml(); }
   tVivres() {
     const g = this.g, me = g.player, P = this.me(); let b = '';

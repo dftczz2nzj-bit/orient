@@ -1,6 +1,6 @@
 // Vérifie l'état des routes : capacité, partage, travaux, marche des armées, convois, sauvegarde.
 import assert from 'node:assert'; const { Game } = await import('../js/game.js'), { ROAD } = await import('../js/engine/routes.js');
-const g = new Game(); g.start(3, 'mu', 5); const p = g.polities.mu, S = g.sites; p.gold = 1e5; for (let i = 0; i < 24; i++) { p.autoTrade = true; await g.endTurn(() => 'def'); } p.gold = 1e5;
+const g = new Game(); g.start(3, 'mu', 5); const p = g.polities.mu; p.gold = 1e5; for (let i = 0; i < 24; i++) { p.autoTrade = true; await g.endTurn(() => 'def'); } p.gold = 1e5; const S = g.sites;
 const own = [...g._re.values()].filter((r) => S[r.a].owner === 'mu' && S[r.b].owner === 'mu'), r = own.find((x) => x.l === 1 && !x.rough), e = () => g.adj[r.a].find((x) => x.to === r.b && x.kind === 'land');
 { const k0 = g.edgeKm(r.a, r.b, e()), c = g.roadCost(r), or = p.gold; const x = g.buildRoad(r.a, r.b); assert(x.ok && p.gold === or - c); assert(!g.buildRoad(r.a, r.b).ok); const N = []; for (let i = 0; i < x.left; i++) g.roadsMonth(N); assert.equal(r.l, 2); assert(g.edgeKm(r.a, r.b, e()) < k0); assert(N.some((n) => n.type === 'build')); g.recompute(); assert(p.roadC > 0); }
 { const h = new Game(); h.loadData(JSON.parse(JSON.stringify(g.saveData()))); assert.equal(h.roadAt(r.a, r.b).l, 2); assert.equal(h.jams().length, g.jams().length); const o = JSON.parse(JSON.stringify(g.saveData())); delete o.roadUp; h.loadData(o); assert.equal(h.roadAt(r.a, r.b).l, 1); }

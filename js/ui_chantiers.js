@@ -110,8 +110,7 @@ export const CHANTIERS_UI = {
   carteTravaux(o) { const pc = Math.min(100, Math.round(o.pc)); return `<div class="card gc"><div class="row link" ${o.act}><span class="grow"><b>${esc(o.nom)}</b><small class="${o.neg ? 'neg' : 'muted'}">${o.sub}</small></span><b>${pc} %</b></div><span class="vbar big"><i style="width:${pc}%"></i></span><p class="small muted">${o.dit}</p><div class="btns">${o.btns}</div>${o.plus || ''}</div>`; },
   tEncours() {
     const g = this.g, L = g.enTravaux(), G = (g.gcs || []).filter((c) => !c.pj), PJ = new Set((g.gcs || []).filter((c) => c.pj).map((c) => c.id)), K = { eau: 'Fleuves et canaux', route: 'Routes', ville: 'Villes nouvelles', bati: 'Bâtiments et fortifications', terre: 'Terres nouvelles', garnison: 'Par vos garnisons, sans frais' }, conc = g.concessions();
-    let b = `<div class="btns col"><button class="primary" data-act="atlas">🗺 Ouvrir la carte des décisions<br><small>touchez une ville, une route ou un fleuve pour voir ce qu’on peut y faire</small></button><button data-act="logi">🧭 Vue logistique<br><small>temps de trajet dans tout le royaume, et ce qui les raccourcirait</small></button><button data-act="logi" data-p="tous">🌊 Grands projets<br><small>fleuves, canaux, cités et grandes routes, par tronçons et à votre rythme</small></button><button data-act="logi" data-p="dessin">✏️ ${g.brouillon ? 'Reprendre mon projet' : 'Dessiner mon projet'}<br><small>tracez vos canaux sur la carte, l’effet s’affiche en direct</small></button></div>`;
-    b += this.desHtml();
+    let b = `<div class="btns col"><button class="primary" data-act="atlas">🗺 Ouvrir la carte des décisions<br><small>touchez une ville, une route ou un fleuve pour voir ce qu’on peut y faire</small></button></div>`;
     const PR = g.projets_ || []; if (PR.length) b += `<h4>Grands projets <small class="muted">${PR.length}</small></h4>${PR.map((p) => this.projetCard(p)).join('')}`;
     if (G.length) b += `<h4>Grands chantiers <small class="muted">${G.length}</small></h4>${G.map((c) => this.gcCard(c)).join('')}`;
     const libres = L.filter((o) => !o.gc || PJ.has(o.gc));
@@ -123,12 +122,22 @@ export const CHANTIERS_UI = {
     if (conc.length) b += `<h4>Concessions</h4>${conc.map((c) => `<div class="row"><span class="grow"><b>${esc(c.nom)}</b><small>${esc(NETS[c.net].full)} · encore ${duree(c.reste)}</small></span><b class="neg">${String(Math.round(1000 * c.pc) / 10).replace('.', ',')} %</b></div>`).join('')}<p class="muted small">Part de vos gains marchands qu’elles gardent, en échange de l’ouvrage qu’elles ont payé.</p>`;
     return b;
   },
-  /** Fonder et agrandir : tout ce qui se choisit sur la carte. */
+  /** Une ligne qui ouvre la carte pour y choisir un endroit. */
+  surCarte(k, t, sub) { return `<div class="row"><span class="grow"><b>${t}</b><small>${sub}</small></span><button class="mini" data-act="atlas" data-m="${k}">Sur la carte…</button></div>`; },
+  /** Peupler le pays : villages, terres déjà repérées, villes. */
   tFonder() {
-    const g = this.g, F = g.sites.filter((s) => s.owner === g.player && s.kind === 'ville').map((s) => [s, g.faubourgPlan(s.index)]).filter(([, p]) => p.cost).sort((a, b) => b[0].pop - a[0].pop), line = (k, t, sub) => `<div class="row"><span class="grow"><b>${t}</b><small>${sub}</small></span><button class="mini" data-act="atlas" data-m="${k}">Sur la carte…</button></div>`;
-    return `${g.regle >= 2 ? this.eclHtml() : ''}<h4>Fonder</h4>${line('ville', 'Une ville', `${VILLE.colons} colons, ${n0(VILLE.or)} or, ${VILLE.mois} mois · ${n0(Math.floor(this.me().col || 0))} volontaires`)}${line('cite', 'Une cité fluviale', `sans colons, ${n0(CITE.or)} or, ${CITE.mois} mois · sur un fleuve navigable`)}`
-      + `<h4>Relier</h4>${line('lien', 'Deux villes par une route neuve', `${LIEN.or} or pour 100 km, sans limite de longueur`)}${line('canal', 'Deux villes par un canal', `${CANAL.or} or par km, sans limite de longueur`)}${line('fleuve', 'Un fleuve pour les barges', `${LIT.or} or par km, tout le fleuve ou jusqu’à une ville`)}`
-      + `<h4>Quartiers neufs <small class="muted">${F.length} possibles</small></h4><p class="muted small">Un emplacement de plus (quatre au plus par ville) et de la place pour ${n0(FAUBOURG.place)} habitants. Deux par ville.</p>${F.slice(0, this.faubAll ? 200 : 8).map(([s, p]) => `<div class="row"><span class="grow link" data-act="goBat" data-i="${s.index}"><b>${esc(s.name)}</b><small>${n0(s.pop)} hab. · ${s.slots} emplacement${s.slots > 1 ? 's' : ''}</small></span>${this.finBtn('faubourg', { i: s.index }, `${n0(p.cost)} or`)}</div>`).join('')}${F.length > 8 && !this.faubAll ? `<button data-act="faubAll">Voir les ${F.length - 8} autres</button>` : ''}`;
+    return `${this.g.regle >= 2 ? this.eclHtml() + this.terresLibres() : ''}<h4>Fonder une ville</h4>${this.surCarte('ville', 'Une ville', `${VILLE.colons} colons, ${n0(VILLE.or)} or, ${VILLE.mois} mois · ${n0(Math.floor(this.me().col || 0))} volontaires`)}${this.surCarte('cite', 'Une cité fluviale', `sans colons, ${n0(CITE.or)} or, ${CITE.mois} mois · sur un fleuve navigable ou un lac`)}`;
+  },
+  /** Quartiers neufs : agrandir une ville. */
+  tFaubourgs() {
+    const g = this.g, F = g.sites.filter((s) => s.owner === g.player && s.kind === 'ville').map((s) => [s, g.faubourgPlan(s.index)]).filter(([, p]) => p.cost).sort((a, b) => b[0].pop - a[0].pop);
+    return `<p class="muted small">Un emplacement de plus (quatre au plus par ville) et de la place pour ${n0(FAUBOURG.place)} habitants. Deux par ville.</p>${F.slice(0, this.faubAll ? 200 : 12).map(([s, p]) => `<div class="row"><span class="grow link" data-act="goBat" data-i="${s.index}"><b>${esc(s.name)}</b><small>${n0(s.pop)} hab. · ${s.slots} emplacement${s.slots > 1 ? 's' : ''}</small></span>${this.finBtn('faubourg', { i: s.index }, `${n0(p.cost)} or`)}</div>`).join('') || '<p class="muted">Aucune ville ne peut s’agrandir pour l’instant.</p>'}${F.length > 12 && !this.faubAll ? `<button data-act="faubAll">Voir les ${F.length - 12} autres</button>` : ''}`;
+  },
+  /** Les grands ouvrages : fleuves, canaux, réseaux, défense. */
+  tProjets() {
+    const g = this.g, big = (d, t, sub) => `<button data-act="logi" ${d}>${t}<br><small>${sub}</small></button>`;
+    return `<div class="btns col">${big('data-p="tous"', '🌊 Projets proposés', 'fleuves, canaux, cités et grandes routes, par tronçons et à votre rythme')}${big('data-p="dessin"', `✏️ ${g.brouillon ? 'Reprendre mon projet' : 'Dessiner mon projet'}`, 'tracez vos canaux sur la carte, l’effet s’affiche en direct')}${big('', '🧭 Vue logistique', 'temps de trajet dans tout le royaume, et ce qui les raccourcirait')}</div>${this.desHtml()}`
+      + `<h4>Un seul ouvrage</h4>${this.surCarte('canal', 'Un canal entre deux villes', `${CANAL.or} or par km, sans limite de longueur`)}${this.surCarte('fleuve', 'Un fleuve pour les barges', `${LIT.or} or par km, tout le fleuve ou jusqu’à une ville`)}`;
   },
 
   // ---------- la carte des décisions ----------
@@ -151,7 +160,7 @@ export const CHANTIERS_UI = {
     };
     const vise = () => { const q = un(); if (A.mode === 'cite' || (q?.t === 'fleuve' && portable(g, q.nom))) return lieuNeuf(true); return !A.sel.length && A.pt ? lieuNeuf(false) : null; };
     const baptiser = (X, fluv) => { const st = A.ns || (fluv ? 'pays' : 'colons'); return `<div class="row"><span class="grow"><b>${esc(X.nom)}</b><small>${st === 'pays' ? 'nom du pays' : 'nom donné par vos colons'}</small></span><button data-cact="nom">Autre nom</button><button data-cact="nomS">${st === 'pays' ? 'Nom de chez nous' : 'Nom du pays'}</button></div>`; };
-    const relies = (P) => (P.mere == null ? '' : ` Des chemins la relieront à ${esc([S[P.mere], ...g.voisinsNeufs(P.lat, P.lon, P.mere)].map((s) => s.name).join(', ').replace(/, ([^,]*)$/, ' et $1'))}.`);
+    const relies = (P) => (P.mere == null ? '' : ` Son chemin partira de ${esc(g.cheminsNeufs(P.lat, P.lon).map((c) => c.nom).join(' et de ') || S[P.mere].name)}.`);
     const pVille = (i) => {
       const s = S[i], R = RANGS[s.rang], tete = `<h3>${esc(s.name)} <small class="own" style="background:${s.owner ? POLITIES[s.owner].css : '#777'}">${esc(s.owner ? POLITIES[s.owner].short : 'Libre')}</small></h3>`;
       if (s.owner !== me) {
@@ -195,9 +204,9 @@ export const CHANTIERS_UI = {
       terres: () => this.renderer.voirTerres, detail: true, sel: () => false, choix: () => A.sel, tete: () => (A.mode ? '<button data-cact="quit">Annuler</button>' : `<button data-cact="plus" class="${A.plus ? 'on' : ''}">Plusieurs</button>`),
       focus: sel ? (sel.t === 'ville' ? [S[sel.i]] : sel.t === 'route' ? [S[sel.a], S[sel.b]] : boiteFleuve(sel.nom)) : null,
       dots: () => (A.mode === 'lien' || A.mode === 'canal' ? (A.de == null ? [] : [{ i: A.de, on: true }, ...dest().map((i) => ({ i, on: i === A.vers }))]) : []),
-      pin: () => { const V = vise(); return V && [...V.xy, V.P.mere != null ? V.nom : '', V.P.mere != null ? [S[V.P.mere], ...(V.seul ? [] : g.voisinsNeufs(V.q.lat, V.q.lon, V.P.mere))].map((s) => [s.x, s.y]) : []]; },
+      pin: () => { const V = vise(); return V && [...V.xy, V.P.mere != null ? V.nom : '', V.P.mere != null ? (V.seul ? g.raccords(V.q.lat, V.q.lon) : g.cheminsNeufs(V.q.lat, V.q.lon)).map((s) => [s.x, s.y]) : []]; },
       trait: () => {
-        if ((A.mode === 'lien' || A.mode === 'canal') && A.vers != null) return [[S[A.de].x, S[A.de].y], [S[A.vers].x, S[A.vers].y]];
+        if ((A.mode === 'lien' || A.mode === 'canal') && A.vers != null) { const D = g.ouvragePlan(A.mode, { i: A.de, j: A.vers }).dep; return D ? [[D.x, D.y], [S[D.vers].x, S[D.vers].y]] : [[S[A.de].x, S[A.de].y], [S[A.vers].x, S[A.vers].y]]; }
         const q = un(); if (q?.t === 'fleuve' && !portable(g, q.nom)) { const P = g.ouvragePlan('fleuve', { nom: q.nom, vers: A.nav ?? null }); return P.brins ? g.tracesCanal({ brins: P.brins }) : null; } return null;
       },
       tapObjet: (L, p) => {
@@ -214,7 +223,7 @@ export const CHANTIERS_UI = {
         A.ici = L; if (L.length) { A.sel = [L[0]]; A.pt = p; } else { const z = p.terre && g.terrePres(...unproject(p.x, p.y)); A.sel = z ? [{ t: 'ville', i: z.index }] : []; A.pt = p.terre && !z ? p : null; }
       },
       panel: () => {
-        if (A.mode === 'lien' || A.mode === 'canal') { if (A.de == null) return ''; if (A.vers == null) return `<p class="small">Depuis <b>${esc(S[A.de].name)}</b> : ${pl(dest().length, 'lieu').replace(/s$/, 'x')} à portée, cerclés de vert.</p>`; return `<h3>${esc(S[A.de].name)} – ${esc(S[A.vers].name)}</h3><div class="btns">${ouv(A.mode, { i: A.de, j: A.vers }, A.mode === 'lien' ? 'Construire la route' : 'Creuser le canal', 'primary')}</div>`; }
+        if (A.mode === 'lien' || A.mode === 'canal') { if (A.de == null) return ''; if (A.vers == null) return `<p class="small">Depuis <b>${esc(S[A.de].name)}</b> : ${pl(dest().length, 'lieu').replace(/s$/, 'x')} à portée, cerclés de vert.</p>`; return `<h3>${esc(S[A.de].name)} – ${esc(S[A.vers].name)}</h3>${((D) => (D ? `<p class="small muted">Elle part de ${esc(D.nom)}, au plus près de ${esc(S[D.vers].name)}.</p>` : ''))(g.ouvragePlan(A.mode, { i: A.de, j: A.vers }).dep)}<div class="btns">${ouv(A.mode, { i: A.de, j: A.vers }, A.mode === 'lien' ? 'Construire la route' : 'Creuser le canal', 'primary')}</div>`; }
         if (A.mode === 'iti') { if (A.vers == null) return A.de == null ? '' : `<p class="small">Depuis <b>${esc(S[A.de].name)}</b>.</p>`; const R = A.sel.map((q) => [q.a, q.b]); return `<h3>${esc(S[A.de].name)} – ${esc(S[A.vers].name)}</h3><p class="small muted">${pl(R.length, 'tronçon')} · ${n0(R.reduce((a, [x, y]) => a + (g.roadAt(x, y)?.km || 0), 0))} km</p><div class="btns">${ouv('route', { L: R, nom: `Itinéraire ${S[A.de].name} – ${S[A.vers].name}` }, 'Monter chaque tronçon d’un niveau', 'primary')}</div>`; }
         if (A.plus) return pPlusieurs();
         const q = un(), autres = A.ici.length > 1 ? `<div class="chips">${A.ici.map((x, k) => `<button data-cact="o:${k}" class="${q && pareil(x, q) ? 'on' : ''}">${ico(x)} ${esc(nomDe(x))}</button>`).join('')}</div>` : '';

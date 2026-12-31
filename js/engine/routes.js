@@ -22,7 +22,7 @@ export const routes = {
   // ---------- niveaux ----------
   /** Niveau d'origine : les routes de l'histoire et les abords des grandes villes d'abord, un cran de moins en montagne. */
   initRoads() {
-    this.roadUp ||= {}; if (!this._re) { const S = this.sites; this._re = new Map(); this.roads.forEach((r, i) => { if (r.kind !== 'land') return; const a = S[r.a], b = S[r.b], t = Math.min(a.tier || 3, b.tier || 3), rough = this.isRough(a) || this.isRough(b), l = HIST.has(i) ? 3 : t <= 2 ? 2 : 1; this._re.set(key(r.a, r.b), { a: r.a, b: r.b, km: r.km, rough, l0: Math.max(0, l - (rough ? 1 : 0)), ri: i }); }); }
+    this.roadUp ||= {}; if (!this._re) { const S = this.sites; this._re = new Map(); this.roads.forEach((r, i) => { if (r.kind !== 'land') return; const a = S[r.a], b = S[r.b], t = Math.min(a.tier || 3, b.tier || 3), rough = this.isRough(a) || this.isRough(b), l = HIST.has(r.hi) ? 3 : t <= 2 ? 2 : 1; this._re.set(key(r.a, r.b), { a: r.a, b: r.b, km: r.km, rough: r.dur ?? rough, l0: r.l0 ?? Math.max(0, l - (rough ? 1 : 0)), ri: i }); }); }
     this.roadSync();
   },
   roadSync() { for (const l of this.adj) for (const e of l) e.rl = 0; for (const [k, r] of this._re) { const v = clamp(r.l0 + (this.roadUp[k]?.n || 0), 0, 4); r.l = v; for (const [x, y] of [[r.a, r.b], [r.b, r.a]]) for (const e of this.adj[x]) if (e.to === y && e.kind === 'land') e.rl = v; } this.roadVer = (this.roadVer || 0) + 1; },

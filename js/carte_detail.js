@@ -105,7 +105,7 @@ export function dessinerScene(ctx, g, C, V, o) {
   for (const q of R) if (sur(q)) { ctx.strokeStyle = 'rgba(244,190,40,.95)'; ctx.lineWidth = (wR[lv(q)] * f + 9) * px; ctx.stroke(q.path); }
   for (const pas of [0, 1]) for (const q of R) { const l = lv(q); if (l < lvMin && !sur(q)) continue; const w = wR[l] * f, trav = !!g.roadUp[Math.min(q.r.a, q.r.b) * 4096 + Math.max(q.r.a, q.r.b)]?.left; ctx.lineWidth = (pas ? w : w + 2) * px; ctx.strokeStyle = pas ? (trav ? '#d98a1f' : TEINTE_ROUTE[l]) : 'rgba(251,244,222,.9)'; ctx.setLineDash(pas && l < 2 ? [4 * f * px, 3.5 * f * px] : []); ctx.stroke(q.path); }
   ctx.setLineDash([]);
-  for (const l of g.liens || []) if (l.reste > 0) { const a = g.sites[l.a], b = g.sites[l.b]; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.setLineDash([5 * px, 6 * px]); ctx.strokeStyle = '#d98a1f'; ctx.lineWidth = 2.6 * px; ctx.stroke(); ctx.setLineDash([]); }
+  for (const l of g.liens || []) if (l.reste > 0) { const a = l.dep || g.sites[l.a], b = g.sites[l.dep ? l.dep.vers : l.b]; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.setLineDash([5 * px, 6 * px]); ctx.strokeStyle = '#d98a1f'; ctx.lineWidth = 2.6 * px; ctx.stroke(); ctx.setLineDash([]); }
   // villes
   ecran(); const N = [], eluV = new Set(choisis('ville').map((q) => q.i)); C.vus = [];
   for (const v of C.villes) {

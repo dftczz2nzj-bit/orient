@@ -6,12 +6,12 @@ export const ECL = { or: 40, mois: 2, rayon: 50, garde: 24, ecart: 14, equipes: 
 export const QUETES = { vivres: ['Nourrir', 'de bonnes terres, arrosées si possible'], vendre: ['Vendre', 'ce qui se paie cher dans la province'], mines: ['Fouiller', 'des indices de minerai'], port: ['Eau', 'une rive ou une côte'] };
 /** Ce que les éclaireurs trouvent sur place. or, mois, risque : effet sur le chantier ; pop : habitants dès le départ ; chemin : la route ne coûte rien. */
 export const TRAITS = {
-  accueil: { nom: 'Des habitants accueillants', text: '120 habitants de plus, un quart moins cher', or: 0.75, pop: 120, risque: -10 },
-  mefiants: { nom: 'Un pays peuplé mais méfiant', text: '250 habitants de plus, mais 12 % de risque d’échec en plus', or: 1, pop: 250, risque: 12, mois: 1 },
-  bois: { nom: 'Bois et pierre sur place', text: 'un cinquième moins cher, un mois de moins', or: 0.8, mois: -1 },
-  sentier: { nom: 'Un ancien sentier y mène', text: 'le chemin ne coûte rien', or: 1, chemin: 1 },
-  marais: { nom: 'Des marais à assécher', text: 'un tiers plus cher, deux mois de plus', or: 1.33, mois: 2 },
-  paillettes: { nom: 'Des paillettes dans les torrents', text: 'il y a un gisement, reste à le trouver', or: 1, filon: 1 },
+  accueil: { court: 'habitants accueillants', nom: 'Des habitants accueillants', text: '120 habitants de plus, un quart moins cher', or: 0.75, pop: 120, risque: -10 },
+  mefiants: { court: 'habitants méfiants', nom: 'Un pays peuplé mais méfiant', text: '250 habitants de plus, mais 12 % de risque d’échec en plus', or: 1, pop: 250, risque: 12, mois: 1 },
+  bois: { court: 'bois et pierre', nom: 'Bois et pierre sur place', text: 'un cinquième moins cher, un mois de moins', or: 0.8, mois: -1 },
+  sentier: { court: 'ancien sentier', nom: 'Un ancien sentier y mène', text: 'le chemin ne coûte rien', or: 1, chemin: 1 },
+  marais: { court: 'marais', nom: 'Des marais à assécher', text: 'un tiers plus cher, deux mois de plus', or: 1.33, mois: 2 },
+  paillettes: { court: 'traces de minerai', nom: 'Des paillettes dans les torrents', text: 'il y a un gisement, reste à le trouver', or: 1, filon: 1 },
 };
 const DIRS = [['au nord', 1, 0], ['à l’est', 0, 1], ['au sud', -1, 0], ['à l’ouest', 0, -1]];
 const km = (a, b) => { const R = Math.PI / 180, x = (b.lon - a.lon) * R * Math.cos((a.lat + b.lat) * R / 2), y = (b.lat - a.lat) * R; return 6371 * Math.hypot(x, y); };
@@ -46,12 +46,17 @@ export const eclaireurs = {
   eclRenvoyer(id, pid = this.player) { const p = this.polities[pid]; p.ecl = (p.ecl || []).filter((e) => e.id !== id); this.emit(false); },
   /** La terre d'une proposition, telle qu'on la mettrait en valeur, avec ce que les éclaireurs y ont trouvé. */
   terreEcl(lat, lon, tr = null, pid = this.player) { const s = this.terreLibre(lat, lon, pid); if (s.non || !TRAITS[tr]) return s; return { ...s, tr, route: TRAITS[tr].chemin ? { ...s.route, cost: 0 } : s.route }; },
+  /** Tout ce qu'il faut pour comparer un emplacement aux autres : la meilleure culture pour ce qu'on cherche, ouverte par la couronne. */
+  eclFiche(c, but = 'vivres', pid = this.player) {
+    const s = this.terreEcl(c.lat, c.lon, c.tr, pid); if (s.non) return { non: s.non }; const res = this.meilleureTerre(pid, [s], { vivres: 'nourrir', vendre: 'exporter' }[but] || null)?.[1] || this.cultures(s)[0], P = but === 'mines' ? this.prospPlan(s, pid) : this.valeurPlan(s, 'etat', res, pid), R = s.route;
+    return { sol: this.fertilite(s), eau: this.rivePres(c.lat, c.lon) || s._riv, cote: s.cote, rude: this.isRough(s), vente: this.cultures(s).filter((r) => !RESOURCES[r].food).sort((a, b) => this.prixDe(s.region, b) - this.prixDe(s.region, a)).slice(0, 2), km: R.km, surRoute: !R.cost && !TRAITS[c.tr]?.chemin, depart: R.nom, acces: s._am, res, cost: P.cost, mois: P.mois, risque: P.risque || 0, pop: 40 + (TRAITS[c.tr]?.pop || 0), tr: c.tr };
+  },
   traitPlan(s, P) { const T = TRAITS[s?.tr]; if (!T) return P; const r = s.route?.cost || 0; P.cost = Math.round((P.cost - r) * T.or / 10) * 10 + r; P.mois = Math.max(1, P.mois + (T.mois || 0)); if (P.risque != null) P.risque = Math.max(0, Math.min(70, P.risque + (T.risque || 0))); return P; },
   eclTrouver(e, pid = this.player) {
-    const L = []; for (let k = 0; k < 60 && L.length < 26; k++) {
-      const q = loin(e, ECL.rayon * Math.sqrt(this.rand()), this.rand() * 6.283), lat = Math.round(q.lat * 1000) / 1000, lon = Math.round(q.lon * 1000) / 1000, s = this.terreLibre(lat, lon, pid); if (s.non) continue;
-      const f = this.fertilite(s), eau = s._riv || s.cote ? 1 : 0, C = this.cultures(s).filter((r) => !RESOURCES[r].food), prix = C.length ? Math.max(...C.map((r) => this.prixDe(s.region, r))) : 0, filon = !this.gisementLibre(s).vide;
-      L.push({ lat, lon, f, eau, filon, v: { vivres: f + eau, vendre: prix * 1.6 + f * 0.4, mines: (filon ? 2.2 : 0) + (this.isRough(s) ? 0.6 : 0), port: eau * 1.8 + f * 0.3 }[e.but] + this.rand() * 1.3 });
+    const L = []; const B = this.rivages(e, ECL.rayon); for (let k = 0; k < B.length + 60 && L.length < B.length + 20; k++) {   // les rives d'abord, puis au hasard
+      const q = B[k] || loin(e, ECL.rayon * Math.sqrt(this.rand()), this.rand() * 6.283), lat = Math.round(q.lat * 1000) / 1000, lon = Math.round(q.lon * 1000) / 1000, s = this.terreLibre(lat, lon, pid); if (s.non) continue;
+      const f = this.fertilite(s), riv = this.rivePres(lat, lon) ? 1 : 0, eau = riv || s.cote ? 1 : 0, C = this.cultures(s).filter((r) => !RESOURCES[r].food), prix = C.length ? Math.max(...C.map((r) => this.prixDe(s.region, r))) : 0, filon = !this.gisementLibre(s).vide;
+      L.push({ lat, lon, f, eau, filon, v: { vivres: f + eau, vendre: prix * 1.6 + f * 0.4, mines: (filon ? 2.2 : 0) + (this.isRough(s) ? 0.6 : 0), port: eau * 1.8 + f * 0.3 }[e.but] + riv * (e.but === 'mines' ? 1.5 : 3) + this.rand() * 1.3 });
     }
     const R = [], pris = new Set(); for (const c of L.sort((a, b) => b.v - a.v)) {
       if (R.length >= 3) break; if (R.some((x) => km(x, c) < ECL.ecart)) continue; const T = Object.keys(TRAITS).filter((t) => !pris.has(t) && (t === 'paillettes' ? c.filon : t === 'marais' ? c.f >= 3 : true)); let tr = null; if (c.filon && e.but === 'mines' && this.rand() < 0.75) tr = 'paillettes'; else if (this.rand() < 0.8) tr = T[Math.floor(this.rand() * T.length)]; if (tr && tr !== 'paillettes') pris.add(tr); R.push({ lat: c.lat, lon: c.lon, tr });
@@ -60,7 +65,7 @@ export const eclaireurs = {
   eclMois(notes) {
     const p = this.polities[this.player]; if (!p?.ecl?.length) return;
     for (const e of [...p.ecl]) {
-      if (e.left > 0) { if (--e.left > 0) continue; e.C = this.eclTrouver(e); e.t = this.t; if (e.C.length) notes.push({ type: 'build', text: `Vos éclaireurs reviennent ${e.nom.replace(/^au(tour)? /, (m) => (m === 'au ' ? 'du ' : 'des environs ')).replace(/^à l’/, 'de l’')} : ${e.C.length} emplacement${e.C.length > 1 ? 's' : ''} (Travaux, Fonder)` }); else { p.ecl = p.ecl.filter((x) => x !== e); notes.push({ type: 'build', text: `Vos éclaireurs n’ont rien trouvé ${e.nom}` }); } continue; }
+      if (e.left > 0) { if (--e.left > 0) continue; e.C = this.eclTrouver(e); e.t = this.t; if (e.C.length) notes.push({ type: 'build', text: `Vos éclaireurs reviennent ${e.nom.replace(/^au(tour)? /, (m) => (m === 'au ' ? 'du ' : 'des environs ')).replace(/^à l’/, 'de l’')} : ${e.C.length} emplacement${e.C.length > 1 ? 's' : ''} (Travaux, Villages)` }); else { p.ecl = p.ecl.filter((x) => x !== e); notes.push({ type: 'build', text: `Vos éclaireurs n’ont rien trouvé ${e.nom}` }); } continue; }
       e.C = e.C.filter((c) => !this.terreLibre(c.lat, c.lon).non); if (!e.C.length || this.t - e.t > ECL.garde) p.ecl = p.ecl.filter((x) => x !== e);
     }
   },

@@ -52,7 +52,7 @@ export function buildRoadSprites(game, T, shown) {
     const a = S[rd.a], b = S[rd.b]; if (a.kind === 'mer' || b.kind === 'mer' || !shown(rd)) return;
     const pts = roadPoints(rd, a, b); if (pts.length < 2) return;
     const tier = Math.min(a.tier || 3, b.tier || 3), st = game.roadAt?.(rd.a, rd.b), imp = st ? [1, 1, 2, 3, 3][st.l] : tier <= 1 ? 3 : tier === 2 ? 2 : 1;
-    const hid = hist.get(ri);
+    const hid = hist.get(rd.hi);
     const mid = pts[pts.length >> 1], [lat, lon] = unproject(mid[0], mid[1]);
     const mine = !hid && own.get(`${rd.a}|${rd.b}`), cut = mine ? mine.lastIndexOf('_') : 0, sp = mine && T[mine.slice(0, cut)]?.[mine.slice(cut + 1) - 1];
     const key = sp ? mine : hid && T['ro_h_' + hid] ? 'ro_h_' + hid : pickTex(roadTerrain(lat, lon), imp); if (!key) return;
