@@ -3,7 +3,7 @@ import { GISEMENTS } from '../data/sols.js';
 import { vivrier } from '../data/resources.js';
 import { project } from '../geo.js';
 import { isLandAt } from '../terrain.js';
-import { lacPres } from '../lacs.js';
+import { lacPres, merKm } from '../lacs.js';
 import { LIEN } from './implantations.js';
 import { PROSP } from './valeur.js';
 import { RAC } from './raccords.js';
@@ -28,7 +28,7 @@ export const villages = {
     if (serre || (this.fondations || []).some((f) => kmE(ici, f) < LIBRE.pres)) return non(`Trop près de ${serre ? serre[1].name : 'la ville en fondation'} (${LIBRE.pres} km au moins)`);
     if (pres.owner !== pid) return non('Vous n’êtes pas chez vous ici'); const m = this.raccords(lat, lon, pid, 1, LIBRE.chemin)[0]; if (!m) return non('Aucun chemin possible vers un de vos lieux');
     const [x, y] = project(lat, lon), s = { neuf: 1, id: `l${cle(lat, lon)}`, sol: `l${cle(lat, lon)}`, lat, lon, x, y, index: -1, name: '', kind: 'ferme', owner: pid, region: pres.region, culture: pres.culture, pop: 0, food: 0, content: 60, slots: 2, lv: { res: 0, urb: 0, def: 0, rel: 0, port: 0 }, queue: [], garrison: [], resource: null };
-    const rude = this.isRough(s) || this.isRough(m), cote = [0, 1, 2, 3, 4, 5, 6, 7].some((q) => { const a = q * Math.PI / 4, la = lat + 0.11 * Math.sin(a), lo = lon + 0.11 * Math.cos(a); return !isLandAt(la, lo) && !lacPres(la, lo, 12); });
+    const rude = this.isRough(s) || this.isRough(m), cote = [0, 1, 2, 3, 4, 5, 6, 7].some((q) => { const a = q * Math.PI / 4, la = lat + 0.11 * Math.sin(a), lo = lon + 0.11 * Math.cos(a); return !isLandAt(la, lo) && !lacPres(la, lo, 12); }) && merKm(lat, lon, 40) < 30;
     s.cote = cote; s._riv = this.rivePres(lat, lon) || this.eauLibre(lat, lon); s.res = vivrier(s); s.route = { de: m.de, nom: m.nom, x: m.x, y: m.y, R: m, km: Math.round(m.km), cost: m.km <= RAC.village && m.sur ? 0 : Math.max(20, Math.round(m.km * LIEN.or / 100 * (rude ? 2 : 1) / 10) * 10), mois: Math.max(1, Math.ceil(m.km / LIEN.kmMois)) };
     s._am = (m.sur ? Math.min(...m.sur.map((i) => this.accesMois(this.sites[i]) + Math.hypot(this.sites[i].x - m.x, this.sites[i].y - m.y) * KM / 400)) : this.accesMois(this.sites[m.i])) + m.km * (rude ? 1.6 : 1) / 400; return fin(s);
   },

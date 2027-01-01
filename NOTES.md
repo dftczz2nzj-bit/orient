@@ -307,3 +307,7 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - Un bout de route peut être `{ lat, lon }` : embarcadère ou cité prévus (`prevus`). `voieReelle(q)` donne les vrais tronçons et ceux qui attendent une naissance. Ne pas nommer une méthode `voieTr` : voies.js s'en sert comme champ.
 - Les ingénieurs ajoutent ces routes à leurs systèmes (`acces: 1`, 25 % du prix au plus).
 - Un lieu peut naître sur une route en travaux : `couperRoute` garde les travaux des deux côtés, financement compris (`gc`, `m0`).
+
+## 48. Eaux fermées : ni port ni marine
+- `LACUSTRES` et `ferme(s)` (engine/lacustre.js) : grands lacs, Caspienne, Aral, hauts fleuves. Jamais `coastal`, port fluvial au plus. La Méditerranée, la mer Noire, le Golfe et la mer Rouge restent ouverts.
+- `merKm(lat, lon)` (lacs.js) : distance à la mer ouverte. Un lieu fondé n'est côtier qu'à moins de 30 km ; un ancien, mal classé, devient `clos` à la relecture et ses navires rejoignent un port de mer (`lacsAnciens`).

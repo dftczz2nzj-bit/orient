@@ -1,5 +1,5 @@
 // Les lacs de la carte : leur rive (celle du fond de carte) et les eaux que les barques y sillonnent.
-import { LAND_RINGS } from './data/land.js';
+import { BBOX, LAND_RINGS } from './data/land.js';
 
 /** Un point au milieu de l'eau suffit à retrouver chaque lac dans le fond de carte. Le 1 final : eau salée, qui n'arrose pas les terres.
     N'y sont pas les retenues modernes, les salines ni les lagunes. */
@@ -59,4 +59,19 @@ export function surLaRive(p, km = 3) {
   const [la, lo] = p.rive, d = km / KMD; let best = null, v = -1;
   for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, q = [la + d * Math.sin(a), lo + d * Math.cos(a) / p.l.kx]; if (dans(p.l.r, ...q)) continue; const w = Math.min(...p.l.r.map(([x, y]) => (y - q[0]) ** 2 + ((x - q[1]) * p.l.kx) ** 2)); if (w > v) { v = w; best = q; } }
   return best || p.rive;
+}
+
+/** Distance (km) de la mer ouverte la plus proche, Méditerranée et mer Noire comprises. Les eaux enfermées dans les terres (Caspienne, Aral, grands lacs) et leurs îles ne comptent pas. */
+let OUV = null;
+export function merKm(lat, lon, max = 200) {
+  OUV ||= (() => {
+    const B = LAND_RINGS.map((r) => r.reduce((b, [x, y]) => [Math.min(b[0], y), Math.max(b[1], y), Math.min(b[2], x), Math.max(b[3], x)], [99, -99, 999, -999])), bord = (v, w) => Math.abs(v - w) < 0.02;
+    return LAND_RINGS.map((r, k) => ({ r, b: B[k] })).filter(({ r }, k) => { const la = (r[0][1] + r[1][1]) / 2, lo = (r[0][0] + r[1][0]) / 2; return !LAND_RINGS.some((q, m) => m !== k && la > B[m][0] && la < B[m][1] && lo > B[m][2] && lo < B[m][3] && dans(q, la, lo)); })
+      .map(({ r, b }) => ({ b, L: r.map((p, i) => [r[(i || r.length) - 1], p]).filter(([p, q]) => ![[0, BBOX.lonMin], [0, BBOX.lonMax], [1, BBOX.latMin], [1, BBOX.latMax]].some(([c, v]) => bord(p[c], v) && bord(q[c], v))) }));   // le bord de la carte n'est pas une côte
+  })();
+  const k = Math.cos(lat * R); let v = max / KMD; for (const { b, L } of OUV) {
+    if (lat < b[0] - v || lat > b[1] + v || lon < b[2] - v / k || lon > b[3] + v / k) continue;
+    if (lat < -9.3 && lon > 33.5 && lon < 35.3) return max;   // le lac Malawi, coupé par le bord de la carte
+    for (const [p, q] of L) { const ax = (p[0] - lon) * k, ay = p[1] - lat, dx = (q[0] - p[0]) * k, dy = q[1] - p[1], n = dx * dx + dy * dy, t = n ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / n)) : 0, d = Math.hypot(ax + t * dx, ay + t * dy); if (d < v) v = d; }
+  } return v * KMD;
 }

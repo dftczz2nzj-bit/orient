@@ -159,7 +159,7 @@ export class Game {
       };
     });
     this.byId = new Map(this.sites.map((s) => [s.id, s]));
-    this.roads = ROADS.map(([a, b, kind, len, path], hi) => ({ a, b, kind, len, km: len * KM, path: path?.length > 1 ? path : undefined, hi }));   // hi : son numéro d'origine, même quand la liste change
+    this.roads = ROADS.map(([a, b, kind, len, path], hi) => ({ a, b, kind, len, km: len * KM, path: path?.length > 1 ? path : undefined, hi })).filter((r) => r.kind === 'land' || [r.a, r.b].every((i) => this.sites[i].coastal || this.sites[i].kind === 'mer'));   // hi : son numéro d'origine, même quand la liste change
     this.adj = this.sites.map(() => []);
     for (const r of this.roads) {
       this.adj[r.a].push({ to: r.b, kind: r.kind, len: r.len, km: r.km });

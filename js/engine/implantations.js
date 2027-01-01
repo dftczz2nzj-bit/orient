@@ -4,7 +4,7 @@ import { RIVERS } from '../data/relief.js';
 import { isLandAt } from '../terrain.js';
 import { KM } from './util.js';
 import { pointsRoute } from '../traces.js';
-import { lacPres, surLaRive } from '../lacs.js';
+import { lacPres, merKm, surLaRive } from '../lacs.js';
 import { NATIONS, LOCAUX, peupleLieu } from '../data/noms_villes.js';
 
 const TRACE = new WeakMap();   // les fleuves, en coordonnées de la carte
@@ -18,7 +18,7 @@ export const CITE = { or: 800, mois: 6, hab: 300, pres: 20, rive: 20 };
 export const LIEN = { or: 200, kmMois: 40 };
 const km = (a, b) => { const R = Math.PI / 180, x = (b.lon - a.lon) * R * Math.cos((a.lat + b.lat) * R / 2), y = (b.lat - a.lat) * R; return 6371 * Math.hypot(x, y); };
 /** La mer, et non un lac, touche-t-elle ce point ? */
-const bordMer = (lat, lon) => Array.from({ length: 8 }, (_, k) => k * Math.PI / 4).some((a) => { const la = lat + 0.11 * Math.sin(a), lo = lon + 0.11 * Math.cos(a); return !isLandAt(la, lo) && !lacPres(la, lo, 12); });
+const bordMer = (lat, lon) => Array.from({ length: 8 }, (_, k) => k * Math.PI / 4).some((a) => { const la = lat + 0.11 * Math.sin(a), lo = lon + 0.11 * Math.cos(a); return !isLandAt(la, lo) && !lacPres(la, lo, 12); }) && merKm(lat, lon, 40) < 30;   // ni la Caspienne ni un grand lac
 
 export const implantations = {
   /**
@@ -247,7 +247,7 @@ export const implantations = {
     const avant = this.sites.length, i = avant, [x, y] = project(d.lat, d.lon);
     const pres = this.sites.filter((s) => s.kind !== 'mer' && s.kind !== 'pont').reduce((a, s) => (km(d, s) < km(d, a) ? s : a));
     const s = {
-      id: d.id, name: d.name, lat: d.lat, lon: d.lon, kind: d.kind || 'ville', coastal: d.coastal, port: false, spec: null, polity: null, building: d.kind ? 'none' : 'village', tier: d.tier || 4, index: i, x, y, foundee: 1, ...(d.sol ? { sol: d.sol } : {}), ...(d.car ? { car: 1 } : {}), ...(d.ft ? { ft: 1 } : {}), ...(d.rv ? { rv: d.rv } : {}),
+      id: d.id, name: d.name, lat: d.lat, lon: d.lon, kind: d.kind || 'ville', coastal: !!d.coastal && merKm(d.lat, d.lon, 40) < 30, ...(d.coastal && merKm(d.lat, d.lon, 40) >= 30 ? { clos: 1 } : {}), port: false, spec: null, polity: null, building: d.kind ? 'none' : 'village', tier: d.tier || 4, index: i, x, y, foundee: 1, ...(d.sol ? { sol: d.sol } : {}), ...(d.car ? { car: 1 } : {}), ...(d.ft ? { ft: 1 } : {}), ...(d.rv ? { rv: d.rv } : {}),
       owner: null, culture: pres.culture, resource: null, res: null, slots: d.fluv || d.kind === 'pont' ? 1 : 2, lv: { res: 0, urb: 0, def: 0, rel: 0, port: 0 }, wall: 0,
       pop: 0, content: 60, food: 0, reserve: 0, vets: 0, tech: pres.tech, techPts: 0, queue: [], garrison: [], region: pres.region, conquered: 0, comptoir: null, siege: null, gold: 0, foodNet: 0, order: 0, seenBy: null,
     };
