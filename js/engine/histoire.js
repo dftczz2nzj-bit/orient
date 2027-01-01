@@ -72,7 +72,7 @@ export const histoire = {
   },
   /** Une fois par mois : parfois, l'Histoire s'invite. */
   histMois(notes) {
-    this.histVus ||= new Set((this.chron || []).map((c) => c.h)); this.histSuites(); if (this.t < HIST.debut || this.rand() > HIST.chance) return; const me = this.player, vois = new Set(this.neighborsOf(me)), L = [];
+    this.histVus ||= new Set((this.histo || []).map((c) => c.h)); this.histSuites(); if (this.t < HIST.debut || this.rand() > HIST.chance) return; const me = this.player, vois = new Set(this.neighborsOf(me)), L = [];
     for (const E of EVTS) { const S = this.histPeut(E); if (!S) continue; const Q = new Set([S.owner]); for (const e of E.L) if (e.a) { Q.add(this.vivant(e.a)); Q.add(this.vivant(e.b)); } L.push([E, S, (Q.has(me) ? 3.5 : [...Q].some((q) => vois.has(q)) ? 1.8 : 1) * this.histTerrain(E, S)]); }
     if (!L.length) return; let v = this.rand() * L.reduce((a, x) => a + x[2], 0), i = 0; while (i < L.length - 1 && (v -= L[i][2]) > 0) i++; this.histArrive(L[i][0], L[i][1], notes);
   },
@@ -83,7 +83,7 @@ export const histoire = {
   },
   histArrive(E, S, notes) {
     const me = this.player, gu = E.L.find((e) => e.k === 'g'), a = gu && this.vivant(gu.a), b = gu && this.vivant(gu.b), plus = E.L.reduce((n, e) => n + (e.n == null ? 0 : gene(e) ? -1 : 1), 0);
-    (this.histVus ||= new Set()).add(E.id); (this.chron ||= []).push({ h: E.id, t: this.t, s: S.index }); let q = null;
+    (this.histVus ||= new Set()).add(E.id); (this.histo ||= []).push({ h: E.id, t: this.t, s: S.index }); let q = null;
     if (a === me) q = 'att'; else if (b === me) q = 'def'; else if (S.owner === me) q = E.L.some((e) => e.k === 'rev') ? 'rev' : MAL.has(E.fam) ? 'mal' : plus > 0 ? 'bien' : 'dur';
     const ici = b === me && S.owner !== me ? this.sites[this.capitalOf(me)] : a === me && S.owner !== me ? this.sites[this.capitalOf(me)] : S;
     if (q && (this.polities[me].askMode ?? 2) && this.asks.length < 4 && ici) { const k = `hist_${q}`; this.asks.push({ id: this.newId('a'), k, t: this.t, s: ici.index, h: E.id, c: ASKS[k].m ? this.askCost(ASKS[k].m) : 0 }); return; }
