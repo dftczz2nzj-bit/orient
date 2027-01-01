@@ -171,7 +171,7 @@ export const diplo = {
     const G = this.warGroup(q, me), seul = !!G && solo && G.foes.length > 1 && G.lead !== q, chef = !G || seul ? q : G.lead, cibles = !G || seul ? [q] : G.foes;
     const gap = Math.max(0, !G || seul ? this.warGap(me, q) : G.gap), P = this.polities[chef], sel = new Set(ids);
     const touche = (s) => s.coastal || s.lv.port > 0 || this.adj[s.index].some((e) => this.sites[e.to].owner === me || sel.has(e.to));
-    const sites = this.sites.filter((s) => cibles.includes(s.owner) && s.kind !== 'pont' && s.kind !== 'mer' && this.isKnown(s.index)).map((s) => ({ i: s.index, cost: 3 + 3 * this.weight(s), capital: this.polities[s.owner].capital === s.index, why: touche(s) ? '' : 'Trop loin de chez vous : exigez d’abord un lieu voisin' }));
+    const sites = this.sites.filter((s) => cibles.includes(s.owner) && !this.cachee(s) && s.kind !== 'pont' && s.kind !== 'mer' && this.isKnown(s.index)).map((s) => ({ i: s.index, cost: 3 + 3 * this.weight(s), capital: this.polities[s.owner].capital === s.index, why: touche(s) ? '' : 'Trop loin de chez vous : exigez d’abord un lieu voisin' }));
     const total = sites.reduce((a, e) => a + (sel.has(e.i) ? e.cost : 0), 0);
     const seuil = this.seuilPaix(chef, me, seul), ready = gap >= seuil || (gap > 0 && (P.weary || 0) >= (seul ? 6 : 10));
     return { gap, ready, seuil, seul, chef, cibles, sites, total, left: gap - total, gold: Math.round(Math.min(P.gold, Math.max(0, gap - total) * 12)) };

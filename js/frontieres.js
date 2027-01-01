@@ -267,16 +267,16 @@ function pastille(ctx, pid, x, y, R) {
   ctx.save(); ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.clip(); pavillon(ctx, pid, x - R * 1.5, y - R, R * 3); ctx.restore();
   ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.strokeStyle = '#1c120a'; ctx.lineWidth = 1.2; ctx.stroke();
 }
-/** Un lieu sans maître : disque blanc cerclé de rouge en tirets, avec un « ? ». */
+/** Un lieu sans maître : un simple point clair, cerclé de brun. */
 function sansMaitre(ctx, x, y, R) {
-  ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.setLineDash([3, 2]); ctx.strokeStyle = '#d32216'; ctx.lineWidth = 2.2; ctx.stroke(); ctx.setLineDash([]);
-  if (R >= 5.5) { ctx.fillStyle = '#d32216'; ctx.font = `800 ${Math.round(R * 1.45)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', x, y + 0.5); }
+  ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fillStyle = '#f3e7c6'; ctx.fill(); ctx.strokeStyle = '#4a3320'; ctx.lineWidth = 1.5; ctx.stroke();
+  if (R >= 4) { ctx.beginPath(); ctx.arc(x, y, R * 0.36, 0, 7); ctx.fillStyle = '#4a3320'; ctx.fill(); }
 }
 /** Carte stratégique : la mer, les couleurs des nations, les routes et les villes. Rien d'autre. */
 export function carteStrategique(ov, ctx) {
   const g = ov.game, r = ov.r, cam = ov.cam, s = cam.scale, dpr = r.dpr || 1, [ox, oy] = cam.toScreen(0, 0), px = 1 / s;
   const world = () => ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy), screen = () => ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const vu = (i) => !ov.fogOn || g.isKnown(i), tout = r.voirTerres || g.regle < 2, vides = tout ? null : g.cheminsVides(), tu = (t) => !tout && g.selected !== t.index && (g.cachee(t) || (t.car && !t.rang && !(t.lv.def > 0 || t.wall > 0 || t.relais > 0)));   // terres vierges et simples carrefours : tus ici aussi
+  const vu = (i) => !ov.fogOn || g.isKnown(i), tout = g.regle < 2, vides = tout ? null : g.cheminsVides(), tu = (t) => !tout && (g.cachee(t) || (t.car && !t.rang && !(t.lv.def > 0 || t.wall > 0 || t.relais > 0)));   // terres vierges et simples carrefours : tus ici aussi
   ctx.save(); screen(); ctx.fillStyle = '#2a2118'; ctx.fillRect(0, 0, cam.w, cam.h);
   world(); ctx.fillStyle = '#9db4bd'; ctx.fillRect(0, 0, WORLD_W, WORLD_H);
   r.merIllustree?.(world, s);
@@ -324,7 +324,7 @@ export function carteStrategique(ov, ctx) {
     const cap = t.owner && g.polities[t.owner]?.capital === i, tier = importance(t);
     const simple = t.owner && !pont && !cap && !(t.owner === g.player && (t.rang || t.depot));   // le drapeau suffit, sans point
     const camp = t.owner === g.player && t.depot, rang = t.owner === g.player ? t.rang || (camp ? 'camp' : null) : null, mine = t.owner === g.player && s >= 5;
-    if (!t.owner) LIBRES.push({ x, y, R: Math.max(4, Math.min(8, (pont ? 2.5 : 3.5) + s / 5)), i });
+    if (!t.owner) LIBRES.push({ x, y, R: t.vl || pont ? Math.max(2.5, Math.min(5, 2 + s / 9)) : Math.max(4, Math.min(7, 3.5 + s / 6)), i });
     if (pont ? !rang && !mine && !(libre && s >= 5) && g.selected !== i && s < 9 : !cap && !rang && !mine && g.selected !== i && (s < 2.5 || (s < 5 && tier < 4) || (s < 9 && tier < 3) || (s < 14 && tier < 2))) {
       if (t.owner && !loin) pavillon(ctx, t.owner, x - fw * 0.35, y - fw * 0.23, fw * 0.7);   // même les petits lieux disent à qui ils sont
       continue;

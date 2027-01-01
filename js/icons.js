@@ -1,3 +1,4 @@
+import { culte } from './data/cultes.js';
 import { ui } from './data/icones.js';
 import { drawPennant } from './flags.js';
 import { drawUnitSprite, hasUnitImage } from './unitsprites.js';
@@ -29,7 +30,7 @@ const SETS = {
   fort: { eu: 'eu', ar: 'ar', pe: 'pe', hi: 'hi', sk: 'sk', zh: 'zh', ko: 'ko', ja: 'ja', no: 'no', bu: 'bu', ma: 'ma', af: 'af' },
   def: { eu: 'eu', ar: 'ar', pe: 'mu', hi: 'mu', sk: 'mu', zh: 'zh', ko: 'zh', ja: 'ja', no: 'zh', bu: 'zh', ma: 'ar', af: 'ar' },
   port: { eu: 'eu', ar: 'ar', pe: 'ar', af: 'ar', hi: 'in', sk: 'in', zh: 'zh', ko: 'zh', ja: 'ja', no: 'zh', bu: 'ma', ma: 'ma' },
-  rel: { eu: 'eu', ar: 'mu', pe: 'mu', hi: 'hi', sk: 'sk', zh: 'zh', ko: 'zh', ja: 'ja', no: 'no', bu: 'bu', ma: 'mu', af: 'af' },
+  rel: { afm: 'mu', eu: 'eu', ar: 'mu', pe: 'mu', hi: 'hi', sk: 'sk', zh: 'zh', ko: 'zh', ja: 'ja', no: 'no', bu: 'bu', ma: 'mu', af: 'af' },
 };
 export const buildingKey = (cat, culture, lv) => {
   const set = SETS[cat] && SETS[cat][culture];
@@ -66,7 +67,7 @@ export function siteBuildingKey(site) {
   // un seul bâtiment : on montre celui-là ; plusieurs : urbain d'abord, puis défense, religion, port, ressource
   if (lv.urb > 0 && (lv.def > 0 || site.wall > 0)) { const f = buildingKey('fort', cult, lv.urb); if (f && f.startsWith('b_fort')) return f; }
   for (const cat of ['urb', 'def', 'rel', 'port', 'res']) {
-    if (lv[cat] > 0) { const k = buildingKey(cat, cult, lv[cat]); if (k) return k; }
+    if (lv[cat] > 0) { const k = buildingKey(cat, cat === 'rel' ? culte(site) : cult, lv[cat]); if (k) return k; }
   }
   return buildingKey('urb', cult, 1) || null;
 }

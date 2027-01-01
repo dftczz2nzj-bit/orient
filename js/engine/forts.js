@@ -18,7 +18,7 @@ export const forts = {
     const [x, y] = project(lat, lon), S = this.sites, L = S.filter((s) => s.kind !== 'mer').map((s) => [Math.hypot(s.x - x, s.y - y) * KM, s]).sort((a, b) => a[0] - b[0]);
     if (colle) { const c = this.surRoute(lat, lon, FORT.colle); if (!c) return no('Aucune route assez près : choisissez l’emplacement libre'); P.lat = c.lat; P.lon = c.lon; P.sur = c.sur; P.route = c.nom; }
     if (!isLandAt(P.lat, P.lon) || lacPres(P.lat, P.lon, 1)?.dans) return no('Il faut la terre ferme');
-    const [px, py] = project(P.lat, P.lon), M = L.map(([, s]) => [Math.hypot(s.x - px, s.y - py) * KM, s]).sort((a, b) => a[0] - b[0]), gene = M.find(([d, s]) => d < FORT.pres && !(this.cachee(s) && d > 5)); if (gene) return no(`Trop près de ${gene[1].name} (${FORT.pres} km au moins)`);
+    const [px, py] = project(P.lat, P.lon), M = L.map(([, s]) => [Math.hypot(s.x - px, s.y - py) * KM, s]).sort((a, b) => a[0] - b[0]), gene = M.find(([d, s]) => d < FORT.pres && !this.cachee(s)); if (gene) return no(`Trop près de ${gene[1].name} (${FORT.pres} km au moins)`);
     if ((this.fondations || []).some((f) => { const [a, b] = project(f.lat, f.lon); return Math.hypot(a - px, b - py) * KM < FORT.pres; })) return no('Trop près d’un autre chantier');
     const maitre = M.find(([, s]) => s.owner); if (!maitre || maitre[1].owner !== pid) return no('Vous n’êtes pas chez vous ici'); if (maitre[0] > FORT.terre) return no(`Trop loin de vos terres (${FORT.terre} km au plus)`); if (maitre[1].siege) return no(`${maitre[1].name} est assiégé`);
     P.mere = maitre[1].index;

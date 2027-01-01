@@ -182,7 +182,6 @@ sprBtn.onclick = setSpr;
 try { if (localStorage.getItem('inde2_spr') !== '0') setSpr(); } catch (_) { setSpr(); }
 // affichage fluide : moins de détails sur la carte ; choisi d'office sur un écran tactile, modifiable dans les calques
 { let v = null; try { v = localStorage.getItem('inde2_fluide'); } catch (_) {} renderer.fluide = v === null ? matchMedia('(pointer: coarse)').matches : v === '1'; document.getElementById('fluideBtn').textContent = `Affichage fluide : ${renderer.fluide ? 'oui' : 'non'}`; renderer.resize(); }
-try { if (localStorage.getItem('inde2_terres') === '1') { renderer.voirTerres = true; document.getElementById('terresBtn').textContent = 'Terres à ouvrir : oui'; } } catch (_) {}
 try { if (localStorage.getItem('inde2_pays') === '0') { renderer.sansPays = true; document.getElementById('paysBtn').textContent = 'Noms des pays : non'; } } catch (_) {}
 { const sm = document.getElementById('ver'); if (sm) sm.textContent = `Version ${VERSION} · publiée le ${publiee()}`; }
 { const v = document.createElement('div'); v.textContent = VERSION; v.style.cssText = 'position:fixed;left:8px;bottom:calc(74px + env(safe-area-inset-bottom) - var(--low));z-index:5;font:10px system-ui;color:#3d2c1c;opacity:.55;pointer-events:none;text-shadow:0 0 3px #f1e6c8'; document.body.appendChild(v); }

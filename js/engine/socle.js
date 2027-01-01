@@ -22,7 +22,7 @@ export const socle = {
   giveSite(s, to, { calm = 12, mood = 45, how = 'max', flee = 0 } = {}) {
     const was = s.owner; for (const id of [...s.garrison]) this.removeUnit(id);
     s.owner = to || null; this._ov++; s.siege = null; s.queue = []; s.conquered = to ? calm : 0; s.content = how === 'max' ? Math.min(s.content, mood) : how === 'min' ? Math.max(s.content, mood) : mood;
-    if (!to || s.comptoir === to) s.comptoir = null; s.law = s.lawT = null; s.col = s.colC = null; s.course = false; this.dirty = true;
+    if (!to || s.comptoir === to) s.comptoir = null; s.law = s.lawT = null; s.col = s.colC = null; s.course = false; this.dirty = true; this.suivre(s, was, s.owner);
     return flee && was ? this.flee(s, Math.round(s.pop * flee), was) : null;
   },
 

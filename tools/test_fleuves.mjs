@@ -6,7 +6,7 @@ import { ROAD } from '../js/engine/routes.js';
 import { RELAY_MUL } from '../js/data/slots.js';
 const g = new Game(); g.start(3, 'mu', 7); let bad = 0; const ok = (c, m) => { console.log((c ? 'ok  ' : 'ÉCHEC ') + m); if (!c) bad++; };
 const S = (n) => g.sites.find((s) => s.name === n), a = S('Delhi'), b = S('Patna'), mid = S('Prayag') || S('Kara');
-for (const s of [a, b, mid, ...g.riverNet().at.keys()].map((x) => (typeof x === 'number' ? g.sites[x] : x))) s.owner = 'mu';
+for (const s of [a, b, mid, ...g.riverNet().at.keys()].map((x) => (typeof x === 'number' ? g.sites[x] : x)).filter((q) => q.lon > 74 && q.lon < 87 && q.lat > 23)) s.owner = 'mu';
 g.polities.mu.gold = 1e6; g._ov++; 
 ok(g.riverOf(a.index) === 'Yamuna' && g.riverOf(b.index) === 'Gange', 'Delhi sur la Yamuna, Patna sur le Gange');
 a.lv.port = 0; b.lv.port = 0; a.quai = b.quai = false;

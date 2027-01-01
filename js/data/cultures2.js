@@ -34,5 +34,6 @@ export const REL_NAMES2 = {
   ko: ['Sanctuaire', 'Temple', 'Temple confucéen', 'Grande académie', 'Temple royal'],
   no: ['Cairn sacré', 'Temple de yourtes', 'Sanctuaire du Ciel', 'Monastère tibétain', 'Grand monastère lamaïste'],
   ma: ['Petit sanctuaire', 'Mosquée', 'Grande mosquée à toit étagé', 'Pesantren', 'Grande mosquée-université'],
-  af: ['Chapelle ou petite mosquée', 'Mosquée de corail', 'Église ronde', 'Église taillée dans le roc', 'Grand monastère'],
+  af: ['Chapelle', 'Église ronde', 'Monastère', 'Église taillée dans le roc', 'Grand monastère royal'],
+  afm: ['Petite mosquée', 'Mosquée de corail', 'Médersa', 'Grande mosquée', 'Grande mosquée-université'],
 };

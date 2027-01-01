@@ -462,7 +462,7 @@ export const PLUS = {
 
   // ---------- Afrique ----------
   af: [
-    ['v', 1.2, 'travaux', 'L’église taillée ou la maison de prière', 'Les fidèles de {v} veulent restaurer leur lieu saint, creusé par les anciens.', 'Payer les tailleurs de pierre', 'c+12 rep+2', 'Plus tard', 'c-4'],
+    ['v', 1.2, 'travaux', 'Le lieu saint creusé dans le roc', 'Les fidèles de {v} veulent restaurer leur lieu saint, creusé par les anciens.', 'Payer les tailleurs de pierre', 'c+12 rep+2', 'Plus tard', 'c-4'],
     ['p', 1, 'travaux', 'Les maisons de corail', 'Le quai de {v} s’effrite sous la houle.', 'Rebâtir en pierre de corail', 'c+5 o+0.9', 'Étayer avec des pieux', 'c-2'],
     ['v', 0, 'foire', 'La caravane de l’or et du sel', 'Elle offre de faire étape à {v} si les droits sont doux.', 'Baisser les droits', 'o+0.8 c+6', 'Droits ordinaires', 'o+0.5', 'Les doubler', '?30(o+2)(o-0.6 c-5)'],
     ['v', 0.8, 'canal', 'Les citernes des hauts plateaux', 'Les femmes de {v} marchent des heures pour l’eau.', 'Creuser des citernes', 'f+3 c+8', 'La rivière reste là', 'c-3'],

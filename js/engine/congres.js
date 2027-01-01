@@ -30,7 +30,7 @@ export const congres = {
   },
   /** Un lieu peut-il aller à `to` ? Il doit toucher ses terres (ou un lieu qu'il reçoit), ou la mer. */
   congresLieu(i, to, C = this.cong) {
-    const s = this.sites[i]; if (!s.owner || s.owner === to || s.kind === 'pont' || s.kind === 'mer') return 'Impossible'; if (this.polities[s.owner].capital === i) return 'On ne cède pas sa capitale à un congrès';
+    const s = this.sites[i]; if (!s.owner || s.owner === to || s.kind === 'pont' || s.kind === 'mer' || this.cachee(s)) return 'Impossible'; if (this.polities[s.owner].capital === i) return 'On ne cède pas sa capitale à un congrès';
     if (this.countOwned(s.owner) - C.L.filter((o) => this.sites[o.i].owner === s.owner).length <= 3) return 'Il ne lui resterait presque rien'; const D = new Set(C.L.filter((o) => o.to === to).map((o) => o.i));
     return (s.coastal && this.sites.some((x) => x.owner === to && x.coastal)) || this.adj[i].some((e) => this.sites[e.to].owner === to || D.has(e.to)) ? null : 'Trop loin de ses terres';
   },

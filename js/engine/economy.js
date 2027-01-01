@@ -1,3 +1,4 @@
+import { culte } from '../data/cultes.js';
 import { QUAI } from './fleuves.js';
 import { REDOUTE } from './commandants.js';
 import { stockMax } from './grain.js';
@@ -42,7 +43,7 @@ export const economy = {
     if (C && C.v === this._ov && C.lc === this._lc) return C.m.get(polity) || 0;
     const m = new Map();
     for (const s of this.sites) {
-      if (!s.owner) continue;
+      if (!s.owner || this.cachee(s)) continue;
       const w = this.weight(s), l = this.lordOf(s.owner);
       m.set(s.owner, (m.get(s.owner) || 0) + w);
       if (l && l !== s.owner) m.set(l, (m.get(l) || 0) + w / 2);
@@ -50,7 +51,9 @@ export const economy = {
     this._pts = { v: this._ov, lc: this._lc, m };
     return m.get(polity) || 0;
   },
-  totalPoints() { if (this._tot && this._tot.s === this.sites) return this._tot.n; let n = 0; for (const s of this.sites) if (this.inIndia(s)) n += this.weight(s); this._tot = { s: this.sites, n }; return n; },
+  /** La culture du lieu de culte. En Afrique, églises chez les Éthiopiens, mosquées ailleurs. */
+  culteDe: culte,
+  totalPoints() { if (this._tot && this._tot.s === this.sites && this._tot.t === this.t) return this._tot.n; let n = 0; for (const s of this.sites) if (this.inIndia(s) && !this.cachee(s)) n += this.weight(s); this._tot = { s: this.sites, t: this.t, n }; return n; },
 
   // ---------- avantages nationaux ----------
   refreshNat() {
@@ -333,7 +336,7 @@ export const economy = {
     if (cat === 'relais') return 'Relais d’étape';
     if (cat === 'quai') return 'Embarcadère';
     const owner = s.owner ? this.cultOf(s.owner) : 'hi';
-    return slotName(cat, lv, { culture: cat === 'rel' ? s.relC || s.culture : s.culture, owner, res: s.res });
+    return slotName(cat, lv, { culture: cat === 'rel' ? this.culteDe(s) : s.culture, owner, res: s.res });
   },
 
   // ---------- troupes ----------

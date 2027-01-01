@@ -372,12 +372,12 @@ export class MapRenderer {
 
   // ---------- routes ----------
   /** Brouillard : un lieu inconnu n'est ni dessiné ni relié (seul le fond de carte apparaît). */
-  fogKey() { const g = this.game; return (this.overlayObj && this.overlayObj.fogOn ? 1 : 0) + '|' + (g.fogN || 0) + '|' + (g.fogVer || 0) + (g.regle >= 2 && !this.voirTerres ? `|${this.cleImp()}` : ''); }
+  fogKey() { const g = this.game; return (this.overlayObj && this.overlayObj.fogOn ? 1 : 0) + '|' + (g.fogN || 0) + '|' + (g.fogVer || 0) + (g.regle >= 2 ? `|${this.cleImp()}` : ''); }
   /** Change seulement quand un de ces chemins apparaît ou disparaît : les routes ne sont pas redessinées pour rien. */
   cleImp() { const v = this.game.cheminsVides(); if (this._impV !== v) { this._impV = v; let h = v.size; for (const r of v) h = (h + Math.imul(r.a * 4099 + r.b + 1, 2654435761)) | 0; this._impH = h; } return this._impH; }
-  routeVue(r) { const g = this.game; return this.connu(g.sites[r.a]) && this.connu(g.sites[r.b]) && (this.voirTerres || g.regle < 2 || !g.cheminsVides().has(r)); }
+  routeVue(r) { const g = this.game; return this.connu(g.sites[r.a]) && this.connu(g.sites[r.b]) && (g.regle < 2 || !g.cheminsVides().has(r)); }
 
-  siteShown(site) { return this.connu(site) && (this.voirTerres || this.game.selected === site.index || !this.game.cachee(site)); }
+  siteShown(site) { return this.connu(site) && !this.game.cachee(site); }
   connu(site) {
     const g = this.game;
     if (!this.overlayObj || !this.overlayObj.fogOn || !g.vis || site.kind === 'mer') return true;
@@ -1379,6 +1379,7 @@ export class MapRenderer {
     const vis = visibleLevel(this.cam.scale);
     const strat = this.overlayObj?.layer === 'strategique';   // vue stratégique : toutes vos villes se touchent
     for (const site of this.game.sites) {
+      if (this.game.cachee(site) || (strat && carNu(site))) continue;   // ce qui ne se voit pas ne se touche pas
       if (strat ? siteLevel(site) > vis && site.owner !== this.game.player : this.aVoir && !this.aVoir.has(site.index)) continue;
       const [px, py] = this.cam.toScreen(site.x, site.y);
       const d = Math.hypot(px - sx, py - sy);

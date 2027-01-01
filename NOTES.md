@@ -272,3 +272,10 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - Carte des nations : terres vierges et carrefours nus tus, sauf « Terres à ouvrir ».
 - `aiFort` : les royaumes de l'ordinateur en fondent aussi (un pour huit lieux, dix au plus), d'abord sur les routes de l'ennemi. Vingt ans simulés : une centaine de forts, 7 à 17 % de prises en moins.
 - `prixPrise` : une ferme, une mine ou une plantation sans défense vaut 1 point de guerre (et 1 de lassitude), un fort 2 + 2 par niveau, une ville 3 × poids. `seuilPaix` : le double la première année de guerre.
+
+## 41. Villages libres et terres vides
+- `js/engine/libres.js` : au départ, toute terre vide sans maître devient un village libre de 500 habitants (`vl`). Même culture : il se rallie (`claimable`). Autre culture : `resiste`, puis `soumettre` (un assaut par mois, `assT`). Vaut aussi pour les villes libres.
+- Une terre vide d'un royaume (`cachee`) n'est plus un lieu pour le joueur : ni dessinée, ni touchable (`renderer.pick`), ni listée, ni comptée, ni cédée. Elle suit le village voisin (`suivre`). Pour la nommer sur une route : `nomLieu`.
+- Toute nouvelle liste de lieux doit écarter `g.cachee(s)`.
+- Vieilles parties : converties à la relecture (`vlib`).
+- `js/data/cultes.js` : église chez les Éthiopiens, mosquée chez les autres peuples d'Afrique de l'Est.

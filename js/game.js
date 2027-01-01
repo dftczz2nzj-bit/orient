@@ -68,6 +68,7 @@ import { eaux } from './engine/eaux.js';
 import { villages } from './engine/villages.js';
 import { raccords } from './engine/raccords.js';
 import { forts } from './engine/forts.js';
+import { libres } from './engine/libres.js';
 import { milice } from './engine/milice.js';
 import { recherche } from './engine/recherche.js';
 import { etrangers } from './engine/etrangers.js';
@@ -171,7 +172,7 @@ export class Game {
     }
     this.hadCore = this.sites.some((s) => s.owner === player && s.tier <= 2 && s.kind !== 'pont');
     this._fmT = this._strT = this._cfT = null; this._ln = {}; this.roadUp = {}; this.noms = {}; this.initRoads(); this.initVoies();
-    if (regle >= 2) this.friches();
+    if (regle >= 2) { this.friches(); this.peuplerLibres(); }
     this.initPeople();
     this.initArmies();
     for (const id of Object.keys(this.polities)) this.capitalOf(id);
@@ -254,7 +255,7 @@ export class Game {
   polityName(id) { return id && POLITIES[id] ? POLITIES[id].name : 'Territoire libre'; }
   neighbors(index) { return this.adj[index].map((e) => ({ site: this.sites[e.to], ...e })); }
   ownedBy(polity) { return this.sites.filter((s) => s.owner === polity); }
-  countOwned(polity) { let n = 0; for (const s of this.sites) if (s.owner === polity) n++; return n; }
+  countOwned(polity) { let n = 0; for (const s of this.sites) if (s.owner === polity && !this.cachee(s)) n++; return n; }
   newId(prefix) { return `${prefix}${this.nextId++}`; }
   select(index) { this.selected = index; this.emit(false); }
   setPlayer(polity) { this.player = polity; this.recompute(); this.emit(false); }
@@ -262,4 +263,4 @@ export class Game {
   recompute() { if (this.busy) return; this.economyPreview(); this.refreshFog(); this.buildAlerts(); }
 }
 
-Object.assign(Game.prototype, lacustre, passage, financement, valeur, marche, ateliers, eaux, villages, raccords, forts, eclaireurs, milice, etrangers, recherche, savoirBilan, envois, privileges, prisonniers, congres, expeditions, confreries, desseins, logistique, projets, oeuvre, canaux, chantiers, implantations, socle, charges, carrieres, agentes, routes, marches, sympathies, solidarite, guerres, coalition, batir, effectifs, gouverneurs, ralliement, retour, rappel, savoir, places, commandants, marechal, bilan, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, dettes, noms, terres, fleuves, transports, fog, events);
+Object.assign(Game.prototype, lacustre, passage, financement, valeur, marche, ateliers, eaux, villages, raccords, forts, libres, eclaireurs, milice, etrangers, recherche, savoirBilan, envois, privileges, prisonniers, congres, expeditions, confreries, desseins, logistique, projets, oeuvre, canaux, chantiers, implantations, socle, charges, carrieres, agentes, routes, marches, sympathies, solidarite, guerres, coalition, batir, effectifs, gouverneurs, ralliement, retour, rappel, savoir, places, commandants, marechal, bilan, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, dettes, noms, terres, fleuves, transports, fog, events);

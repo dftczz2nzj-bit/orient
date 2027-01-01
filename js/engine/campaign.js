@@ -134,7 +134,7 @@ export const campaign = {
       if (rest) { busy.add(f.id); continue; }
       const G = S[c.goal], P = this.forcePower(f), L = [];
       for (const s of S) {
-        if (!s.owner || s.kind === 'pont' || !c.foes.includes(s.owner)) continue;
+        if (!s.owner || s.kind === 'pont' || this.cachee(s) || !c.foes.includes(s.owner)) continue;
         const d = dist(s, here); if (d > 32) continue;
         const def = this.placeDef(s); if (def > P * 1.1) continue;
         L.push([this.weight(s) * 2 + (s.owner === c.to ? 3 : 0) + (this.polities[s.owner].capital === s.index ? 4 + Math.min(8, this.polities[s.owner].gold / 5000) : 0) - d * 1.3 - dist(s, G) * 0.25 - 4 * def / Math.max(1, P), s]);

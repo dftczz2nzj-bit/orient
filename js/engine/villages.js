@@ -10,7 +10,7 @@ import { RAC } from './raccords.js';
 import { KM } from './util.js';
 import { TRAITS } from './eclaireurs.js';
 
-export const LIBRE = { pres: 25, cachee: 12, chemin: 200, max: 3200, ia: 120 };   // km entre deux lieux ; longueur du chemin ; lieux que la carte supporte ; villages ouverts par l'ordinateur
+export const LIBRE = { pres: 25, cachee: 3, chemin: 200, max: 3200, ia: 120 };   // km entre deux lieux ; longueur du chemin ; lieux que la carte supporte ; villages ouverts par l'ordinateur
 const kmE = (a, b) => { const R = Math.PI / 180, x = (b.lon - a.lon) * R * Math.cos((a.lat + b.lat) * R / 2), y = (b.lat - a.lat) * R; return 6371 * Math.hypot(x, y); };
 const sec = (a, b) => [0.2, 0.35, 0.5, 0.65, 0.8].every((t) => isLandAt(a.lat + (b.lat - a.lat) * t, a.lon + (b.lon - a.lon) * t));
 const hasard = (t) => { let h = 2166136261; for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h = Math.imul(h ^ (h >>> 13), 1540483477); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };

@@ -130,7 +130,8 @@ export const ai = {
     if (p.gold < (owned.length <= 8 ? 120 : 250)) return;
     for (const s of owned) for (const e of this.adj[s.index]) {
       const n = this.sites[e.to];
-      if (n.owner || n.kind === 'pont' || n.kind === 'mer' || this.rand() > (owned.length <= 8 ? 0.4 : 0.15)) continue;
+      if (n.owner || n.kind === 'pont' || n.kind === 'mer' || this.cachee(n) || this.rand() > (owned.length <= 8 ? 0.4 : 0.15)) continue;
+      if (this.resiste(n, pid)) { if (!this.aiSoumettre(pid, n)) continue; p.gold -= 60; return; }
       p.gold -= 60; this.giveSite(n, pid, { how: 'set' }); return;
     }
   },
@@ -327,7 +328,7 @@ export const ai = {
         // cible : lieu ennemi le plus proche et plausible
         const cands = [];
         for (const s of this.sites) {
-          if (!s.owner || !wars.includes(s.owner) || s.kind === 'pont') continue;
+          if (!s.owner || !wars.includes(s.owner) || s.kind === 'pont' || this.cachee(s)) continue;
           const d = Math.hypot(s.x - here.x, s.y - here.y);
           if (d > 14) continue;
           const def = this.placeDef(s);
@@ -385,7 +386,7 @@ export const ai = {
     if (here.owner && wars.includes(here.owner)) return; // reste en pays ennemi : l'ennemi doit réagir
     let tgt = null, td = 1e9;
     for (const s of this.sites) {
-      if (!s.owner || !wars.includes(s.owner) || s.kind === 'pont') continue;
+      if (!s.owner || !wars.includes(s.owner) || s.kind === 'pont' || this.cachee(s)) continue;
       const d = Math.hypot(s.x - here.x, s.y - here.y) - this.weight(s);
       if (d < td) { td = d; tgt = s; }
     }
@@ -524,13 +525,13 @@ export const ai = {
 
   // ---------- sauvegarde ----------
   saveData() {
-    const SF = ['owner', 'lv', 'wall', 'pop', 'content', 'food', 'reserve', 'vets', 'tech', 'techPts', 'queue', 'garrison', 'conquered', 'comptoir', 'siege', 'milU', 'building', 'pillaged', 'monument', 'fort', 'slots', 'colony', 'scorch', 'course', 'redoutes', 'relais', 'quai', 'rang', 'veut', 'veutNav', 'depot', 'cdt', 'vie', 'prep', 'ouvrage', 'horsDef', 'freed', 'foodIn', 'canal', 'defr', 'defrR', 'culture', 'qs', 'qm', 'law', 'lawT', 'relC', 'cm', 'col', 'colC', 'faub', 'raz', 'irr', 'fri', 'gis', 'mv', 'reg', 'resX', 'promu', 'kind0', 'atel', 'eau', 'dig', 'aqua'];
+    const SF = ['owner', 'lv', 'wall', 'pop', 'content', 'food', 'reserve', 'vets', 'tech', 'techPts', 'queue', 'garrison', 'conquered', 'comptoir', 'siege', 'milU', 'building', 'pillaged', 'monument', 'fort', 'slots', 'colony', 'scorch', 'course', 'redoutes', 'relais', 'quai', 'rang', 'veut', 'veutNav', 'depot', 'cdt', 'vie', 'prep', 'ouvrage', 'horsDef', 'freed', 'foodIn', 'canal', 'defr', 'defrR', 'culture', 'qs', 'qm', 'law', 'lawT', 'relC', 'cm', 'col', 'colC', 'faub', 'raz', 'irr', 'fri', 'gis', 'mv', 'reg', 'resX', 'promu', 'kind0', 'atel', 'eau', 'dig', 'aqua', 'vl', 'assT'];
     return {
       v: 2, regle: this.regle, mar: this.mar, era: this.era, player: this.player, seed: this.seed, t: this.t, nextId: this.nextId, noCore: this.noCore || 0, endless: !!this.endless, hadCore: this.hadCore, evDone: [...(this.evDone || [])], knownReg: [...(this.knownReg || [])],
       sites: this.sites.map((s) => { const o = {}; for (const k of SF) o[k] = s[k]; return o; }),
       asks: this.asks, askLast: this.askLast, askNext: this.askNext || [], dry: this.dry, dryLast: this.dryLast, demands: this.demands || [], armyGroups: this.armyGroups || [], polities: this.polities, units: [...this.units.values()], forces: [...this.forces.values()],
       gen: [...this.gen.values()], pairs: [...this.pairs.values()],
-      vis: this.vis ? [...this.vis] : null, known: this.known, history: this.history, terres: this.terres, canaux: this.canaux_, gcs: this.gcs || [], projets: (this.projets_ || []).map(({ M, B, traits, ...p }) => p), brouillon: this.brouillon || null, fondees: this.fondees, liens: this.liens, fondations: this.fondations, reports: this.reports.slice(0, 10), chron: this.chron || [], nets: this.nets, netHold: this.netHold, netInv: this.netInv, quarts: this.quarts, noms: this.noms, roadUp: this.roadUp, voies: this.voies, over: this.over, embV: this.embV || 0, straitHold: this.straitHold || {}, fn: 1, warsPast: this.warsPast || [], pop2: 1, cong: this.cong || null, congInv: this.congInv || null,
+      vis: this.vis ? [...this.vis] : null, known: this.known, history: this.history, terres: this.terres, canaux: this.canaux_, gcs: this.gcs || [], projets: (this.projets_ || []).map(({ M, B, traits, ...p }) => p), brouillon: this.brouillon || null, fondees: this.fondees, liens: this.liens, fondations: this.fondations, reports: this.reports.slice(0, 10), chron: this.chron || [], nets: this.nets, netHold: this.netHold, netInv: this.netInv, quarts: this.quarts, noms: this.noms, roadUp: this.roadUp, voies: this.voies, over: this.over, embV: this.embV || 0, straitHold: this.straitHold || {}, fn: 1, warsPast: this.warsPast || [], pop2: 1, cong: this.cong || null, congInv: this.congInv || null, vlib: 1,
     };
   },
   save() {
@@ -566,6 +567,7 @@ export const ai = {
     this.poserPonts(); this.lacsAnciens();
     this.refreshNat(); if (d.embV) this.embV = d.embV; else this.initEmbassies(); this.peuplesCtx(); for (const [k, p] of Object.entries(this.polities)) if (p.alive && !p.ch) this.fillCharges(k);   // sauvegarde d'avant les ambassades
     this.noteTerres();   // ancienne sauvegarde : la mémoire des frontières commence ici
+    for (const s of this.sites) if (s.vl) this.nomLibre(s); if (!d.vlib) { for (const s of this.sites) if (s.rang && this.vierge(s)) s.rang = null; this.peuplerLibres(); this.initPeuples?.(); }   // anciennes parties : les terres vides sans maître se peuplent
     this.recompute(); this.emit(true);
   },
 };

@@ -313,6 +313,7 @@ export const war = {
   aFranchi(f, site) { return !!(f && site && f.traverse === site.index && site.kind !== 'pont'); },
   /** Retourne vrai si la marche s'arrête (siège ou combat). */
   arrive(f, site, notes) {
+    if (this.cachee(site)) return false;   // rien à prendre : on passe
     if (site.owner && this.atWar(f.owner, site.owner)) {
       const hostileForce = [...this.forces.values()].some((o) => o !== f && o.at === site.index && this.atWar(f.owner, o.owner));
       if (hostileForce) { f.route = []; f.mode = 'hold'; return true; }
@@ -527,7 +528,7 @@ export const war = {
     for (let k = 0; k < n; k++) {
       let best = null, bs = -1;
       for (const s of this.sites) {
-        if (s.owner !== loser || s.kind === 'pont' || this.polities[loser].capital === s.index) continue;   // on ne cède pas sa capitale par traité
+        if (s.owner !== loser || s.kind === 'pont' || this.cachee(s) || this.polities[loser].capital === s.index) continue;   // on ne cède pas sa capitale par traité
         const touch = this.adj[s.index].some((e) => this.sites[e.to].owner === winner);
         if (!touch) continue;
         const sc = this.weight(s) + this.rand();
@@ -737,7 +738,7 @@ export const war = {
   /** Revendiquer un lieu libre (une force ou un lieu voisin à vous). */
   claim(index) {
     const s = this.sites[index];
-    if (!s || s.owner || s.kind === 'mer') return false;
+    if (!s || s.owner || s.kind === 'mer' || this.cachee(s) || this.resiste(s)) return false;
     const near = this.adj[index].some((e) => this.sites[e.to].owner === this.player) || [...this.forces.values()].some((f) => f.owner === this.player && f.at === index);
     if (!near || this.polities[this.player].gold < 60) return false;
     this.polities[this.player].gold -= 60; this.giveSite(s, this.player, { how: 'set' }); this.recompute(); this.emit(true);

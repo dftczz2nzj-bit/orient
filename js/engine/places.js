@@ -26,7 +26,7 @@ export const places = {
   },
   /** Un pont sans maître au bord de vos terres : il suffit de l'occuper. On remonte les ponts et gués libres qui se suivent. */
   claimable(s, pid = this.player) {
-    if (!s || s.kind === 'mer' || s.owner || s.siege) return false;
+    if (!s || s.kind === 'mer' || s.owner || s.siege || this.cachee(s) || this.resiste(s, pid)) return false;
     const la = [...this.forces.values()].filter((f) => f.at === s.index && !f.edge && !this.isFleet(f));
     if (la.some((f) => f.owner !== pid)) return false;
     if (la.some((f) => !f.route.length)) return true;   // une armée arrêtée là : le lieu libre, ville ou pont, est à prendre

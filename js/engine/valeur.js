@@ -62,7 +62,7 @@ export const valeur = {
   },
   friche(s) { return !!s.fri && !(s.lv.res > 0); },
   /** Tant que personne n'y travaille et qu'on n'y a rien trouvé, une terre vierge reste hors des cartes. */
-  cachee(s) { return this.vierge(s) && !s.mv && !s.gis?.su; },
+  cachee(s) { return this.vierge(s) && !s.mv && !s.garrison?.length && !(s.gis?.su && s.owner && s.owner === this.player); },
   /** Les chemins qui ne servent qu'à la campagne vide : on ne les dessine pas. Restent ceux qui, à travers elle, mènent d'un lieu habité à un autre, au plus court. */
   cheminsVides() {
     const k = `${this.version}|${this.roads.length}|${this.sites.length}`; if (this._imp?.k === k && this._imp.R === this.roads) return this._imp.v; const S = this.sites, H = S.map((s) => this.cachee(s)), V = new Map(), cote = (a, b, r, d) => { if (!V.has(a)) V.set(a, []); V.get(a).push([b, r, d]); }, tout = [], pere = S.map((_, i) => i), chef = (i) => { while (pere[i] !== i) i = pere[i] = pere[pere[i]]; return i; };
@@ -103,7 +103,7 @@ export const valeur = {
   },
   prospecter(i, pid = this.player) { const P = this.prospPlan(i, pid); if (!P.ok) return P; this.polities[pid].gold -= P.cost; this.sites[i].mv = { m: 'prosp', left: P.mois }; this.emit(false); return P; },
   /** Dix lieux au plus : un petit royaume ouvre ses terres un cinquième moins cher. */
-  petit(pid) { if (this._ptF?.pid === pid) return this._ptF.v; let n = 0; for (const s of this.sites) if (s.owner === pid && !s.car) n++; return n <= 10; },
+  petit(pid) { if (this._ptF?.pid === pid) return this._ptF.v; let n = 0; for (const s of this.sites) if (s.owner === pid && !s.car && !this.cachee(s)) n++; return n <= 10; },
   /** Coût, durée et risque pour mettre en valeur, selon la façon choisie. */
   valeurPlan(i, m, res = null, pid = this.player) {
     const s = this.lieuOu(i), M = MODES[m], a = this.accesMois(s), loin = Math.min(a, 8), rude = this.harsh(s) ? 1.4 : 1, P = { m, res: res || s.res, acces: a, cost: Math.round(M.or * (1 + loin / 3) * rude / 10) * 10 + (s.route?.cost || 0), mois: Math.round(M.mois * (1 + loin / 5) * rude) + (s.route?.mois || 0), risque: Math.round(100 * clamp(0.04 * (a - 2) * rude * (m === 'mil' ? 0.4 : 1), 0, 0.6)) }, no = (reason) => ({ ...P, ok: false, reason });
