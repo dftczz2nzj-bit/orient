@@ -48,7 +48,7 @@ export const court = {
   /** Personnage imaginaire ; il entre au service de owner s'il est donné. */
   mkPerson(pid, kind, female, owner = null, fam = null) {
     const n = this.nextId++, f = fictional(kind === 'g' ? 'general' : 'governor', owner ? this.cultOf(pid) : POLITIES[pid].culture, female ? 4 * (n + 1) : 4 * n + 1 + (n % 3)); f.female = !!female; f.id = `${kind === 'g' ? 'fg' : 'fv'}${n}`; f.k = pid; if (fam) f.fam = fam; if (owner && !FACT[fam] && this.facPresentes(owner).length >= this.facMax(owner)) { f.fam = this.facPour(owner, kind, !!female); const S = FACT[f.fam]?.s; if (S === 'm' || S === 'f') female = f.female = S === 'f'; } f.lvl = 1 + Math.floor(this.rand() * 3);
-    this.complete(f, kind); f.name = this.freshName(pid, !!female, FACT[f.fam].c);   // le nom suit la culture de sa faction, où qu'il vive
+    this.complete(f, kind); if (owner && this.facBannie(owner, f.fam)) f.fam = this.facPour(owner, kind, !!female) || f.fam; f.name = this.freshName(pid, !!female, FACT[f.fam].c);   // le nom suit la culture de sa faction, où qu'il vive
     f.owner = owner; f.status = owner ? 'hired' : 'free'; this.gen.set(f.id, f); return f;
   },
   newGeneral(pid) { return this.mkPerson(pid, 'g', this.rand() < 0.25, pid); },
@@ -182,7 +182,7 @@ export const court = {
   /** Un souverain historique ne sert que son royaume ; il ne s'engage ailleurs que si ce royaume est tombé. */
   isCrown(x, pid) { return !x.fictional && FACT[x.fam].a === 'royale' && x.k !== pid && !(this.polities[x.k] && !this.polities[x.k].alive); },
   hire(id, pid = this.player, out = null) {
-    const x = this.gen.get(id), p = this.polities[pid], no = (reason) => ({ ok: false, reason }); if (!x || x.status !== 'free') return no('Plus disponible'); if (this.isCrown(x, pid)) return no('Un souverain ne sert pas un autre trône'); if (this.courtRoom(pid) <= 0) return no('Votre cour est complète : elle grandit avec vos revenus');
+    const x = this.gen.get(id), p = this.polities[pid], no = (reason) => ({ ok: false, reason }); if (!x || x.status !== 'free') return no('Plus disponible'); if (this.isCrown(x, pid)) return no('Un souverain ne sert pas un autre trône'); if (this.facBannie(pid, x.fam)) return no('Un traité tient cette faction à l’écart'); if (this.courtRoom(pid) <= 0) return no('Votre cour est complète : elle grandit avec vos revenus');
     const c = this.hireCost(x, pid); if (p.gold < c) return no(`Or insuffisant (${c})`); const E = this.facEntrer(x.fam, out, pid); if (!E.ok) return E; p.gold -= c; x.owner = pid; x.status = 'hired'; x.loy = Math.max(x.loy, 55 + FACT[x.fam].loy); this.recompute(); this.emit(false); return { ok: true };
   },
   dismiss(id, pid = this.player) { const x = this.gen.get(id); if (!x || x.owner !== pid) return false; this.vacate(x); x.owner = null; x.status = 'free'; this.recompute(); this.emit(false); return true; },

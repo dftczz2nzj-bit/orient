@@ -68,6 +68,7 @@ export const elites = {
   invitable(pid) { const S = this.subjects(pid); return Object.keys(S).filter((c) => S[c].n >= 3 && BY[c]).map((c) => ({ c, ...S[c], a: this.polities[pid].elite?.[c] || 0, facs: BY[c] })); },
   inviteFactCost(pid, fam) { const F = FACT[fam]; return Math.round((160 + 0.35 * Math.max(0, this.polities[pid].income)) * (0.7 + 0.3 * F.pay) * (F.a === 'royale' ? 1.6 : 1) / 10) * 10; },
   canInviteFact(pid, fam) {
+    if (this.facBannie(pid, fam)) return 'Un traité tient cette faction à l’écart';
     const F = FACT[fam], S = F && this.subjects(pid)[F.c], p = this.polities[pid]; if (!S || S.n < 3) return 'Il faut tenir au moins trois villes de cette culture'; const w = INVITE_WAIT - (this.t - (p.inv?.[F.c] ?? -99)); if (w > 0) return `Déjà fait : encore ${w} mois`;
     if (this.courtRoom(pid) <= 0) return 'Votre cour est complète'; const c = this.inviteFactCost(pid, fam); return p.gold < c ? `Or insuffisant (${c})` : null;
   },

@@ -28,7 +28,7 @@ export const etrangers = {
     const L = this.facPresentes(pid).map((f) => FACT[f]), guerre = (F) => F.good.some((g) => ['tact', 'siege', 'march', 'sea'].includes(g)); if (!L.length) return null; const sexe = (F) => F.s === 'x' || F.s === (female ? 'f' : 'm'), P = L.filter((F) => sexe(F) && guerre(F) === (kind === 'g')), Q = P.length ? P : L.filter(sexe), R = Q.length ? Q : L; return R[Math.floor(this.rand() * R.length)].id;
   },
   /** Quelqu'un change de camp : si sa faction n'a pas de place chez nous, il se range derrière l'une des nôtres. */
-  rallie(x, pid) { if (this.facPlein(pid, x.fam)) x.fam = this.facPour(pid, x.pk, x.female) || x.fam; },
+  rallie(x, pid) { if (this.facPlein(pid, x.fam) || this.facBannie(pid, x.fam)) x.fam = this.facPour(pid, x.pk, x.female) || x.fam; },
   /** La moins influente, jamais la dernière de votre culture. */
   facFaible(pid) { const own = facCult(this.cultOf(pid)), L = this.facPresentes(pid), W = this.facPower(pid), n = L.filter((f) => FACT[f].c === own).length; return L.filter((f) => FACT[f].c !== own || n > 1).sort((a, b) => W[a] - W[b])[0] || null; },
   facSortieNon(fam, pid = this.player) { const L = this.facPresentes(pid), own = facCult(this.cultOf(pid)); if (!L.includes(fam)) return 'Absente de votre cour'; if (L.length < 2) return 'Il vous faut au moins une faction'; if (FACT[fam].c === own && L.filter((f) => FACT[f].c === own).length < 2) return 'C’est la dernière faction de votre culture'; return null; },

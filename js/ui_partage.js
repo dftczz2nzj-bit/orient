@@ -54,7 +54,7 @@ export const PARTAGE_UI = {
       },
       panel: () => {
         const P = plan(), b = `<div class="t-barre"><i style="width:${Math.min(100, P.total)}%"></i><u style="left:${P.peut}%"></u></div><div class="row t-tot"><small>Demandé <b class="${P.left < 0 ? 'neg' : ''}">${P.total}</b> sur ${P.peut}</small><small>reste ${Math.max(0, P.left)}</small></div>`;
-        const on = `<div class="btns t-onglets"><button data-cact="p" data-v="lieux" class="${M.page === 'lieux' ? 'on' : ''}">Lieux${ids.size ? ` (${ids.size})` : ''}</button><button data-cact="p" data-v="conds" class="${M.page === 'conds' ? 'on' : ''}">Conditions${conds.size ? ` (${conds.size})` : ''}</button></div>`;
+        const on = `<div class="btns t-onglets"><button data-cact="p" data-v="lieux" class="${M.page === 'lieux' ? 'on' : ''}">Lieux${ids.size ? ` (${ids.size})` : ''}</button><button data-cact="p" data-v="conds" class="${M.page === 'conds' ? 'on' : ''}">Conditions${conds.size ? ` (${conds.size})` : P.conds.some((c) => c.par && !c.why) ? ' !' : ''}</button></div>`;
         const signe = P.ready ? `${fin().map((o) => `<p class="small neg">${esc(g.polityName(o))} disparaîtra.</p>`).join('')}<div class="btns"><button data-cact="gold" class="${M.or ? 'on' : ''}">${M.or ? '☑' : '☐'} ${n0(P.gold)} or pour le reste</button><button class="primary" data-cact="sign">Signer</button></div>` : `<p class="small neg">${esc(name)} refuse encore : menez de ${P.seuil} points (ici ${P.brut}), ou attendez qu’il s’épuise.</p>`;
         return b + on + (M.page === 'lieux' ? lieux(P) : clauses(P)) + signe;
       },

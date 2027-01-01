@@ -4,10 +4,14 @@ import { POLITIES } from '../data/polities.js';
 import { NETS } from '../data/reseaux.js';
 import { displayBuilding } from '../data/slots.js';
 import { OCC } from './occupation.js';
+import { FACT } from '../data/factions.js';
+import { RIVALS } from './society.js';
 
 /** hab, or : ce qui fait un point de prix ; occ : part payée pour un lieu déjà occupé ; fort : prix d'un niveau de fort ; part : participation à partir de laquelle un allié réclame. */
 export const TRAITE = { max: 100, hab: 1000, or: 10, occ: 0.5, fort: 2, blanche: 12, part: 0.1, exclu: 120, exclOr: 0.1 };
-const PRIX = { tribut: 20, protect: 30, passage: 5, exclu: 15, expel: 10, compt: 8, rompre: 8 };
+const PRIX = { tribut: 20, protect: 30, passage: 5, exclu: 15, expel: 10, compt: 8, rompre: 8, fac: 8 };
+/** Une faction de chez nous obtient, ou non, le renvoi de sa rivale ; la même faction présente aussi chez nous le prend mal. */
+const COUR = { servie: 10, ignoree: -4, parente: -10, exil: 120 };
 
 export const traite = {
   // ---------- ce que vaut un lieu ----------
@@ -42,10 +46,18 @@ export const traite = {
   },
 
   // ---------- le traité dicté ----------
+  /** Les factions de la cour de q que les nôtres veulent voir chassées : { f, par }. Les rivalités sont celles de toutes les cours. */
+  rivalesDe(q, me = this.player) {
+    const W = this.facPower(me), N = this.facPresentes(me).sort((a, b) => (W[b] || 0) - (W[a] || 0)), out = [];
+    for (const f of this.facPresentes(q)) { const a = FACT[f].a, R = RIVALS.filter((r) => r.includes(a)).map((r) => (r[0] === a ? r[1] : r[0])), par = N.find((x) => x !== f && R.includes(FACT[x].a)); if (par) out.push({ f, par }); } return out;
+  },
+  /** Une faction chassée par traité ne revient pas à cette cour avant dix ans. */
+  facBannie(pid, fam) { return (this.polities[pid]?.facBan?.[fam] ?? -1) > this.t; },
   /** Les conditions qu'on peut ajouter aux lieux : { c, nom, dit, cost, why }. */
   conditions(q, me = this.player) {
     const p = this.pair(me, q), P = POLITIES[q], out = [], add = (c, nom, dit, cost, why = null) => out.push({ c, nom, dit, cost, why }), N = (x) => POLITIES[x]?.short || x, lie = p.lord ? 'Déjà lié par un protectorat' : null;
     const taille = this.sites.reduce((a, s) => a + (s.owner === q && !this.occupe(s) && !this.cachee(s) && s.kind !== 'mer' && s.kind !== 'pont' ? this.prixLieu(s, false) : 0), 0);
+    for (const { f, par } of this.rivalesDe(q, me)) { add(`fac:${f}`, `Chasser de sa cour : ${FACT[f].name}`, `Réclamé par une faction rivale de votre cour : ${FACT[par].name}. Dix ans d’exil. Votre faction y gagne en loyauté ; oubliée, elle s’en plaindra.`, PRIX.fac, this.facSortieNon(f, q) ? 'Sa cour ne tiendrait pas sans elle' : null); out[out.length - 1].par = par; }
     add('tribut', 'Un tribut', `${P.short} vous verse 15 % de ses revenus chaque mois (environ ${Math.max(0, Math.round(0.15 * (this.polities[q].income || 0)))} or).`, PRIX.tribut, lie || (p.chauth ? 'Un tribut existe déjà' : null));
     add('protect', 'Votre protectorat', 'Il garde ses terres, vous suit et vous verse un dixième de ses revenus.', clamp(Math.round(PRIX.protect + taille * 0.25), PRIX.protect, 95), lie || (this.lordOf(q) ? `Il dépend déjà de ${N(this.lordOf(q))}` : this.lordOf(me) ? 'Vous dépendez vous-même d’un autre' : null));
     add('passage', 'Le libre passage', 'Vos armées et vos convois traversent ses terres.', PRIX.passage, p.passage ? 'Déjà accordé' : null);
@@ -66,8 +78,15 @@ export const traite = {
       else if (k === 'exclu') { (this.exclus ||= {})[q] = { k: x, by: me, until: this.t + TRAITE.exclu }; for (let n = 0; n < 2; n++) { const s = this.forceCity(x, q); if (s) this.nets[x].com[s.index] = 1; } delete this.nets[x].ban[q]; this.nets[x].pol[q] = 'charte'; this.shiftOp(x, q, 30); this.shiftOp(x, me, 15); this._np = null; dit(`${NETS[x].name} : dix ans d’exclusivité chez ${N(q)}`); }
       else if (k === 'expel') { this.expelNet(x, q, notes); this.shiftOp(x, me, -40); this.polities[me].rep = clamp(this.polities[me].rep - 4, 0, 100); dit(`${N(q)} chasse la confrérie : ${NETS[x].name}`); }
       else if (k === 'compt') { for (const s of S) if (s.owner === q && s.comptoir === x) s.comptoir = null; if (this.polities[x]?.alive) { const r = this.pair(me, x); r.rel = clamp(r.rel - 15, -100, 100); } dit(`${N(q)} ferme les comptoirs de ${N(x)}`); }
+      else if (k === 'fac') { if (this.facSortir(x, q).ok) { (this.polities[q].facBan ||= {})[x] = this.t + COUR.exil; dit(`${N(q)} chasse de sa cour : ${FACT[x].name}`); } }
       else if (k === 'rompre') { this.leaveAlliance(q, x, 0); dit(`${N(q)} rompt avec ${N(x)}`); }
     }
+  },
+  /** Nos factions jugent le traité : chacune une seule fois, servie ou oubliée. */
+  voeuxCour(voeux, conds, me, notes) {
+    const servies = new Set(voeux.filter((c) => conds.includes(c.c)).map((c) => c.par)), oubli = new Set(voeux.map((c) => c.par).filter((f) => !servies.has(f))), chassees = new Set(voeux.filter((c) => conds.includes(c.c)).map((c) => c.c.slice(4)));
+    for (const x of this.courtOf(me)) { const d = (servies.has(x.fam) ? COUR.servie : oubli.has(x.fam) ? COUR.ignoree : 0) + (chassees.has(x.fam) ? COUR.parente : 0); if (d) x.loy = clamp(x.loy + d, 0, 100); }
+    const dit = (L, t) => { if (L.size) notes.push({ type: 'gov', text: `${[...L].map((f) => FACT[f].name).join(', ')} : ${t}` }); }; dit(servies, `satisfaits du traité, loyauté +${COUR.servie}`); dit(oubli, `déçus, leurs rivaux gardent leur place chez le vaincu, loyauté ${COUR.ignoree}`);
   },
   /** L'exclusivité en vigueur chez q : { k, by, until }, ou null. Une nouvelle guerre l'efface. */
   exclu(q) { const x = this.exclus?.[q]; if (!x) return null; if (x.until <= this.t || !this.polities[x.by]?.alive || this.atWar(x.by, q)) { delete this.exclus[q]; return null; } return x; },
@@ -104,13 +123,14 @@ export const traite = {
     const E = new Map(P.sites.map((e) => [e.i, e])); if (ids.some((i) => !E.has(i))) return no('Lieu impossible à exiger');
     { const reste = new Set(ids), pris = new Set(); for (let k = true; k;) { k = false; for (const i of reste) if (E.get(i).par || S[i].coastal || S[i].lv.port > 0 || this.toucheTerres(i, P.camp, pris)) { pris.add(i); reste.delete(i); k = true; } } if (reste.size) return no('Certains lieux ne touchent pas vos terres'); }
     const tribute = gold ? P.gold : 0; q = P.chef; if (!ids.length && !tribute && !conds.length && !P.rendus.length) return no('Choisissez un lieu, une condition ou de l’or');
+    const voeux = P.conds.filter((c) => c.par && !c.why && (conds.includes(c.c) || c.cost <= P.left));   // ce que nos factions demandaient et qui tenait dans le traité
     const notes = this.pendingNotes || [], G = this.warGroup(q, me), B = this.butin(P.seul ? { foes: [q], friends: [] } : G), pertes = new Map(); B.L = []; for (const d of B.dus) { d.tient = 0; d.occ = []; }
     const rendre = (L, de, n) => { for (const e of P.cibles) for (const x of P.camp) { if (de) this.rendreOccupes(x, e, n, { rel: 0, sauf: L }); else this.rendreOccupes(e, x, n, { rel: 0 }); } };
     rendre(null, false, notes);   // ce qu'ils nous occupent revient à chacun
     for (const i of ids) { const e = E.get(i), s = S[i]; pertes.set(e.de, (pertes.get(e.de) || 0) + (e.pont ? 0 : 1)); if (e.par) { s.occ = null; s.conquered = Math.max(s.conquered || 0, OCC.agite); } else this.giveSite(s, me, { calm: 18 }); s.building = displayBuilding(s); if (!e.pont) B.L.push({ i, de: e.de, par: e.par || me }); }
     rendre(new Set(ids), true, notes); B.ponts = [...ids.filter((i) => E.get(i).pont), ...this.enclaves(P.camp, P.cibles).map(([s]) => s.index)];
     if (P.seul) this.makePeace(me, q, tribute, notes); else this.groupPeace(me, q, tribute, notes);
-    this.signerConditions(q, conds, me, notes); this.partageDu = B.L.length ? B : null; if (this.partageDu) B.recl = this.partageJuste(B, me);
+    this.signerConditions(q, conds, me, notes); this.voeuxCour(voeux, conds, me, notes); this.partageDu = B.L.length ? B : null; if (this.partageDu) B.recl = this.partageJuste(B, me);
     for (const [o, n] of pertes) { if (n) notes.push({ type: 'capture', p: [me, o], text: `${this.polityName(o)} cède ${n} lieu${n > 1 ? 'x' : ''}` }); this.dirty = true; this.capitalOf(o); this.checkAlive(o, notes); }
     this.recompute(); this.emit(true); return { ok: true, n: ids.length, gold: tribute };
   },

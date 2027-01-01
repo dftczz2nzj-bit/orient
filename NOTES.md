@@ -344,3 +344,4 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - Lieu occupé : or, vivres, savoir à zéro pour l'occupant ; il vit de ses champs.
 - Un allié qui reprend un de nos lieux occupés nous le rend (`capture`, `memeCamp`). Au traité du joueur, les prises de tout le camp vont au pot commun : `partageDu.L[].par` = qui tient, `partageDu.recl` = ce que les alliés réclament (culture d'abord, jamais un lieu isolé). `A['$uz'] = or` : compensation.
 - Écrans : `ui_partage.js` (deux cartes, vue Pays / Cultures / Ressources, fiche du lieu).
+- Factions de cour : `rivalesDe(q)` croise nos factions et les siennes selon `RIVALS` ; condition `fac:<id>` réclamée par `par`. Signée : `facSortir`, `polities[q].facBan` dix ans, loyauté +10 pour la nôtre (−10 si la faction chassée est aussi chez nous) ; oubliée alors qu'il restait de quoi la payer : −4 (`voeuxCour`).
