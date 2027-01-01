@@ -374,3 +374,10 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - Européens historiques : faction à la main dans `OWNFAC` (court.js).
 - `premiereCour` : 15 personnes à la cour du joueur (`COUR0`). Les ajoutés (`x.prem`) n'ont ni solde ni rancune tant qu'ils sont sans poste, pendant `PREM` mois. `x.pn` : rang de portrait, différent pour chacun dans une même faction.
 - Images nationales (v2.564) : `b_mon_eu_<pays>`, `b_<urb|fort|def|rel>_eu_<pays>_<1|3|5>`, `p_eu_<faction>_<pays>[_m|_f]`. `buildingKey(…, pays)` et `famUrl` les prennent dès qu'elles sont livrées, sinon les communes ; `x.visRang` : rang du courtisan dans sa faction, les premiers ont les visages du pays. Catalogue : `tools/factions/europe_img.py`. À intégrer plus tard : `/home/claude/recus/Lot0101-2353.zip` (53 images du lot « Manquantes ») et `Lot0102-0018.zip` (9 portraits refaits).
+
+## 60. Colons, villages et villes
+- Un village prend la culture de la ville la plus proche, sauf ouvert par `col` (100 colons) ou `mil` avec 200 colons : alors celle de la cour (`s.mv.c`). Vocation « colons » : attend les volontaires, sans se rabattre.
+- `eriger(i)` : village → ville, `ERIGE` (150 colons, 1 500 or, 12 mois), en `s.mv.m = 'ville'`. L'évolution lente (`villeManque`) reste.
+- `appeler()` (`APPEL`) : 100 colons contre de l'or tous les 6 mois ; de la métropole pour un Européen, sinon pris dans ses villes. `poolGain` : +0,2 par mois et par village européen (5 au plus).
+- Premier lieu de culte : plus de condition. Sous `CULTE_SIEN` (15 %) des vôtres, il est bâti pour les gens du lieu (`relC`).
+- `ouvrirIci` : la céréale est réajustée après la création, sinon des villages naissaient morts.

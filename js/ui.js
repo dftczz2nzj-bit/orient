@@ -25,6 +25,7 @@ import { TALENTS, SKILLS, famName } from './engine/court.js';
 import { NETS } from './data/reseaux.js';
 import { NETPOL } from './engine/networks.js';
 import { AUDIENCE, WATCH, FAVOR } from './engine/society.js';
+import { CULTE_SIEN } from './engine/economy.js';
 import { facCult, FACT, facDe, facNom } from './data/factions.js';
 import { TOLLS } from './engine/trade.js';
 import { ROAD } from './engine/routes.js';
@@ -341,7 +342,7 @@ export class UI {
     }
     // emplacements
     b += '<!--bat-->' + this.atelierHtml(s, own) + this.eauHtml(s, own);
-    b += `<h4>Emplacements ${g.usedSlots(s)}/${s.slots}</h4><div class="tiles">`;
+    b += `<h4>Emplacements ${g.usedSlots(s)}/${s.slots}${s.lv.port ? ' <small class="muted">sans compter le port</small>' : ''}</h4><div class="tiles">`;
     for (const cat of CAT_ORDER) {
       const lv = s.lv[cat];
       if (!lv) continue;
@@ -355,7 +356,7 @@ export class UI {
     const free = g.openSlots(s), quay = s.coastal && !s.lv.port && s.kind !== 'pont' && !s.queue.some((q) => q.kind === 'build' && q.cat === 'port') ? g.canBuild(s.index, 'port', 1) : null;
     if (free > 0 || quay?.ok) {
       const opts = CAT_ORDER.filter((c) => !s.lv[c] && g.canBuild(s.index, c, 1).ok);
-      if (opts.length) b += `<div class="fxlist"><b>Que bâtir ?</b>${opts.map((c) => `<div>${catIcon(c, c === 'rel' ? g.culteDe(s) : s.culture, 0, s.owner)} <b>${esc(CATS[c].name)}</b> : ${esc(g.effectText(s, c, 0, 1))}</div>`).join('')}</div>`;
+      if (opts.length) b += `<div class="fxlist"><b>Que bâtir ?</b>${opts.map((c) => `<div>${catIcon(c, c === 'rel' ? g.culteDe(s) : s.culture, 0, s.owner)} <b>${esc(CATS[c].name)}</b> : ${esc(g.effectText(s, c, 0, 1))}${c === 'rel' && s.qs && g.shareOf(s, ownerCult) < CULTE_SIEN ? ` · pour les gens du lieu (à partir de ${100 * CULTE_SIEN} % des vôtres, ce serait le vôtre)` : ''}</div>`).join('')}</div>`;
     }
     for (let i = 0; i < free; i++) b += `<div class="tile free"><div class="ti">+</div><div class="tn">Libre</div>${this.freeChoices(s)}</div>`;
     if (quay) b += `<div class="tile free"><div class="ti">${catIcon('port', s.culture)}</div><div class="tn">Port</div><small class="fx">ne prend pas d’emplacement</small>${quay.ok ? `<button data-act="build" data-cat="port">Bâtir · ${n0(quay.cost)} or</button><small class="fx nx">${esc(g.effectText(s, 'port', 0, 1))}</small>` : `<small class="why">${esc(quay.reason)}</small>`}</div>`;

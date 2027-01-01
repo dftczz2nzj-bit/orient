@@ -1,6 +1,6 @@
 // Ouvrir une terre là où aucun lieu n'est prévu : mêmes sols, mêmes choix, même prix qu'ailleurs, le chemin en plus. Une fois le chantier lancé, c'est un lieu comme les autres.
 import { GISEMENTS } from '../data/sols.js';
-import { vivrier } from '../data/resources.js';
+import { RESOURCES, vivrier } from '../data/resources.js';
 import { project } from '../geo.js';
 import { isLandAt } from '../terrain.js';
 import { lacPres, merKm } from '../lacs.js';
@@ -38,8 +38,9 @@ export const villages = {
   ouvrirIci(lat, lon, m, res = null, pid = this.player, tr = null) {
     const s = this.terreEcl(lat, lon, tr, pid); if (s.non) return { ok: false, reason: s.non }; const P = m === 'prosp' ? this.prospPlan(s, pid) : this.valeurPlan(s, m, res, pid); if (!P.ok) return P; const p = this.polities[pid], R = s.route;
     this._ptF = { pid, v: this.petit(pid) };   // le lieu qui naît ne change pas le prix annoncé
-    const B = this.brancher([R.R], pid), z = this.ajouterLieu({ id: `f${(this.fondees || []).length + 1}`, kind: m === 'prosp' ? 'mine' : 'ferme', sol: s.sol, name: this.nomVille(lat, lon, s.cote, pid, { style: 'pays' }), lat: Math.round(lat * 1000) / 1000, lon: Math.round(lon * 1000) / 1000, coastal: s.cote, ...B.d, ...(this.rivePres(lat, lon) ? { rv: this.rivePres(lat, lon) } : {}) }); B.finir(z.index);
+    const B = this.brancher([R.R], pid), z = this.ajouterLieu({ id: `f${(this.fondees || []).length + 1}`, kind: m === 'prosp' ? 'mine' : 'ferme', sol: s.sol, name: this.nomVille(lat, lon, s.cote, pid, { style: m === 'col' ? 'colons' : 'pays' }), lat: Math.round(lat * 1000) / 1000, lon: Math.round(lon * 1000) / 1000, coastal: s.cote, ...B.d, ...(this.rivePres(lat, lon) ? { rv: this.rivePres(lat, lon) } : {}) }); B.finir(z.index);
     z.owner = pid; z.region = s.region; z.fri = 1; if (s.tr) z.tr = s.tr; z.pop = 40 + (TRAITS[s.tr]?.pop || 0); z.food = 5; z.res = z.resX = s.res; z.tech = this.sites[R.de].tech; if (m === 'prosp') z.gis = this.gisementLibre(s);
+    if (m !== 'prosp' && res) { const C = this.cultures(z); if (!C.includes(res)) res = (RESOURCES[res].food && C.find((c) => RESOURCES[c].food)) || C[0]; }   // arrondi, rive : la terre née peut porter une autre céréale que celle vue sur la carte
     z._am0 = s._am; p.gold -= R.cost; const Q = m === 'prosp' ? this.prospecter(z.index, pid) : this.mettreEnValeur(z.index, m, res, pid); delete z.tr; this._ptF = null; delete z._am0; if (Q.ok !== false) this.eclChoisi(lat, lon, pid); if (z.mv) z.mv.left += R.mois; if (this.known && pid === this.player && this.vis) this.vis[z.index] = 1; this._acc = this._pt = null; this.recompute(); this.emit(false); return { ...P, ok: Q.ok !== false, i: z.index, nom: z.name };
   },
   /** Les prospecteurs n'ont rien trouvé : il reste une terre à cultiver. */
@@ -48,7 +49,7 @@ export const villages = {
   aiVillage(pid, p) {
     const pt = this.petit(pid); if (p.gold < (pt ? 350 : 900) || this.rand() > (pt ? 0.04 : 0.02) || this.sites.filter((s) => s.foundee && s.owner && s.owner !== this.player && s.kind !== 'ville' && s.kind !== 'pont').length >= LIBRE.ia) return; const L = this.sites.filter((s) => s.owner === pid && s.kind === 'ville' && !s.siege); if (!L.length) return; let b = null, v = 1.2;
     for (let n = 0; n < 5; n++) { const s = L[Math.floor(this.rand() * L.length)], a = this.rand() * 6.283, d = 0.3 + 0.6 * this.rand(), t = this.terreLibre(s.lat + d * Math.sin(a), s.lon + d * Math.cos(a), pid); if (t.non || this.villagesProv(t.region, pid).plein) continue; const f = this.fertilite(t) + (t._riv ? 1.5 : 0); if (f > v) { v = f; b = t; } }
-    if (!b) return; const r = this.meilleureTerre(pid, [b], (p.foodNet || 0) < 0 ? 'nourrir' : null)?.[1]; if (r) for (const m of ['conf', 'pion', 'etat']) if (this.ouvrirIci(b.lat, b.lon, m, r, pid).ok) return;
+    if (!b) return; const r = this.meilleureTerre(pid, [b], (p.foodNet || 0) < 0 ? 'nourrir' : null)?.[1]; if (r) for (const m of [...(this.cultOf(pid) === 'eu' && (p.col || 0) >= 300 ? ['col'] : []), 'conf', 'pion', 'etat']) if (this.ouvrirIci(b.lat, b.lon, m, r, pid).ok) return;
   },
 };
 export { PROSP };

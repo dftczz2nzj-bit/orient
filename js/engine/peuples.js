@@ -20,6 +20,7 @@ export const LAW_WAIT = 12, DEPORT_WAIT = 24, SETTLE_MIN = 100, SETTLE_MAX = 400
 const NEUTRAL = 50, MIN = 0.02, FLIP = 60, LAWK = Object.keys(LAWS);
 const low = (c) => CULTURES[c].name.toLowerCase();
 
+export const APPEL = { n: 100, eu: 600, or: 300, mois: 6 };   // colons appelés d'un coup ; or, pour un Européen et pour les autres ; attente
 export const peuples = {
   // ---------- lectures ----------
   shareOf(s, c) { return s.qs ? s.qs.find((q) => q.c === c)?.n || 0 : s.culture === c ? 1 : 0; },
@@ -144,7 +145,18 @@ export const peuples = {
 
   // ---------- colons ----------
   /** Volontaires au départ : ils viennent des quartiers prospères de la cour ; pour l'Europe, la richesse des comptoirs les attire de la métropole. */
-  poolGain(pid) { const c = this.cultOf(pid), eu = c === 'eu'; let v = 0; for (const s of this.sites) if (s.owner === pid && s.qs) { const q = this.quarter(s, c); if (q) v += eu ? 0.7 * clamp((q.p - 35) / 30, 0, 1.6) * (s.lv.port > 0 ? 1.5 : 1) : q.n * s.pop * 0.0002 * clamp((q.p - 35) / 30, 0, 1.5); } return v; },
+  poolGain(pid) { const c = this.cultOf(pid), eu = c === 'eu'; let v = 0; for (const s of this.sites) if (s.owner === pid && s.qs) { const q = this.quarter(s, c); if (q) v += eu ? 0.7 * clamp((q.p - 35) / 30, 0, 1.6) * (s.lv.port > 0 ? 1.5 : 1) : q.n * s.pop * 0.0002 * clamp((q.p - 35) / 30, 0, 1.5); } if (eu) { let n = 0; for (const s of this.sites) if (s.owner === pid && !s.qs && s.culture === c && s.lv.res > 0) n++; v += Math.min(5, 0.2 * n); } return v; },   // et les enfants des villages de colons
+  /** Faire venir des colons contre de l'or : de la métropole pour les Européens, de ses propres villes pour les autres. */
+  appelPlan(pid = this.player) {
+    const p = this.polities[pid], eu = this.cultOf(pid) === 'eu' && POLITIES[pid].culture === 'eu', P = { n: APPEL.n, cost: eu ? APPEL.eu : APPEL.or, eu }, no = (reason) => ({ ...P, ok: false, reason }), w = APPEL.mois - (this.t - (p.colT ?? -99));
+    if (eu && !this.metroLevel(pid)) return no('En autonomie, la métropole n’envoie plus personne'); if (w > 0) return no(`Un appel vient d’être lancé : encore ${w} mois`); if ((p.col || 0) + P.n > this.poolMax(pid)) return no('Assez de volontaires attendent déjà');
+    if (!eu && this.viviers(pid).reduce((a, x) => a + x[1], 0) < P.n) return no('Vos villes n’ont pas assez d’habitants de votre peuple'); return p.gold < P.cost ? no(`Or insuffisant (${P.cost})`) : { ...P, ok: true };
+  },
+  viviers(pid) { const c = this.cultOf(pid); return this.sites.filter((s) => s.owner === pid && s.qs && !s.siege).map((s) => [s, 0.05 * this.shareOf(s, c) * s.pop]).sort((a, b) => b[1] - a[1]); },
+  appeler(pid = this.player) {
+    const P = this.appelPlan(pid); if (!P.ok) return P; const p = this.polities[pid]; p.gold -= P.cost; p.colT = this.t; let k = P.n; if (!P.eu) { k = 0; for (const [s, n] of this.viviers(pid)) { if (k >= P.n) break; k += this.takePeople(s, this.cultOf(pid), Math.min(n, P.n - k)); } }
+    p.col = (p.col || 0) + k; this.recompute(); this.emit(false); return { ...P, n: Math.round(k) };
+  },
   poolMax(pid) { return 500 + 15 * Math.min(60, this.polities[pid].nsites || 0) + (this.cultOf(pid) === 'eu' ? 500 : 0); },
   poolMonth(pid, p) { p.col = Math.min(this.poolMax(pid), (p.col || 0) + this.poolGain(pid)); },
   settleSize(pid = this.player) { return Math.floor(Math.min(SETTLE_MAX, this.polities[pid].col || 0) / 50) * 50; },

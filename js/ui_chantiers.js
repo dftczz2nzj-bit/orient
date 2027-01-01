@@ -127,7 +127,7 @@ export const CHANTIERS_UI = {
   surCarte(k, t, sub) { return `<div class="row"><span class="grow"><b>${t}</b><small>${sub}</small></span><button class="mini" data-act="atlas" data-m="${k}">Sur la carte…</button></div>`; },
   /** Peupler le pays : villages, terres déjà repérées, villes. */
   tFonder() {
-    return `${this.g.regle >= 2 ? this.eclHtml() : ''}<h4>Fonder une ville</h4>${this.surCarte('ville', 'Une ville', `${VILLE.colons} colons, ${n0(VILLE.or)} or, ${VILLE.mois} mois · ${n0(Math.floor(this.me().col || 0))} volontaires`)}${this.surCarte('cite', 'Une cité fluviale', `sans colons, ${n0(CITE.or)} or, ${CITE.mois} mois · sur un fleuve navigable ou un lac`)}`;
+    return `${this.g.regle >= 2 ? this.eclHtml() : ''}<h4>Fonder une ville</h4>${this.appelHtml()}${this.surCarte('ville', 'Une ville', `${VILLE.colons} colons, ${n0(VILLE.or)} or, ${VILLE.mois} mois · ${n0(Math.floor(this.me().col || 0))} volontaires`)}${this.surCarte('cite', 'Une cité fluviale', `sans colons, ${n0(CITE.or)} or, ${CITE.mois} mois · sur un fleuve navigable ou un lac`)}`;
   },
   /** Quartiers neufs : agrandir une ville. */
   tFaubourgs() {

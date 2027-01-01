@@ -32,6 +32,8 @@ import { RECH } from './recherche.js';
 const CRAFT = 3;
 /** Règle nouvelle : les villes se suffisent mais rapportent peu ; la richesse vient des terres, des ateliers et du passage. */
 export const VILLE_OR = 0.55, TERRE_OR = 2;
+/** Part des habitants qu'il faut pour que le premier lieu de culte soit celui de votre peuple. */
+export const CULTE_SIEN = 0.15;
 export const economy = {
   inIndia(s) {
     return true; // v2 : toute la carte compte (de Suez au Japon)
@@ -286,7 +288,6 @@ export const economy = {
       if (cat === 'res' && cur === 0 && this.friche(s)) return no('Terre à mettre en valeur');
       if (cat === 'res' && lv > this.resMax(s)) return no(s.gis ? 'Gisement trop petit pour aller plus loin' : s.kind === 'ville' ? 'Les environs de la ville ne donnent pas plus' : 'Le sol ne donne pas plus : amenez l’eau');
       if (cat === 'port' && !s.coastal) return no('Lieu non côtier');
-      if (cat === 'rel' && cur === 0 && this.shareOf(s, this.cultOf(polity)) < 0.15) return no('Il faut un quartier de votre peuple (15 % des habitants)');
       const enCours = s.queue.filter((q) => q.kind === 'build' && q.cat !== 'port' && q.cat !== 'wall' && q.cat !== 'relais' && q.cat !== 'quai' && s.lv[q.cat] === 0).length;   // les chantiers en cours réservent leur emplacement
       if (cur === 0 && cat !== 'port' && this.freeSlots(s) - enCours <= 0) return no('Aucun emplacement libre');
       if (this.effTech(s) < techReq(cat, lv)) return no(`Technologie ${techReq(cat, lv)} requise`);
@@ -489,7 +490,7 @@ export const economy = {
         s.queue.splice(k, 1);
         if (q.kind === 'build') {
           if (q.cat === 'wall') s.wall = q.lv; else if (q.cat === 'relais') s.relais = q.lv; else if (q.cat === 'quai') s.quai = q.lv > 1 ? q.lv : true; else s.lv[q.cat] = q.lv; if (['relais', 'quai', 'port'].includes(q.cat)) this.voieNeuve(s.index);
-          if (q.cat === 'rel' && q.lv === 1) s.relC = owner && this.shareOf(s, s.culture) < 0.999 ? this.cultOf(owner) : s.culture;
+          if (q.cat === 'rel' && q.lv === 1) s.relC = owner && this.shareOf(s, s.culture) < 0.999 && this.shareOf(s, this.cultOf(owner)) >= CULTE_SIEN ? this.cultOf(owner) : s.culture;   // trop peu des vôtres : on bâtit pour les gens du lieu
           s.building = displayBuilding(s);
           if (owner === this.player) notes.push({ type: 'build', site: s.index, fait: q.cat, text: `${s.name} : ${this.slotLabel(s, q.cat)} terminé` });
         } else if (q.kind === 'monument') { this.finishMonument(s, notes);

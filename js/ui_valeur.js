@@ -2,7 +2,7 @@
 import { FERT, BESOINS, SANS_FIN, FAMILLE } from './data/sols.js';
 import { RESOURCES } from './data/resources.js';
 import { NETS } from './data/reseaux.js';
-import { MODES } from './engine/valeur.js';
+import { MODES, ERIGE } from './engine/valeur.js';
 import { ECL, QUETES, TRAITS } from './engine/eclaireurs.js';
 import { ATELIERS } from './engine/ateliers.js';
 import { TOLLS } from './engine/trade.js';
@@ -24,6 +24,11 @@ const RICHE = ['', '', 'modeste', 'correct', 'riche', 'exceptionnel'];
 const acces = (a) => (a === Infinity ? 'aucune route vers vos villes' : a < 0.3 ? 'tout près d’une ville' : `${n1(a)} mois de route de la ville`);
 
 export const VALEUR_UI = {
+  /** Les volontaires qui attendent, et l'appel qui en fait venir. */
+  appelHtml() {
+    const g = this.g, P = g.appelPlan(), p = g.polities[g.player];
+    return `<div class="row"><span class="grow"><small><b>${n0(Math.floor(p.col || 0))} colons volontaires</b>, environ +${n1(g.poolGain(g.player))} par mois<br><span class="fx">${P.eu ? 'la métropole en envoie contre de l’or' : 'un appel les tire de vos propres villes'}</span></small></span>${bt('appeler', `Appeler ${P.n} · ${n0(P.cost)} or`, {}, P.ok ? '' : P.reason, 'mini')}</div>`;
+  },
   /** Combien de villages la province a fondés, et combien ses villes peuvent en administrer. */
   villagesLigne(r, seulPlein = false) {
     const V = this.g.villagesProv(r); if (seulPlein && !V.plein) return ''; const trop = V.n > V.max;
@@ -32,7 +37,7 @@ export const VALEUR_UI = {
   /** Une terre où rien n'est encore bâti, touchée sur la carte : les mêmes choix qu'ailleurs. */
   libreHtml(lat, lon, tr = null) {
     const g = this.g, s = g.terreEcl(lat, lon, tr); if (s.non) return `<p class="small muted">${esc(s.non)}.</p>`; const P = g.prospPlan(s), R = s.route;
-    return this.villagesLigne(s.region) + this.terreHtml(s, true) + `<div class="btns">${bt('libreProsp', `Y chercher plutôt un gisement · ${n0(P.cost)} or, ${P.mois} mois`, { ll: `${lat},${lon}` }, P.ok ? '' : P.reason)}</div><p class="muted small">Prix et durées comprennent le chemin depuis ${esc(R.nom)} : ${n0(R.km)} km, ${n0(R.cost)} or, ${R.mois} mois.</p>`;
+    return this.villagesLigne(s.region) + this.appelHtml() + this.terreHtml(s, true) + `<div class="btns">${bt('libreProsp', `Y chercher plutôt un gisement · ${n0(P.cost)} or, ${P.mois} mois`, { ll: `${lat},${lon}` }, P.ok ? '' : P.reason)}</div><p class="muted small">Prix et durées comprennent le chemin depuis ${esc(R.nom)} : ${n0(R.km)} km, ${n0(R.cost)} or, ${R.mois} mois.</p>`;
   },
   /** Les emplacements d'un rapport côte à côte ; le meilleur de chaque ligne en vert. Un toucher sur un numéro y mène. */
   eclTableau(e) {
@@ -72,7 +77,7 @@ export const VALEUR_UI = {
     const g = this.g; if (g.regle < 2 || s.kind === 'ville' || s.kind === 'pont' || s.kind === 'mer') return ''; const mine = !!s.gis, a = g.accesMois(s), w = s.mv, lv = s.lv.res;
     const E = own && !s.neuf ? this.envoiHtml({ i: s.index }, (w && w.r > 5) || (lv > 0 && s.food < 0)) + this.eauHtml(s, own) : '';
     let b = `<h4>${lv ? esc(g.etapeNom(s)) : mine ? 'Gisement' : 'Terre à mettre en valeur'}</h4><p class="small">${mine ? (s.gis.c ? `${resImg(s.gis.r)}<b>${RESOURCES[s.gis.r].name}</b>, gisement ${RICHE[s.gis.n]}` : 'Le sous-sol n’a pas encore été exploré') : s.kind === 'foret' ? `${resImg(s.res)}<b>${RESOURCES[s.res].name}</b>` : `Sol : <b>${FERT[g.fertilite(s)].nom.toLowerCase()}</b>${g.arrose(s) ? ', arrosé' : ''}`} · ${acces(a)}</p>`;
-    if (w) return b + `<p class="small"><b>${{ prosp: 'Recherche du gisement', cult: 'Changement de culture' }[w.m] || `${MODES[w.m].nom} : installation en cours`}</b>${w.res ? ` (${bas(w.res)})` : ''}, encore ${w.left} mois${w.r > 5 ? `, risque d’échec ${w.r} %` : ''}.</p>${E}`;
+    if (w) return b + `<p class="small"><b>${{ prosp: 'Recherche du gisement', cult: 'Changement de culture', ville: 'Vos colons bâtissent une ville' }[w.m] || `${MODES[w.m].nom} : installation en cours`}</b>${w.res ? ` (${bas(w.res)})` : ''}, encore ${w.left} mois${w.r > 5 ? `, risque d’échec ${w.r} %` : ''}.</p>${E}`;
     if (!lv) {
       if (!own) return b; if (mine && !s.gis.c) { const P = g.prospPlan(s.index); return b + `<div class="btns">${bt('prosp', `Chercher un gisement · ${n0(P.cost)} or, ${P.mois} mois`, { i: s.index }, P.ok ? '' : P.reason, 'primary')}</div>`; }
       const cle = s.neuf ? s.sol : s.index, C = g.cultures(s), r = C.includes(this.culSel?.[cle]) ? this.culSel[cle] : C.find((x) => !RESOURCES[x].food) && s.kind !== 'ferme' ? C.find((x) => !RESOURCES[x].food) : C[0];
@@ -85,7 +90,7 @@ export const VALEUR_UI = {
     else if (R) b += `<p class="small">${R.m === 'pion' ? `Terre de pionniers : pas d’impôt pendant encore ${Math.ceil((R.fin - g.t) / 12)} ans` : `Bail : ${esc(NETS[R.k]?.full || 'une confrérie')} exploite encore ${Math.ceil((R.fin - g.t) / 12)} ans et vous laisse 45 % du revenu`}.</p>`;
     if (mine && s.gis.c && !SANS_FIN.has(s.res)) b += `<p class="small ${s.gis.q < 150 ? 'neg' : 'muted'}">${s.gis.q > 0 ? `Le filon tiendra environ ${Math.max(1, Math.round(s.gis.q / lv / 12))} ans à ce rythme.` : 'Le filon est épuisé.'}</p>`;
     if (tr) b += `<p class="small muted">Transporté par ${tr.net ? esc(NETS[tr.net].full) : 'des colporteurs'}.</p>`; else if (!RESOURCES[s.res].food) b += '<p class="small muted">Vendu sur le marché de la province : aucun marchand ne l’emporte encore.</p>';
-    if (own) { const C = g.cultures(s).filter((x) => x !== s.res); if (!mine && s.kind !== 'foret' && C.length && !R) b += `<div class="btns">${C.map((x) => { const P = g.changerPlan(s.index, x); return bt('changeCul', `Cultiver plutôt : ${bas(x)} · ${P.cost} or`, { i: s.index, r: x }, P.ok ? '' : P.reason, 'mini'); }).join('')}</div>`; const M = g.villeManque(s); b += `<p class="muted small">${M.length ? `Pour devenir une ville, il manque : ${M.join(', ')}.` : 'Ce lieu deviendra une ville dans l’année.'}</p>`; }
+    if (own) { const C = g.cultures(s).filter((x) => x !== s.res); if (!mine && s.kind !== 'foret' && C.length && !R) b += `<div class="btns">${C.map((x) => { const P = g.changerPlan(s.index, x); return bt('changeCul', `Cultiver plutôt : ${bas(x)} · ${P.cost} or`, { i: s.index, r: x }, P.ok ? '' : P.reason, 'mini'); }).join('')}</div>`; const M = g.villeManque(s), V = g.erigerPlan(s.index); b += `<div class="card"><div class="row"><span class="grow"><b>En faire une ville</b><br><small class="fx">${ERIGE.colons} colons s’y installent ; la place du village se libère</small></span></div>${bt('eriger', `${n0(V.cost)} or · ${V.mois} mois`, { i: s.index }, V.ok ? '' : V.reason)}</div>${this.appelHtml()}<p class="muted small">Sinon, avec le temps. ${M.length ? `Pour devenir une ville, il manque : ${M.join(', ')}.` : 'Ce lieu deviendra une ville dans l’année.'}</p>`; }
     return b + E;
   },
   /** Le lieu existe désormais : on ouvre sa fiche. */
@@ -154,6 +159,8 @@ export const actsValeur = (g) => {
     eauFaire(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); fait(this, g.eauFaire(d.k, Number(d.i)), 'Le chantier commence'); },
     eauIrr(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); fait(this, g.irriguer(Number(d.i)), 'Le chantier commence'); },
     envoi(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); fait(this, g.envoyer(d.f != null ? { f: g.forces.has(d.f) ? d.f : Number(d.f) } : { i: Number(d.i) }, d.par), 'Le convoi part'); },
+    eriger(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); fait(this, g.eriger(Number(d.i)), 'Les colons se mettent en route'); },
+    appeler(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); const P = g.appeler(); this.toast(P.ok ? `${n0(P.n)} colons se portent volontaires` : P.reason); this.renderSheet(); },
     priv(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); fait(this, g.accorder(d.k, d.q, d.f || null), 'Privilège accordé'); },
     privFin(d) { const r = g.reprendre(d.k, d.q); fait(this, r, r.greve ? 'Elle cesse toute affaire chez vous pendant un an' : 'Privilège repris'); },
     voc(d) { g.setVocation(Number(d.r), d.but ? { but: d.but } : null); this.renderSheet(); },
