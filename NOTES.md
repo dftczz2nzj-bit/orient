@@ -345,3 +345,10 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - Un allié qui reprend un de nos lieux occupés nous le rend (`capture`, `memeCamp`). Au traité du joueur, les prises de tout le camp vont au pot commun : `partageDu.L[].par` = qui tient, `partageDu.recl` = ce que les alliés réclament (culture d'abord, jamais un lieu isolé). `A['$uz'] = or` : compensation.
 - Écrans : `ui_partage.js` (deux cartes, vue Pays / Cultures / Ressources, fiche du lieu).
 - Factions de cour : `rivalesDe(q)` croise nos factions et les siennes selon `RIVALS` ; condition `fac:<id>` réclamée par `par`. Signée : `facSortir`, `polities[q].facBan` dix ans, loyauté +10 pour la nôtre (−10 si la faction chassée est aussi chez nous) ; oubliée alors qu'il restait de quoi la payer : −4 (`voeuxCour`).
+
+## 55. Le poids de la guerre (`charroi.js`, `ui_charroi.js`)
+- Défenses : `DEF_UP`, `WALL_UP` doublés ; surcoût du royaume `defPoids(pid).k` (×1 à ×2) au-delà de 10 + 4·√lieux niveaux. Passer toujours par `defUp(s)`.
+- Place fermée : `s.clos` (`s.rouvre` : mois restants). Lire `defDe(s)` et `murDe(s)` pour tout effet militaire, jamais `lv.def` directement. `placesInterieures` : à plus de trois étapes d'un voisin non ami, hors ports, rangs et capitale. Les autres royaumes ferment et rouvrent dans `placesMois`.
+- Siège : `tirMois`, `CANONS`. Brèche complète : 85 % de la durée en moins. `siegePrevu(f, s)` pour l'écran.
+- Canons : `prendreCanons` après bataille, reddition ou prise d'une place (la garnison d'artillerie ne disparaît plus).
+- Butin : `f.butin = { or, viv, capt }` (razzia, ravage, pillage, raid de flotte). Ralentit jusqu'à 40 %, versé par `livrerButins` en terre amie non occupée, perdu si l'armée est battue.

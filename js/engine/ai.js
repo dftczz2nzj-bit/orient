@@ -25,6 +25,7 @@ export const ai = {
       const lv = (cat === 'wall' ? s.wall : s.lv[cat]) + 1;
       const c = this.canBuild(s.index, cat, lv, polity);
       if (!c.ok || c.cost > budget) continue;
+      if (polity !== this.player && (cat === 'def' || cat === 'wall') && this.defPoids(polity).k > 1.2) continue;   // assez de murs à payer
       if (polity !== this.player && !s.fort && ((cat === 'def' && lv > 2) || (cat === 'wall' && lv > 1))) continue;   // grandes fortifications : réservées aux points stratégiques (aiFortify)
       let sc = (cat === 'wall' ? 0.8 : w[cat]) / (1 + lv * 0.4) / Math.sqrt(c.cost);
       if (cat === 'urb' && s.food < 0) sc *= 0.3;
@@ -293,7 +294,7 @@ export const ai = {
         if (!this.forces.has(f.id) || !idleAt(f)) continue;
         for (const o of mine) if (o !== f && this.forces.has(o.id) && idleAt(o) && o.at === f.at && !!o.role === !!f.role) this.mergeForces(f.id, o.id);
         const s = this.sites[f.at];
-        if (s.owner === pid) { const need = Math.max(s.tier === 1 || s.content < 40 || this.neighborsAtWar(pid, s) ? 1 : 0, Math.ceil((s.lv.def + s.wall) / 3)); const extra = this.garrisonUnits(s).filter((u) => u.cls !== 'ship').slice(need); for (const u of extra) this.addToForce(u.id, f.id); }
+        if (s.owner === pid) { const need = Math.max(s.tier === 1 || s.content < 40 || this.neighborsAtWar(pid, s) ? 1 : 0, Math.ceil((this.defDe(s) + this.murDe(s)) / 3)); const extra = this.garrisonUnits(s).filter((u) => u.cls !== 'ship').slice(need); for (const u of extra) this.addToForce(u.id, f.id); }
       }
       // secours : les places assiégées appellent l'armée la plus proche
       for (const s of owned) {
@@ -308,7 +309,7 @@ export const ai = {
     // formation d'une force avec les garnisons excédentaires
     if (wars.length && mine.length < this.maxForces(pid, owned)) {
       for (const s of owned) {
-        const need = Math.max(s.tier === 1 || s.content < 40 || this.neighborsAtWar(pid, s) ? 1 : 0, Math.ceil((s.lv.def + s.wall) / 3));
+        const need = Math.max(s.tier === 1 || s.content < 40 || this.neighborsAtWar(pid, s) ? 1 : 0, Math.ceil((this.defDe(s) + this.murDe(s)) / 3));
         const units = this.garrisonUnits(s).filter((u) => u.cls !== 'ship');
         if (units.length >= need + 1) {
           const take = units.slice(need).map((u) => u.id);
@@ -526,7 +527,7 @@ export const ai = {
 
   // ---------- sauvegarde ----------
   saveData() {
-    const SF = ['owner', 'lv', 'wall', 'pop', 'content', 'food', 'reserve', 'vets', 'tech', 'techPts', 'queue', 'garrison', 'conquered', 'comptoir', 'siege', 'milU', 'building', 'pillaged', 'monument', 'fort', 'slots', 'colony', 'scorch', 'course', 'redoutes', 'relais', 'quai', 'rang', 'veut', 'veutNav', 'depot', 'cdt', 'vie', 'prep', 'ouvrage', 'horsDef', 'freed', 'foodIn', 'canal', 'defr', 'defrR', 'culture', 'qs', 'qm', 'law', 'lawT', 'relC', 'cm', 'col', 'colC', 'faub', 'raz', 'irr', 'fri', 'gis', 'mv', 'reg', 'resX', 'promu', 'occ', 'relP', 'kind0', 'atel', 'eau', 'dig', 'aqua', 'vl', 'assT'];
+    const SF = ['owner', 'lv', 'wall', 'pop', 'content', 'food', 'reserve', 'vets', 'tech', 'techPts', 'queue', 'garrison', 'conquered', 'comptoir', 'siege', 'milU', 'building', 'pillaged', 'monument', 'fort', 'slots', 'colony', 'scorch', 'course', 'redoutes', 'clos', 'rouvre', 'relais', 'quai', 'rang', 'veut', 'veutNav', 'depot', 'cdt', 'vie', 'prep', 'ouvrage', 'horsDef', 'freed', 'foodIn', 'canal', 'defr', 'defrR', 'culture', 'qs', 'qm', 'law', 'lawT', 'relC', 'cm', 'col', 'colC', 'faub', 'raz', 'irr', 'fri', 'gis', 'mv', 'reg', 'resX', 'promu', 'occ', 'relP', 'kind0', 'atel', 'eau', 'dig', 'aqua', 'vl', 'assT'];
     return {
       v: 2, regle: this.regle, mar: this.mar, era: this.era, player: this.player, seed: this.seed, t: this.t, nextId: this.nextId, noCore: this.noCore || 0, endless: !!this.endless, hadCore: this.hadCore, evDone: [...(this.evDone || [])], knownReg: [...(this.knownReg || [])],
       sites: this.sites.map((s) => { const o = {}; for (const k of SF) o[k] = s[k]; return o; }),

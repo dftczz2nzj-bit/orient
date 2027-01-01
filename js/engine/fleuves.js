@@ -159,7 +159,7 @@ export const fleuves = {
       On ne passe pas sous les canons d'une ville ennemie fortifiée. */
   riverLeg(pid, i, j, marchand = false, libre = false) {   // libre : on sait qu'aucune place ennemie ne tient ces fleuves
     if (!this.hasQuai(i) || !this.hasQuai(j)) return null; const x = this.riverFrom(i).get(j); if (!x) return null;
-    const barre = (k) => { const s = this.sites[k]; return s.owner && s.kind !== 'pont' && (s.lv.def > 0 || s.wall > 0) && this.atWar(pid, s.owner); };
+    const barre = (k) => { const s = this.sites[k]; return s.owner && s.kind !== 'pont' && (this.defDe(s) > 0 || this.murDe(s) > 0) && this.atWar(pid, s.owner); };
     if ((!libre && x.devant.some(barre)) || barre(j) || !(marchand ? this.canTrade(pid, this.sites[j].owner) : this.canEnter(pid, this.sites[j].owner))) return null;
     const km = x.aval + x.amont + x.can; return { km, fk: km * this.halage(i, j, km, true), len: Math.max(1, (x.aval / FLUVIAL.aval + x.amont / FLUVIAL.amont + x.can / CANAL.vitesse) * this.halage(i, j, km, false, pid)) };
   },
@@ -167,7 +167,7 @@ export const fleuves = {
   riverNbrs(pid, i, marchand = false) {
     if (!this.hasQuai(i)) return [];
     const k = this._rn && `${pid}|${i}|${marchand}`; if (k && this._rn.has(k)) return this._rn.get(k);
-    const kb = `b|${pid}`; let libre = this._rn?.get(kb); if (libre === undefined) { libre = ![...this.riverNet().at.keys()].some((q) => { const s = this.sites[q]; return s.owner && s.kind !== 'pont' && (s.lv.def > 0 || s.wall > 0) && this.atWar(pid, s.owner); }); this._rn?.set(kb, libre); }
+    const kb = `b|${pid}`; let libre = this._rn?.get(kb); if (libre === undefined) { libre = ![...this.riverNet().at.keys()].some((q) => { const s = this.sites[q]; return s.owner && s.kind !== 'pont' && (this.defDe(s) > 0 || this.murDe(s) > 0) && this.atWar(pid, s.owner); }); this._rn?.set(kb, libre); }
     const L = []; for (const j of this.riverFrom(i).keys()) { const l = this.riverLeg(pid, i, j, marchand, libre); if (l) L.push({ to: j, kind: 'river', ...l }); }
     if (k) this._rn.set(k, L);
     return L;

@@ -6,7 +6,7 @@ import { stockMax } from './grain.js';
 import { COLONY_UP } from './colony.js';
 import { POLITIES } from '../data/polities.js';
 import { RESOURCES, FOOD_PROD, GOLD_MULT, NAT_CAP } from '../data/resources.js';
-import { COST, PORT_COST, WALL_COST, DEF_COST, DEF_UP, WALL_UP, DEF_BONUS, WALL_BONUS, RELAY_COST, RELAY_TECH, RELAY_MONTHS, RELAY_UP, BUILD_MONTHS, techReq, POP_MAX, displayBuilding, slotName, wallName } from '../data/slots.js';
+import { COST, PORT_COST, WALL_COST, DEF_COST, DEF_BONUS, WALL_BONUS, RELAY_COST, RELAY_TECH, RELAY_MONTHS, RELAY_UP, BUILD_MONTHS, techReq, POP_MAX, displayBuilding, slotName, wallName } from '../data/slots.js';
 import { NAVS, navOf, CLASSES, TECH_ART_MIN } from '../data/troops.js';
 import { TROOP_NAMES, ART_NAMES, SHIP_NAMES, tierOf } from '../data/cultures.js';
 import { weatherOfSite } from '../climat.js';
@@ -96,7 +96,7 @@ export const economy = {
   // ---------- rapport économique du royaume ----------
   siteParts(s) {
     const P = { craft: 0, taxCity: 0, taxRural: 0, port: 0, resGold: 0, resBase: 0, comptoir: 0, relCost: 0, up: 0, farm: 0, base: 0, need: 0, relFood: 0, ransom: 0 };
-    if (s.kind === 'pont') { P.up = DEF_UP[s.lv.def] + WALL_UP[s.wall] + RELAY_UP[s.relais || 0] + QUAI.up[s.quai === true ? 1 : s.quai || 0]; return P; }
+    if (s.kind === 'pont') { P.up = this.defUp(s) + RELAY_UP[s.relais || 0] + QUAI.up[s.quai === true ? 1 : s.quai || 0]; return P; }
     const owner = s.owner, pol = owner ? this.polities[owner] : null, cult = owner ? this.cultOf(owner) : s.culture;   // un lieu libre se suffit à lui-même
     const taxF = pol ? [0.8, 1, 1.25][pol.tax] : 1, cf = s.content < 40 ? 0.75 : s.content > 70 ? 1.1 : 1;
     const nat = (k) => (owner ? this.nv(owner, k) : 0);
@@ -120,7 +120,7 @@ export const economy = {
     const pris = !!s.occ && !!this.occupe(s);
     if (s.lv.rel > 0) { P.relCost = s.lv.rel * 2; P.relFood = s.lv.rel * Math.min(1, s.pop / 3000); }
     if (s.comptoir) P.comptoir = 6 + 2 * s.lv.port;
-    P.up = DEF_UP[s.lv.def] + WALL_UP[s.wall] + RELAY_UP[s.relais || 0] + QUAI.up[s.quai === true ? 1 : s.quai || 0] + s.lv.port + (s.colony ? COLONY_UP : 0) + this.soldeCol(s); P.ransom = owner && !pris ? this.ransomGold(s) : 0;
+    P.up = this.defUp(s) + RELAY_UP[s.relais || 0] + QUAI.up[s.quai === true ? 1 : s.quai || 0] + s.lv.port + (s.colony ? COLONY_UP : 0) + this.soldeCol(s); P.ransom = owner && !pris ? this.ransomGold(s) : 0;
     if (pris) { for (const k of ['craft', 'taxCity', 'taxRural', 'port', 'resGold', 'resBase', 'comptoir', 'relCost']) P[k] = 0; const n = P.need + P.relFood; P.base = Math.min(n, P.base + P.farm); P.farm = Math.max(0, n - P.base); }   // elle vit de ses champs ; ni l'occupant ni l'ancien maître n'en tirent rien, et l'occupant ne la nourrit pas
     return P;
   },
@@ -168,7 +168,7 @@ export const economy = {
   // ---------- économie d'un lieu ----------
   siteEco(s) {
     const out = { gold: 0, food: 0, up: 0, tech: 0 };
-    if (s.kind === 'pont') { out.up = DEF_UP[s.lv.def] + WALL_UP[s.wall] + RELAY_UP[s.relais || 0] + QUAI.up[s.quai === true ? 1 : s.quai || 0]; return out; }
+    if (s.kind === 'pont') { out.up = this.defUp(s) + RELAY_UP[s.relais || 0] + QUAI.up[s.quai === true ? 1 : s.quai || 0]; return out; }
     const owner = s.owner;
     const P = this.siteParts(s); out.gold = P.craft + P.taxCity + P.taxRural + P.port + P.resGold + P.resBase + P.comptoir + P.ransom - P.relCost; out.food = P.base + P.farm - P.need - P.relFood; out.up = P.up;
     if (s.lv.rel > 0) out.tech += this.cultePts(s) * (1 + (owner ? this.nv(owner, 'techPts') : 0) / 100);
@@ -220,6 +220,7 @@ export const economy = {
 
   /** Revenus, dépenses, solde des royaumes (sans modifier l'état). */
   economyPreview() {
+    this.defCompte();
     this.refreshNat(); this._amb = null; this.findCuts();
     this.warring = new Set(); for (const pr of this.pairs.values()) if (pr.war) { this.warring.add(pr.a); this.warring.add(pr.b); }
     for (const p of Object.values(this.polities)) { p.income = 0; p.foodNet = 0; p.upkeep = 0; p.trade = 0; }
@@ -262,7 +263,7 @@ export const economy = {
   canBuild(i, cat, lv, polity = this.player) {
     const s = this.sites[i];
     const no = (reason) => ({ ok: false, reason });
-    if (!s || !(s.owner === polity || ((cat === 'quai' || cat === 'relais') && this.aMoi(s, polity)))) return no('Ce lieu n’est pas à vous'); if (s.occ && cat !== 'def' && cat !== 'wall' && this.occupe(s)) return no('Territoire occupé : rien que des défenses avant la paix');
+    if (!s || !(s.owner === polity || ((cat === 'quai' || cat === 'relais') && this.aMoi(s, polity)))) return no('Ce lieu n’est pas à vous'); if (s.clos && (cat === 'def' || cat === 'wall')) return no('Place fermée : rouvrez-la d’abord'); if (s.occ && cat !== 'def' && cat !== 'wall' && this.occupe(s)) return no('Territoire occupé : rien que des défenses avant la paix');
     if (cat !== 'relais' && cat !== 'quai' && this.vierge(s)) return no('Terre à mettre en valeur d’abord');
     if (cat === 'wall') {
       if (s.lv.def < 1) return no('Il faut un bâtiment de défense');

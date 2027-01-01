@@ -17,7 +17,7 @@ export const WALL_COST = [0, 80, 600, 2500];
 /** Relais d'étape : bœufs frais et magasins ; les armées qui partent d'ici vont plus vite. Embarcadère : on y charge les barges. */
 export const RELAY_COST = [0, 80, 240, 600], RELAY_MUL = [1, 1.5, 2, 2.5], RELAY_TECH = [0, 0, 3, 8], RELAY_MONTHS = [0, 2, 3, 4], RELAY_UP = [0, 1, 2, 4];
 export const HORS_EMPLACEMENT = { wall: 'Enceintes', relais: 'Relais d’étape', quai: 'Embarcadères' };
-export const DEF_UP = [0, 1, 2, 5, 12, 25], WALL_UP = [0, 1, 3, 8];
+export const DEF_UP = [0, 2, 5, 12, 25, 50], WALL_UP = [0, 2, 6, 15];
 export const DEF_BONUS = [0, 0.08, 0.2, 0.5, 0.9, 1.3], WALL_BONUS = [0, 0.1, 0.35, 0.7];
 export const BUILD_MONTHS = [0, 1, 2, 3, 4, 6];
 export const TECH_REQ = [0, 1, 3, 8, 16, 26];

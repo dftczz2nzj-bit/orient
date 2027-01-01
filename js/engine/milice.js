@@ -2,6 +2,7 @@
 import { CLASSES } from '../data/troops.js';
 import { POLITIES } from '../data/polities.js';
 import { clamp } from './util.js';
+import { CANONS } from './charroi.js';
 
 export const MILICE = { ville: 0.07, camp: 0.04, faible: 30 };
 /** Part des habitants sous les armes : au-delà de « aise » chaque soldat coûte plus cher ; au-delà de « paix » ou « guerre » on ne lève plus personne. */
@@ -14,14 +15,14 @@ export const milice = {
   /** Tout ce qu'il faut vaincre pour prendre la place : garnison et milice, derrière leurs murs. */
   placeDef(s) { return (this.unitsPower(this.garrisonUnits(s)) + this.milicePow(s)) * (1 + this.fortBonus(s)); },
   /** Rien ni personne pour fermer les portes. */
-  ouverte(s) { return !this.garrisonUnits(s).length && !(s.lv.def > 0) && !(s.wall > 0) && this.miliceDe(s) < MILICE.faible; },
+  ouverte(s) { return !this.garrisonUnits(s).length && !(this.defDe(s) > 0) && !(this.murDe(s) > 0) && this.miliceDe(s) < MILICE.faible; },
   /** Mois que la place tient sans garnison : ses murs d'abord, puis ses habitants ; l'artillerie et le nombre raccourcissent le siège. ap : puissance de l'assiégeant. */
   tientMois(s, ap = 0) {
-    const m = this.miliceDe(s); let k = 1 + 1.5 * s.lv.def + 2 * s.wall + (s.kind === 'ville' ? 1 : 0) + (m >= MILICE.faible ? clamp(m / 150, 0.5, 3) : 0);
-    if (s.siege) k *= 1 - 0.6 * Math.min(1, s.siege.breach / this.siegeNeed(s)); const r = ap / Math.max(1, this.milicePow(s) * (1 + this.fortBonus(s))); if (ap && r > 10) k *= 0.6; else if (ap && r > 5) k *= 0.8; return Math.max(1, Math.round(k));
+    const m = this.miliceDe(s); let k = 1 + 1.5 * this.defDe(s) + 2 * this.murDe(s) + (s.kind === 'ville' ? 1 : 0) + (m >= MILICE.faible ? clamp(m / 150, 0.5, 3) : 0);
+    if (s.siege) k *= 1 - CANONS.effet * Math.min(1, s.siege.breach / this.siegeNeed(s)); const r = ap / Math.max(1, this.milicePow(s) * (1 + this.fortBonus(s))); if (ap && r > 10) k *= 0.6; else if (ap && r > 5) k *= 0.8; return Math.max(1, Math.round(k));
   },
   /** Mois de famine avant la reddition : derrière de bons murs, on a des réserves et l'on se rationne. */
-  famineMois(s) { return 2 + s.lv.def + s.wall; },
+  famineMois(s) { return 2 + this.defDe(s) + this.murDe(s); },
   /** L'assaut contre les seuls habitants. Rend true si la place tombe. */
   assautMilice(f, s, notes) {
     const D = this.milicePow(s) * (1 + this.fortBonus(s)), A = this.forcePower(f), gagne = A > D * 1.3, m = this.miliceDe(s), perte = clamp((gagne ? 0.35 : 0.5) * D / Math.max(1, A), 0, 0.35), avant = this.forceMen(f);

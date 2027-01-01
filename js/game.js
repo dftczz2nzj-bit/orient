@@ -95,6 +95,7 @@ import { ingenieurs } from './engine/ingenieurs.js';
 import { defense } from './engine/defense.js';
 import { occupation } from './engine/occupation.js';
 import { traite } from './engine/traite.js';
+import { charroi } from './engine/charroi.js';
 import { oeuvre } from './engine/oeuvre.js';
 import { war } from './engine/war.js';
 import { diplo } from './engine/diplo.js';
@@ -281,4 +282,4 @@ export class Game {
   recompute() { if (this.busy) return; this.economyPreview(); this.refreshFog(); this.buildAlerts(); }
 }
 
-Object.assign(Game.prototype, lacustre, passage, financement, valeur, marche, ateliers, eaux, villages, raccords, forts, libres, explorer, histoire, tournants, reseau, ingenieurs, defense, occupation, traite, eclaireurs, milice, etrangers, recherche, savoirBilan, envois, privileges, prisonniers, congres, expeditions, confreries, desseins, logistique, projets, oeuvre, canaux, chantiers, implantations, socle, charges, carrieres, agentes, routes, marches, sympathies, solidarite, guerres, coalition, batir, effectifs, gouverneurs, ralliement, retour, rappel, savoir, places, commandants, marechal, bilan, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, dettes, noms, terres, fleuves, transports, fog, events);
+Object.assign(Game.prototype, lacustre, passage, financement, valeur, marche, ateliers, eaux, villages, raccords, forts, libres, explorer, histoire, tournants, reseau, ingenieurs, defense, occupation, traite, charroi, eclaireurs, milice, etrangers, recherche, savoirBilan, envois, privileges, prisonniers, congres, expeditions, confreries, desseins, logistique, projets, oeuvre, canaux, chantiers, implantations, socle, charges, carrieres, agentes, routes, marches, sympathies, solidarite, guerres, coalition, batir, effectifs, gouverneurs, ralliement, retour, rappel, savoir, places, commandants, marechal, bilan, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, dettes, noms, terres, fleuves, transports, fog, events);

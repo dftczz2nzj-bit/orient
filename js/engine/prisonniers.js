@@ -98,21 +98,21 @@ export const prisonniers = {
   },
   /** Des cavaliers valent bien mieux que des fantassins. */
   razziaForce(pid, us) { return us.reduce((a, u) => a + this.unitPower(u) * (u.cls === 'cav' ? 1.6 : u.cls === 'art' ? 0 : 0.6), 0) * (RAZZIEURS.has(pid) ? 1.3 : 0.8); },
-  razziaChance(pow, s) { const d = this.unitsPower(this.garrisonUnits(s).filter((u) => u.cls !== 'ship')) * 0.5 * (1 + 0.25 * s.lv.def) + s.pop / 400; return clamp(pow / Math.max(1, pow + d), 0.05, 0.95); },
+  razziaChance(pow, s) { const d = this.unitsPower(this.garrisonUnits(s).filter((u) => u.cls !== 'ship')) * 0.5 * (1 + 0.25 * this.defDe(s)) + s.pop / 400; return clamp(pow / Math.max(1, pow + d), 0.05, 0.95); },
   razziaButin(pid, s, men) { const k = (RAZZIEURS.has(pid) ? 1 : 0.5) * Math.min(1, men / 800); return { or: Math.round((s.pop / 25 + 20 * s.lv.res) * k), viv: Math.round((s.pop / 25) * k), capt: Math.round(Math.min(600, s.pop * 0.035) * k) }; },
   /** La razzia elle-même : du butin, du bétail et des captifs, contre la haine d'un voisin et votre réputation. */
-  razzier(pid, s, pow, men, notes = this.pendingNotes || []) {
+  razzier(pid, s, pow, men, notes = this.pendingNotes || [], f = null) {
     const q = s.owner, p = this.polities[pid], r = this.pair(pid, q), me = this.player, ok = this.rand() < this.razziaChance(pow, s), B = this.razziaButin(pid, s, men), moi = pid === me || q === me; s.raz = this.t;
     if (!r.war) { r.incident = { by: q, t: this.t }; if (r.truce > 0) p.rep = clamp(p.rep - 8, 0, 100); } r.rel = clamp(r.rel - (r.war ? 6 : 18), -100, 100); p.rep = clamp(p.rep - (r.war ? 1.5 : 4), 0, 100);
     for (const v of this.neighborsOf(q)) if (v !== pid && !this.atWar(v, q) && this.polities[v]?.alive) { const x = this.pair(pid, v); x.rel = clamp(x.rel - 1.5, -100, 100); }
-    let n = 0; if (ok) { p.gold += B.or; p.granary = (p.granary || 0) + B.viv; n = this.prendre(pid, q, s.culture, this.takePeople(s, s.culture, B.capt), 1); s.content = Math.max(0, s.content - 10); s.food = Math.max(0, s.food - B.viv * 0.5); } else s.content = Math.max(0, s.content - 3);
-    if (moi) notes.push({ type: q === me ? 'revolt' : 'battle', site: s.index, p: [pid, q], ...(pid === me ? { won: ok } : {}), text: ok ? `Razzia de ${this.polityName(pid)} à ${s.name} : ${B.or} or, ${B.viv} vivres et ${n} captifs emmenés` : `Razzia de ${this.polityName(pid)} repoussée à ${s.name}` });
+    let n = 0; if (ok) { n = this.takePeople(s, s.culture, B.capt); const L = { or: B.or, viv: B.viv, capt: n > 0 ? [{ from: q, cult: s.culture, n }] : [] }; if (f) this.chargerButin(f, L); else this.encaisser(pid, L); s.content = Math.max(0, s.content - 10); s.food = Math.max(0, s.food - B.viv * 0.5); } else s.content = Math.max(0, s.content - 3);
+    if (moi) notes.push({ type: q === me ? 'revolt' : 'battle', site: s.index, p: [pid, q], ...(pid === me ? { won: ok } : {}), text: ok ? `Razzia de ${this.polityName(pid)} à ${s.name} : ${B.or} or, ${B.viv} vivres et ${n} captifs emmenés${f && pid === me ? '. À ramener en terre amie' : ''}` : `Razzia de ${this.polityName(pid)} repoussée à ${s.name}` });
     if (!r.war && q !== me && this.rand() < 0.2 + 0.3 * clamp(this.power(q) / Math.max(1, this.power(pid)) - 0.7, 0, 1)) this.declareWar(q, pid, notes);
     return { ok, ...B, capt: n };
   },
   razzia(fid, i) {
     const f = this.forces.get(fid), s = this.sites[i], no = (reason) => ({ fait: false, reason }), c = f && this.razziaCibles(fid).find((x) => x.i === i); if (!c) return no('Hors de portée'); if (c.why) return no(c.why); const w = CAPT.repos - (this.t - (f.raz ?? -99)); if (w > 0) return no(`Vos hommes se refont : encore ${w} mois`); if (this.forceMen(f) < 200) return no('Il faut au moins 200 hommes');
-    const notes = this.pendingNotes ||= [], pid = f.owner, us = this.forceUnits(f); f.raz = this.t; const R = this.razzier(pid, s, this.razziaForce(pid, us), this.forceMen(f), notes), perte = this.applyLosses(us, R.ok ? 0.01 : 0.06); if (this.forces.has(fid)) f.morale = clamp(f.morale + (R.ok ? 4 : -8), 0, 100);
+    const notes = this.pendingNotes ||= [], pid = f.owner, us = this.forceUnits(f); f.raz = this.t; const R = this.razzier(pid, s, this.razziaForce(pid, us), this.forceMen(f), notes, f), perte = this.applyLosses(us, R.ok ? 0.01 : 0.06); if (this.forces.has(fid)) f.morale = clamp(f.morale + (R.ok ? 4 : -8), 0, 100);
     this.recompute(); this.emit(true); return { fait: true, ...R, perte };
   },
   /** Les cours qui vivent de la razzia en lancent parfois sur un voisin qu'elles n'aiment pas. */

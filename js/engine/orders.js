@@ -48,7 +48,7 @@ export const orders = {
     if (!L.length) return false; f.at = L[0].index; f.edge = null; f.route = []; f.mode = 'hold'; f.morale = clamp(f.morale - 3, 0, 100); return true;
   },
   ordersMonth(notes) {
-    const me = this.player; for (const f of [...this.forces.values()]) {
+    this.livrerButins(notes); this.placesMois(notes); const me = this.player; for (const f of [...this.forces.values()]) {
       const U = this.forceUnits(f), P = this.polities[f.owner]; if (!U.length || !P) continue; if (f.haste && (f.edge || f.arrived)) { f.morale = clamp(f.morale - 8, f.garde != null || f.port != null ? 30 : 0, 100); for (const u of U) u.men = Math.max(10, Math.round(u.men * 0.98)); }
       if (!f.task) continue; if (f.at == null || f.route.length || f.mode === 'siege' || this.canTask(f, f.task)) { f.task = null; f.taskN = 0; continue; }
       const s = this.sites[f.at]; f.taskN = (f.taskN || 0) + 1;
@@ -56,7 +56,7 @@ export const orders = {
       if (f.task === 'camp') { if (P.gold < 10) { f.taskN = Math.max(0, f.taskN - 1); } else P.gold -= 10; }
       else if (f.task === 'drill') { const c = 2 * U.length; if (P.gold < c) { f.taskN--; continue; } P.gold -= c; f.morale = clamp(f.morale + 3, 0, 100); if (f.taskN >= 6) { let n = 0; for (const u of U) if (!u.vet) { this.addXp(u, 1.5 - this.xpOf(u)); n++; } f.task = null; f.taskN = 0; if (f.owner === me) notes.push({ type: 'recruit', force: f.id, text: n ? `${f.name} : six mois d’exercice, ${n} unités aguerries` : `${f.name} n’a plus rien à apprendre à l’exercice` }); } }
       else if (f.task === 'rav') {
-        const k = Math.min(1, this.forceMen(f) / 3000) * (0.7 + 0.6 * this.cavShare(f)), g = Math.round((s.pop / 120) * k), foe = this.polities[s.owner]; P.gold += g; if (foe) foe.gold = Math.max(0, foe.gold - g); s.pop = Math.max(20, Math.round(s.pop * (1 - 0.03 * k))); s.content = Math.max(0, s.content - 6 * k); s.food = Math.max(0, s.food * (1 - 0.3 * k)); s.pillaged = Math.max(s.pillaged || 0, 4); f.provisions = Math.min(3, f.provisions + 0.8); P.rep = clamp(P.rep - 1, 0, 100); this.addScore(f.owner, s.owner, 1);
+        const k = Math.min(1, this.forceMen(f) / 3000) * (0.7 + 0.6 * this.cavShare(f)), g = Math.round((s.pop / 120) * k), foe = this.polities[s.owner]; this.chargerButin(f, { or: g }); if (foe) foe.gold = Math.max(0, foe.gold - g); s.pop = Math.max(20, Math.round(s.pop * (1 - 0.03 * k))); s.content = Math.max(0, s.content - 6 * k); s.food = Math.max(0, s.food * (1 - 0.3 * k)); s.pillaged = Math.max(s.pillaged || 0, 4); f.provisions = Math.min(3, f.provisions + 0.8); P.rep = clamp(P.rep - 1, 0, 100); this.addScore(f.owner, s.owner, 1);
         if (this.garrisonUnits(s).length) for (const u of U) u.men = Math.max(10, Math.round(u.men * 0.985)); if (f.owner === me || s.owner === me) notes.push({ type: 'supply', site: s.index, text: `${this.polityName(f.owner)} ravage les campagnes de ${s.name} : ${g} or` });
       } else if (f.task === 'conv') {
         const k = 0.35 + 0.65 * Math.min(1, this.cavShare(f) * 1.6); let n = 0; for (const o of this.forces.values()) { if (!this.atWar(f.owner, o.owner) || this.isFleet(o) || !near(this.forceSite(o), s, 4.5)) continue; const os = this.forceSite(o); if (os.owner === o.owner && o.mode !== 'siege') continue; o.provisions = Math.max(0, o.provisions - 0.7 * k); o.morale = clamp(o.morale - 2, 0, 100); n++; if (o.owner === me) notes.push({ type: 'supply', force: o.id, text: `${o.name} : convois pris par ${this.polityName(f.owner)}` }); }

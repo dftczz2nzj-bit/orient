@@ -12,7 +12,7 @@ export const fort = {
     return v;
   },
   aiFortify(pid, owned) {
-    const p = this.polities[pid]; if (p.gold < 350 + p.upkeep * 2 || this.rand() > 0.6) return;
+    const p = this.polities[pid]; if (this.defPoids(pid).k > 1.3 || (p.net || 0) < 0 || p.gold < 350 + p.upkeep * 2 || this.rand() > 0.6) return;
     let budget = (p.gold - 250 - p.upkeep) * 0.45, n = 1 + Math.min(3, Math.floor(p.gold / 5000));
     // au plus une forteresse pour sept lieux : on choisit les vrais verrous, puis on les renforce
     const max = 2 + Math.floor(owned.length / 7); let forts = 0; for (const s of owned) if (s.fort) forts++;
