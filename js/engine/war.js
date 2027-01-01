@@ -395,9 +395,19 @@ export const war = {
 
   // ---------- batailles ----------
   rival(a, b) { return a !== b && this.atWar(a, b); },
+  /** Une armée qui en traque une autre la rejoint quand elle passe à sa portée sur la même route : on ne lui échappe plus en changeant d'étape. */
+  rattraper() {
+    for (const f of this.forces.values()) {
+      if (!f.traque) continue; const o = this.forces.get(f.traque); if (!o || !this.atWar(f.owner, o.owner) || this.isFleet(o) || (f.owner === this.player && !f.grp && !f.auto)) { f.traque = null; continue; } if (f.mode === 'siege' || (f.at != null && f.at === o.at)) continue;
+      const bouts = (x) => (x.at != null ? [x.at] : [x.edge.from, x.edge.to]), A = bouts(f), B = bouts(o); if (f.edge?.ferry || o.edge?.ferry || f.edge?.river || o.edge?.river) continue;
+      if (!A.some((i) => B.includes(i)) && !A.some((i) => B.some((j) => this.adj[i].some((e) => e.to === j && e.kind === 'land')))) continue; const s = this.sites[o.at ?? o.edge.to]; if (s.owner && (this.atWar(f.owner, s.owner) || !this.canEnter(f.owner, s.owner))) continue;   // on ne le suit pas dans ses murs
+      const [x, y] = this.forcePos(f), [u, v] = this.forcePos(o), vite = this.forceSpeed(f), lent = this.forceSpeed(o); if (Math.hypot(x - u, y - v) > clamp(0.45 * vite * Math.min(1.3, vite / Math.max(0.1, lent)), 0.4, 1.6)) continue;
+      f.arrived = true; f.at = o.at; f.edge = o.edge ? { ...o.edge } : null; f.route = o.edge ? [o.edge.to] : []; f.mode = o.edge ? 'move' : 'hold';
+    }
+  },
   /** Rencontres : mêmes lieux, ou croisement sur une route. */
   findBattles() {
-    const list = [];
+    const list = []; this.rattraper();
     const fs = [...this.forces.values()];
     const bySite = new Map();
     for (const f of fs) if (f.at != null) { const a = bySite.get(f.at) || []; a.push(f); bySite.set(f.at, a); }
@@ -412,6 +422,7 @@ export const war = {
     for (let i = 0; i < fs.length; i++) for (let j = i + 1; j < fs.length; j++) {
       const a = fs[i], b = fs[j];
       if (!a.edge || !b.edge || !this.atWar(a.owner, b.owner)) continue;
+      if (a.edge.from === b.edge.from && a.edge.to === b.edge.to && (a.traque === b.id || b.traque === a.id) && Math.abs(a.edge.done - b.edge.done) < 0.4) { const [p, q] = a.traque === b.id ? [a, b] : [b, a]; list.push({ att: p, def: q, site: null, edge: q.edge }); continue; }
       const same = a.edge.from === b.edge.to && a.edge.to === b.edge.from;
       if (!same) continue;
       if (a.edge.done + b.edge.done >= a.edge.km - 1e-6) list.push({ att: a, def: b, site: null, edge: a.edge });

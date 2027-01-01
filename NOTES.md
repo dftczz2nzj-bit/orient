@@ -311,3 +311,7 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 ## 48. Eaux fermées : ni port ni marine
 - `LACUSTRES` et `ferme(s)` (engine/lacustre.js) : grands lacs, Caspienne, Aral, hauts fleuves. Jamais `coastal`, port fluvial au plus. La Méditerranée, la mer Noire, le Golfe et la mer Rouge restent ouverts.
 - `merKm(lat, lon)` (lacs.js) : distance à la mer ouverte. Un lieu fondé n'est côtier qu'à moins de 30 km ; un ancien, mal classé, devient `clos` à la relecture et ses navires rejoignent un port de mer (`lacsAnciens`).
+
+## 49. Traquer les armées ennemies
+- `groupPlan` (marechal.js) : toute armée ennemie dans les provinces confiées, ponts et campagne compris, ou à leurs portes, est une cible ; on vise l'étape où elle arrive (`edge.to`). Les armées trop faibles seules s'attendent ; une armée libre coupe la retraite.
+- `f.traque` = l'armée poursuivie ; `rattraper()` (war.js), avant les batailles, la rejoint à portée sur une route voisine, jamais dans ses propres murs. Même règle pour les missions « Défendre une région » et « Traquer ses armées », et pour les autres royaumes.

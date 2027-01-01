@@ -3,9 +3,9 @@ import { clamp } from './util.js';
 import { weatherOfSite } from '../climat.js';
 
 export const POSTURES = {
-  equil: { name: 'Équilibrée', text: 'repousse les intrus et secourt les villes, puis attaque avec le reste' },
+  equil: { name: 'Équilibrée', text: 'secourt les villes et traque les armées qui entrent chez vous, puis attaque avec le reste' },
   off: { name: 'Offensive', text: 'ne revient que pour une ville assiégée ; les sièges en cours ne sont pas abandonnés' },
-  def: { name: 'Défensive', text: 'n’attaque que si aucune menace ne pèse sur le royaume' },
+  def: { name: 'Défensive', text: 'traque les intrus de plus loin et leur coupe la retraite ; n’attaque que si aucune menace ne pèse sur le royaume' },
 };
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -69,13 +69,13 @@ export const marechal = {
     };
     const send = (f, s) => {
       if (f.mode === 'siege') { if (f.at === s.index) return; f.mode = 'hold'; f.arrived = false; }
-      if (f.at == null) return;
+      if (f.at == null) { const r = f.edge.to === s.index ? { path: [] } : this.route(f.edge.to, s.index, me, false); if (r) { f.route = [f.edge.to, ...r.path]; f.mode = 'move'; } return; }   // déjà en route : elle change de but sans revenir sur ses pas
       if (f.at === s.index) { f.route = []; f.mode = 'hold'; if (s.owner && W.has(s.owner) && !this.forcesAtFoe(f, s)) { f.mode = 'siege'; s.siege ||= { breach: 0, months: 0, starve: 0 }; } return; }
       this.aiOrder(f, s.index);
     };
     const halt = (f) => { if (f.mode !== 'siege' && f.at != null) { f.route = []; f.mode = 'hold'; } };
     const free = new Set(armies);
-    for (const f of armies) f.auto = null;
+    for (const f of armies) { f.auto = null; f.traque = null; }
     // 1. les armées usées se refont
     for (const f of armies) {
       const U = this.forceUnits(f), full = U.reduce((a, u) => a + u.men, 0) / (U.reduce((a, u) => a + u.max, 0) || 1), s = posOf(f), home = s.owner && this.friendly(me, s.owner);
@@ -88,10 +88,16 @@ export const marechal = {
     // 2. la défense : d'abord les villes assiégées, puis les intrus
     const T = [];
     for (const s of mine) {
-      const here = foes.filter((o) => d2(this.forceSite(o), s) <= 1), p = here.reduce((a, o) => a + this.forcePower(o), 0); if (s.siege) T.push({ s, p, siege: true });
-      else if (G.posture !== 'off' && def(s) && here.some((o) => this.forceSite(o) === s)) T.push({ s, p });
+      if (s.siege) { const here = foes.filter((o) => d2(this.forceSite(o), s) <= 1); T.push({ s, L: here, p: here.reduce((a, o) => a + this.forcePower(o), 0), siege: true }); }
     }
-    if (G.posture !== 'off') for (const o of foes) { const s = this.forceSite(o); if (s.owner !== me && s.kind !== 'mer' && mine.some((x) => def(x) && d2(x, s) < (G.posture === 'def' ? 3 : 1.5)) && !T.some((t) => t.s === s)) T.push({ s, p: this.forcePower(o), near: true }); }
+    // toute armée ennemie chez vous ou à vos portes est traquée, où qu'elle soit : ville, pont, carrefour ou rase campagne. On vise l'étape où elle arrive.
+    if (G.posture !== 'off') {
+      const terres = new Set(mine.filter(def).map((x) => x.region)), pres = G.posture === 'def' ? 4 : 2, vus = new Set(T.flatMap((t) => t.L));
+      for (const o of foes) {
+        if (vus.has(o)) continue; const ici = this.forceSite(o), s = this.sites[o.at ?? o.edge.to]; if (s.kind === 'mer') continue; const dedans = terres.has(ici.region) || terres.has(s.region); if (!dedans && !mine.some((x) => def(x) && (d2(x, s) < pres || d2(x, ici) < pres))) continue;
+        const t = T.find((x) => !x.siege && d2(x.s, s) <= 0.6); if (t) { t.L.push(o); t.p += this.forcePower(o); t.near &&= !dedans; } else T.push({ s, L: [o], p: this.forcePower(o), near: !dedans });
+      }
+    }
     T.sort((a, b) => (b.siege ? 1 : 0) - (a.siege ? 1 : 0) || (a.near ? 1 : 0) - (b.near ? 1 : 0) || this.weight(b.s) - this.weight(a.s));
     let weak = false;
     for (const t of T) {
@@ -100,8 +106,21 @@ export const marechal = {
       if (!can.length) continue;
       if (total < t.p * 0.8) { weak = true; say(`Menace trop forte sur ${t.s.name} : il faut des renforts.`); continue; }
       let sum = 0; const chosen = []; for (const f of can) { chosen.push(f); sum += power.get(f.id); if (sum >= t.p * 1.15) break; }
-      for (const f of chosen) { free.delete(f); f.haste = !!t.siege && f.morale > 55; send(f, t.s); }
-      say(`${t.siege ? 'Secourir' : 'Intercepter près de'} ${t.s.name} : ${chosen.map((f) => f.name).join(', ')}.`);
+      // aucune ne se jette seule sur plus fort qu'elle : les premières attendent les autres
+      const proie = [...t.L].sort((a, b) => this.forcePower(b) - this.forcePower(a))[0], last = Math.max(...chosen.map((f) => eta(f, t.s))); let wait = 0;
+      for (const f of chosen) {
+        free.delete(f); f.haste = f.morale > (t.siege ? 55 : 60); f.chase = true; f.traque = proie?.id || null;
+        if (chosen.length > 1 && f.at != null && f.at !== t.s.index && power.get(f.id) < 0.85 * t.p && eta(f, t.s) < last - 1) { f.traque = null; halt(f); wait++; } else send(f, t.s);
+      }
+      const nom = this.cachee(t.s) ? 'dans la campagne' : `vers ${t.s.name}`;
+      say(t.siege ? `Secourir ${t.s.name} : ${chosen.map((f) => f.name).join(', ')}${wait ? ' (les plus proches attendent les autres)' : ''}.` : `Traquer ${proie.name} (${this.polityName(proie.owner)}) ${nom} : ${chosen.map((f) => f.name).join(', ')}${wait ? ' (les plus proches attendent les autres)' : ''}.`);
+      t.pris = proie;
+    }
+    // une armée libre et proche ferme la route par où l'intrus rentrerait chez lui
+    if (G.posture !== 'off') for (const t of T) {
+      const o = t.pris; if (!o || t.siege && G.posture !== 'def' || !free.size) continue; const chez = this.sites.filter((x) => x.owner === o.owner && x.kind !== 'pont'), fuite = this.adj[t.s.index].filter((e) => e.kind === 'land').map((e) => this.sites[e.to]).filter((x) => !x.owner || (!W.has(x.owner) && this.canEnter(me, x.owner))).sort((a, b) => Math.min(...chez.map((x) => d2(x, a))) - Math.min(...chez.map((x) => d2(x, b))))[0]; if (!fuite || !chez.length) continue;
+      const f = [...free].filter((x) => x.mode !== 'siege' && power.get(x.id) > 0.7 * t.p && eta(x, fuite) <= (G.posture === 'def' ? 4 : 2)).sort((a, b) => eta(a, fuite) - eta(b, fuite))[0]; if (!f) continue;
+      free.delete(f); f.haste = f.morale > 60; f.chase = true; f.traque = o.id; send(f, fuite); say(`${f.name} coupe la retraite de ${o.name}.`);
     }
     for (const f of free) f.haste = false;
     // 3. l'attaque : assez de forces sur chaque place, et elles arrivent ensemble
