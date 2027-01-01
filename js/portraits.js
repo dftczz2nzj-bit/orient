@@ -26,10 +26,14 @@ const pick = (c, cat, i) => `assets/v2/portraits/p_${c}_${cat}_${i}.webp?v=7`;
 /** Portraits d'une faction : ceux du tri (data/portraits_factions.js), plus les nouveaux p_<civ>_<faction>[_m|_f]_<n>. Version DEV du même visage si elle existe. */
 const POOL = {};
 const famUrl = (x) => {
-  const F = FACT[x.fam]; if (!F) return ''; const k = F.id + (F.s === 'x' ? (x.female ? '_f' : '_m') : ''); let L = POOL[k];
-  if (!L) { L = POOL[k] = (PFAC[k] || '').split(' ').filter((q) => q && HAVE.has(q)); for (let n = 1; n <= 24; n++) if (HAVE.has(`p_${k}_${n}`)) L.push(`p_${k}_${n}`); }
+  const F = FACT[x.fam]; if (!F) return ''; const k = F.id + (F.s === 'x' ? (x.female ? '_f' : '_m') : ''); const nat = F.c === 'eu' ? `${F.id}_${x.k}${k.slice(F.id.length)}` : k, kp = nat + k; let L = POOL[kp];
+  if (!L) {
+    L = POOL[kp] = []; L.nat = 0; if (nat !== k) for (let n = 1; n <= 24; n++) if (HAVE.has(`p_${nat}_${n}`)) L.nat = L.push(`p_${nat}_${n}`);
+    { L.push(...(PFAC[k] || '').split(' ').filter((q) => q && HAVE.has(q))); for (let n = 1; n <= 24; n++) if (HAVE.has(`p_${k}_${n}`)) L.push(`p_${k}_${n}`); }
+  }
   const mine = mineOf(k); if (mine.length) return mineUrl(mine[(x.pn ?? hash(x.id)) % mine.length]);   // les portraits importés passent avant ceux du jeu ; toujours le même pour une même personne
-  return L.length ? `assets/v2/portraits/${L[(x.pn ?? hash(x.id)) % L.length]}.webp?v=7` : '';
+  if (!L.length) return ''; const h = x.pn ?? hash(x.id), N = L.nat, C = L.length - N, r = x.visRang || 0;   // chez les Européens, d'abord les visages du pays ; les communs servent à ceux qui arrivent ensuite
+  return `assets/v2/portraits/${L[!N ? h % L.length : r < N || !C ? h % N : N + (h % C)]}.webp?v=7`;
 };
 
 /** URL du portrait d'une personne (x.pk : 'g' homme de guerre, 'v' homme de cour), ou '' si aucun n'est disponible. */

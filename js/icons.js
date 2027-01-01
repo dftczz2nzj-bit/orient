@@ -32,7 +32,9 @@ const SETS = {
   port: { eu: 'eu', ar: 'ar', pe: 'ar', af: 'ar', hi: 'in', sk: 'in', zh: 'zh', ko: 'zh', ja: 'ja', no: 'zh', bu: 'ma', ma: 'ma' },
   rel: { afm: 'mu', eu: 'eu', ar: 'mu', pe: 'mu', hi: 'hi', sk: 'sk', zh: 'zh', ko: 'zh', ja: 'ja', no: 'no', bu: 'bu', ma: 'mu', af: 'af' },
 };
-export const buildingKey = (cat, culture, lv) => {
+export const buildingKey = (cat, culture, lv, pays = null) => {
+  // une puissance européenne a ses propres images : niveaux 1, 3 et 5, le 2 et le 4 prennent celui d'en dessous
+  if (culture === 'eu' && pays) for (let l = Math.max(1, lv || 1), n = 0; l >= 1 && n < 2; l--, n++) if (BIMG.has(`b_${cat}_eu_${pays}_${l}`)) return `b_${cat}_eu_${pays}_${l}`;
   const set = SETS[cat] && SETS[cat][culture];
   const alt = (cat === 'urb' || cat === 'fort') ? { pe: 'mu', sk: 'hi', bu: 'as' }[culture] : null;   // jeu voisin tant que le propre jeu n'est pas livré
   const bases = set ? [`b_${cat}_${set}`, ...(alt ? [`b_${cat}_${alt}`] : []), `b_${cat}`] : [`b_${cat}`];
@@ -42,7 +44,7 @@ export const buildingKey = (cat, culture, lv) => {
 /** Image de bâtiment représentant un lieu sur la carte (urbain d'abord, sinon défense), ou null. */
 const RURAL = { ferme: 'b_ferme', plantation: 'b_plant', mine: 'b_mine', saline: 'b_saline', perles: 'b_perles', foret: 'b_foret' };
 export function siteBuildingKey(site) {
-  if (site.ft && site.lv?.def > 0) { const k = buildingKey('def', site.culture || 'hi', site.lv.def); if (k) return k; }
+  if (site.ft && site.lv?.def > 0) { const k = buildingKey('def', site.culture || 'hi', site.lv.def, site.owner); if (k) return k; }
   if (site.kind === 'pont') {
     const n = { none: 1, fort: 2 }[site.building] || 3, la = site.lat, lo = site.lon;
     // style selon la région : Himalaya, Asie de l'Est, Asie du Sud-Est, sinon Perse / Inde / monde ottoman
@@ -65,11 +67,11 @@ export function siteBuildingKey(site) {
   const lv = site.lv || {};
   const cult = site.culture || 'hi';
   // un seul bâtiment : on montre celui-là ; plusieurs : urbain d'abord, puis défense, religion, port, ressource
-  if (lv.urb > 0 && (lv.def > 0 || site.wall > 0)) { const f = buildingKey('fort', cult, lv.urb); if (f && f.startsWith('b_fort')) return f; }
+  if (lv.urb > 0 && (lv.def > 0 || site.wall > 0)) { const f = buildingKey('fort', cult, lv.urb, site.owner); if (f && f.startsWith('b_fort')) return f; }
   for (const cat of ['urb', 'def', 'rel', 'port', 'res']) {
-    if (lv[cat] > 0) { const k = buildingKey(cat, cat === 'rel' ? culte(site) : cult, lv[cat]); if (k) return k; }
+    if (lv[cat] > 0) { const k = buildingKey(cat, cat === 'rel' ? culte(site) : cult, lv[cat], site.owner); if (k) return k; }
   }
-  return buildingKey('urb', cult, 1) || null;
+  return buildingKey('urb', cult, 1, site.owner) || null;
 }
 /** Première image livrée parmi ces clés, ou null. */
 export const haveB = (...keys) => keys.find((x) => BIMG.has(x)) || null;
@@ -86,8 +88,8 @@ export function crossKey(type, la, lo) {
 export const bImg = (...keys) => { const k = keys.find((x) => BIMG.has(x)); return k ? `<img class="bimg" loading="lazy" src="assets/v2/buildings/${k}_1.webp?v=13" alt="">` : ''; };
 /** Quartier marchand, selon la confrérie qui le tient et son niveau (1 à 3). */
 export const quartImg = (net, n) => { return bImg(...[4, 3, 2, 1].filter((x) => x <= n).map((x) => `b_quart_${net}_${x}`)); };
-export const catIcon = (cat, culture = 'hi', lv = 0) => {
-  const key = buildingKey(cat, culture, lv);
+export const catIcon = (cat, culture = 'hi', lv = 0, pays = null) => {
+  const key = buildingKey(cat, culture, lv, pays);
   if (!key) return cat === 'rel' ? REL[culture] || REL.hi : BASE[cat] || BASE.res;
   const num = lv > 0 ? `<i class="rn">${ROMAN[Math.min(lv, 5)]}</i>` : '';
   return `<span class="bicw" style="--bc:${CAT_COLOR[cat] || '#888'}"><img class="bic" src="assets/v2/buildings/${key}_1.webp?v=13" alt="">${num}</span>`;
