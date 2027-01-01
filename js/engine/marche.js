@@ -49,8 +49,9 @@ export const marche = {
     return best;
   },
   /** Les confréries cherchent des affaires : quelques exploitations sans débouché, les plus précieuses d'abord. Elles paient tout ; la couronne ne touche que ses droits. */
-  confAffaires(notes) {
-    if (this.regle < 2) return; const S = this.sites, used = new Set(), C = this.confCourants(), nc = {}; let ouv = null; for (const p of Object.values(this.polities)) for (const r of p.routes || []) { used.add(r.a + (r.fini || '')); if (!r.net) nc[p.id] = (nc[p.id] || 0) + 1; }
+  confAffaires(notes) { if (this.regle >= 2) this.memeEau(() => this.confCherche(notes)); },
+  confCherche(notes) {
+    const S = this.sites, used = new Set(), C = this.confCourants(), nc = {}; let ouv = null; for (const p of Object.values(this.polities)) for (const r of p.routes || []) { used.add(r.a + (r.fini || '')); if (!r.net) nc[p.id] = (nc[p.id] || 0) + 1; }
     const libre = S.filter((s) => s.owner && s.res && s.lv.res > 0 && !used.has(s.index + '') && !s.siege && !this.cutBy(s)), val = (s) => (RESOURCES[s.res].food ? 0.4 : RESOURCES[s.res].cat) * (0.6 + 0.2 * s.lv.res) * (0.4 + this.rand()), T = libre.map((s) => [val(s) * (s.owner === this.player ? 1.5 : 1), s]).sort((a, b) => b[0] - a[0]).slice(0, 12).map((x) => [x[1], null]); { const V = S.filter((s) => s.atel && s.owner && !s.siege && !used.has(s.index + s.atel) && this.atelierMarche(s) > 0.3 && !this.cutBy(s)); for (let n = 0; n < 4 && V.length; n++) { const s = V.splice(Math.floor(this.rand() * V.length), 1)[0]; T.push([s, s.atel]); } } if (!T.length) return; const K = this.tradeMarket();
     for (const [s, fini] of T) {
       const p = this.polities[s.owner], x = this.tradeFrom(s.owner, s.index, 3, K, fini).map((c) => ({ ...c, net: this.porteur(s.owner, s.index, c.b, C, c.res) })).filter((c) => c.net || (c.km < COLPORTEURS.km && !c.mk && (nc[s.owner] || 0) < 1 + (p.nsites || 0) / 10)).map((c) => ({ ...c, v: c.v * (c.net ? 1 : COLPORTEURS.part) })).sort((a, b) => b.v - a.v)[0];

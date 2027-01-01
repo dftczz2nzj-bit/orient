@@ -173,7 +173,10 @@ export const trade = {
   },
 
   // ---------- mois ----------
-  tradeMonth(notes) {
+  /** Le temps d'un calcul, les trajets en barge de chaque lieu ne sont cherchés qu'une fois. */
+  memeEau(fn) { const rn = this._rn; if (rn) return fn(); this._rn = new Map(); try { return fn(); } finally { this._rn = rn; } },
+  tradeMonth(notes) { this.memeEau(() => this.tradeMois(notes)); },
+  tradeMois(notes) {
     const P = this.polities, S = this.sites, n = S.length, N = (x) => this.polityName(x), K = this.tradeMarket(), attires = []; let calc = 16; this.revoirRoutes();
     for (const p of Object.values(P)) {
       if (!p.routes?.length) continue; if (!p.alive) { p.routes = []; continue; } const me = p.id === this.player;

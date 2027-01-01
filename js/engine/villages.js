@@ -46,8 +46,8 @@ export const villages = {
   rienTrouve(s) { s.gis = null; s.kind = 'ferme'; s._cult = null; s.res = s.resX = vivrier(s); const d = this.fondees?.find((x) => x.id === s.id); if (d) d.kind = 'ferme'; },
   /** Un royaume qui n'a plus guère de terres prévues en cherche ailleurs. */
   aiVillage(pid, p) {
-    const pt = this.petit(pid); if (p.gold < (pt ? 350 : 900) || this.rand() > (pt ? 0.04 : 0.02) || (this.fondees || []).filter((d) => d.sol).length >= LIBRE.ia) return; const L = this.sites.filter((s) => s.owner === pid && s.kind === 'ville' && !s.siege); if (!L.length) return; let b = null, v = 1.2;
-    for (let n = 0; n < 5; n++) { const s = L[Math.floor(this.rand() * L.length)], a = this.rand() * 6.283, d = 0.3 + 0.6 * this.rand(), t = this.terreLibre(s.lat + d * Math.sin(a), s.lon + d * Math.cos(a), pid); if (t.non) continue; const f = this.fertilite(t) + (t._riv ? 1.5 : 0); if (f > v) { v = f; b = t; } }
+    const pt = this.petit(pid); if (p.gold < (pt ? 350 : 900) || this.rand() > (pt ? 0.04 : 0.02) || this.sites.filter((s) => s.foundee && s.owner && s.owner !== this.player && s.kind !== 'ville' && s.kind !== 'pont').length >= LIBRE.ia) return; const L = this.sites.filter((s) => s.owner === pid && s.kind === 'ville' && !s.siege); if (!L.length) return; let b = null, v = 1.2;
+    for (let n = 0; n < 5; n++) { const s = L[Math.floor(this.rand() * L.length)], a = this.rand() * 6.283, d = 0.3 + 0.6 * this.rand(), t = this.terreLibre(s.lat + d * Math.sin(a), s.lon + d * Math.cos(a), pid); if (t.non || this.villagesProv(t.region, pid).plein) continue; const f = this.fertilite(t) + (t._riv ? 1.5 : 0); if (f > v) { v = f; b = t; } }
     if (!b) return; const r = this.meilleureTerre(pid, [b], (p.foodNet || 0) < 0 ? 'nourrir' : null)?.[1]; if (r) for (const m of ['conf', 'pion', 'etat']) if (this.ouvrirIci(b.lat, b.lon, m, r, pid).ok) return;
   },
 };

@@ -15,6 +15,7 @@ export const MODES = {
   mil: { nom: 'Des soldats-colons', or: 120, mois: 5, part: 1, ans: 10, auto: [30, 3], solde: 8, text: 'pour les terres dures ou lointaines : 200 volontaires ou 2 unités de garnison ; le lieu est gardé, 8 or de solde par mois pendant 10 ans' },
   conf: { nom: 'Une confrérie', or: 0, mois: 5, part: 0.45, ans: 15, auto: [24, 3], text: 'elle avance tout et exploite 15 ans ; vous touchez 45 % du revenu' },
 };
+export const ENCADRE = { base: 2, ville: 2, urb: 1 };   // villages fondés qu'une province peut tenir : d'office, par ville, par niveau urbain
 export const PROSP = { or: 60, mois: 3 };
 const rural = (s) => s.kind !== 'ville' && s.kind !== 'pont' && s.kind !== 'mer';
 const SOUS = new Set(['mine', 'saline', 'perles']);
@@ -99,16 +100,22 @@ export const valeur = {
     let b = null, v = 0; for (const k in NETS) { if (this.netBanned(k, pid) || this.netPol(k, pid) === 'taxe' || this.netOp(k, pid) < 0) continue; const d = this.netNear(k, s.neuf ? s.route.de : s.index); if (d > 12) continue; const x = (this.netOp(k, pid) + 20) * (NETS[k].res.includes(s.res) ? 1.8 : 1) / (4 + d); if (x > v) { v = x; b = k; } } return b;
   },
   prospPlan(i, pid = this.player) {
-    const s = this.lieuOu(i), P = { cost: Math.round(PROSP.or * (1 + this.accesMois(s) / 3) / 10) * 10 + (s.route?.cost || 0), mois: PROSP.mois + (s.route?.mois || 0) }, no = (reason) => ({ ...P, ok: false, reason }); if (s.neuf) return this.polities[pid].gold < P.cost ? no(`Or insuffisant (${P.cost})`) : { ...P, ok: true }; if (!s?.gis || s.owner !== pid) return no('Impossible ici'); if (s.gis.c) return no('Gisement déjà connu'); if (s.mv) return no('Recherches en cours'); if (this.polities[pid].gold < P.cost) return no(`Or insuffisant (${P.cost})`); return { ...P, ok: true };
+    const s = this.lieuOu(i), P = { cost: Math.round(PROSP.or * (1 + this.accesMois(s) / 3) / 10) * 10 + (s.route?.cost || 0), mois: PROSP.mois + (s.route?.mois || 0) }, no = (reason) => ({ ...P, ok: false, reason }); if (s.neuf && this.villagesNon(s.region, pid)) return no(this.villagesNon(s.region, pid)); if (s.neuf) return this.polities[pid].gold < P.cost ? no(`Or insuffisant (${P.cost})`) : { ...P, ok: true }; if (!s?.gis || s.owner !== pid) return no('Impossible ici'); if (s.gis.c) return no('Gisement déjà connu'); if (s.mv) return no('Recherches en cours'); if (this.polities[pid].gold < P.cost) return no(`Or insuffisant (${P.cost})`); return { ...P, ok: true };
   },
   prospecter(i, pid = this.player) { const P = this.prospPlan(i, pid); if (!P.ok) return P; this.polities[pid].gold -= P.cost; this.sites[i].mv = { m: 'prosp', left: P.mois }; this.emit(false); return P; },
   /** Dix lieux au plus : un petit royaume ouvre ses terres un cinquième moins cher. */
   petit(pid) { if (this._ptF?.pid === pid) return this._ptF.v; let n = 0; for (const s of this.sites) if (s.owner === pid && !s.car && !this.cachee(s)) n++; return n <= 10; },
+  /** Les villages fondés dans une province, et ce que ses villes peuvent en administrer : deux pour commencer, puis deux par ville et un par niveau urbain. Un village devenu ville libère sa place. */
+  villagesProv(r, pid = this.player) {
+    let n = 0, v = 0, u = 0; for (const s of this.sites) if (s.region === r && s.owner === pid) { if (s.kind === 'ville') { v++; u += s.lv.urb; } else if (s.foundee && rural(s)) n++; }
+    const max = ENCADRE.base + ENCADRE.ville * v + ENCADRE.urb * u; return { n, max, villes: v, plein: n >= max };
+  },
+  villagesNon(r, pid) { const V = this.villagesProv(r, pid); return V.plein ? `${this.regions[r].name} a déjà ${V.n} villages fondés pour ${V.max} places : agrandissez ses villes ou fondez-en une` : ''; },
   /** Coût, durée et risque pour mettre en valeur, selon la façon choisie. */
   valeurPlan(i, m, res = null, pid = this.player) {
     const s = this.lieuOu(i), M = MODES[m], a = this.accesMois(s), loin = Math.min(a, 8), rude = this.harsh(s) ? 1.4 : 1, P = { m, res: res || s.res, acces: a, cost: Math.round(M.or * (1 + loin / 3) * rude / 10) * 10 + (s.route?.cost || 0), mois: Math.round(M.mois * (1 + loin / 5) * rude) + (s.route?.mois || 0), risque: Math.round(100 * clamp(0.04 * (a - 2) * rude * (m === 'mil' ? 0.4 : 1), 0, 0.6)) }, no = (reason) => ({ ...P, ok: false, reason });
     this.traitPlan(s, P); if (this.petit(pid)) { const r = s?.route?.cost || 0; P.cost = Math.round((P.cost - r) * 0.8 / 10) * 10 + r; }   // un petit pays connaît chaque vallée
-    if (!s || s.owner !== pid || !rural(s)) return no('Il faut une terre à vous'); if (s.lv.res > 0) return no('Déjà en valeur'); if (s.mv) return no('Travaux en cours'); if (s.siege) return no('Lieu assiégé');
+    if (!s || s.owner !== pid || !rural(s)) return no('Il faut une terre à vous'); if (s.neuf) { const x = this.villagesNon(s.region, pid); if (x) return no(x); } if (s.lv.res > 0) return no('Déjà en valeur'); if (s.mv) return no('Travaux en cours'); if (s.siege) return no('Lieu assiégé');
     if (s.gis && !s.gis.c) return no('Il faut d’abord chercher un gisement'); if (!(a < (m === 'mil' ? 14 : 8))) return no('Trop loin de vos villes : aucun convoi n’y arrive'); if (!this.cultures(s).includes(P.res)) return no('Cette terre ne le permet pas');
     if (m === 'conf') { P.k = this.confrerieIci(s, pid); if (!P.k) return no('Aucune confrérie amie dans les environs'); if (RESOURCES[P.res].food) return no('Les confréries ne financent que ce qui se vend au loin'); }
     if (m === 'mil' && (this.polities[pid].col || 0) < 200 && (s.neuf ? [] : this.garrisonUnits(s)).filter((u) => u.cls !== 'ship').length < 2) return no('Il faut 200 colons volontaires ou 2 unités en garnison ici');
@@ -165,10 +172,12 @@ export const valeur = {
   setVocation(r, o, pid = this.player) { const V = (this.polities[pid].voc ||= {}); if (!o) delete V[r]; else V[r] = { but: 'exporter', m: 'pion', ...V[r], ...o }; this.emit(false); },
   /** Les provinces qui ont une vocation avancent seules, une terre à la fois, sans jamais vider le trésor. */
   vocationMois(pid, p, notes) {
+    const pleines = [];
     for (const r in p.voc || {}) {
-      const V = p.voc[r], T = this.sites.filter((s) => s.owner === pid && s.region === Number(r) && rural(s)), nc = T.filter((s) => s.mv).length; if (nc >= (p.gold > 2500 ? 3 : p.gold > 1200 ? 2 : 1) || p.gold < 500) continue; const L = T.filter((s) => !(s.lv.res > 0) && !s.mv && !s.siege && this.accesMois(s) < 5), b = this.meilleureTerre(pid, L, V.but); if (!b) { if (V.neuf !== 0) this.fonderAuto(pid, p, Number(r), V, notes); continue; } const [s, res] = b;
+      const V = p.voc[r], T = this.sites.filter((s) => s.owner === pid && s.region === Number(r) && rural(s)), nc = T.filter((s) => s.mv).length; if (nc >= (p.gold > 2500 ? 3 : p.gold > 1200 ? 2 : 1) || p.gold < 500) continue; const L = T.filter((s) => !(s.lv.res > 0) && !s.mv && !s.siege && this.accesMois(s) < 5), b = this.meilleureTerre(pid, L, V.but); if (!b) { if (V.neuf === 0) continue; const E = this.villagesProv(Number(r), pid); if (E.plein) { if (!V.max) { V.max = 1; pleines.push(this.regions[r].name); } continue; } delete V.max; this.fonderAuto(pid, p, Number(r), V, notes); continue; } const [s, res] = b;
       if (!res) { this.prospecter(s.index, pid); continue; } for (const m of [V.m, ...['pion', 'conf', 'etat', 'mil'].filter((x) => x !== V.m)]) if (this.mettreEnValeur(s.index, m, res, pid).ok) { notes.push({ type: 'build', site: s.index, text: `${this.regions[r].name} : ouverture de ${s.name} par ${MODES[m].nom.toLowerCase()} (${RESOURCES[res].name.toLowerCase()})` }); break; }
     }
+    if (pleines.length && pid === this.player) notes.push({ type: 'gov', text: `${pleines.join(', ')} : plus de nouveaux villages, les villes n’en administrent pas davantage. Agrandissez-les ou fondez-en une` });
   },
   /** Plus de terre en réserve : la province fonde de nouveaux villages, au bord de l'eau si elle peut. Après dix recherches vaines, elle se dit pleine. */
   fonderAuto(pid, p, r, V, notes) {

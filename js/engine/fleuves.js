@@ -19,10 +19,13 @@ const km = (a, b) => { const R = Math.PI / 180, x = (b[1] - a[1]) * R * Math.cos
 const cache = new WeakMap();   // par liste de lieux : la géographie ne change pas pendant la partie
 
 // Les cours d'eau eux-mêmes changent rarement : on les garde, par jeu de fleuves aménagés, et l'on n'ajoute que les canaux creusés.
-const socles = new WeakMap();
+const BASES = new Map();
 function socle(sites, amenages) {
-  let C = socles.get(sites); if (!C) socles.set(sites, C = new Map()); const k = `${sites.length}/${amenages.map((c) => `${c.nom}:${c.pts.length}:${c.pts[0]}:${c.pts[c.pts.length - 1]}`).join('/')}`; let B = C.get(k); if (B) return B;
-  if (C.size > 60) C.clear(); C.set(k, B = lits(sites, amenages)); return B;
+  // les lits ne dépendent que des lieux d'origine : un village de plus n'oblige pas à redessiner tous les fleuves
+  const orig = sites.filter((s) => !s.foundee), k = `${orig.length}/${orig.length ? orig[orig.length - 1].id : ''}/${amenages.map((c) => `${c.nom}:${c.pts.join()}`).join('/')}`; let B = BASES.get(k);
+  if (!B) { if (BASES.size > 40) BASES.clear(); BASES.set(k, B = lits(orig, amenages)); B.vus = new Map(); }
+  const pres = [], rives = []; for (const s of sites) { const c = `${s.kind === 'mer' ? 'm' : ''}${s.lat},${s.lon}`; let v = B.vus.get(c); if (!v) B.vus.set(c, v = [B.presDe(s), B.riveDe(s)]); pres.push(v[0]); rives.push(v[1]); }
+  return { ...B, pres, rives };
 }
 function grille(P, adj, noms, G) {
   const cle = (p) => `${Math.floor(p[0] * 8)}|${Math.floor(p[1] * 8)}`;
@@ -72,9 +75,9 @@ function lits(sites, amenages) {
     if (v > 150) { const sud = noms[out] === 'Volga' || noms[out] === 'Ural'; out = ends.reduce((a, n) => ((sud ? P[n][0] < P[a][0] : P[n][1] - P[n][0] < P[a][1] - P[a][0]) ? n : a), ends[0]); }
     for (const [n, d] of chemins(adj, out).dist) prof[n] = d;
   }
-  const pres = sites.map((s) => { if (s.kind === 'mer') return null; const n = proche([s.lat, s.lon], RIVE); return n < 0 ? null : [n, km(P[n], [s.lat, s.lon])]; });
-  const rives = sites.map((s) => { if (s.kind === 'mer') return -1; const q = lacPres(s.lat, s.lon); return q ? bases.get(q.l) + q.n : -1; });
-  return { P, adj, noms, prof, G, pres, lac, rives, bases };
+  const presDe = (s) => { if (s.kind === 'mer') return null; const n = proche([s.lat, s.lon], RIVE); return n < 0 ? null : [n, km(P[n], [s.lat, s.lon])]; };
+  const riveDe = (s) => { if (s.kind === 'mer') return -1; const q = lacPres(s.lat, s.lon); return q ? bases.get(q.l) + q.n : -1; };
+  return { P, adj, noms, prof, G, presDe, riveDe, lac, bases };
 }
 function reseau(sites, rude, canaux) {
   const B = socle(sites, canaux.filter((c) => c.pts)), P = [...B.P], adj = B.adj.map((m) => new Map(m)), noms = [...B.noms], prof = B.prof, n0 = P.length, G = new Map([...B.G].map(([k, L]) => [k, [...L]])), { proche, noeud, lie } = grille(P, adj, noms, G);
@@ -146,11 +149,11 @@ export const fleuves = {
     L = new Map(); const a = R.at.get(i);
     if (a != null) {
       // de proche en proche depuis a : ce qu'on a descendu, remonté, et fait en canal ; le tracé et les villes longées ne se dressent que si l'on en a besoin
-      const { dist, prev } = chemins(R.adj, a), E = new Map([[a, [0, 0, 0]]]), ligne = (n) => { const l = [n]; while (l[0] !== a) l.unshift(prev.get(l[0])); return l; };
-      for (const [n] of [...dist].sort((x, y) => x[1] - y[1])) { if (n === a) continue; const u = prev.get(n), [av, am, ca] = E.get(u), l = R.adj[u].get(n); E.set(n, R.cn.has(`${u}|${n}`) ? [av, am, ca + l] : R.prof[n] < R.prof[u] && !R.lac.has(n) && !R.lac.has(u) ? [av + l, am, ca] : [av, am + l, ca]); }
+      const ordre = []; L.ordre = ordre; const { dist, prev } = chemins(R.adj, a), E = new Map([[a, [0, 0, 0]]]), ligne = (n) => { const l = [n]; while (l[0] !== a) l.unshift(prev.get(l[0])); return l; };
+      for (const [n] of [...dist].sort((x, y) => x[1] - y[1])) { if (n === a) continue; const u = prev.get(n), [av, am, ca] = E.get(u), l = R.adj[u].get(n); ordre.push(n, u); E.set(n, R.cn.has(`${u}|${n}`) ? [av, am, ca + l] : R.prof[n] < R.prof[u] && !R.lac.has(n) && !R.lac.has(u) ? [av + l, am, ca] : [av, am + l, ca]); }
       for (const [n] of dist) for (const j of R.villes.get(n) || []) {
         if (j === i) continue; const [aval, amont, can] = E.get(n); let line = null, devant = null;
-        L.set(j, { aval, amont, can, get line() { return (line ||= ligne(n)); }, get devant() { return (devant ||= this.line.slice(1, -1).flatMap((m) => R.villes.get(m) || [])); } });
+        L.set(j, { aval, amont, can, n, get line() { return (line ||= ligne(n)); }, get devant() { return (devant ||= this.line.slice(1, -1).flatMap((m) => R.villes.get(m) || [])); } });
       }
     }
     R.de.set(i, L); return L;
@@ -168,7 +171,15 @@ export const fleuves = {
     if (!this.hasQuai(i)) return [];
     const k = this._rn && `${pid}|${i}|${marchand}`; if (k && this._rn.has(k)) return this._rn.get(k);
     const kb = `b|${pid}`; let libre = this._rn?.get(kb); if (libre === undefined) { libre = ![...this.riverNet().at.keys()].some((q) => { const s = this.sites[q]; return s.owner && s.kind !== 'pont' && (this.defDe(s) > 0 || this.murDe(s) > 0) && this.atWar(pid, s.owner); }); this._rn?.set(kb, libre); }
-    const L = []; for (const j of this.riverFrom(i).keys()) { const l = this.riverLeg(pid, i, j, marchand, libre); if (l) L.push({ to: j, kind: 'river', ...l }); }
+    // mêmes règles que riverLeg, mais d'un seul passage : avec des centaines d'embarcadères, chaque paire recalculée coûtait la moitié du tour
+    const L = [], R = this.riverNet(), S = this.sites, F = this.riverFrom(i), barre = (q) => { const s = S[q]; return !!s.owner && s.kind !== 'pont' && (this.defDe(s) > 0 || this.murDe(s) > 0) && this.atWar(pid, s.owner); };
+    let ferme = null; if (!libre && F.ordre) { const a = R.at.get(i); ferme = new Uint8Array(R.P.length); for (let q = 0; q < F.ordre.length; q += 2) { const n = F.ordre[q], u = F.ordre[q + 1]; if (ferme[u] || (u !== a && (R.villes.get(u) || []).some(barre))) ferme[n] = 1; } }
+    const ok = new Map(), passe = (o) => { let v = ok.get(o); if (v === undefined) ok.set(o, v = marchand ? this.canTrade(pid, o) : this.canEnter(pid, o)); return v; }, ami = new Map(), chez = (o) => { if (o === pid) return true; if (!o) return false; let v = ami.get(o); if (v === undefined) ami.set(o, v = this.friendly(pid, o)); return v; }, li = this.quaiLv(i), di = li < 2 ? 1 : Math.sqrt(QUAI.mul[li]), mi = li < 2 || (pid && !chez(S[i].owner)) ? 1 : QUAI.mul[li];
+    for (const [j, x] of F) {
+      const s = S[j]; if (!s.quai && !(s.lv.port > 0)) continue; if (!libre && (ferme[x.n] || barre(j))) continue; if (!passe(s.owner)) continue;
+      const km = x.aval + x.amont + x.can, lj = s.quai === true ? 1 : s.quai || 1, dj = lj < 2 ? 1 : Math.sqrt(QUAI.mul[lj]), mj = lj < 2 || (pid && !chez(s.owner)) ? 1 : QUAI.mul[lj], p = Math.min(km / 2, QUAI.portee) / Math.max(1, km), h = (a, b) => (a === 1 && b === 1 ? 1 : p / a + p / b + 1 - 2 * p);
+      L.push({ to: j, kind: 'river', km, fk: km * h(di, dj), len: Math.max(1, (x.aval / FLUVIAL.aval + x.amont / FLUVIAL.amont + x.can / CANAL.vitesse) * h(mi, mj)) });
+    }
     if (k) this._rn.set(k, L);
     return L;
   },

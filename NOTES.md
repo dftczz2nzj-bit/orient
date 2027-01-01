@@ -363,3 +363,7 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 
 ## 57. Propositions gardées (`propositions.js`)
 - `g.propos[cle] = { t, L }` (sauvegardé, six études au plus) ; cle = `arme|départ`, ou `des` pour les autres grands projets. `propositionsDe(cle)` rend la liste à jour : sans les projets adoptés (par nom) ni les ouvrages faits, prix du jour. Une nouvelle étude seulement à la demande (« Refaire l'étude »).
+
+## 58. Limite de villages et vitesse des tours
+- `ENCADRE` (valeur.js) : villages fondés (fermes et mines `foundee`) tenus par province = 2 + 2 par ville + 1 par niveau urbain. `villagesProv(r, pid)` → { n, max, villes, plein }. Vaut pour tous : vocation, fondation à la main, éclaireurs, ordinateur. Les villages en trop restent. Un village devenu ville libère sa place. `LIBRE.ia` ne compte plus ceux du joueur.
+- Vitesse : `riverNbrs` cherche tous les voisins en barge en un passage (mêmes règles que `riverLeg`, à changer ensemble ; test_encadre compare). `memeEau(fn)` garde ces trajets le temps d'un calcul. `socle` ne redessine plus les lits quand un lieu naît (`BASES`, clé = lieux d'origine + fleuves aménagés).
