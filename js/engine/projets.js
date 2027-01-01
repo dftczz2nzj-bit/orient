@@ -1,6 +1,5 @@
 // Grands projets : des ensembles de canaux, de fleuves aménagés, d'embarcadères et de cités fluviales qui se renforcent les uns les autres.
-// D'abord les fleuves qu'on aménage, puis les canaux, et en dernier les grandes routes à relais, au meilleur niveau possible. Un ouvrage qui passe près d'une de vos villes s'y arrête.
-// On essaie vraiment chaque ouvrage dans le réseau d'eau que les précédents ont créé, et l'on garde celui qui rapproche le plus vos terres pour son prix.
+// Ici : essayer, mesurer, dessiner et mener un projet. Ceux que proposent vos ingénieurs se cherchent dans ingenieurs.js.
 // Un projet se lance par tronçons et se paie mois après mois, selon le budget choisi, sans descendre sous la réserve.
 import { CLASSES } from '../data/troops.js';
 import { KM } from './util.js';
@@ -20,6 +19,8 @@ const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) * KM;
 const enCle = (e) => (typeof e === 'object' && e ? `${e.lat.toFixed(2)},${e.lon.toFixed(2)}` : String(e));
 const cleDe = (o) => `${o.k}${o.k === 'canal' ? (o.etapes ? [o.etapes[0], o.etapes[o.etapes.length - 1]] : [o.q.i, o.q.j]).map(enCle).sort() : o.k === 'fleuve' ? `${o.q.nom}|${enCle(o.q.vers)}` : JSON.stringify({ ...o.q, nom: 0 })}${o.suite ? `+${cleDe(o.suite)}` : ''}`;
 let essai = 0, noLot = 0; const EAUX = new WeakMap();
+/** Un lot : les ouvrages qui vont ensemble et feront un tronçon. */
+export const nouveauLot = (o) => ({ id: ++noLot, g: 0, ...o });
 /** Les cités à naître dont un ouvrage a besoin. */
 const neuves = (w) => (w.k === 'cite' ? [w.q] : [...(w.etapes || []), ...(w.suite?.etapes || [])].filter((e) => typeof e === 'object'));
 /** Les villes dont un ensemble d'ouvrages améliore déjà l'embarcadère. */
@@ -144,128 +145,6 @@ export const projets = {
   },
   /** L'ouvrage demandé, prêt à être essayé avec d'autres. */
   enOuvrage(c, P) { const w = { k: c.k, q: c.q, sorte: c.sorte, nom: c.nom, sub: c.sub, vue: c.vue, cost: P.cost, months: P.months, est: c.est || 0 }; if (c.k === 'fleuve') { w.eaux = { brins: P.brins }; w.fleuve = c.q.nom; } if (c.k === 'lit') { w.eaux = { nom: c.fleuve, pts: P.pts }; w.fleuve = c.fleuve; } if (c.k === 'canal') w.etapes = c.etapes; if (c.k === 'cite') { w.q = { lat: P.lat, lon: P.lon, nom: '' }; w.pt = project(P.lat, P.lon); w.mere = P.mere; w.eau = P.fleuve; w.cote = P.cote; } return w; },
-  /**
-   * Cherche les grands projets. C'est long : la fonction rend la main (yield : avancement de 0 à 1) entre deux essais.
-   * Renvoie [{ nom, L: ouvrages dans l'ordre, cost, months, avant, apres (mois en moyenne entre vos grandes villes et vos terres), or (gain des marchands par mois) }].
-   */
-  * chercherProjets(de, o0 = {}, pid = this.player) {
-    const S = this.sites, o = { arme: o0.arme || 'inf', eau: true, mer: true, mois: null }, H = this.poles(de, pid), M = S.filter((s) => s.owner === pid && s.kind !== 'pont' && s.kind !== 'mer').map((s) => s.index), n = S.length;
-    if (H.length < 2) return [];
-    /** Temps moyen une fois ces ouvrages faits ; w : l'ouvrage à l'essai, dont on regarde s'il se raccorde aux autres (uni). */
-    const mesure = (L, w = null, avec = null) => this.avecOuvrages(L, o, (plus) => {
-      if (w && avec?.length) { const Z = new Set(avec.flatMap((x) => x.vue)); for (const i of [...Z]) for (const j of this.riverFrom(i).keys()) Z.add(j); const N = neuves(w), R = this.riverNet(), touche = (e) => { let x = 0, b = Infinity; R.P.forEach((p, n) => { const v = (p[0] - e.lat) ** 2 + (p[1] - e.lon) ** 2; if (v < b) { b = v; x = n; } }); return [...this.riverDepuis(x).dist.keys()].some((m) => (R.villes.get(m) || []).some((j) => Z.has(j))); };
-        if (!(w.k !== 'cite' && w.vue.some((i) => Z.has(i))) && !N.some(touche)) return Infinity; }
-      let t = 0; for (const h of H) { const T = this.logiDe([h], o, plus, pid).T; for (const i of M) t += Math.min(T[i], PROJET.loin); } return t / H.length / M.length;
-    }, pid);
-    const milieu = (w) => { const T = w.suite?.etapes || w.etapes; if (T) { const L = T.map((e) => this.lieuP(e)); return { x: L.reduce((a, s) => a + s.x, 0) / L.length, y: L.reduce((a, s) => a + s.y, 0) / L.length }; } if (w.pt) return { x: w.pt[0], y: w.pt[1] }; const V = w.vue.map((i) => S[i]); return { x: V.reduce((a, s) => a + s.x, 0) / V.length, y: V.reduce((a, s) => a + s.y, 0) / V.length }; };
-    // ce qui passe par chaque lieu dans les trajets d'aujourd'hui : là où un raccourci sert le plus
-    const sert = new Float64Array(2 * n), T0 = [], base = mesure([]); this.avecOuvrages([], o, () => { for (const h of H) { const L = this.logiDe([h], o, {}, pid); T0.push(L.T); for (const i of M) if (L.T[i] < Infinity) for (let v = i; v >= 0; v = L.prev[v]) sert[v]++; } }, pid);
-    yield 0.02;
-    const villes = S.filter((s) => this.aMoi(s, pid) && !s.siege).map((s) => s.index).sort((a, b) => sert[b] + sert[b + n] - sert[a] - sert[a + n] || S[b].pop - S[a].pop), poids = (i) => sert[i] + sert[i + n];
-    // les cours d'eau pas encore navigables de vos terres, et vos villes qui les bordent
-    const rives = new Map(); for (const i of villes) if (!this.isRough(S[i])) for (const nom of this.coursDe(i)) (rives.get(nom) || rives.set(nom, []).get(nom)).push(i);
-    const vb = CLASSES[o.arme === 'mar' ? 'inf' : o.arme].speed;
-    /** Un endroit où une cité pourrait naître, avec les temps pour y aller aujourd'hui. */
-    const tete = (lat, lon, mere, eau) => { const [x, y] = project(lat, lon), t = d({ x, y }, S[mere]) / vb; return { lat, lon, x, y, mere, eau, T: T0.map((T) => Math.min(T[mere] + t, PROJET.loin)) }; };
-    const tetes = (nom, pres) => { const R = this.riverNet(), X = []; for (let x = 0; x < R.P.length && X.length < 40; x++) { if (nom && R.noms[x] !== nom) continue; const [la, lo] = R.P[x], [px, py] = project(la, lo), ici = { x: px, y: py }; if ((pres && !pres(ici)) || X.some((q) => d(q, ici) < 70) || !M.some((i) => d(S[i], ici) < 110) || S.some((s) => (s.kind === 'ville' ? d(s, ici) < 40 : this.aMoi(s, pid) && d(s, ici) < 22))) continue; const P = this.sansCompter(() => this.citePlan(la, lo, pid), pid)[0]; if (P.ok) X.push(tete(P.lat, P.lon, P.mere, P.fleuve)); } return X; };
-    /** Les canaux qui, partant de ces endroits, rapprocheraient le plus : vers une ville, ou vers une autre cité à naître. */
-    const neufs = (A, V, max) => {
-      const B = [...V.map((i) => ({ i, x: S[i].x, y: S[i].y, lat: S[i].lat, lon: S[i].lon, T: T0.map((T) => Math.min(T[i], PROJET.loin)), p: poids(i) })), ...A.map((a) => ({ ...a, p: poids(a.mere) }))], X = [];
-      A.forEach((a, k) => B.forEach((b, m) => { if (m >= V.length && m - V.length <= k) return; const l = d(a, b); if (l < 50 || l > 550 || (b.eau && b.eau === a.eau && l < 200)) return; const t = l / 3.2 / vb; let e = 0; a.T.forEach((x, h) => { e += Math.max(0, Math.abs(x - b.T[h]) - t); }); if (e > 0) X.push([e * (1 + b.p + poids(a.mere)), a, b]); }));
-      const Y = [], de = (z) => (z.i != null ? z.i : { lat: z.lat, lon: z.lon, mere: z.mere, eau: z.eau });
-      for (const [est, a, b] of X.sort((x, y) => y[0] - x[0]).slice(0, 60)) {
-        if (Y.length >= max) break; if (Y.some((q) => q.fin === b && d(q.deb, a) < 120)) continue; const u = de(a), v = de(b), E = this.etapesEntre(u, v, pid); if (!E) continue;
-        let T = [u, ...E, v], G = T.slice(1).map((y, k) => this.canalTerrain(this.lieuP(T[k]), this.lieuP(y))); if (E.length && G.some((g) => !g.ok)) { T = [u, v]; G = [this.canalTerrain(a, b)]; } if (G.some((g) => !g.ok)) continue;
-        Y.push({ k: 'canal', sorte: 'canal', neuf: 1, fixe: 1, est, deb: a, fin: b, q: { i: T[0], j: T[T.length - 1] }, etapes: T, cost: G.reduce((x, g) => x + g.cost, 0) + CITE.or * T.filter((e) => typeof e === 'object').length, months: Math.max(...G.map((g) => g.months)), nom: 'Canal', vue: [...new Set(T.map((e) => (typeof e === 'object' ? e.mere : e)))] });
-      } return Y;
-    };
-    /** Tout ce qu'on peut faire de plus une fois ces ouvrages achevés : fleuves à aménager, canaux, cités, embarcadères. */
-    const vivier = (faits, pres = null) => this.avecOuvrages(faits, o, () => {
-      const V = villes.filter((i) => !pres || pres(S[i])).slice(0, pres ? 50 : 120), C = this.logiOuvrages(o, { villes: V, poids: () => 0, pid }).filter((c) => ['canal', 'cite', 'quai', 'isthme'].includes(c.sorte) && (!pres || c.k === 'isthme' || pres(c.pt ? { x: c.pt[0], y: c.pt[1] } : S[c.i])));
-      const eauT = (i, j) => d(S[i], S[j]) * 1.25 / 5 / vb;
-      for (const [nom, L0] of rives) {
-        const L = L0.filter((i) => !pres || pres(S[i])); if (!L.length || !L0.some((i) => !this.riverOf(i))) continue; const A = this.arretsDe(nom).filter((i) => L.includes(i)), n1 = A.length, arcs = (B) => B.slice(1).map((j, k) => [B[k], j, eauT(B[k], j), 2]);
-        if (n1) for (const k of new Set([n1 - 1, Math.floor(n1 * 0.66), Math.floor(n1 * 0.33)])) { const B = A.slice(0, k + 1), bas = this.riverOf(B[0]) ? B : [...B]; C.push({ k: 'fleuve', sorte: 'fleuve', q: { nom, vers: A[k] }, i: A[k], arcs: B.length > 1 ? arcs(bas) : [[A[k], A[k], 0, 2]], est0: 1, nom: `${nom} navigable jusqu’à ${S[A[k]].name}`, vue: B }); }
-        C.push({ k: 'fleuve', sorte: 'fleuve', q: { nom, vers: null }, i: L[0], arcs: L.length > 1 ? arcs(L) : [[L[0], L[0], 0, 2]], est0: 1, nom: `${nom} navigable sur tout son cours`, vue: L });
-        for (let k = 1; k < n1; k++) for (const m of [k - 1, Math.max(0, k - 3)]) if (!this.riverFrom(A[m]).has(A[k])) C.push({ k: 'lit', sorte: 'lit', fleuve: nom, q: { i: A[m], j: A[k] }, i: A[m], arcs: arcs(A.slice(m, k + 1)), est0: 1, nom: `${nom} navigable, ${S[A[m]].name} – ${S[A[k]].name}`, vue: A.slice(m, k + 1) });
-      }
-      for (const c of C) { if (c.fixe) continue; c.est = c.est0 ? 1e-6 : 0; for (const T of T0) for (const [u, v, t] of c.arcs) { const a = Math.min(T[u], PROJET.loin), b = Math.min(T[v], PROJET.loin); c.est += Math.max(0, b - a - t) * (1 + poids(v)) + Math.max(0, a - b - t) * (1 + poids(u)); } c.est *= PROJET.poids[c.k] || 1; }
-      // des canaux qui partent d'une cité à naître, sur les fleuves d'aujourd'hui ou sur ceux qu'on aménagerait jusque-là
-      const seuils = [...this.engages(pid), ...faits].filter((w) => w.k === 'cite' && this.neeIci(w.q, pid) == null).map((w) => tete(w.q.lat, w.q.lon, w.mere, w.eau)), A1 = [...seuils, ...tetes(null, pres)]; C.push(...neufs(A1, V, 9));
-      { const pt = new Map(); for (const rv of RIVERS) { if (!rv.name || NAVIGABLES.has(rv.name) || faits.some((w) => w.fleuve === rv.name)) continue; const n = rv.pts.filter(([la, lo]) => { const [x, y] = project(la, lo), i = { x, y }; return (!pres || pres(i)) && V.some((v) => d(S[v], i) < 100); }).length; if (n) pt.set(rv.name, (pt.get(rv.name) || 0) + n); }
-        for (const [nom] of [...pt].sort((a, b) => b[1] - a[1]).slice(0, pres ? 4 : 7)) {
-          const F = this.ouvragePlan('fleuve', { nom, vers: null }, pid); if (!F.brins) continue;
-          this.avecOuvrages([{ k: 'fleuve', q: { nom, vers: null }, eaux: F }], o, () => { for (const c of neufs(tetes(nom, pres), V, 3)) { const e = c.etapes.find((x) => typeof x === 'object'), v = { lat: e.lat, lon: e.lon }; C.push({ k: 'fleuve', sorte: 'fleuve', combo: 1, q: { nom, vers: v }, i: e.mere, suite: c, arcs: [], est: c.est / 2, fixe: 1, nom: `${nom} navigable`, vue: villes.filter((i) => !this.isRough(S[i]) && this.coursDe(i).includes(nom)) }); } }, pid);
-        } }
-      // le halage : toute une rivière, ou tout un canal, d'embarcadère en embarcadère
-      { const F = new Map(); for (const i of villes) if (this.riverOf(i) && (!pres || pres(S[i]))) for (const nom of new Set([this.riverOf(i), ...this.coursDe(i).filter((x) => [...this.riverFrom(i).keys()].length && NAVIGABLES.has(x))])) (F.get(nom) || F.set(nom, []).get(nom)).push(i); for (const [nom, L] of F) if (L.length > 1) { const w = this.halageDe(L, `Halage sur ${eauDite(nom)}`, pid); if (w) C.push({ ...w, est: 1 / w.cost, i: L[0], arcs: L.slice(1).map((j, k) => [L[k], j, eauT(L[k], j) * 0.6, 2]), est0: 1, pret: 1 }); } }
-      C.sort((a, b) => b.est - a.est); const X = [], N = {}, MAXI = { halage: 9, canalN: 8, combo: 6, canal: 22, cite: 14, quai: 10, fleuve: 8, lit: 10, isthme: 2 };
-      for (const c of C) {
-        const cat = c.combo ? 'combo' : c.neuf ? 'canalN' : c.sorte; if (!(c.est > 0) || (N[cat] || 0) >= MAXI[cat] || X.some((x) => cleDe(x) === cleDe(c))) continue;
-        if (c.neuf) { N[cat] = (N[cat] || 0) + 1; X.push(c); continue; }
-        if (c.combo) { const P = this.ouvragePlan('fleuve', c.q, pid); if (!P.ok) continue; const w = this.enOuvrage(c, P); w.suite = c.suite; w.cost += c.suite.cost; N[cat] = (N[cat] || 0) + 1; X.push(w); continue; }
-        if (c.k === 'cite' && S.some((s) => Math.hypot(s.x - c.pt[0], s.y - c.pt[1]) * KM < (s.kind === 'ville' ? 40 : this.aMoi(s, pid) ? 22 : 0))) continue;   // un lieu est déjà là : un embarcadère suffit
-        if (c.sorte === 'quai' && c.k === 'lot') { const w = this.halageDe([c.q.L[0][0]], `Embarcadère à ${S[c.q.L[0][0]].name}`, pid); if (!w || X.some((x) => cleDe(x) === cleDe(w))) continue; Object.assign(c, w, { est: c.est, pret: 1 }); }
-        if (c.pret) { const { arcs, i, est0, pret, plus, ...w } = c; N[c.sorte] = (N[c.sorte] || 0) + 1; X.push(w); continue; }
-        let P = this.ouvragePlan(c.k, c.q, pid); if (!P.ok) continue;
-        if (c.k === 'canal') { const E = this.etapesEntre(c.q.i, c.q.j, pid); if (!E) continue; const T = [c.q.i, ...E, c.q.j], G = T.slice(1).map((j, k) => this.sansCompter(() => this.canalPlan(T[k], j, pid, true), pid)[0]); if (E.length && G.every((g) => g.ok)) { c.etapes = T; P = { ...P, cost: G.reduce((a, g) => a + g.cost, 0), months: Math.max(...G.map((g) => g.months)) }; } else if (E.length && G.some((g) => /existe déjà/.test(g.reason || ''))) continue; }
-        N[c.sorte] = (N[c.sorte] || 0) + 1; X.push(this.enOuvrage(c, P));
-      }
-      return X;
-    }, pid);
-    /** Les grandes routes qui serviraient le plus, une fois l'eau en place : les tronçons à pied des trajets les plus suivis, et les routes neuves entre villes mal reliées. */
-    const voies = (faits, pres = null) => this.avecOuvrages(faits, o, (plus) => {
-      const F = new Map(), C = [], ajoute = (P, n) => { if (P.length < 2 || (pres && !P.some((i) => pres(S[i])))) return; const k = [P[0], P[P.length - 1]].sort((a, b) => a - b).join('|'), x = F.get(k); if (x) x.n += n; else F.set(k, { P, n }); };
-      for (const h of H) { const L = this.logiDe([h], o, plus, pid), but = M.filter((i) => S[i].kind === 'ville' && L.T[i] < Infinity).sort((a, b) => L.T[b] * Math.sqrt(S[b].pop + 100) - L.T[a] * Math.sqrt(S[a].pop + 100)).slice(0, 16); for (const i of but) { let P = [], t = 0; const fin = () => { if (t > 0.2) ajoute(P, t); P = []; t = 0; }; for (const x of this.logiPas(L, i)) { if (x.via !== 1 || !this.roadAt(x.u, x.v)) { fin(); continue; } if (!P.length) P = [x.u]; P.push(x.v); t += x.t; if (P.length > 9) fin(); } fin(); } }
-      const G = this.logiOuvrages(o, { villes: villes.filter((i) => !pres || pres(S[i])).slice(0, 45), poids: () => 0, pid }).filter((c) => c.sorte === 'lien'); for (const c of G) { c.est = 0; for (const T of T0) for (const [u, v, t] of c.arcs) c.est += Math.max(0, Math.min(T[v], PROJET.loin) - Math.min(T[u], PROJET.loin) - t) * (1 + poids(v)) + Math.max(0, Math.min(T[u], PROJET.loin) - Math.min(T[v], PROJET.loin) - t) * (1 + poids(u)); }
-      for (const x of [...F.values()].sort((a, b) => b.n - a.n).slice(0, 14)) { const w = this.voieDe(x.P, pid); if (w) C.push({ ...w, est: x.n }); }
-      for (const c of G.filter((x) => x.est > 0).sort((a, b) => b.est - a.est).slice(0, 5)) { const E = this.etapesEntre(c.q.i, c.q.j, pid); if (!E) continue; const w = this.voieDe([c.q.i, ...E, c.q.j], pid); if (w) C.push({ ...w, est: 1, nom: w.nom.replace('Grande route', 'Grande route neuve') }); }
-      return C;
-    }, pid);
-    const bouts = (w) => (w.etapes ? [w.etapes[0], w.etapes[w.etapes.length - 1]] : [w.q.i, w.q.j]).map((e) => this.lieuP(e));
-    const deja0 = this.engages(pid); const compatible = (w, L0, L = deja0.length ? [...deja0, ...L0] : L0) => (!w.suite || compatible(w.suite, L0)) && !L.some((x) => cleDe(x) === cleDe(w) || neuves(w).some((e) => x.k === 'cite' && kmL(e, x.q) < 60 && (w.k === 'cite' || kmL(e, x.q) > 1))
-      || (w.k === 'canal' && x.k === 'canal' && (() => { const [a, b] = bouts(w), [u, v] = bouts(x); return (d(a, u) < 60 && d(b, v) < 60) || (d(a, v) < 60 && d(b, u) < 60); })())
-      || (w.fleuve && x.fleuve === w.fleuve && (w.k === 'fleuve' || x.k === 'fleuve' || w.vue.filter((i) => x.vue.includes(i)).length > 1)) || (w.k === 'voie' && x.k === 'voie' && w.q.L.length > 0 && w.q.L.filter(([a, b]) => x.q.L.some(([u, v]) => (a === u && b === v) || (a === v && b === u))).length * 2 > w.q.L.length));
-    const paquet = (w, L) => this.composer(w, L, o, pid);
-    const note = (gain, or, k) => gain * (PROJET.poids[k] || 1) / (or + 4000), seuil = (or) => base * (or < 2000 ? 0.0012 : 0.003);
-    /** Agrandit un ensemble tant que chaque ouvrage de plus en vaut la peine. */
-    const cote = (w) => w.s ?? (w.sorte === 'halage' ? 1 : note(w.est, w.cost) * 1e-9);   // le halage est si bon marché qu'on l'essaie toujours
-    const grandir = function* (L, t, V, maxi, tours, avance) {
-      for (let k = 0; k < tours && L.length < maxi; k++) {
-        if (k === 2 || k === 5 || (k && L[L.length - 1].lot.sorte === 'fleuve')) { const W = V.refaire(L); for (const w of W) if (!V.liste.some((x) => cleDe(x) === cleDe(w))) V.liste.push(w); yield avance(); }
-        const X = V.liste.filter((w) => compatible(w, L)).sort((a, b) => cote(b) - cote(a)); let best = null, vus = 0; const unir = V.unir && L.length;
-        for (const w of X) { if (vus >= (k ? 9 : 18)) break; vus++; const P = paquet(w, L), m = mesure([...L, ...P], w, unir ? L : null), g = t - m; w.s = m < Infinity ? note(g, prix(P), w.k) : -1e-6; if (g > seuil(prix(P)) && (!best || w.s > best.s)) best = { P, m, g, s: w.s }; yield avance(); }
-        if (!best) break; best.P[0].lot.g = best.g; L.push(...best.P); t = best.m;
-      } return t;
-    };
-    let fait = 0; const av = () => Math.min(0.97, ++fait / 260);
-    // 1. les ouvrages maîtres, éloignés les uns des autres
-    const tout = vivier([]); yield av(); const maitres = [...tout.filter((w) => w.k === 'canal' && !w.neuf).slice(0, 12), ...tout.filter((w) => w.neuf).slice(0, 5), ...tout.filter((w) => w.suite).slice(0, 5), ...tout.filter((w) => (w.k === 'fleuve' && !w.suite) || w.k === 'lit').slice(0, 12)];
-    for (const w of maitres) { const P = paquet(w, []); w.g = base - mesure(P); w.s = note(w.g, prix(P), w.k); yield av(); }
-    const force = (w) => w.g * (PROJET.poids[w.k] || 1) / Math.sqrt(w.cost), germes = []; for (const w of maitres.filter((x) => x.g > 0.003 * base).sort((a, b) => force(b) - force(a))) if (germes.length < 3 && germes.every((x) => d(milieu(x), milieu(w)) > 550)) germes.push(w);
-    // 2. autour de chacun, un système d'un seul tenant ; les routes ne viennent qu'à la fin, pour ce que l'eau n'atteint pas
-    const R = [];
-    for (const w of germes) {
-      const c = milieu(w), pres = (s) => d(s, c) < 480, L = paquet(w, []); L[0].lot.g = w.g; const V = { liste: vivier(L, pres).map((x) => ({ ...x })), refaire: (Y) => vivier(Y, pres), unir: 1 }; yield av();
-      let t = yield* grandir(L, base - w.g, V, PROJET.systeme + L.length, 6, av); const W = voies(L, pres); yield av(); t = yield* grandir(L, t, { liste: W, refaire: () => [], unir: 1 }, 99, 2, av); if (L.length > 1) R.push({ L, apres: t });
-    }
-    // 3. tout relier d'un seul réseau
-    if (R.length) {
-      let L = []; for (const p of R) for (const l of new Set(p.L.map((w) => w.lot))) { const P = p.L.filter((w) => w.lot === l); if (P.every((w) => compatible(w, L))) L.push(...P); }
-      L = this.viables(L, pid); yield av(); const V = { liste: tout.map((x) => ({ ...x })), refaire: (Y) => vivier(Y) };
-      let t = yield* grandir(L, mesure(L), V, Math.max(PROJET.reseau, L.length + 8), 6, av); const W = voies(L); yield av(); t = yield* grandir(L, t, { liste: W, refaire: () => [] }, 99, 4, av); if (R.length > 1 || L.length > R[0].L.length + 1) R.push({ L: [...L], apres: t, grand: 1 });
-    }
-    // 4. pour comparer : rien que des grandes routes à relais
-    { const L = [], W = voies([]); yield av(); const t = yield* grandir(L, base, { liste: W, refaire: (Y) => voies(Y) }, 99, 6, av); if (L.length) R.push({ L, apres: t, routes: 1 }); }
-    for (const p of R) {
-      p.avant = base; { const n0 = p.L.length; p.L = this.viables(p.L, pid); if (p.L.length < n0) p.apres = mesure(p.L); } if (!p.L.length) continue;
-      if (!p.routes) { let plus = 0; for (const c of p.L.filter((w) => w.k === 'cite').slice(0, 6)) { const w = this.accesDe({ lat: c.q.lat, lon: c.q.lon, mere: c.mere, eau: c.eau }, p.L, o, pid); if (!w || w.cost > 0.25 * prix(p.L)) continue; p.L.push(...paquet(w, p.L)); plus = 1; } if (plus) p.apres = Math.min(p.apres, mesure(p.L)); yield av(); }   // chaque embarcadère et chaque cité à naître reçoit sa route
-      this.troncons(p, pid); this.nommer(p, pid);
-      p.cost = prix(p.L); p.nom = p.routes ? 'Les grandes routes à relais' : p.grand ? 'Le grand réseau du royaume' : this.nomProjet(p.L); p.or = this.gainMarchand(p.L, pid); yield av();
-    }
-    for (let k = R.length - 1; k >= 0; k--) if (!R[k].L.length) R.splice(k, 1);
-    const rg = (p) => (p.routes ? 2 : p.grand ? 1 : 0); return R.sort((a, b) => rg(a) - rg(b) || (b.avant - b.apres) - (a.avant - a.apres));
-  },
   /** Le temps moyen entre les pôles et toutes vos terres, ces ouvrages achevés. */
   mesurer(L, H, o, pid = this.player) {
     const M = this.sites.filter((s) => s.owner === pid && s.kind !== 'pont' && s.kind !== 'mer'); return this.avecOuvrages(L, o, (plus) => { let t = 0; for (const h of H) { const T = this.logiDe([h], o, plus, pid).T; for (const s of M) t += Math.min(T[s.index], PROJET.loin); } return t / H.length / M.length; }, pid);
@@ -404,7 +283,7 @@ export const projets = {
   },
   /** Adopte le projet et lance ces tronçons (tous par défaut). F : { garde: réserve, budget: or par mois, ou null pour aller au plus vite, tr: [numéros] }. */
   adopterProjet(p, F = {}, pid = this.player) {
-    const x = { id: this.newId('g'), nom: p.nom, owner: pid, garde: F.garde ?? 5000, budget: F.budget ?? null, pause: false, tr: p.tr.map(({ lot, ...t }, k) => ({ ...t, on: F.tr ? F.tr.includes(k) : true })), L: p.L.map(({ k, q, sorte, nom, cost, vue, tr, fleuve, pt, mere, ligne }) => ({ k, q, sorte, nom, cost, vue, tr, ...(fleuve ? { fleuve } : {}), ...(pt ? { pt, mere } : {}), ...(ligne ? { ligne } : {}) })), avant: p.avant, apres: p.apres, or: p.or, ...(p.vers != null ? { vers: p.vers } : {}), ...(p.genre ? { genre: p.genre, effet: p.effet } : {}), ...(p.etapes ? { etapes: 1 } : {}) };
+    const x = { id: this.newId('g'), nom: p.nom, owner: pid, garde: F.garde ?? 5000, budget: F.budget ?? null, pause: false, tr: p.tr.map(({ lot, ...t }, k) => ({ ...t, on: F.tr ? F.tr.includes(k) : true })), L: p.L.map(({ k, q, sorte, nom, cost, vue, tr, fleuve, pt, mere, ligne }) => ({ k, q, sorte, nom, cost, vue, tr, ...(fleuve ? { fleuve } : {}), ...(pt ? { pt, mere } : {}), ...(ligne ? { ligne } : {}) })), avant: p.avant, apres: p.apres, or: p.or, ...(p.vers != null ? { vers: p.vers } : {}), ...(p.genre ? { genre: p.genre, effet: p.effet } : {}), ...(p.etapes ? { etapes: 1 } : {}), ...(p.but ? { but: p.but, dit: p.dit } : {}) };
     (this.projets_ ||= []).push(x); const L = this.avancerProjet(x); this.recompute(); this.emit(false); return { ok: true, p: x, ouverts: L };
   },
   /** Ce que le projet peut encore dépenser ce mois-ci : son avance, et ce que donne le trésor. */

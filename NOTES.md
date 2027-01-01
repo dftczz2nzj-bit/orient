@@ -319,3 +319,9 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 ## 50. Accorder les postes aux peuples
 - `planGouverneurs`, `planGeneraux`, `accorderPostes(quoi)` (gouverneurs.js), affectation optimale dans `affecter.js`. Le contentement compte d'abord, pondéré par la population et le mécontentement ; puis l'or, les vivres, le talent. Écran : `js/ui_accord.js` (Gouverneurs et Armées).
 - `govEffect` recalcule l'humeur des quartiers (`moods`) pour chaque candidat : avant, la culture du gouverneur n'apparaissait pas dans l'effet affiché.
+
+## 51. Les projets des ingénieurs (ingenieurs.js)
+- Un projet = un but + un seul tracé. Buts (`butsDuReseau`) : `region` (population enclavée), `lien` (deux grandes villes), `commerce` (courants de marchands qui traversent le pays, mesurés à l'allure des marchands), `defense` (place forte ↔ deux plus proches + deux villes où lever des troupes).
+- `carteDuPossible(o, pid, to)` : graphe de ce qui existe (prix nul) et de ce qu'on peut ajouter (route refaite ou neuve, cours d'eau à aménager, canal de jonction, embarcadère au croisement d'une route). Un canal qui couperait un cours d'eau est écarté : il s'arrête au premier.
+- `traces` : plus court chemin en temps + prix / `or` (or qu'on accepte par mois gagné, quatre ambitions `AXE.or`). `enChantiers` en fait des lots ; `viables` et la vraie mesure (`logiDe`) tranchent ; les lots inutiles sont retirés ; `note` choisit. Une seconde version (« par l'eau », « par la route ») si elle vaut la peine.
+- Vérification : comparé à l'ancien algorithme et à des tracés au hasard par d'autres villes, sur une vingtaine de royaumes.
