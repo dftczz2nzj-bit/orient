@@ -119,7 +119,7 @@ export const audiences = {
   /** Demande complétée de ses personnages et lieux, prête à afficher. */
   askView(a) {
     const k = K[a.k], x = { ...a, S: a.s != null ? this.sites[a.s] : null, F: a.f ? this.forces.get(a.f) : null, X: a.x ? this.gen.get(a.x) : null, Y: a.y ? this.gen.get(a.y) : null };
-    return { x, img: k.img || a.k, title: k.title(x, this), text: k.text(x, this), choices: k.ch.map(([n, e, , pay]) => ({ n: typeof n === 'function' ? n(x, this) : n, e: typeof e === 'function' ? e(this) : e, cost: pay ? a.c : 0 })) };
+    return { x, img: typeof k.img === 'function' ? k.img(a) : k.img || a.k, title: k.title(x, this), text: k.text(x, this), choices: k.ch.map(([n, e, , pay]) => ({ n: typeof n === 'function' ? n(x, this) : n, e: typeof e === 'function' ? e(this, x) : e, cost: pay ? a.c : 0 })) };
   },
   askValid(a) {
     const me = this.player; if (!K[a.k]) return false; if (a.s != null && this.sites[a.s].owner !== me) return false; if (a.f && this.forces.get(a.f)?.owner !== me) return false; if (a.q && (!this.polities[a.q]?.alive || this.atWar(me, a.q))) return false;
@@ -136,7 +136,7 @@ export const audiences = {
   /** Une fois par mois : les demandes sans réponse se fâchent, une nouvelle peut arriver, plus volontiers quand le mois est calme. */
   askMonth(notes) {
     const me = this.player, p = this.polities[me]; this.asks = this.asks.filter((a) => this.askValid(a));
-    for (const a of this.asks.filter((a) => this.t - a.t >= WAIT)) { const v = this.askView(a); this.asks.splice(this.asks.indexOf(a), 1); K[a.k].ch[K[a.k].ch.length - 1][2](this, v.x); notes.push({ type: 'gov', site: a.s, text: `Sans réponse de vous : ${v.title} (${v.choices[v.choices.length - 1].e})` }); }
+    for (const a of this.asks.filter((a) => this.t - a.t >= WAIT)) { const v = this.askView(a); this.asks.splice(this.asks.indexOf(a), 1); const suite = K[a.k].ch[K[a.k].ch.length - 1][2](this, v.x); if (suite && K[a.k].hist) notes.push({ type: 'diplo', p: [me], text: suite }); notes.push({ type: 'gov', site: a.s, text: `Sans réponse de vous : ${v.title} (${v.choices[v.choices.length - 1].e})` }); }
     const mode = p.askMode ?? 2; if (!p.alive || !mode || this.t < 1 || this.asks.length >= MAX) return; const calm = !notes.some((n) => n.p?.includes(me) || (n.site != null && this.sites[n.site].owner === me));
     if (this.rand() > (calm ? 0.55 : 0.12) * (mode === 1 ? 0.4 : 1)) return; const rich = p.gold > Math.max(2500, 10 * p.income);
     const push = (k, t) => { this.askLast[k] = this.t; this.asks.push({ id: this.newId('a'), k, t: this.t, c: K[k].m ? this.askCost(K[k].m) : 0, ...t }); };

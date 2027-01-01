@@ -3,6 +3,30 @@ import { KM } from './util.js';
 
 const VENTS = ['l’est', 'le nord-est', 'le nord', 'le nord-ouest', 'l’ouest', 'le sud-ouest', 'le sud', 'le sud-est'];
 export const explorer = {
+  // ---------- mission autonome : explorer et rallier ----------
+  /** Où il reste à faire : partout, ou province par province, les plus proches d'abord. */
+  rallierCibles(f, all = false) {
+    const s0 = this.forceSite(f), R = new Map(), voit = (r, x) => { const d = Math.hypot(x.x - s0.x, x.y - s0.y); if (r != null && !(R.get(r) <= d)) R.set(r, d); };
+    for (const s of this.sites) if (this.aRallier(s)) voit(s.region, s); for (const o of this.ouvertures()) voit(this.sites[o.de].region, this.sites[o.de]);
+    return R.size ? [['*', 'Partout'], ...[...R].sort((a, b) => a[1] - b[1]).slice(0, all ? 999 : 14).map(([r]) => [r, this.regions[r].name])] : [];
+  },
+  aRallier(s) { return !s.owner && s.kind !== 'pont' && s.kind !== 'mer' && !s.siege && this.isKnown(s.index) && !this.cachee(s); },
+  rallierMois(f, A, s, notes) {
+    const L = A.list?.length ? A.list : [A.to], ici = (r) => L.includes('*') || L.includes(r), non = (A.non ||= {}), S = this.sites, loin = (x) => Math.hypot(x.x - s.x, x.y - s.y);
+    if (f.route.length || f.edge) { const b = f.route[f.route.length - 1]; if (b != null && (f.expl || !S[b].owner)) return; f.route = []; f.mode = 'hold'; }   // un autre est passé avant : on cherche ailleurs
+    if (!s.owner && !this.cachee(s) && s.kind !== 'mer' && (s.kind === 'pont' || ici(s.region))) {
+      if (this.claimable(s, f.owner)) { const n = s.name; this.occuper([s.index], f.owner); A.n = (A.n || 0) + 1; this.dirty = true; if (s.kind !== 'pont') { notes.push({ type: 'capture', won: true, site: s.index, p: [f.owner], text: `${n} se rallie à ${f.name}` }); return; } }
+      else if (this.resiste(s, f.owner)) { const P = this.soumissionPlan(f, s); if (P.ok && P.gagne && P.perte < 0.25) { this.emit = () => {}; try { this.soumettre(f.id, notes); } finally { delete this.emit; } A.n = (A.n || 0) + 1; return; } non[s.index] = this.t; }
+    }
+    const pw = this.forcePower(f), bon = (x) => !(this.t - (non[x.index] ?? -99) < 24) && (!this.resiste(x, f.owner) || this.forceLibre(x) * 1.6 < pw);
+    const V = S.filter((x) => x !== s && this.aRallier(x) && ici(x.region)), chez = S.filter((x) => x.owner === f.owner && x.kind === 'ville'), pres = new Map(V.map((x) => [x, 0.6 * loin(x) + Math.min(40, ...chez.map((c) => Math.hypot(c.x - x.x, c.y - x.y)))])), but = this.spread(f, V.filter(bon).sort((a, b) => pres.get(a) - pres.get(b)));   // au plus près de l'armée, mais surtout du royaume
+    const b = this.autoGo(f, but); if (b) return; for (const x of but.slice(0, 6)) non[x.index] = this.t;
+    const pris = new Set([...this.forces.values()].filter((o) => o !== f && o.expl).map((o) => o.expl.to)), E = this.explProches(f, 6, true).find(({ o }) => ici(S[o.de].region) && !pris.has(o.vers) && !(this.t - (non[o.vers] ?? -99) < 24));
+    if (E && this.aiOrder(f, E.o.vers)) { f.expl = { to: E.o.vers }; non[E.o.vers] = this.t; return; }
+    const reste = V.filter((x) => !bon(x)).length; if (but.length > 6) return;
+    this.autoEnd(f, notes, `mission terminée, ${A.n ? `${A.n} lieu${A.n > 1 ? 'x' : ''} gagné${A.n > 1 ? 's' : ''}` : 'rien à gagner'}${reste ? `. ${reste} lieu${reste > 1 ? 'x' : ''} libre${reste > 1 ? 's' : ''} encore trop défendu${reste > 1 ? 's' : ''} ou hors d’atteinte` : ''}`);
+  },
+
   /** Toutes les ouvertures : { id, de, vers, r, km, cap }. `de` est connu, `vers` est le premier vrai lieu inconnu au bout. */
   ouvertures() {
     if (!this.vis) return []; let n = 0; for (const v of this.vis) if (v) n++;

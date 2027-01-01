@@ -95,7 +95,7 @@ export const CARTES = {
     if (!this.pick || this.pick.f !== f.id || this.pick.k !== k) this.pick = { f: f.id, k, set: new Set(f.auto?.k === k ? (f.auto.list || [f.auto.to]).map(String) : []) };
     return this.pick.set;
   },
-  autoName(k, t) { const g = this.g, on = autoDef(k).on; return on === 'pays' ? g.polityName(t) : on === 'voie' ? g.voies[t]?.nom : on === 'noeud' ? g.sites[t]?.name : g.regions[t]?.name; },
+  autoName(k, t) { const g = this.g, on = autoDef(k).on; return t === '*' ? 'Partout' : on === 'pays' ? g.polityName(t) : on === 'voie' ? g.voies[t]?.nom : on === 'noeud' ? g.sites[t]?.name : g.regions[t]?.name; },
   autoStart() {
     const g = this.g, p = this.pick; if (!p || !p.set.size) return this.toast('Cochez au moins une cible');
     const r = g.setAuto(p.f, p.k, [...p.set]); this.toast(r.ok ? 'La campagne est entre ses mains' : r.reason);

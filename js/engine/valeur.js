@@ -166,15 +166,24 @@ export const valeur = {
   /** Les provinces qui ont une vocation avancent seules, une terre à la fois, sans jamais vider le trésor. */
   vocationMois(pid, p, notes) {
     for (const r in p.voc || {}) {
-      const V = p.voc[r], T = this.sites.filter((s) => s.owner === pid && s.region === Number(r) && rural(s)); if (!T.length || T.some((s) => s.mv) || p.gold < 500) continue; const L = T.filter((s) => !(s.lv.res > 0) && !s.siege && this.accesMois(s) < 5), b = this.meilleureTerre(pid, L, V.but); if (!b) continue; const [s, res] = b;
-      if (!res) { this.prospecter(s.index, pid); continue; } for (const m of [V.m, ...['pion', 'conf', 'etat', 'mil'].filter((x) => x !== V.m)]) if (this.mettreEnValeur(s.index, m, res, pid).ok) { notes.push({ type: 'build', site: s.index, text: `${this.regions[r].name} : ${MODES[m].nom.toLowerCase()} ouvre ${s.name} (${RESOURCES[res].name.toLowerCase()})` }); break; }
+      const V = p.voc[r], T = this.sites.filter((s) => s.owner === pid && s.region === Number(r) && rural(s)), nc = T.filter((s) => s.mv).length; if (nc >= (p.gold > 2500 ? 3 : p.gold > 1200 ? 2 : 1) || p.gold < 500) continue; const L = T.filter((s) => !(s.lv.res > 0) && !s.mv && !s.siege && this.accesMois(s) < 5), b = this.meilleureTerre(pid, L, V.but); if (!b) { if (V.neuf !== 0) this.fonderAuto(pid, p, Number(r), V, notes); continue; } const [s, res] = b;
+      if (!res) { this.prospecter(s.index, pid); continue; } for (const m of [V.m, ...['pion', 'conf', 'etat', 'mil'].filter((x) => x !== V.m)]) if (this.mettreEnValeur(s.index, m, res, pid).ok) { notes.push({ type: 'build', site: s.index, text: `${this.regions[r].name} : ouverture de ${s.name} par ${MODES[m].nom.toLowerCase()} (${RESOURCES[res].name.toLowerCase()})` }); break; }
     }
+  },
+  /** Plus de terre en réserve : la province fonde de nouveaux villages, au bord de l'eau si elle peut. Après dix recherches vaines, elle se dit pleine. */
+  fonderAuto(pid, p, r, V, notes) {
+    if (V.plein && this.t - V.plein < 24) return; const C = this.sites.filter((s) => s.owner === pid && s.region === r && s.kind !== 'pont' && s.kind !== 'mer' && !s.siege && !this.cachee(s)); if (!C.length) return; let L = [];
+    for (let n = 0; n < 14; n++) { const s = C[Math.floor(this.rand() * C.length)], a = this.rand() * 6.283, d = 0.25 + 0.55 * this.rand(), t = this.terreLibre(s.lat + d * Math.sin(a), s.lon + d * Math.cos(a), pid); if (!t.non && t.region === r && t.route.cost < 150 && this.accesMois(t) < 5 && (this.fertilite(t) >= 1 || V.but === 'extraire')) L.push(t); }
+    if (!L.length) { V.vide = (V.vide || 0) + 1; if (V.vide >= 10) { V.vide = 0; V.plein = this.t; if (pid === this.player) notes.push({ type: 'gov', text: `${this.regions[r].name} : plus de bonne place pour un nouveau village` }); } return; } V.vide = 0; V.plein = 0;
+    if (L.some((t) => t._riv)) L = L.filter((t) => t._riv); const rude = V.but === 'extraire' && L.find((t) => this.isRough(t)); let R = null;
+    if (rude) R = this.ouvrirIci(rude.lat, rude.lon, 'prosp', null, pid); else { const b = this.meilleureTerre(pid, L, V.but); if (b) for (const m of [V.m, ...['pion', 'conf', 'etat'].filter((x) => x !== V.m)]) { R = this.ouvrirIci(b[0].lat, b[0].lon, m, b[1], pid); if (R.ok) break; } }
+    if (R?.ok && pid === this.player) notes.push({ type: 'build', site: R.i, text: `${this.regions[r].name} : un nouveau village se fonde, ${R.nom}` });
   },
   /** L'ouvrage qui rapporterait le plus à une province, en une phrase et un geste. */
   conseilProvince(r, pid = this.player) {
     const T = this.sites.filter((s) => s.owner === pid && s.region === r && s.kind !== 'pont'), M = this.marcheTxt(r), L = T.filter((s) => rural(s) && !(s.lv.res > 0) && !s.mv && this.accesMois(s) < 5), out = [];
     const loin = T.filter((s) => s.lv.res > 0 && this.accesMois(s) > 1.5).sort((a, b) => this.accesMois(b) - this.accesMois(a))[0]; if (loin) out.push({ i: loin.index, text: `Une meilleure route vers ${loin.name} (${this.accesMois(loin).toFixed(1).replace('.', ',')} mois de sa ville)` });
-    const food = T.reduce((a, s) => a + s.foodNet, 0), b = this.meilleureTerre(pid, L, food < 0 ? 'nourrir' : null); if (b) out.unshift({ i: b[0].index, text: b[1] ? `Ouvrir ${b[0].name} (${RESOURCES[b[1]].name.toLowerCase()})` : `Chercher un gisement à ${b[0].name}` });
+    const food = T.reduce((a, s) => a + s.foodNet, 0), b = this.meilleureTerre(pid, L, food < 0 ? 'nourrir' : null); if (b) out.unshift(this.cachee(b[0]) ? { i: b[0].index, terre: b[1] || 1, P: b[1] ? this.valeurPlan(b[0].index, 'etat', b[1], pid) : this.prospPlan(b[0].index, pid), text: b[1] ? `Ouvrir une terre : ${RESOURCES[b[1]].name.toLowerCase()}` : 'Chercher un gisement dans la campagne' } : { i: b[0].index, text: b[1] ? `Ouvrir ${b[0].name} (${RESOURCES[b[1]].name.toLowerCase()})` : `Chercher un gisement à ${b[0].name}` });
     return { ...M, libres: L.length, idees: out };
   },
 

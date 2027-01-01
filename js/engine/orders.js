@@ -19,6 +19,7 @@ export const AUTO = {
   chasser: { name: 'Traquer ses armées', on: 'pays', text: 'cherche les armées ennemies qu’elle peut battre' },
   harceler: { name: 'Harceler le pays', on: 'pays', text: 'ravage, coupe les convois, se dérobe devant plus fort' },
   pacifier: { name: 'Pacifier une région', on: 'region', text: 'va de ville en ville calmer le mécontentement : +4 par mois' },
+  rallier: { name: 'Explorer et rallier', on: 'region', text: 'explore les routes inconnues, rallie les lieux libres de votre culture et soumet les autres quand la victoire est sûre' },
   voie: { name: 'Protéger une route', on: 'voie', text: 'va d’étape en étape, chasse l’ennemi et décourage les brigands' },
 };
 export const autoDef = (k) => AUTO[k] || SEAAUTO[k];
@@ -99,13 +100,13 @@ export const orders = {
   // ---------- missions autonomes ----------
   /** Cibles possibles d'une mission : [identifiant, nom]. */
   autoTargets(f, k, all = false) {
-    const me = f.owner, s0 = this.forceSite(f), W = new Set(this.warsOf(me)); const sea = this.isFleet(f); if (!!SEAAUTO[k] !== sea) return []; if (autoDef(k).on === 'voie') return this.voieTargets(f); if (autoDef(k).on === 'noeud') return this.nodeTargets(f, k); if (autoDef(k).on === 'pays') return [...W].filter((q) => this.sites.some((s) => s.owner === q && this.isKnown(s.index))).map((q) => [q, this.polityName(q)]);
+    const me = f.owner, s0 = this.forceSite(f), W = new Set(this.warsOf(me)); const sea = this.isFleet(f); if (!!SEAAUTO[k] !== sea) return []; if (k === 'rallier') return this.rallierCibles(f, all); if (autoDef(k).on === 'voie') return this.voieTargets(f); if (autoDef(k).on === 'noeud') return this.nodeTargets(f, k); if (autoDef(k).on === 'pays') return [...W].filter((q) => this.sites.some((s) => s.owner === q && this.isKnown(s.index))).map((q) => [q, this.polityName(q)]);
     const R = new Map(); for (const s of this.sites) { if (s.kind === 'pont' || (sea && !s.lv.port) || !(k === 'prendre' ? s.owner && W.has(s.owner) && this.isKnown(s.index) : s.owner === me)) continue; const d = Math.hypot(s.x - s0.x, s.y - s0.y); if (!(R.get(s.region) <= d)) R.set(s.region, d); } return [...R].sort((a, b) => a[1] - b[1]).slice(0, all ? 999 : 14).map(([r]) => [r, this.regions[r].name]);
   },
   setAuto(fid, k, to) {
     const f = this.forces.get(fid); if (!f) return { ok: false, reason: 'Impossible' }; if (k) { f.grp = null; f.garde = null; } if (!k) { f.auto = null; this.emit(false); return { ok: true }; } if (!!SEAAUTO[k] !== this.isFleet(f)) return { ok: false, reason: 'Impossible pour cette force' };
     const T = this.autoTargets(f, k, true), list = (Array.isArray(to) ? to : [to]).map((v) => T.find(([i]) => String(i) === String(v))?.[0]).filter((v) => v !== undefined);
-    if (!list.length) return { ok: false, reason: T.length ? 'Choisissez une cible' : 'Aucune cible' }; f.auto = { k, to: list[0], list, since: this.t, rest: false }; f.task = null; f.taskN = 0; if (list.length > 1 && f.at != null) this.autoChoose(f, f.auto); this.emit(false); return { ok: true };
+    if (!list.length) return { ok: false, reason: T.length ? 'Choisissez une cible' : 'Aucune cible' }; f.auto = { k, to: list[0], list, since: this.t, rest: false }; f.task = null; f.taskN = 0; if (list.length > 1 && f.at != null && k !== 'rallier') this.autoChoose(f, f.auto); this.emit(false); return { ok: true };
   },
   /** Plusieurs cibles : on garde la cible en cours tant qu'elle a un sens, sinon la plus pressante, puis la plus proche. */
   autoChoose(f, A) {
@@ -134,7 +135,7 @@ export const orders = {
   autoGo(f, L) { for (const s of L.slice(0, 6)) if (s.index === f.at || (this.isFleet(f) ? this.seaOrder(f, s.index) : this.aiOrder(f, s.index))) return s; return null; },
   autoMonth(notes) {
     const me = this.player; for (const f of [...this.forces.values()]) {
-      const A = f.auto; if (!A || f.owner !== me) continue; if (A.list?.length > 1 && f.at != null) this.autoChoose(f, A); const sea = this.isFleet(f); if (sea !== !!SEAAUTO[A.k]) { f.auto = null; continue; } if (f.at == null) continue; const s = this.sites[f.at], here = (a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y), pw = this.forcePower(f), W = new Set(this.warsOf(me)), inR = (x) => x.region === A.to, foes = [...this.forces.values()].filter((o) => W.has(o.owner) && this.isFleet(o) === sea && this.forceVisible(o)), who = autoDef(A.k).on === 'pays' ? this.polityName(A.to) : this.regions[A.to]?.name;
+      const A = f.auto; if (!A || f.owner !== me) continue; if (A.list?.length > 1 && f.at != null && A.k !== 'rallier') this.autoChoose(f, A); const sea = this.isFleet(f); if (sea !== !!SEAAUTO[A.k]) { f.auto = null; continue; } if (f.at == null) continue; const s = this.sites[f.at], here = (a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y), pw = this.forcePower(f), W = new Set(this.warsOf(me)), inR = (x) => x.region === A.to, foes = [...this.forces.values()].filter((o) => W.has(o.owner) && this.isFleet(o) === sea && this.forceVisible(o)), who = autoDef(A.k).on === 'pays' ? this.polityName(A.to) : this.regions[A.to]?.name;
       if (A.pirate && W.has(A.to)) A.pirate = false;   // la guerre déclarée, le pirate devient corsaire
       if (autoDef(A.k).on === 'pays' && !W.has(A.to) && !A.pirate) { this.autoEnd(f, notes, `mission terminée, plus de guerre contre ${who}`); continue; }
       // repos : une armée usée rentre se refaire, puis repart d'elle-même
@@ -149,6 +150,7 @@ export const orders = {
         if (!chief || this.forcePower(chief) < this.placeDef(s) * 1.2 || !this.sites.some((x) => x !== s && inR(x) && x.owner && W.has(x.owner) && x.kind !== 'pont' && !this.claimed(f).has(x.index))) continue;
         f.mode = 'hold'; f.arrived = false;
       }
+      if (A.k === 'rallier') { this.rallierMois(f, A, s, notes); continue; }
       if (A.k === 'prendre') {
         const L = this.sites.filter((x) => inR(x) && x.owner && W.has(x.owner) && x.kind !== 'pont'); if (!L.length) { this.autoEnd(f, notes, this.sites.some((x) => inR(x) && x.owner === me) ? `mission accomplie, plus d’ennemi en ${who}` : `mission abandonnée, plus d’ennemi à combattre en ${who}`); continue; } if (f.route.length && W.has(this.sites[f.route[f.route.length - 1]].owner)) { const g = f.route[f.route.length - 1], T = this.claimed(f); if (!T.has(g) || L.every((x) => T.has(x.index))) continue; }
         const def = (x) => this.placeDef(x), ok = L.filter((x) => def(x) < pw * 1.6 && !foes.some((o) => o.at === x.index && this.forcePower(o) > pw)); const libres = this.spread(f, ok); if (!ok.length) { if (!A.told) { A.told = 1; notes.push({ type: 'move', force: f.id, text: `${f.name} attend des renforts : les places de ${who} sont trop fortes` }); } continue; }

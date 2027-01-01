@@ -721,7 +721,7 @@ export const war = {
     const p = this.polities[pid];
     if (!p || !p.alive) return;
     if (!this.sites.some((s) => s.owner === pid && s.kind !== 'pont')) {   // des ponts seuls ne font pas un royaume
-      p.alive = false; for (const s of this.sites) if (s.owner === pid) this.giveSite(s, null);
+      p.alive = false; p.mortT = this.t; for (const s of this.sites) if (s.owner === pid) this.giveSite(s, null);
       // un royaume disparu ne laisse ni armées, ni guerres, ni traités ; ses généraux et gouverneurs redeviennent libres
       for (const u of [...this.units.values()]) if (u.owner === pid) this.removeUnit(u.id);
       for (const f of [...this.forces.values()]) if (f.owner === pid) this.removeForce(f.id);

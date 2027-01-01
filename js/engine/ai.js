@@ -466,7 +466,7 @@ export const ai = {
     }
     this.reunirConvois(); this.askMonth(notes);
     this.t++;
-    this.histEvents(notes);
+    this.tourMois(notes); this.histMois(notes);
     // états dérivés remis d'aplomb : sièges sans assiégeant, apparence des lieux
     { const S = new Set(); for (const f of this.forces.values()) if (f.mode === 'siege' && f.at != null) S.add(f.at); for (const s of this.sites) { if (s.siege && !S.has(s.index)) s.siege = null; if (s.comptoir && s.comptoir === s.owner) s.comptoir = null;   // la ville est à lui : plus de comptoir à part
       s.building = displayBuilding(s); } }
@@ -529,7 +529,7 @@ export const ai = {
     return {
       v: 2, regle: this.regle, mar: this.mar, era: this.era, player: this.player, seed: this.seed, t: this.t, nextId: this.nextId, noCore: this.noCore || 0, endless: !!this.endless, hadCore: this.hadCore, evDone: [...(this.evDone || [])], knownReg: [...(this.knownReg || [])],
       sites: this.sites.map((s) => { const o = {}; for (const k of SF) o[k] = s[k]; return o; }),
-      asks: this.asks, askLast: this.askLast, askNext: this.askNext || [], dry: this.dry, dryLast: this.dryLast, demands: this.demands || [], armyGroups: this.armyGroups || [], polities: this.polities, units: [...this.units.values()], forces: [...this.forces.values()],
+      asks: this.asks, chron: this.chron || [], suites: this.suites || [], askLast: this.askLast, askNext: this.askNext || [], dry: this.dry, dryLast: this.dryLast, demands: this.demands || [], armyGroups: this.armyGroups || [], polities: this.polities, units: [...this.units.values()], forces: [...this.forces.values()],
       gen: [...this.gen.values()], pairs: [...this.pairs.values()],
       vis: this.vis ? [...this.vis] : null, known: this.known, history: this.history, terres: this.terres, canaux: this.canaux_, gcs: this.gcs || [], projets: (this.projets_ || []).map(({ M, B, traits, ...p }) => p), brouillon: this.brouillon || null, fondees: this.fondees, liens: this.liens, fondations: this.fondations, reports: this.reports.slice(0, 10), chron: this.chron || [], nets: this.nets, netHold: this.netHold, netInv: this.netInv, quarts: this.quarts, noms: this.noms, roadUp: this.roadUp, voies: this.voies, over: this.over, embV: this.embV || 0, straitHold: this.straitHold || {}, fn: 1, warsPast: this.warsPast || [], pop2: 1, cong: this.cong || null, congInv: this.congInv || null, vlib: 1,
     };
@@ -553,7 +553,7 @@ export const ai = {
     this.liens = d.liens || []; this.gcs = d.gcs || []; this.projets_ = d.projets || []; this.brouillon = d.brouillon || null;
     d.sites.forEach((o, i) => { for (const k in o) if (o[k] !== undefined) this.sites[i][k] = o[k]; }); for (const s of this.sites) { if (s.resX) s.res = s.resX; else if (s.gis) s.res = s.gis.r; if (s.promu) this.enVille(s); } this.mar = d.mar || null; this._ov++; this._lc = null;
     if (!d.pop2) for (const s of this.sites) { s.pop *= 2; s.food *= 2; s.reserve = Math.round(s.pop * 0.15); }
-    this.asks = d.asks || []; this.askLast = d.askLast || {}; this.askNext = d.askNext || []; this.dry = d.dry || {}; this.dryLast = d.dryLast || {}; this.demands = d.demands || []; this.polities = d.polities; this.nextId = d.nextId; this.noCore = d.noCore; this.endless = !!d.endless; this.hadCore = d.hadCore; this.t = d.t; this.evDone = new Set(d.evDone || []); this.knownReg = new Set(d.knownReg || []); this.fogVer = (this.fogVer || 0) + 1;
+    this.asks = d.asks || []; this.chron = d.chron || []; this.suites = d.suites || []; this.histVus = null; this.askLast = d.askLast || {}; this.askNext = d.askNext || []; this.dry = d.dry || {}; this.dryLast = d.dryLast || {}; this.demands = d.demands || []; this.polities = d.polities; this.nextId = d.nextId; this.noCore = d.noCore; this.endless = !!d.endless; this.hadCore = d.hadCore; this.t = d.t; this.evDone = new Set(d.evDone || []); this.knownReg = new Set(d.knownReg || []); this.fogVer = (this.fogVer || 0) + 1;
     this.units = new Map(d.units.map((u) => [u.id, u])); this.forces = new Map(d.forces.map((f) => [f.id, f])); if (!d.fn) this.renameOld(); this.warsPast = d.warsPast || []; this.armyGroups = d.armyGroups || [];
     this.loadPeople(d); this.cong = d.cong || null; this.congInv = d.congInv || undefined;
     this._lc = null; this._pw = null;

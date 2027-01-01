@@ -283,3 +283,14 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 ## 42. Routes inexplorées
 - `js/engine/explorer.js` : `ouvertures()` (un bout connu, l'autre non ; on suit terres vides et carrefours jusqu'au premier vrai lieu), `explorerRoute(armée, id, suite)`, `explArrivees` en fin de mois. `f.expl = { to, suite }`, effacé par tout autre ordre.
 - `js/ui_explorer.js` : flèche ronde sur la carte, fiche « Route inexplorée », rubrique dans la fiche d'armée. Ne jamais y dire le nom du lieu inconnu.
+
+## 43. Mission « Explorer et rallier », provinces qui se densifient
+- `AUTO.rallier` (orders.js), `rallierCibles`, `rallierMois` (explorer.js) : rallie, soumet si la victoire est sûre, sinon explore ; préfère ce qui touche le royaume ; s'arrête quand il n'y a plus rien.
+- Vocation de province : `fonderAuto` (valeur.js) fonde des villages une fois les terres en réserve ouvertes (`voc[r].neuf`, 0 pour l'interdire) ; un, deux ou trois chantiers selon l'or.
+- Trois chemins ajoutés à la fin de `ROADS` (Addis-Abeba – Jimma, Addis-Abeba – Harar, Dessie – Bati) : le sud de l'Éthiopie n'était relié que par Khartoum.
+
+## 44. L'Histoire : événements et grands tournants
+- `data/histoire.js` (400 lignes), `engine/histoire.js` : `histMois`, environ un événement tous les quatre à cinq mois ; la moitié du lot par partie (`histDans`), pondéré par la situation (`histTerrain`) et la proximité. Effets immédiats plus effets durables (`suites`, `DURE`). Chez le joueur : audience `hist_*`.
+- `data/tournants.js` (188), `engine/tournants.js` : `tourDate` (vraie date −8 à +12 ans), `tourPeut` (conditions), `tourChance` (chances de 5 à 95 % selon forces, contentement, alliances, guerres). Un échec est noté dans la chronique avec sa raison. `tourOnde` : routes coupées, ambassades et accords perdus, réfugiés.
+- Genres : prend, nait, eclate, succede, vassal, union, rompt, monde, reseau (confréries), faction (cour). `ARRIVEES` : puissances d'Europe absentes, 12 % de chances par an chacune.
+- Ajouter en fin de liste ; les clés servent dans les sauvegardes (`evDone`, `chron`).
