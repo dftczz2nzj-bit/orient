@@ -330,3 +330,8 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - `defense.js` : `defensePlan({ contre, t, n, vieux, ports })` (ouvrages `fort` et `niv`), écran `ui_defense.js`. `etatFort` : un emplacement devenu impossible compte comme fait. `classeDef(s)` range un lieu : rang, `ft` (fort), `pont`, ou ville ordinaire ; utilisé par Améliorer, le maître d'œuvre (`def|ft`, `wall|ft`) et la liste des lieux. Les gouverneurs bâtissent aussi l'enceinte des forts.
 - `tronconsNeufs(q)` : les tronçons d'une route à ouvrir ; pointillés sur la carte logistique.
 - Ingénieurs : passage `port` (un port à bâtir, ouvrage `niv` avec `sorte: 'port'`, simulé par `avecOuvrages`) et but `mer` (`butsMer`), retenu seulement si `gainMarchand` rapporte.
+
+## 53. Relais, routes vers les forts, occupation, partage
+- `relaisPour(pid, s)` : niveau de relais utilisable par un royaume ; 0 pour un ennemi, pour l'occupant, et 24 mois après une prise (`s.relP`). `accesForts` (defense.js) : routes et relais de chaque fort vers la ville de levée et le fort voisin ; un bout `{ lat, lon, ft: 1 }` attend la naissance du fort.
+- `occupation.js` : `s.occ = { de, t }`, valable tant que `occupe(s)` (guerre en cours avec `de`). Ne produit rien, ne donne ni recrues, ni savoir, ni ressource, seulement des défenses à bâtir. Repris par son maître : rendu en l'état. `occMois` à la paix : acquis, 12 mois d'agitation. Carte : hachures (`occ[n]` dans `partage`).
+- Partage : `butin(G)` avant de signer, `partageDu` ensuite (sauvegardé), `humeurAllies`, `partageJuste`, `partager(A)`. Sans réponse avant le mois suivant : on garde tout. Au traité, nos lieux occupés et ceux de nos alliés coûtent 1 point (`demandPlan`, `notre`). Écran : `ui_partage.js`.

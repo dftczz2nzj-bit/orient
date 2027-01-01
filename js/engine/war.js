@@ -710,7 +710,9 @@ export const war = {
     this.lastCapT = this.t;
     const was = s.owner; let prise = 0;
     if (was) { this.kinFear(f.owner, was); this.pair(f.owner, was).act = this.t; if (s.kind !== 'pont') this.warTake(f.owner, was, s); prise = this.prixPrise(s); this.addScore(f.owner, was, prise + (assault ? 2 : 0)); this.capturerPlace(f, s); }
-    { const to = this.giveSite(s, f.owner, { calm: 24, flee: f.pillage ? 0.1 : 0.03 }); if (to && to.owner === this.player && s.pop > 400) notes.push({ type: 'gov', site: to.index, p: [to.owner], text: `Des réfugiés de ${s.name} trouvent asile à ${to.name}` }); }
+    if (was && s.relais && !(s.relP && this.relaisVides(s))) s.relP = { o: was, t: this.t };   // les défenseurs emmènent les chevaux
+    const libre = was ? this.occuperLieu(s, f.owner, was) : (s.occ = null, false);   // occupée jusqu'à la paix, ou rendue à son maître d'avant-guerre
+    { const occ = s.occ, to = this.giveSite(s, f.owner, libre ? { calm: 3, mood: 55, how: 'min' } : { calm: 24, flee: f.pillage ? 0.1 : 0.03 }); s.occ = occ; if (to && to.owner === this.player && s.pop > 400) notes.push({ type: 'gov', site: to.index, p: [to.owner], text: `Des réfugiés de ${s.name} trouvent asile à ${to.name}` }); }
     if (assault && s.lv.def > 1 && this.rand() < 0.5) s.lv.def--;
     if (assault && s.lv.urb > 1 && this.rand() < 0.3) s.lv.urb--;
     if (f.pillage) {

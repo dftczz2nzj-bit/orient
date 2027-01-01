@@ -31,7 +31,7 @@ export const projets = {
   /** Un lieu d'un projet : une ville (son numéro), ou une cité à naître ({ lat, lon }), avec sa place sur la carte. */
   lieuP(e) { if (typeof e !== 'object') return this.sites[e]; const [x, y] = project(e.lat, e.lon); return { lat: e.lat, lon: e.lon, x, y, neuf: true }; },
   /** La ville née à cet endroit, ou null si elle n'existe pas encore. */
-  neeIci(e, pid = this.player) { if (typeof e !== 'object') return e; let b = null, v = CITE.pres; for (const s of this.sites) if ((s.kind === 'ville' || s.bac) && s.owner === pid && Math.abs(s.lat - e.lat) < 0.3) { const k = kmL(s, e); if (k < v) { v = k; b = s.index; } } return b; },
+  neeIci(e, pid = this.player) { if (typeof e !== 'object') return e; let b = null, v = CITE.pres; for (const s of this.sites) if ((e.ft ? s.ft : s.kind === 'ville' || s.bac) && s.owner === pid && Math.abs(s.lat - e.lat) < 0.3) { const k = kmL(s, e); if (k < v) { v = k; b = s.index; } } return b; },
   /** L'ouvrage avec de vrais numéros de villes à la place des cités à naître ; null s'il faut encore les attendre. */
   surPlace(k, q, pid = this.player) { if (k !== 'canal' || (typeof q.i !== 'object' && typeof q.j !== 'object')) return q; const i = this.neeIci(q.i, pid), j = this.neeIci(q.j, pid); return i == null || j == null ? null : { ...q, i, j }; },
   /** Les ouvrages des tronçons déjà lancés de vos projets : partout où l'on cherche des améliorations, ils comptent comme achevés. */
@@ -106,7 +106,7 @@ export const projets = {
     const n = X.L.length + X.R.length + X.N.length; return { ...X, n, ok: n > 0, reason: n ? '' : X.cours ? 'Travaux en cours' : X.why || 'Déjà au mieux' };
   },
   /** Les tronçons d'une route qui n'existent pas encore : [[a, b]…], un bout pouvant être un embarcadère ou une cité à naître. */
-  tronconsNeufs(q) { return (q.L || []).filter(([a, b]) => typeof a === 'object' || typeof b === 'object' || !this.roadAt(a, b) && !this.landPath(a, b).length || (typeof a !== 'object' && typeof b !== 'object' && !this.roadAt(a, b) && this.tronconsDe(a, b).some(([u, v]) => !this.roadAt(u, v)))); },
+  tronconsNeufs(q) { return (q.L || []).filter(([a, b]) => !a?.ft && !b?.ft).filter(([a, b]) => typeof a === 'object' || typeof b === 'object' || !this.roadAt(a, b) && !this.landPath(a, b).length || (typeof a !== 'object' && typeof b !== 'object' && !this.roadAt(a, b) && this.tronconsDe(a, b).some(([u, v]) => !this.roadAt(u, v)))); },
   voieLancer(q, pid = this.player) {
     const P = this.voiePlan(q, pid), S = this.sites, O = []; if (!P.ok) return null;
     for (const [a, b] of P.N) if (this.relier(a, b, pid).ok) O.push(this.liens[this.liens.length - 1]);

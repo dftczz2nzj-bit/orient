@@ -15,6 +15,7 @@ export const ROAD = [
   { name: 'Route', cap: 560, k: 0.88, men: 15000, loss: 0.003, gun: 1, cost: 130, m: 8 },
   { name: 'Grande route', cap: 1000, k: 0.78, men: 30000, loss: 0.0015, gun: 1, cost: 280, m: 12 },
 ];
+export const RELAIS_VIDES = 24;   // mois pour remonter des relais pris à l'ennemi
 export const ROAD_KEEP = 0.35, FOOD_W = 0.5, CONV_W = 2, NET_WAIT = 36;   // entretien par 100 km et par niveau ajouté ; charge d'un vivre au marché, puis en convoi d'armée
 const ENGORGE = 2500, K = 4096, HIST = new Set(ROUTES_HIST.flatMap((R) => R.routes)), key = (a, b) => Math.min(a, b) * K + Math.max(a, b);
 
@@ -68,7 +69,11 @@ export const routes = {
   marchMul(f, r) { if (!r) return 1; const D = ROAD[r.l], U = this.forceUnits(f), men = U.reduce((a, u) => a + u.men, 0); return (U.some((u) => u.cls === 'art') ? D.gun : 1) * clamp(1 + 0.25 * (men / D.men - 1), 1, 1.5); },
   /** Les étapes d'un trajet : longueur ressentie par cette armée (routes, relief, canons, colonne). */
   /** Relais d'étape du lieu de départ, chez soi ou chez un ami : l'étape paraît d'autant plus courte. */
-  relayMul(pid, i) { const s = this.sites[i]; return s.relais && s.owner && (s.owner === pid || this.friendly(pid, s.owner)) ? RELAY_MUL[s.relais] : 1; },
+  relayMul(pid, i) { return RELAY_MUL[this.relaisPour(pid, this.sites[i])]; },
+  /** Le niveau des relais d'un lieu pour ce royaume : jamais pour un ennemi, ni pour celui qui vient de prendre la place (chevaux emmenés, écuries brûlées). Qui reprend son bien les retrouve aussitôt. */
+  relaisPour(pid, s) { return s.relais && s.owner && !this.relaisVides(s) && (s.owner === pid || this.friendly(pid, s.owner)) ? s.relais : 0; },
+  /** Mois avant que les relais d'une place prise ne servent à son nouveau maître ; 0 s'ils servent. */
+  relaisVides(s) { const v = s.relP; if (s.occ && this.occupe(s)) return Math.max(1, v ? v.t + RELAIS_VIDES - this.t : 1); return v && v.o !== s.owner ? Math.max(0, v.t + RELAIS_VIDES - this.t) : 0; },
   /** L'étape u → v d'une armée : par la route, ou en barge si c'est plus court. km : vrais kilomètres ; len : poids à la marche. */
   legOf(f, u, v) {
     const e = this.adj[u].find((q) => q.to === v && q.kind === 'land'), R = this.riverLeg(f.owner, u, v);

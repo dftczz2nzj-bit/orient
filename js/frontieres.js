@@ -42,10 +42,10 @@ export function partage(g, mask) {
   const hc = [], hv = [];
   const push = (c, v) => { let i = hc.length; while (i) { const u = (i - 1) >> 1; if (hc[u] <= c) break; hc[i] = hc[u]; hv[i] = hv[u]; i = u; } hc[i] = c; hv[i] = v; };
   const pop = () => { const top = hv[0], c = hc.pop(), v = hv.pop(), n = hc.length; if (n) { let i = 0; for (;;) { let a = 2 * i + 1; if (a >= n) break; if (a + 1 < n && hc[a + 1] < hc[a]) a++; if (hc[a] >= c) break; hc[i] = hc[a]; hv[i] = hv[a]; i = a; } hc[i] = c; hv[i] = v; } return top; };
-  const lab = new Int16Array(W * H), poids = [0], portee = [0];
+  const lab = new Int16Array(W * H), poids = [0], portee = [0], occ = [null];   // occ[n] : à qui l'on a pris cette part, occupée jusqu'à la paix
   for (const s of g.sites) {
     if (!s.owner || s.kind === 'mer') continue;
-    const n = num[s.owner] ||= ids.push(s.owner) - 1, w = poidsDe(g, s), c = Math.min(H - 1, Math.max(0, Math.floor(s.y * k))) * W + Math.min(W - 1, Math.max(0, Math.floor(s.x * k)));
+    const de = (s.occ && g.occupe?.(s)?.de) || null, cn = de ? `${s.owner}|${de}` : s.owner, n = num[cn] ||= (occ[ids.length] = de, ids.push(s.owner) - 1), w = poidsDe(g, s), c = Math.min(H - 1, Math.max(0, Math.floor(s.y * k))) * W + Math.min(W - 1, Math.max(0, Math.floor(s.x * k)));
     const start = 3 - w;   // au même endroit, la grande place l'emporte
     if (start < cost[c]) { cost[c] = start; lab[c] = n; len[c] = 0; poids[c] = w; portee[c] = PORTEE * deg * k * Math.sqrt(w); push(start, c); }
   }
@@ -70,7 +70,7 @@ export function partage(g, mask) {
     for (const c of front) for (const q of [c - 1, c + 1, c - W, c + W]) if (q >= 0 && q < W * H && own[q] === -1) { own[q] = own[c]; next.push(q); }
     front = next;
   }
-  return { W, H, own, ids };
+  return { W, H, own, ids, occ };
 }
 
 /** Les limites entre maîtres, en arcs lissés d'un nœud à l'autre : [{ a, b, pts }] en unités de carte. a < b ; 0 : terre libre ou mer.
@@ -132,7 +132,7 @@ export function aires(arcs) {
 // seul un lieu qui change de main (ou qui naît) fait refaire les frontières, pas chaque tour
 const clef = (g) => {
   let a = 7; const mix = (n) => { a = (Math.imul(a, 31) + n) | 0; };
-  g.sites.forEach((s, i) => { if (!s.owner) return; mix(i); mix(poidsDe(g, s) * 100 | 0); for (let c = 0; c < s.owner.length; c++) mix(s.owner.charCodeAt(c)); });
+  g.sites.forEach((s, i) => { if (!s.owner) return; mix(i); mix(poidsDe(g, s) * 100 | 0); for (let c = 0; c < s.owner.length; c++) mix(s.owner.charCodeAt(c)); const o = s.occ && g.occupe(s); if (o) { mix(911); mix(o.de.charCodeAt(0) * 31 + o.de.charCodeAt(1)); } });
   return `${g.sites.length}|${a}`;
 };
 let P = null;
@@ -163,7 +163,7 @@ function traits(ov) {
 function teinte(g, pleine) {
   const p = etat(g), k = pleine ? 'full' : 'soft';
   if (p[k]) return p[k];
-  const { W, H, own, ids } = p;
+  const { W, H, own, ids, occ } = p;
   let D = null;
   if (!pleine) {
     D = new Uint8Array(W * H).fill(9);
@@ -172,7 +172,7 @@ function teinte(g, pleine) {
   }
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const ctx = cv.getContext('2d'), im = ctx.createImageData(W, H), A = [190, 165, 140, 118, 100, 88, 80, 74, 70, 66];
-  for (let c = 0; c < W * H; c++) { if (own[c] <= 0) continue; const col = POLITIES[ids[own[c]]].rgb; im.data[c * 4] = col[0]; im.data[c * 4 + 1] = col[1]; im.data[c * 4 + 2] = col[2]; im.data[c * 4 + 3] = pleine ? 215 : A[D[c]]; }
+  for (let c = 0; c < W * H; c++) { if (own[c] <= 0) continue; const de = occ[own[c]], col = POLITIES[de && ((c % W) + ((c / W) | 0)) % 6 < 2 ? de : ids[own[c]]].rgb; im.data[c * 4] = col[0]; im.data[c * 4 + 1] = col[1]; im.data[c * 4 + 2] = col[2]; im.data[c * 4 + 3] = pleine ? 215 : A[D[c]]; }
   ctx.putImageData(im, 0, 0);
   return (p[k] = cv);
 }
@@ -238,7 +238,7 @@ function nomsPuissances(ov, ctx, libre, boxes) {
   }
   const connu = ov.fogOn ? new Set(g.sites.filter((t, i) => t.owner && g.isKnown(i)).map((t) => t.owner)) : null, out = [];
   for (const [n, e] of [...S].sort((a, b) => b[1].c.length - a[1].c.length)) {
-    const aire = e.c.length * (pas * k * s) ** 2; if (aire < 250 || (connu && !connu.has(p.ids[n]))) continue;
+    const aire = e.c.length * (pas * k * s) ** 2; if (p.occ[n] || aire < 250 || (connu && !connu.has(p.ids[n]))) continue;
     let cx = e.x / e.c.length, cy = e.y / e.c.length;
     // un territoire en croissant : on revient sur ses terres
     if (p.own[Math.round(cy) * p.W + Math.round(cx)] !== n) [cx, cy] = e.c.reduce((m, c) => (Math.hypot(c[0] - cx, c[1] - cy) < Math.hypot(m[0] - cx, m[1] - cy) ? c : m));
@@ -272,6 +272,11 @@ function sansMaitre(ctx, x, y, R) {
   ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fillStyle = '#f3e7c6'; ctx.fill(); ctx.strokeStyle = '#4a3320'; ctx.lineWidth = 1.5; ctx.stroke();
   if (R >= 4) { ctx.beginPath(); ctx.arc(x, y, R * 0.36, 0, 7); ctx.fillStyle = '#4a3320'; ctx.fill(); }
 }
+/** Les terres occupées : des hachures à la couleur de celui à qui on les a prises. */
+function hachures(ov, ctx, e, s) {
+  for (const [n, path] of e.fill) { const de = e.occ[n]; if (!de) continue; const c = ov.diplo ? STATUTS[statut(ov.game, de)].rgb : POLITIES[de].rgb, [x0, y0] = ov.cam.toWorld ? ov.cam.toWorld(0, 0) : [0, 0], L = ov.cam.w / s, H = ov.cam.h / s, pas = 11 / s;
+    ctx.save(); ctx.clip(path, 'evenodd'); ctx.beginPath(); for (let k = Math.floor((x0 - H) / pas) * pas; k < x0 + L + H; k += pas) { ctx.moveTo(k - y0 % pas, y0 + H); ctx.lineTo(k - y0 % pas + H, y0); } ctx.strokeStyle = `rgb(${c[0]},${c[1]},${c[2]})`; ctx.lineWidth = 4 / s; ctx.stroke(); ctx.restore(); }
+}
 /** Carte stratégique : la mer, les couleurs des nations, les routes et les villes. Rien d'autre. */
 export function carteStrategique(ov, ctx) {
   const g = ov.game, r = ov.r, cam = ov.cam, s = cam.scale, dpr = r.dpr || 1, [ox, oy] = cam.toScreen(0, 0), px = 1 / s;
@@ -285,6 +290,7 @@ export function carteStrategique(ov, ctx) {
   const e = traits(ov);
   ctx.globalAlpha = 0.85;
   for (const [n, path] of e.fill) { const id = e.ids[n], c = ov.diplo ? STATUTS[statut(g, id)].rgb : POLITIES[id].rgb; ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; ctx.fill(path, 'evenodd'); }
+  hachures(ov, ctx, e, s);
   ctx.globalAlpha = 1;
   ctx.restore();
   ctx.strokeStyle = 'rgba(40,52,60,0.6)'; ctx.lineWidth = px; ctx.stroke(r.landPath);

@@ -52,7 +52,7 @@ export const trade = {
     return { D, km, keep, wet, prev, tm, n };
   },
   /** Une étape de caravane : relief, état de la route, grande route animée, et chevaux frais au relais. */
-  pasTerre(u, e) { return this.edgeKm(u, e.to, e) * (1 - 0.3 * (e.vk || 0)) / Math.sqrt(RELAY_MUL[this.sites[u].relais || 0]); },
+  pasTerre(u, e) { return this.edgeKm(u, e.to, e) * (1 - 0.3 * (e.vk || 0)) / Math.sqrt(RELAY_MUL[this.relaisVides(this.sites[u]) ? 0 : this.sites[u].relais || 0]); },
   /** Le temps d'un trajet marchand, en « km de piste », avec les routes, relais, barges et ports d'aujourd'hui (sans l'attente due à l'encombrement). */
   tempsMarchand(path) {
     const S = this.sites, n = S.length, sea = this.tradeSea(); let t = 0;

@@ -1,3 +1,4 @@
+import { OCC } from './occupation.js';
 import { culte } from '../data/cultes.js';
 import { QUAI } from './fleuves.js';
 import { REDOUTE } from './commandants.js';
@@ -59,7 +60,7 @@ export const economy = {
   refreshNat() {
     this.nat = {};
     const own = new Map(), come = new Map(), add = (m, k, v) => { const l = m.get(k); if (l) l.push(v); else m.set(k, [v]); };
-    for (const s of this.sites) if (s.owner && s.res && s.lv.res > 0) add(own, s.owner, s.res);
+    for (const s of this.sites) if (s.owner && s.res && s.lv.res > 0 && !(s.occ && this.occupe(s))) add(own, s.owner, s.res);
     for (const p of Object.values(this.polities)) for (const r of p.routes || []) if (!r.mk) { const o = this.sites[r.b].owner; if (o) add(come, o, [p.id, r.res]); }
     for (const id of Object.keys(this.polities)) {
       const have = new Set(own.get(id));
@@ -116,6 +117,7 @@ export const economy = {
     if (sav !== 1) { P.craft *= sav; P.port *= sav; P.resGold *= sav; }
     if (owner) { const k = 1 + this.govFood(owner, s.region) + nat('farm') / 100 + (s.irr ? IRRIG.gain / 100 : 0); P.base *= k; P.farm *= k; }
     if (travail > 1) for (const k of ['craft', 'taxCity', 'taxRural', 'port', 'resGold', 'resBase', 'farm', 'base']) P[k] *= travail;
+    if (s.occ && this.occupe(s)) { P.base = Math.min(P.base, P.need + s.lv.rel); for (const k of ['craft', 'taxCity', 'taxRural', 'port', 'resGold', 'resBase', 'farm']) P[k] *= OCC.or; }   // elle ne produit rien pour l'occupant
     if (s.lv.rel > 0) { P.relCost = s.lv.rel * 2; P.relFood = s.lv.rel * Math.min(1, s.pop / 3000); }
     if (s.comptoir) P.comptoir = 6 + 2 * s.lv.port;
     P.up = DEF_UP[s.lv.def] + WALL_UP[s.wall] + RELAY_UP[s.relais || 0] + QUAI.up[s.quai === true ? 1 : s.quai || 0] + s.lv.port + (s.colony ? COLONY_UP : 0) + this.soldeCol(s); P.ransom = owner ? this.ransomGold(s) : 0;
@@ -170,6 +172,7 @@ export const economy = {
     const P = this.siteParts(s); out.gold = P.craft + P.taxCity + P.taxRural + P.port + P.resGold + P.resBase + P.comptoir + P.ransom - P.relCost; out.food = P.base + P.farm - P.need - P.relFood; out.up = P.up;
     if (s.lv.rel > 0) out.tech += this.cultePts(s) * (1 + (owner ? this.nv(owner, 'techPts') : 0) / 100);
     if (s.qs && this._ct) for (const q of s.qs) if (q.c !== s.culture && (this._ct[q.c] || 0) > s.tech + 1) out.tech += 0.8 * Math.min(0.5, q.n);   // des savoirs venus d'ailleurs
+    if (s.occ && this.occupe(s)) out.tech = 0;
     return out;
   },
 
@@ -258,7 +261,7 @@ export const economy = {
   canBuild(i, cat, lv, polity = this.player) {
     const s = this.sites[i];
     const no = (reason) => ({ ok: false, reason });
-    if (!s || !(s.owner === polity || ((cat === 'quai' || cat === 'relais') && this.aMoi(s, polity)))) return no('Ce lieu n’est pas à vous');
+    if (!s || !(s.owner === polity || ((cat === 'quai' || cat === 'relais') && this.aMoi(s, polity)))) return no('Ce lieu n’est pas à vous'); if (s.occ && cat !== 'def' && cat !== 'wall' && this.occupe(s)) return no('Territoire occupé : rien que des défenses avant la paix');
     if (cat !== 'relais' && cat !== 'quai' && this.vierge(s)) return no('Terre à mettre en valeur d’abord');
     if (cat === 'wall') {
       if (s.lv.def < 1) return no('Il faut un bâtiment de défense');
@@ -355,13 +358,13 @@ export const economy = {
     return Math.round(c);
   },
   /** Les lieux d'une province qui fournissent des recrues, et le total de leurs hommes disponibles. */
-  levyTowns(pid, region) { return this.sites.filter((x) => x.owner === pid && x.region === region && x.kind !== 'pont' && !x.siege); },
+  levyTowns(pid, region) { return this.sites.filter((x) => x.owner === pid && x.region === region && x.kind !== 'pont' && !x.siege && !(x.occ && this.occupe(x))); },
   levyPool(pid, region) { return this.levyTowns(pid, region).reduce((a, x) => a + Math.max(0, x.reserve), 0); },
   recruitReq(i, full, polity = this.player, forced = false, cult = null) {
     const cls = full.split(':')[0], nav = full.split(':')[1];
     const s = this.sites[i];
     if (!s || s.owner !== polity) return 'Ce lieu n’est pas à vous';
-    if (s.kind === 'pont') return 'Impossible sur un pont';
+    if (s.kind === 'pont') return 'Impossible sur un pont'; if (s.occ && this.occupe(s)) return 'Territoire occupé : pas de levée avant la paix';
     const L = s.lv, Q = cult && s.qs ? this.quarter(s, cult) : null; if (cult && s.qs && !Q) return 'Aucun habitant de cette culture ici';
     const ok = {
       inf: L.urb >= 1 || L.def >= 1,
@@ -510,7 +513,7 @@ export const economy = {
       if (this.ransomed(s)) s.pop = Math.round(s.pop * 0.994);   // région rançonnée : elle se vide
       const target = this.moodAim(s); if (s.colony) this.colonyMonth(s, pol, notes); if (s.pillaged > 0) s.pillaged--;
       s.content = clamp(s.content + clamp(target - s.content, -3, 2), 0, 100);
-      if (s.conquered > 0) s.conquered--;
+      if (s.conquered > 0 && !(s.occ && this.occupe(s))) s.conquered--;
       // ordre et révolte
       s.order = this.orderPts(s);
       const need = (s.pop / 2000) * 3 + this.hostile(s) - this.govBonus(owner, s.region, 'order') * 0.5;

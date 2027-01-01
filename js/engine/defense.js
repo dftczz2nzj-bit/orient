@@ -26,13 +26,27 @@ export const defense = {
       }
     } return out;
   },
-  /** F : { contre: royaume ou null (tous ceux qui ne sont pas vos amis), t: 'mixte' | 'fortin' | 'fort', n: nombre de forts, vieux: niveau des forts déjà bâtis, ports: niveau de défense des ports }. */
-  defensePlan({ contre = null, t = 'mixte', n = 8, vieux = 2, ports = 2 } = {}, pid = this.player) {
+  /** F : { contre: royaume ou null (tous ceux qui ne sont pas vos amis), t: 'mixte' | 'fortin' | 'fort', n: nombre de forts, vieux: niveau des forts déjà bâtis, ports: niveau de défense des ports, acces: niveau des routes vers les forts, rl: leurs relais }. */
+  defensePlan({ contre = null, t = 'mixte', n = 8, vieux = 2, ports = 2, acces = 3, rl = 1 } = {}, pid = this.player) {
     const S = this.sites, peut = (s, cat) => { const P = this.canBuild(s.index, cat, this.lvOf(s, cat) + 1, pid); return P.ok || /Or insuffisant|Chantier/.test(P.reason || ''); }, niv = (nom, V, cat, to) => { const L = V.filter((s) => this.lvOf(s, cat) < to && peut(s, cat)).map((s) => [s.index, cat]); return L.length ? { k: 'niv', q: { L, to }, nom, vue: L.map((x) => x[0]) } : null; };
     const W = this.routesAFermer({ contre, t, n }, pid).map((f) => ({ k: 'fort', q: { lat: f.lat, lon: f.lon, t: f.t, colle: true }, nom: `${FORTS[f.t].nom} sur ${f.route}`, vue: [f.mere], pt: project(f.lat, f.lon), mere: f.mere, cost: f.cost, months: f.months }));
     const F = S.filter((s) => s.ft && s.owner === pid && !s.siege), mer = S.filter((s) => s.owner && s.owner !== pid && s.coastal && s.lv.port > 0 && !this.friendly(pid, s.owner)), expo = (s) => mer.reduce((a, x) => Math.min(a, Math.hypot(x.x - s.x, x.y - s.y) * KM), 9999), P = S.filter((s) => s.owner === pid && s.coastal && s.lv.port > 0 && !s.siege).sort((a, b) => b.lv.port - a.lv.port || expo(a) - expo(b) || b.pop - a.pop).slice(0, 14);
     const a = W.filter((w) => w.q.t === 'fort'), b = W.filter((w) => w.q.t === 'fortin'), T = [['Forts sur les grandes routes des frontières', a], ['Fortins sur les autres routes', b], ['Forts et fortins déjà bâtis', vieux ? [niv(`Défenses de niveau ${vieux}`, F, 'def', vieux), niv(`Enceintes de niveau ${Math.max(1, vieux - 1)}`, F.filter((s) => s.lv.def > 0), 'wall', Math.min(3, Math.max(1, vieux - 1)))] : []], ['Défense des ports', ports ? [niv(`Défenses de niveau ${ports}`, P, 'def', ports), ports > 1 ? niv(`Enceintes de niveau ${Math.min(3, ports - 1)}`, P.filter((s) => s.lv.def > 0), 'wall', Math.min(3, ports - 1)) : null] : []]];
-    return this.dessein('defense', contre ? `Grande défense face à ${this.polityName(contre)}` : 'Grande défense du royaume', `${W.length ? `${W.length} route${W.length > 1 ? 's' : ''} de frontière fermée${W.length > 1 ? 's' : ''} par un fort` : 'Vos places renforcées'}${P.length && ports ? `, ${P.length} port${P.length > 1 ? 's' : ''} mis en défense` : ''}`, T, pid);
+    const acc = acces ? this.accesForts(W, F, acces, rl, pid) : []; T.push(['Routes et relais vers les forts', acc]);
+    return this.dessein('defense', contre ? `Grande défense face à ${this.polityName(contre)}` : 'Grande défense du royaume', `${W.length ? `${W.length} route${W.length > 1 ? 's' : ''} de frontière fermée${W.length > 1 ? 's' : ''} par un fort` : 'Vos places renforcées'}${P.length && ports ? `, ${P.length} port${P.length > 1 ? 's' : ''} mis en défense` : ''}${acc.length ? ', routes refaites jusqu’aux villes où l’on lève les troupes' : ''}`, T, pid);
+  },
+  /** Les routes qui mènent à chaque fort, bâti ou prévu : depuis la ville proche où l'on lève le plus d'hommes, et depuis le fort voisin. Un tronçon commun n'est compté qu'une fois. */
+  accesForts(W, F, to, rl, pid = this.player) {
+    const S = this.sites, d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) * KM, V = S.filter((s) => s.owner === pid && s.kind === 'ville' && !s.siege && !this.cachee(s)), vus = new Set(), rel = new Map(), out = [], cl = ([a, b]) => [a, b].map((e) => (typeof e === 'object' ? `${e.lat.toFixed(2)},${e.lon.toFixed(2)}` : e)).sort().join('|');
+    const B = [...F.map((s) => ({ x: s.x, y: s.y, i: s.index, nom: s.name })), ...W.map((w) => { const c = this.surRoute(w.q.lat, w.q.lon, 20, 2), A = (c?.sur || [w.mere]).filter((i) => S[i].owner === pid).sort((a, b) => d(S[a], { x: w.pt[0], y: w.pt[1] }) - d(S[b], { x: w.pt[0], y: w.pt[1] })); return { x: w.pt[0], y: w.pt[1], i: A[0] ?? w.mere, e: { lat: w.q.lat, lon: w.q.lon, mere: w.mere, ft: 1 }, nom: `le ${w.nom.charAt(0).toLowerCase()}${w.nom.slice(1)}` }; })];
+    const chemin = (a, b) => { const X = a === b ? [] : this.landPath(a, b), P = [a]; if (a !== b && !X.length) return null; for (const r of X) { const u = P[P.length - 1]; P.push(r.a === u ? r.b : r.a); } return P; };
+    const pose = (N, nom) => {
+      const w = this.voieDe(N, pid, to, rl); if (!w) return; const L = w.q.L.filter((x) => !vus.has(cl(x))), R = w.q.R.filter(([i, l]) => (rel.get(i) || 0) < l); if (!L.length) return; for (const x of L) vus.add(cl(x)); for (const [i, l] of R) rel.set(i, l); const q = { L, R, nom, to }, X = this.voiePlan(q, pid); if (X.total > 0) out.push({ k: 'voie', q, nom, vue: [...new Set(L.flat().map((e) => (typeof e === 'object' ? e.mere : e)))], cost: X.total, months: X.duree });
+    };
+    for (const f of B) {
+      const v = V.filter((s) => s.index !== f.i || f.e).map((s) => [(s.reserve + s.pop * 0.05) / (120 + d(s, f)), s]).sort((a, b) => b[0] - a[0]).slice(0, 4).map((x) => x[1]).find((s) => d(s, f) < 900 && chemin(s.index, f.i)); if (v) pose([...chemin(v.index, f.i), ...(f.e ? [f.e] : [])], f.e ? `De ${v.name} ${f.nom.replace(/^le (fort|fortin) sur la route/, 'au $1 de la route')}` : `Route ${v.name} – ${f.nom}`);
+      const g = B.filter((x) => x !== f && d(x, f) < 300).sort((a, b) => d(a, f) - d(b, f))[0], P = g && chemin(f.i, g.i); if (P?.length > 1) pose(P, `Route ${this.nomLieu(S[f.i])} – ${this.nomLieu(S[g.i])}`);
+    } return out;
   },
   /** L'état d'un fort de projet. Un emplacement devenu impossible (trop près d'un autre, terre perdue) ne bloque pas le projet. */
   etatFort(w, pid = this.player) {

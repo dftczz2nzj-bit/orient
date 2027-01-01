@@ -34,11 +34,12 @@ export const coalition = {
   /** Paix entre a (vainqueur) et b. Si l'adversaire du joueur est le chef de la coalition, toute la guerre s'arrête ; sinon lui seul en sort. */
   groupPeace(a, b, tribute = 0, notes = this.pendingNotes || [], cede = 0) {
     const me = this.player, other = a === me ? b : a, G = (a === me || b === me) && this.warGroup(other);
+    const fin = G && G.lead === other, B = G ? this.butin(fin ? G : { foes: [other], friends: [] }) : null, solde = () => { if (B && B.L.some((x) => this.sites[x.i].owner === me)) this.partageDu = B; return true; };
     if (!this.makePeace(a, b, tribute, notes, cede)) return false;
-    if (!G || G.lead !== other) return true;
+    if (!fin) return solde();
     // le chef d'abord : ses alliés ne « l'abandonnent » pas en signant avec lui
     for (const e of G.foes) if (e !== other) this.makePeace(me, e, 0, notes);
     for (const x of G.friends) for (const e of G.foes) if (this.atWar(x, e) && gidOf(this.pair(x, e)) === G.gid) this.makePeace(x, e, 0, notes);
-    return true;
+    return solde();
   },
 };
