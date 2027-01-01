@@ -5,8 +5,8 @@ import { POLITIES } from './data/polities.js';
 import { WORLD_W, WORLD_H, project } from './geo.js';
 import { BBOX } from './data/land.js';
 import { RIVERS, MOUNTS } from './data/relief.js';
-import { embouchures, tracerEmbouchure } from './embouchures.js';
-import { dessinerCanaux } from './canaux_trait.js';
+import { embouchures, dessinerCote } from './embouchures.js';
+import { dessinerCanaux, bouchesCanaux } from './canaux_trait.js';
 import { cours } from './tracer.js';
 import { edgeClosed } from './climat.js';
 import { traceRoute, milieuRoute } from './traces.js';
@@ -296,18 +296,18 @@ export function carteStrategique(ov, ctx) {
   hachures(ov, ctx, e, s);
   ctx.globalAlpha = 1;
   ctx.restore();
-  ctx.strokeStyle = 'rgba(40,52,60,0.6)'; ctx.lineWidth = px; ctx.stroke(r.landPath);
   tracerFrontieres(ov, ctx, true);
   world();
   if (ov.fogOn) { ctx.save(); ctx.clip(r.landPath, 'evenodd'); ctx.globalAlpha = 0.9; ctx.drawImage(ov.unknownMaskTint(), 0, 0, WORLD_W, WORLD_H); ctx.restore(); }
   // les fleuves, par-dessus les frontières qui les suivent (sinon elles les cachent), liseré clair pour les détacher
   world(); ctx.save(); ctx.clip(r.landPath, 'evenodd'); const rv = fleuves(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   const grand = Math.max(2.4, Math.min(4.5, s / 6)), petit = Math.max(1.3, Math.min(3, s / 10));
-  const eauC = { w: (grand + petit) / 2 * px, bord: 1.6 * px, rive: 'rgba(232,244,250,0.85)', eau: '#2476b8', cote: '#34434d', trait: px, mer: MER, px, s }; dessinerCanaux(ctx, g, 'rive', eauC);
+  const eauC = { w: (grand + petit) / 2 * px, bord: 1.6 * px, rive: 'rgba(232,244,250,0.85)', eau: '#2476b8', px, lit: (n) => (cours().some((r) => r.nom === n && r.major) ? grand : petit) * px }; dessinerCanaux(ctx, g, 'rive', eauC);
   for (const [c, plus] of [['rgba(232,244,250,0.85)', 1.6], ['#2476b8', 0]]) { ctx.strokeStyle = c; ctx.lineWidth = (grand + plus) * px; ctx.stroke(rv.grands); ctx.lineWidth = (petit + plus) * px; ctx.stroke(rv.petits); }
   dessinerCanaux(ctx, g, 'eau', eauC);
+  if (g.canaux_?.length) { ctx.strokeStyle = '#2476b8'; ctx.lineWidth = grand * px; ctx.stroke(rv.grands); ctx.lineWidth = petit * px; ctx.stroke(rv.petits); }
   ctx.restore();
-  for (const m of embouchures()) tracerEmbouchure(ctx, m, (m.major ? grand : petit) * px, s, '#2476b8', '#34434d', px, 0.9, MER); dessinerCanaux(ctx, g, 'mer', eauC); dessinerCanaux(ctx, g, 'chantier', eauC);
+  dessinerCote(ctx, r.landPath, [...embouchures().map((m) => ({ m, w: (m.major ? grand : petit) * px, eau: '#2476b8' })), ...bouchesCanaux(g, eauC.w, eauC.eau)], { cote: '#58646c', trait: px, mer: MER, s, vue: [cam.cx - cam.w / 2 / s, cam.cy - cam.h / 2 / s, cam.cx + cam.w / 2 / s, cam.cy + cam.h / 2 / s] }); dessinerCanaux(ctx, g, 'chantier', eauC);
   // routes terrestres
   world(); ctx.beginPath();
   const terre = g.roads.filter((t) => t.kind === 'land' && (vu(t.a) || vu(t.b)) && !vides?.has(t));

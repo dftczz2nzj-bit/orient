@@ -10,8 +10,8 @@ import { POLITIES } from './data/polities.js';
 import { partage, lignes, aires, importance, dessinerFort } from './frontieres.js';
 import { getLandMask } from './territory.js';
 import { traceRoute, pointsRoute, traceNeuve } from './traces.js';
-import { embouchures, tracerEmbouchure } from './embouchures.js';
-import { dessinerCanaux } from './canaux_trait.js';
+import { embouchures, dessinerCote } from './embouchures.js';
+import { dessinerCanaux, bouchesCanaux } from './canaux_trait.js';
 import { cours } from './tracer.js';
 import { siteBuildingKey } from './icons.js';
 
@@ -96,16 +96,16 @@ export function dessinerScene(ctx, g, C, V, o) {
   monde(); ctx.save(); ctx.clip(terre);
   const wF = Math.min(9, 1.4 + e / 26);
   for (const f of choisis('fleuve')) { const E = eaux.find((q) => q.nom === f.nom); if (E) { ctx.strokeStyle = 'rgba(244,190,40,.95)'; ctx.lineWidth = (wF + 9) * px; ctx.stroke(E.p); } }
-  const eauC = { w: wF * px, bord: 2 * px, rive: PAPIER, eau: '#1b78b8', cote: ENCRE, trait: 1.2 * px, mer: '#a3bcc3', px, s: e };
+  const eauC = { w: wF * px, bord: 2 * px, rive: PAPIER, eau: '#1b78b8', px, lit: (n) => { const E = eaux.find((q) => q.nom === n); return wF * (E?.major || portable(g, n) ? 1.15 : 0.7) * px; } };
   for (const l of etangs) { ctx.strokeStyle = '#1f68a6'; ctx.lineWidth = 2.4 * px; ctx.stroke(l.p); }   // la rive d'abord, l'eau du lac en dernier : les fleuves y entrent sans barre
   dessinerCanaux(ctx, g, 'rive', eauC);
   for (const E of eaux) { const nav = !!E.nom && portable(g, E.nom), w = wF * (E.major || nav ? 1.15 : 0.7); if (e < 8 && !E.major && !nav) continue; ctx.strokeStyle = 'rgba(250,246,230,.85)'; ctx.lineWidth = (w + 1.8) * px; ctx.stroke(E.p); ctx.strokeStyle = nav ? '#1f68a6' : '#8fb4c6'; ctx.lineWidth = w * px; ctx.stroke(E.p); }
   dessinerCanaux(ctx, g, 'eau', eauC);
+  if (g.canaux_?.length) for (const E of eaux) { const nav = !!E.nom && portable(g, E.nom); if (e < 8 && !E.major && !nav) continue; ctx.strokeStyle = nav ? '#1f68a6' : '#8fb4c6'; ctx.lineWidth = wF * (E.major || nav ? 1.15 : 0.7) * px; ctx.stroke(E.p); }
   ctx.restore();
   for (const l of etangs) { ctx.fillStyle = '#5b9cc9'; ctx.fill(l.p); }   // les lacs portent les barges
-  ctx.strokeStyle = ENCRE; ctx.lineWidth = 1.2 * px; ctx.stroke(terre);
-  for (const m of embouchures()) { const nav = !!m.nom && portable(g, m.nom), w = wF * (m.major || nav ? 1.15 : 0.7); if (e < 8 && !m.major && !nav) continue; tracerEmbouchure(ctx, m, w * px, e, nav ? '#1f68a6' : '#8fb4c6', ENCRE, 1.2 * px, 0.9, '#a3bcc3'); }   // la côte s'ouvre devant les fleuves
-  dessinerCanaux(ctx, g, 'mer', eauC); dessinerCanaux(ctx, g, 'chantier', eauC);
+  dessinerCote(ctx, terre, [...embouchures().filter((m) => e >= 8 || m.major || portable(g, m.nom)).map((m) => { const nav = !!m.nom && portable(g, m.nom); return { m, w: wF * (m.major || nav ? 1.15 : 0.7) * px, eau: nav ? '#1f68a6' : '#8fb4c6', mer: m.lac ? '#5b9cc9' : null }; }), ...bouchesCanaux(g, eauC.w, eauC.eau)], { cote: ENCRE, trait: 1.2 * px, mer: '#a3bcc3', s: e, vue: [x0, y0, x1, y1] });
+  dessinerCanaux(ctx, g, 'chantier', eauC);
   if (o.sobre) { ecran(); return; }
   // routes : la largeur et la couleur disent le niveau
   const lvMin = e < 9 ? 4 : e < 16 ? 3 : e < 26 ? 2 : 0, R = C.routes.filter((q) => q.x1 >= x0 && q.x0 <= x1 && q.y1 >= y0 && q.y0 <= y1), lv = (q) => g.roadAt(q.r.a, q.r.b)?.l ?? 0, elu = new Set(choisis('route').map((q) => `${q.a}|${q.b}`)), sur = (q) => elu.has(`${q.r.a}|${q.r.b}`) || elu.has(`${q.r.b}|${q.r.a}`);

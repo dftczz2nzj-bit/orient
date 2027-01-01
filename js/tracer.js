@@ -12,9 +12,61 @@ export function cours() {
   if (FL) return FL; FL = RIVERS.map((r) => {
     const Q = r.pts.map(([la, lo]) => project(la, lo)), out = [Q[0]]; let c = Q[0];
     for (let i = 1; i < Q.length - 1; i++) { const m = [(Q[i][0] + Q[i + 1][0]) / 2, (Q[i][1] + Q[i + 1][1]) / 2]; for (let t = 0.25; t <= 1; t += 0.25) { const u = 1 - t; out.push([u * u * c[0] + 2 * u * t * Q[i][0] + t * t * m[0], u * u * c[1] + 2 * u * t * Q[i][1] + t * t * m[1]]); } c = m; }
-    out.push(Q[Q.length - 1]); return { nom: r.name || '', major: !!r.major, pts: out };
-  }); return FL;
+    out.push(Q[Q.length - 1]); return { nom: r.name || '', major: !!r.major, pts: out, bouches: [] };
+  });
+  raccorder(FL);
+  // les bouches : tout bout de fleuve qui touche le rivage sans rejoindre un autre cours arrive face au large
+  const brut = FL.map((r) => r.pts);
+  FL.forEach((r, k) => { for (const fin of [false, true]) { const L = fin ? [...r.pts].reverse() : r.pts, e = L[0]; if (brut.some((o, n) => n !== k && o.some((q) => Math.hypot(q[0] - e[0], q[1] - e[1]) < 0.12))) continue; let c = 0, d = 0; for (let i = 1; i < L.length - 2 && (d += Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1])) < 0.8; i++) if (d > 0.03 && !surTerre(...L[i])) c = i; const B = (c && versLaMer(L.slice(c), 0.15)) || versLaMer(L); if (!B) continue;   // il s'arrête à la première eau rencontrée
+    r.bouches.push({ fin, ...B }); const q = Math.min(0.1, B.large * 0.4), N = [[B.pts[0][0] + B.n[0] * q, B.pts[0][1] + B.n[1] * q], ...B.pts]; r.pts = fin ? N.reverse() : N; } });
+  raccorder(FL, true);   // le virage vers la mer a pu écarter un fleuve de ceux qui le rejoignaient
+  return FL;
 }
+/** Aucun cours ne finit dans le vide : il s'arrête au premier fleuve qu'il rencontre, et les derniers kilomètres qui manquent jusqu'à un fleuve, un lac ou la mer sont comblés. */
+function raccorder(F, encore = false) {
+  const long = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), B = F.map((r) => { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [x, y] of r.pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return [x0, y0, x1, y1]; }), P = F.map((r) => r.pts);
+  const proche = (k, q, max, meme = false) => { let b = null, v = max; P.forEach((L, n) => { if (n === k || (meme && F[n].nom !== F[k].nom) || q[0] < B[n][0] - max || q[0] > B[n][2] + max || q[1] < B[n][1] - max || q[1] > B[n][3] + max) return; for (let i = 1; i < L.length; i++) { const s = L[i - 1], dx = L[i][0] - s[0], dy = L[i][1] - s[1], t = Math.max(0, Math.min(1, ((q[0] - s[0]) * dx + (q[1] - s[1]) * dy) / (dx * dx + dy * dy || 1))), p = [s[0] + t * dx, s[1] + t * dy], d = long(p, q); if (d < v) { v = d; b = p; } } }); return b && { p: b, d: v }; };
+  const N = F.map((r, k) => { let L = r.pts;
+    { let d = 0, c = -1; for (let i = L.length - 2; i > 1 && (d += long(L[i], L[i + 1])) < 0.45; i--) { const x = d > 0.05 && proche(k, L[i], 0.03); if (x) c = i; } if (c > 1) { L = L.slice(0, c + 1); r.bouches = r.bouches.filter((b) => !b.fin); } }   // il rencontre un fleuve avant son bout : il s'y jette là
+    for (const fin of [true, false]) {
+      if (encore && r.bouches.some((b) => b.fin === fin)) continue;
+      const e = fin ? L[L.length - 1] : L[0], u = fin ? L[Math.max(0, L.length - 4)] : L[Math.min(L.length - 1, 3)], y = r.nom && proche(k, e, 0.5, true), z = fin && proche(k, e, 0.16), x = z && (!y || z.d < y.d) ? z : y, m = fin && !encore && auRivage(e, 0.72), g = m && (!x || m.d < x.d) ? { ...m, mer: 1 } : x || null; if (!g || g.d < 0.004 || (g.mer && g.d < 0.08)) continue;
+      const l = long(e, u) || 1; if (g.d > 0.1 && ((e[0] - u[0]) * (g.p[0] - e[0]) + (e[1] - u[1]) * (g.p[1] - e[1])) / (l * g.d) < (g.d > 0.5 ? 0.3 : -0.4)) continue;
+      const a = [e[0] + (e[0] - u[0]) / l * g.d * 0.4, e[1] + (e[1] - u[1]) / l * g.d * 0.4], C = []; for (let t = 0.25; t <= 1; t += 0.25) { const w = 1 - t; C.push([w * w * e[0] + 2 * w * t * a[0] + t * t * g.p[0], w * w * e[1] + 2 * w * t * a[1] + t * t * g.p[1]]); } L = fin ? [...L, ...C] : [...C.reverse(), ...L];
+    } return L; });
+  N.forEach((L, k) => { F[k].pts = L; });
+}
+/** Le rivage en segments, rangés par carrés ; et de quel côté est l'eau. */
+let RIV = null;
+const rivage = () => { if (RIV) return RIV; const S = [], C = new Map(), Y = new Map(); for (const ring of LAND_RINGS) { const P = ring.map(([lo, la]) => project(la, lo)), n = P.length; for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n], k = S.length; S.push([a, b, P, i]); for (let x = Math.floor(Math.min(a[0], b[0])); x <= Math.floor(Math.max(a[0], b[0])); x++) for (let y = Math.floor(Math.min(a[1], b[1])); y <= Math.floor(Math.max(a[1], b[1])); y++) { const c = x * 1000 + y; (C.get(c) || C.set(c, []).get(c)).push(k); } for (let y = Math.floor(Math.min(a[1], b[1])); y <= Math.floor(Math.max(a[1], b[1])); y++) (Y.get(y) || Y.set(y, []).get(y)).push(k); } } return (RIV = { S, C, Y }); };
+export function surTerre(x, y) { const { S, Y } = rivage(); let c = false; for (const k of Y.get(Math.floor(y)) || []) { const [a, b] = S[k]; if ((a[1] > y) !== (b[1] > y) && x < a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1])) c = !c; } return c; }
+/** Le point du rivage le plus proche, et la direction du large à cet endroit : { p, n, d }, ou null. */
+export function auRivage(q, max = 0.12) {
+  const { S, C } = rivage(); let b = null, v = max; for (let x = Math.floor(q[0]) - 1; x <= Math.floor(q[0]) + 1; x++) for (let y = Math.floor(q[1]) - 1; y <= Math.floor(q[1]) + 1; y++) for (const k of C.get(x * 1000 + y) || []) { const [s, t] = S[k], dx = t[0] - s[0], dy = t[1] - s[1], u = Math.max(0, Math.min(1, ((q[0] - s[0]) * dx + (q[1] - s[1]) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(s[0] + u * dx - q[0], s[1] + u * dy - q[1]); if (d < v) { v = d; b = { p: [s[0] + u * dx, s[1] + u * dy], k }; } }
+  if (!b) return null; const [, , P, i] = S[b.k], n = P.length, loin = (pas, j) => { let d = 0, a = b.p; for (let c = 0; c < 40; c++) { const z = P[((j % n) + n) % n], l = Math.hypot(z[0] - a[0], z[1] - a[1]); if (d + l >= 0.1) { const t = (0.1 - d) / (l || 1); return [a[0] + (z[0] - a[0]) * t, a[1] + (z[1] - a[1]) * t]; } d += l; a = z; j += pas; } return a; }, A = loin(-1, i), Z = loin(1, i + 1), l = Math.hypot(Z[0] - A[0], Z[1] - A[1]) || 1, N = [-(Z[1] - A[1]) / l, (Z[0] - A[0]) / l];
+  const eau = (g) => [0.006, 0.012, 0.02, 0.035, 0.05, 0.08, 0.12].filter((r) => !surTerre(b.p[0] + g * N[0] * r, b.p[1] + g * N[1] * r)).length, e = eau(1) - eau(-1) || ((q[0] - b.p[0]) * N[0] + (q[1] - b.p[1]) * N[1] < 0 ? 1 : -1) * (surTerre(...q) && v > 0.01 ? 1 : 0); return e ? { p: b.p, n: e > 0 ? N : [-N[0], -N[1]], d: v } : null;
+}
+/** L : un cours depuis son bout vers l'amont. Le même, dont les derniers kilomètres tournent pour se jeter face au large : { pts, n }, ou null s'il ne touche pas le rivage. */
+export function versLaMer(L, max = 0.08) {
+  const R = auRivage(L[0], max); if (!R) return null; { let i = 1, d = 0; while (i < L.length - 1 && (d += Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1])) < 0.15) i++; const g = Math.hypot(R.p[0] - L[i][0], R.p[1] - L[i][1]) || 1, v = [(R.p[0] - L[i][0]) / g, (R.p[1] - L[i][1]) / g]; if (v[0] * R.n[0] + v[1] * R.n[1] < 0.15 && [0.015, 0.03].every((r) => !surTerre(R.p[0] + v[0] * r, R.p[1] + v[1] * r))) R.n = v; }   // au fond d'un estuaire, il garde son élan plutôt que de faire demi-tour
+  const jusque = (o, v, m) => { for (let r = 0.01; r < m; r += 0.01) if (surTerre(o[0] + v[0] * r, o[1] + v[1] * r)) return r; return m; }, large = jusque([R.p[0] + R.n[0] * 0.012, R.p[1] + R.n[1] * 0.012], R.n, 0.5), o = [R.p[0] + R.n[0] * Math.min(0.03, large / 2), R.p[1] + R.n[1] * Math.min(0.03, large / 2)], cote = Math.min(jusque(o, [-R.n[1], R.n[0]], 0.5), jusque(o, [R.n[1], -R.n[0]], 0.5)), fin = { n: R.n, large, cote };   // la place qu'il y a devant et sur les côtés
+  const D = [0]; for (let i = 1; i < L.length; i++) D.push(D[i - 1] + Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1])); const T = D[D.length - 1];
+  const q = tourner(L, R, D, T, surTerre); return q ? { pts: q, ...fin } : { pts: [R.p, ...L.slice(1)], ...fin };
+}
+/** Les derniers kilomètres d'un cours (L part de son bout) tournent pour arriver en R.p dans la direction R.n. */
+function tourner(L, R, D, T, permis = () => true) {
+  for (const l of [0.5, 0.35, 0.22, 0.12]) {
+    if (l > T * 0.7) continue; let i = 1; while (D[i] < l) i++; const u = L[i], v = L[Math.min(L.length - 1, i + 1)], g = Math.hypot(u[0] - v[0], u[1] - v[1]) || 1, k = Math.hypot(u[0] - R.p[0], u[1] - R.p[1]) * 0.45, a = [u[0] + (u[0] - v[0]) / g * k, u[1] + (u[1] - v[1]) / g * k], b = [R.p[0] - R.n[0] * k, R.p[1] - R.n[1] * k], C = [];
+    for (let j = 0; j <= 14; j++) { const t = j / 14, w = 1 - t; C.push([0, 1].map((z) => w ** 3 * R.p[z] + 3 * w * w * t * b[z] + 3 * w * t * t * a[z] + t ** 3 * u[z])); }
+    if (C.slice(1, -1).every((p, j) => j < 1 || permis(...p))) return [...C, ...L.slice(i + 1)];
+  } return null;
+}
+/** L : un canal depuis son point d'arrivée au milieu d'un fleuve. Le même, qui s'y jette d'équerre : { pts, n }. */
+export function versLeFleuve(L, dir) {
+  const D = [0]; for (let i = 1; i < L.length; i++) D.push(D[i - 1] + Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1])); let k = 1; while (k < L.length - 1 && D[k] < 0.2) k++; let n = [-dir[1], dir[0]]; if (n[0] * (L[k][0] - L[0][0]) + n[1] * (L[k][1] - L[0][1]) > 0) n = [-n[0], -n[1]]; return { pts: tourner(L, { p: L[0], n }, D, D[D.length - 1]) || L, n };
+}
+/** Les fleuves en latitudes et longitudes, bouches comprises. */
+export const rivieres = () => cours().map((r, k) => ({ name: RIVERS[k].name, major: r.major, pts: r.pts.map(([x, y]) => unproject(x, y)) }));
 function grille() {
   if (G) return G; const terre = new Uint8Array(W * H), mont = new Float32Array(W * H), eau = new Uint8Array(W * H), L = LAND_RINGS.map((r) => r.map(([lo, la]) => project(la, lo)));
   const X = Array.from({ length: H }, () => []); for (const r of L) for (let i = 0, k = r.length - 1; i < r.length; k = i++) { const [x1, y1] = r[k], [x2, y2] = r[i]; if (y1 === y2) continue; for (let j = Math.max(0, Math.ceil(Math.min(y1, y2) / P)); j < H && j * P < Math.max(y1, y2); j++) X[j].push(x1 + (x2 - x1) * (j * P - y1) / (y2 - y1)); }
@@ -60,10 +112,10 @@ export function tracer(a, b, canal = false) {
 // ---------- les canaux rejoignent l'eau ----------
 let COTE = null;
 const cote = () => (COTE ||= LAND_RINGS.flatMap((r) => r.map(([lo, la], i) => { const q = r[(i + 1) % r.length]; return [project(la, lo), project(q[1], q[0])]; })));
-function surSegs(p, vers, S, max) { let b = null, v = max; for (const [s, t] of S) { if (Math.min(s[0], t[0]) > p[0] + max || Math.max(s[0], t[0]) < p[0] - max || Math.min(s[1], t[1]) > p[1] + max || Math.max(s[1], t[1]) < p[1] - max) continue; const dx = t[0] - s[0], dy = t[1] - s[1], q = dx * dx + dy * dy || 1, k = Math.max(0, Math.min(1, ((p[0] - s[0]) * dx + (p[1] - s[1]) * dy) / q)), x = s[0] + k * dx, y = s[1] + k * dy, d = Math.hypot(x - p[0], y - p[1]), c = d + 0.25 * (Math.hypot(x - vers[0], y - vers[1]) - Math.hypot(p[0] - vers[0], p[1] - vers[1])); if (d < max && c < v) { v = c; b = [x, y]; } } return b; }
+function surSegs(p, vers, S, max) { let b = null, v = max; for (const [s, t] of S) { if (Math.min(s[0], t[0]) > p[0] + max || Math.max(s[0], t[0]) < p[0] - max || Math.min(s[1], t[1]) > p[1] + max || Math.max(s[1], t[1]) < p[1] - max) continue; const dx = t[0] - s[0], dy = t[1] - s[1], q = dx * dx + dy * dy || 1, k = Math.max(0, Math.min(1, ((p[0] - s[0]) * dx + (p[1] - s[1]) * dy) / q)), x = s[0] + k * dx, y = s[1] + k * dy, d = Math.hypot(x - p[0], y - p[1]), c = d + 0.25 * (Math.hypot(x - vers[0], y - vers[1]) - Math.hypot(p[0] - vers[0], p[1] - vers[1])); if (d < max && c < v) { v = c; b = [x, y]; const l = Math.sqrt(q); b.dir = [dx / l, dy / l]; } } return b; }
 const SEG = new Map(), segs = (nom) => { if (!SEG.has(nom)) SEG.set(nom, cours().filter((r) => !nom || r.nom === nom).flatMap((r) => r.pts.slice(1).map((p, i) => [r.pts[i], p]))); return SEG.get(nom); };
 /** Où l'ouvrage touche l'eau près d'une ville : au milieu du lit de son fleuve, sinon sur la côte ou la rive, sinon à la ville. */
 export function ancre(s, vers, fleuve = null, port = false) {
-  const p = [s.x, s.y], f = fleuve && surSegs(p, vers, segs(fleuve), 0.6), c = port && surSegs(p, vers, cote(), 0.6); if (f && !(c && Math.hypot(c[0] - p[0], c[1] - p[1]) < 0.5 * Math.hypot(f[0] - p[0], f[1] - p[1]))) return { p: f, t: 'fleuve' }; if (c) return { p: c, t: 'mer' }; return { p, t: null };
+  const p = [s.x, s.y], f = fleuve && surSegs(p, vers, segs(fleuve), 0.6), c = port && surSegs(p, vers, cote(), 0.6); if (f && !(c && Math.hypot(c[0] - p[0], c[1] - p[1]) < 0.5 * Math.hypot(f[0] - p[0], f[1] - p[1]))) return { p: f, t: 'fleuve', dir: f.dir, nom: fleuve }; if (c) return { p: c, t: 'mer' }; return { p, t: null };
 }
 export const enLatLon = (L) => L.map(([x, y]) => unproject(x, y));

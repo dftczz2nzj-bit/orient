@@ -4,8 +4,9 @@ import { FIN, poserCarreaux, carreauxPrets } from './carreaux.js';
 import { PLACED } from './data/placed.js';
 import { carteStrategique } from './frontieres.js';
 import { seaCurve, traceRoute } from './traces.js';
-import { embouchures, tracerEmbouchure } from './embouchures.js';
-import { dessinerCanaux } from './canaux_trait.js';
+import { embouchures, dessinerCote } from './embouchures.js';
+import { dessinerCanaux, bouchesCanaux } from './canaux_trait.js';
+import { rivieres } from './tracer.js';
 import { DEV_SWAP } from './data/placement2.js';
 import { BORDS } from './data/bords.js';
 import { roadPoints, buildRoadSprites, drawRoadSprites, buildRoadside, drawRoadside } from './roadsprites.js';
@@ -179,7 +180,7 @@ export class MapRenderer {
     this.landPath = buildLandPath();
     this.simple = {};
     { const tot = {}; for (const r of RIVERS) if (r.name) tot[r.name] = (tot[r.name] || 0) + r.pts.length; const mx = Math.max(...Object.values(tot));
-      this.rivers = RIVERS.map((r) => ({ path: smoothPath(r.pts), pts: r.pts, major: !!r.major, imp: Math.min(1, Math.pow((tot[r.name] || 4) / mx, 0.55) * (r.major ? 1 : 0.7)) })); }
+      this.rivers = rivieres().map((r) => ({ path: smoothPath(r.pts), pts: r.pts, major: !!r.major, nom: r.name, imp: Math.min(1, Math.pow((tot[r.name] || 4) / mx, 0.55) * (r.major ? 1 : 0.7)) })); }
     this.mountains = generateMountains();
     this.noise = this.ctx.createPattern(makeNoise(), 'repeat');
     this.terrCanvas = document.createElement('canvas');
@@ -633,7 +634,8 @@ export class MapRenderer {
     if (this.layers.relief) {
       ctx.save(); world(); ctx.clip(this.landPath); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       const eauC = this.traitCanaux(s, st); dessinerCanaux(ctx, this.game, 'rive', eauC);
-      for (const pass of [0, 1]) {
+      for (const pass of this.game?.canaux_?.length ? [0, 1, 2] : [0, 1]) {
+        if (pass === 2) dessinerCanaux(ctx, this.game, 'eau', eauC);   // puis l'eau des fleuves une seconde fois, par-dessus le bout des canaux
         for (const r of this.rivers) {
           const px = (1.1 + r.imp * (2.6 + s * 0.085)) * st.river.scale;
           const mo = this.useSprites ? this.seasonMonth() : -1;
@@ -645,7 +647,6 @@ export class MapRenderer {
           }
         }
       }
-      dessinerCanaux(ctx, this.game, 'eau', eauC);
       ctx.restore();
     }
 
@@ -665,11 +666,8 @@ export class MapRenderer {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // trait de côte
-    ctx.lineWidth = (st.coastMode === 'dots' ? 1.9 : 1.3) / s;
-    ctx.strokeStyle = st.coast;
-    ctx.stroke(this.landPath);
-    if (this.layers.relief) { this.drawEmbouchures(s, st); dessinerCanaux(ctx, this.game, 'mer', this.traitCanaux(s, st)); }
+    // trait de côte, ouvert devant les fleuves et les canaux
+    this.drawCote(s, st);
     ctx.restore();
   }
 
@@ -881,16 +879,12 @@ export class MapRenderer {
   }
 
   /** L'épaisseur et les couleurs d'un canal : celles d'une rivière moyenne. */
-  traitCanaux(s, st) { const w = (1.1 + 0.4 * (2.6 + s * 0.085)) * st.river.scale; return { w: Math.max(1, w) / s, bord: 2.4 / s, rive: st.river.bank || 'rgba(246,238,214,0.8)', eau: st.river.water, cote: st.coast, trait: 1.3 / s, px: 1 / s, s }; }
-  /** Les fleuves s'ouvrent sur la mer : le trait de côte suit leurs rives. */
-  drawEmbouchures(s, st) {
-    const ctx = this.ctx, cm = this.cam, x0 = cm.cx - cm.w / 2 / s - 2, x1 = cm.cx + cm.w / 2 / s + 2, y0 = cm.cy - cm.h / 2 / s - 2, y1 = cm.cy + cm.h / 2 / s + 2;
-    const mo = this.useSprites ? this.seasonMonth() : -1;
-    for (const m of embouchures()) {
-      const [x, y] = m.pts[0]; if (x < x0 || x > x1 || y < y0 || y > y1) continue;
-      const [col, f] = RIVER_LOOK[mo >= 0 ? riverState(m.lat, m.lon, mo) : 'std'], px = (1.1 + m.imp * (2.6 + s * 0.085)) * st.river.scale;
-      tracerEmbouchure(ctx, m, Math.max(0.9, px * f) / s, s, col || st.river.water, st.coast, (st.coastMode === 'dots' ? 1.9 : 1.3) / s);
-    }
+  traitCanaux(s, st) { const w = (1.1 + 0.2 * (2.6 + s * 0.085)) * st.river.scale; return { w: Math.max(1, w) / s, bord: 2.4 / s, rive: st.river.bank || 'rgba(246,238,214,0.8)', eau: st.river.water, px: 1 / s, lit: (nom) => { const i = this.rivers.reduce((a, r) => (r.nom === nom ? Math.max(a, r.imp) : a), 0); return Math.max(0.9, (1.1 + i * (2.6 + s * 0.085)) * st.river.scale) / s; }, teinte: ([x, y]) => { const mo = this.useSprites ? this.seasonMonth() : -1; if (mo < 0) return null; const [la, lo] = unproject(x, y); return RIVER_LOOK[riverState(la, lo, mo)][0] || null; } }; }
+  /** Le rivage d'un seul tenant : il remonte les rives de chaque fleuve et de chaque canal. */
+  drawCote(s, st) {
+    const cm = this.cam, vue = [cm.cx - cm.w / 2 / s, cm.cy - cm.h / 2 / s, cm.cx + cm.w / 2 / s, cm.cy + cm.h / 2 / s], mo = this.useSprites ? this.seasonMonth() : -1, c = this.traitCanaux(s, st);
+    const B = !this.layers.relief ? [] : [...embouchures().map((m) => { const [col, f] = RIVER_LOOK[mo >= 0 ? riverState(m.lat, m.lon, mo) : 'std'], px = (1.1 + m.imp * (2.6 + s * 0.085)) * st.river.scale; return { m, w: Math.max(0.9, px * f) / s, eau: col || st.river.water }; }), ...bouchesCanaux(this.game, c.w, c.eau)];
+    dessinerCote(this.ctx, this.landPath, B, { cote: st.coast, trait: (st.coastMode === 'dots' ? 1.9 : 1.3) / s, mer: st.coastMode === 'lines' ? '#d0e3e6' : null, s, vue });
   }
 
   /** Tronçons d'un fleuve par état du mois (gel, crue, étiage…), un tracé par état. */
