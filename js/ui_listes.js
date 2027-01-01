@@ -1,5 +1,5 @@
 // Longues listes : ce qui demande votre attention d'abord, le reste plié par province. Et la cour : ses places comptées, la faction qui sort quand une autre entre.
-import { FACT } from './data/factions.js';
+import { facNom } from './data/factions.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const n0 = (v) => Math.round(v).toLocaleString('fr-FR');
@@ -26,11 +26,11 @@ export const LISTES_UI = {
   /** Laquelle laisse sa place ? data : l'action à reprendre avec la faction choisie. */
   placeHtml(fam, act, data) {
     const g = this.g, me = g.player, W = g.facPower(me), L = g.facPresentes(me).filter((f) => f !== fam).sort((a, b) => W[a] - W[b]), attr = Object.entries(data).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ');
-    return `<div class="card"><b>Votre cour n’a de place que pour ${g.facMax(me)} factions.</b><p class="small">Pour accueillir ${esc(FACT[fam].name)}, l’une doit partir : ses gens perdent leurs postes et ceux qui la suivent vous en voudront.</p><div class="btns col ords">${L.map((f) => { const w = g.facSortieNon(f, me), n = g.courtOf(me).filter((x) => x.fam === f); return `<button data-act="${act}" ${attr} data-out="${f}" class="${w ? 'dis' : ''}" ${w ? `data-why="${esc(w)}"` : ''}>${esc(FACT[f].name)} s’en va<br><small>${n.length} à la cour · influence ${Math.round(100 * W[f])} % · vous perdez ${esc(this.donTxt(f))}</small></button>`; }).join('')}<button data-act="facNon">Annuler</button></div></div>`;
+    return `<div class="card"><b>Votre cour n’a de place que pour ${g.facMax(me)} factions.</b><p class="small">Pour accueillir ${esc(facNom(fam, g.player))}, l’une doit partir : ses gens perdent leurs postes et ceux qui la suivent vous en voudront.</p><div class="btns col ords">${L.map((f) => { const w = g.facSortieNon(f, me), n = g.courtOf(me).filter((x) => x.fam === f); return `<button data-act="${act}" ${attr} data-out="${f}" class="${w ? 'dis' : ''}" ${w ? `data-why="${esc(w)}"` : ''}>${esc(facNom(f, g.player))} s’en va<br><small>${n.length} à la cour · influence ${Math.round(100 * W[f])} % · vous perdez ${esc(this.donTxt(f))}</small></button>`; }).join('')}<button data-act="facNon">Annuler</button></div></div>`;
   },
 };
 export const actsListes = (g) => ({
   pli(d) { (this.plis ||= {})[d.k] = !!d.v; this.renderSheet(); },
   facNon() { this.facRepl = null; this.renderSheet(); },
-  facVire(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); if (this.facVireOk !== d.f) { this.facVireOk = d.f; this.toast('Touchez encore pour confirmer'); return this.renderSheet(); } this.facVireOk = null; const r = g.facSortir(d.f); this.toast(r.ok ? `${FACT[d.f].name} : ${r.n} personnes quittent la cour` : r.reason); g.recompute(); g.emit(false); this.renderSheet(); },
+  facVire(d, el) { if (el?.dataset.why) return this.toast(el.dataset.why); if (this.facVireOk !== d.f) { this.facVireOk = d.f; this.toast('Touchez encore pour confirmer'); return this.renderSheet(); } this.facVireOk = null; const r = g.facSortir(d.f); this.toast(r.ok ? `${facNom(d.f, g.player)} : ${r.n} personnes quittent la cour` : r.reason); g.recompute(); g.emit(false); this.renderSheet(); },
 });

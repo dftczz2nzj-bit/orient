@@ -1,5 +1,5 @@
 // Bilan du royaume : d'où vient chaque grand chiffre, ce qui fait bouger une relation, et ce qu'il y a à régler. Lecture seule : tout vient des mêmes listes que les calculs.
-import { FACT, facCult } from '../data/factions.js';
+import { FACT, facCult, facNom } from '../data/factions.js';
 import { RESOURCES } from '../data/resources.js';
 import { MARKETS } from '../data/marches.js';
 import { TIE_REL } from './sympathies.js';
@@ -29,7 +29,7 @@ export const bilan = {
     const hot = S.filter((s) => s.content < 30).sort((a, b) => a.content - b.content); if (hot.length) add(pl(hot.length, 'lieu mécontent', 'lieux mécontents'), `le pire : ${hot[0].name}, ${Math.round(hot[0].content)}`, 'goSite', { i: hot[0].index }, 1);
     const hun = S.filter((s) => s.food < 0); if (hun.length) add(pl(hun.length, 'lieu en famine', 'lieux en famine'), hun.slice(0, 3).map((s) => s.name).join(', '), 'goSite', { i: hun[0].index }, 1); if (p.net + this.metroSub(pid) < 0) add('Vous perdez de l’or chaque mois', 'voyez le détail des dépenses', 'tab', { t: 'eco' }, 1);
     if (pid === this.player) { const V = new Set(); for (const [a, e, P] of this.guerresAmies(pid)) { const r = this.pair(pid, a); if (!P.ok || !(r.alliance || r.lord) || V.has(a)) continue; V.add(a); add(`${this.polityName(a)}, votre ${r.alliance ? 'allié' : 'protégé'}, est en guerre`, `contre ${this.polityName(e)} : vous pouvez le rejoindre`, 'diploWith', { p: a }); } }
-    for (const f of new Set(this.courtOf(pid).map((x) => x.fam))) { const m = this.facMood(pid, f), w = this.streetOf(pid)[f] || 0; if (m < 42) add(`${FACT[f].name} : la faction gronde`, `loyauté ${Math.round(m)}, ${Math.round(100 * w)} % du peuple la suit`, 'tab', { t: 'factions' }, 1); }
+    for (const f of new Set(this.courtOf(pid).map((x) => x.fam))) { const m = this.facMood(pid, f), w = this.streetOf(pid)[f] || 0; if (m < 42) add(`${facNom(f, pid)} : la faction gronde`, `loyauté ${Math.round(m)}, ${Math.round(100 * w)} % du peuple la suit`, 'tab', { t: 'factions' }, 1); }
     const free = this.chargesOf(pid).filter((c) => !c.who && !c.dev); if (free.length) add(pl(free.length, 'grande charge vacante', 'grandes charges vacantes'), free.map((c) => c.name.toLowerCase()).join(', '), 'tab', { t: 'factions' });
     const R = new Set(S.map((s) => s.region)), ng = [...R].filter((r) => !p.gov[r]?.gov).length, id = this.idleOf(pid).filter((x) => !x.stu); if (ng) add(pl(ng, 'province sans gouverneur', 'provinces sans gouverneur'), id.length ? `${pl(id.length, 'personne')} sans poste à la cour` : 'personne de libre à la cour', 'openGovs', {}); else if (id.length) add(`${pl(id.length, 'personne')} sans poste`, 'un poste, une école ou une mission', 'tab', { t: 'gens' });
     const E = this.embList(pid).filter((e) => !this.ambassador(pid, e.q)).length; if (E) add(pl(E, 'ambassade sans ambassadeur', 'ambassades sans ambassadeur'), '', 'tab', { t: 'gens' });

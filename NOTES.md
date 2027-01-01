@@ -367,3 +367,9 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 ## 58. Limite de villages et vitesse des tours
 - `ENCADRE` (valeur.js) : villages fondés (fermes et mines `foundee`) tenus par province = 2 + 2 par ville + 1 par niveau urbain. `villagesProv(r, pid)` → { n, max, villes, plein }. Vaut pour tous : vocation, fondation à la main, éclaireurs, ordinateur. Les villages en trop restent. Un village devenu ville libère sa place. `LIBRE.ia` ne compte plus ceux du joueur.
 - Vitesse : `riverNbrs` cherche tous les voisins en barge en un passage (mêmes règles que `riverLeg`, à changer ensemble ; test_encadre compare). `memeEau(fn)` garde ces trajets le temps d'un calcul. `socle` ne redessine plus les lits quand un lieu naît (`BASES`, clé = lieux d'origine + fleuves aménagés).
+
+## 59. Saveur des puissances européennes et cour de départ
+- `data/factions_europe.js` (`EUROPE[pays][clé]`) : nom, texte, histoire et lecture des neuf factions `eu_*` pour pt, nl, gb, fr, es, ru. Identifiants, réglages et portraits inchangés. Afficher toujours par `facNom(f, pid)` / `facDe(f, pid)`, pid = la cour où elle siège ; jamais `FACT[f].name`.
+- `data/europe.js` (`PAYS_EU`) : ouvrages (`slotName(…, { pays })`, `wallName(w, pays)`), troupes et navires (`unitName`), monument, palais (`palNom`), charges. Seulement si la cour est restée européenne (`paysEu`).
+- Européens historiques : faction à la main dans `OWNFAC` (court.js).
+- `premiereCour` : 15 personnes à la cour du joueur (`COUR0`). Les ajoutés (`x.prem`) n'ont ni solde ni rancune tant qu'ils sont sans poste, pendant `PREM` mois. `x.pn` : rang de portrait, différent pour chacun dans une même faction.

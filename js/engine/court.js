@@ -2,7 +2,7 @@
 import { POLITIES } from '../data/polities.js';
 import { GENERALS, GOVERNORS, fictional } from '../data/people.js';
 import { HIST } from '../data/familles.js';
-import { FACT, BY, facCult } from '../data/factions.js';
+import { FACT, BY, facCult, facNom } from '../data/factions.js';
 import { RESOURCES } from '../data/resources.js';
 import { mulberry, clamp } from './util.js';
 
@@ -10,8 +10,11 @@ import { CHARGES } from './charges.js';
 export const SKILLS = { tact: 'Tactique', siege: 'Siège', march: 'Marche', cha: 'Charisme', sea: 'Mer', admin: 'Administration', build: 'Construction', order: 'Ordre public', dip: 'Diplomatie', intr: 'Intrigue' };
 /** Les cinq grands talents, moyennes des aptitudes. */
 export const TALENTS = { war: ['Guerre', ['tact', 'tact', 'siege', 'march']], sea: ['Mer', ['sea']], gov: ['Gestion', ['admin', 'admin', 'build', 'order']], dip: ['Diplomatie', ['dip']], intr: ['Intrigue', ['intr']] };
-export const famName = (x) => FACT[x.fam]?.name || '';
+export const COUR0 = 15, PREM = 60;   // gens à la cour du joueur au départ ; mois où ils patientent sans solde
+export const famName = (x) => facNom(x.fam, x.owner || x.k);
 const WOMEN = new Set(['Rani Lakshmibai', 'Tarabai', 'Ahilyabai Holkar', 'Rani Durgavati', 'Chand Bibi', 'Malahayati', 'Cut Nyak Dhien', 'Taytu Betul']), OWNFAC = { Malahayati: 'ma_inong', 'Cut Nyak Dhien': 'ma_inong', 'Taytu Betul': 'af_itegues', 'Barberousse': 'ar_rais', 'Akechi Mitsuhide': 'ja_ronin' };
+// Européens historiques dont le métier seul ne dit pas la faction
+for (const [f, L] of Object.entries({ eu_epee: 'Miguel López de Legazpi,Martim Afonso de Sousa,Nuno da Cunha,Luís de Ataíde,Cristóvão da Gama,Robert Clive,Eyre Coote,Gerard Lake,Hugh Gough,Herbert Kitchener,Charles Napier', eu_fortune: 'Colin Campbell,John Malcolm,Alexeï Kouropatkine', eu_compagnies: 'Warren Hastings,Mountstuart Elphinstone,Antonio van Diemen,Joan Maetsuycker,Gustaaf Willem van Imhoff', eu_macons: 'Gómez Pérez Dasmariñas,Mikhaïl Speranski', eu_freres: 'Yermak,Erofeï Khabarov,Vassili Poïarkov' })) for (const n of L.split(',')) OWNFAC[n] = f;
 /** Quand une civilisation n'a pas de faction de ce type, la plus proche. */
 const ELSE = { eunuque: 'lettres', bourgeois: 'lettres', courtisane: 'royale', marin: 'aventurier', aventurier: 'militaire', lettres: 'religieux', noblesse: 'militaire', marchand: 'lettres', religieux: 'lettres', royale: 'noblesse', militaire: 'noblesse' };
 const WARLIKE = new Set(['militaire', 'noblesse', 'marin', 'aventurier']);
@@ -49,6 +52,7 @@ export const court = {
   mkPerson(pid, kind, female, owner = null, fam = null) {
     const n = this.nextId++, f = fictional(kind === 'g' ? 'general' : 'governor', owner ? this.cultOf(pid) : POLITIES[pid].culture, female ? 4 * (n + 1) : 4 * n + 1 + (n % 3)); f.female = !!female; f.id = `${kind === 'g' ? 'fg' : 'fv'}${n}`; f.k = pid; if (fam) f.fam = fam; if (owner && !FACT[fam] && this.facPresentes(owner).length >= this.facMax(owner)) { f.fam = this.facPour(owner, kind, !!female); const S = FACT[f.fam]?.s; if (S === 'm' || S === 'f') female = f.female = S === 'f'; } f.lvl = 1 + Math.floor(this.rand() * 3);
     this.complete(f, kind); if (owner && this.facBannie(owner, f.fam)) f.fam = this.facPour(owner, kind, !!female) || f.fam; f.name = this.freshName(pid, !!female, FACT[f.fam].c);   // le nom suit la culture de sa faction, où qu'il vive
+    if (owner) { const P = new Set(this.courtOf(owner).filter((x) => x.fam === f.fam && !!x.female === !!f.female && x.pn != null).map((x) => x.pn)); let n = hsh(`${this.seed}|${f.fam}`) % 97; while (P.has(n)) n++; f.pn = n; }   // deux courtisans d'une même faction n'ont pas le même visage tant qu'il reste des portraits
     f.owner = owner; f.status = owner ? 'hired' : 'free'; this.gen.set(f.id, f); return f;
   },
   newGeneral(pid) { return this.mkPerson(pid, 'g', this.rand() < 0.25, pid); },
@@ -59,6 +63,14 @@ export const court = {
     if (!take(best('war'))) this.newGeneral(pid); if (!take(best('gov'))) this.newGovernor(pid);
     if (this.sites.some((s) => s.owner === pid && s.lv.port > 0)) this.mkPerson(pid, 'g', false, pid, 'marin'); this.mkPerson(pid, 'v', this.rand() < 0.5, pid); this.mkPerson(pid, 'v', this.rand() < 0.4, pid);
   },
+  /** Le joueur commence avec une cour de quinze personnes. Ceux qu'on ajoute servent sans solde et sans s'aigrir, tant qu'ils attendent un poste, pendant cinq ans. Tirage à part : le reste de la partie n'en est pas changé. */
+  premiereCour(pid = this.player) {
+    if (!this.polities[pid]) return; const rng = this.rng, port = this.sites.some((s) => s.owner === pid && s.lv.port > 0); this.rng = mulberry(hsh(`cour|${this.seed}|${pid}`));
+    for (let k = 0; this.courtOf(pid).length < COUR0 && k < 40; k++) { const g = k % 3 === 1, x = this.mkPerson(pid, g ? 'g' : 'v', this.rand() < (g ? 0.25 : 0.45), pid, port && k === 4 ? 'marin' : null); x.prem = 1; }
+    this.rng = rng;
+  },
+  /** Compagnon de la première heure encore sans poste : ni solde, ni rancune. */
+  premier(x) { return !!x.prem && this.t < PREM && ['cour', 'voyage'].includes(this.postOf(x)); },
   /** Au départ, une à trois grandes charges sont déjà tenues, selon la taille du royaume. */
   firstCharges(pid) { const n = this.countOwned(pid), k = n > 25 ? 3 : n > 8 ? 2 : 1, C = this.chargesOf(pid); for (const c of [...C.filter((x) => x.k === 'armee'), ...C.filter((x) => x.k !== 'armee')].slice(0, k)) { const x = this.mkPerson(pid, c.t === 'war' || c.t === 'sea' ? 'g' : 'v', this.rand() < 0.25, pid); (this.polities[pid].ch ||= {})[c.k] = x.id; x.ch = c.k; x.since = 0; } },
   /** Candidats libres : par civilisation, il en reste toujours quelques-uns à engager. */
@@ -124,7 +136,7 @@ export const court = {
     const old = [...this.gen.values()].filter((x) => x.called != null && x.status === 'free' && this.isHome(x, pid)); for (const x of old.slice(0, Math.max(0, old.length - 60))) this.gen.delete(x.id);
     this.emit(false); return L;
   },
-  salaryOf(x) { const F = FACT[x.fam]; return x.lvl * 1.2 * F.pay * (this.isHome(x, x.owner) ? 1 : 1.6) + (x.at ? (1 + 0.5 * x.lvl) * (F.style === 'fastueux' ? 2 : 1) : 0); },
+  salaryOf(x) { if (this.premier(x)) return 0; const F = FACT[x.fam]; return x.lvl * 1.2 * F.pay * (this.isHome(x, x.owner) ? 1 : 1.6) + (x.at ? (1 + 0.5 * x.lvl) * (F.style === 'fastueux' ? 2 : 1) : 0); },
   hireCost(x, pid) { return Math.round(x.lvl * 40 * (this.isHome(x, pid) ? 1 : 2 * (1 + this.nv(pid, 'mercCost') / 200))); },
   /** Qualité de commandement d'une force : tactique à terre, science de la mer pour une flotte. */
   command(f, g) { if (!g && f) { const c = this.chiefOf(f); return c ? c.tact * 0.5 : 0; } return !g ? 0 : f && this.isFleet(f) ? g.sea : g.tact; },
@@ -251,7 +263,7 @@ export const court = {
   /** Ce qui fait la loyauté d'une personne : [raison, points]. Le calcul et l'affichage lisent la même liste. */
   loyParts(x, C = this.courtCtx(x.owner)) {
     const pid = x.owner, { p, dom, W, FE, party } = C, F = FACT[x.fam], own = x.k === pid, post = this.postOf(x), idle = post === 'cour' || post === 'voyage', years = x.since != null ? (this.t - x.since) / 12 : 0, L = [], add = (n, v) => { if (Math.abs(v) >= 0.05) L.push([n, v]); };
-    add('Caractère de sa faction', 60 + F.loy); add(own ? 'Né chez vous' : 'Étranger', own ? 5 : -8); if (!x.fictional && F.a === 'royale' && own) add('Sang royal', 25); add('Votre réputation', (p.rep - 60) * 0.15); const edu = idle && (x.stu || x.stg); add(edu ? 'En formation' : idle ? 'Sans poste, il s’aigrit' : 'Un poste à lui', edu ? 2 : idle ? -3 * x.amb : 6); if (x.std?.length) add('Formé à vos frais', 3 * x.std.length); if (this.facHead(pid, x.fam) === x) add('Chef de sa faction', 3); if (this.polities[pid].dlg?.[x.fam]) add('Sa faction gère ses carrières', 3);
+    add('Caractère de sa faction', 60 + F.loy); add(own ? 'Né chez vous' : 'Étranger', own ? 5 : -8); if (!x.fictional && F.a === 'royale' && own) add('Sang royal', 25); add('Votre réputation', (p.rep - 60) * 0.15); const edu = idle && (x.stu || x.stg); add(edu ? 'En formation' : this.premier(x) ? 'Compagnon de la première heure' : idle ? 'Sans poste, il s’aigrit' : 'Un poste à lui', edu ? 2 : this.premier(x) ? 3 : idle ? -3 * x.amb : 6); if (x.std?.length) add('Formé à vos frais', 3 * x.std.length); if (this.facHead(pid, x.fam) === x) add('Chef de sa faction', 3); if (this.polities[pid].dlg?.[x.fam]) add('Sa faction gère ses carrières', 3);
     if (post === 'gouverneur' || post === 'charge') add('Trop longtemps en place', -Math.max(0, years - (post === 'charge' ? 10 : 6)) * 0.5 * x.amb * (this.path(x)?.k === 'mandarin' ? 0.5 : 1)); add('Ses victoires lui montent à la tête', -Math.min(25, (x.vic || 0) * 0.5 * x.amb)); if (p.ch && Object.keys(p.ch).some((k) => this.gen.get(p.ch[k])?.fam === x.fam)) add('Sa faction tient une grande charge', 6); if (dom && dom !== x.fam) add('Une autre faction tient presque tout', -8); if (p.unpaid) add('Soldes impayées', -25);
     add('Produits réclamés par sa faction', [-6, 3, 9][this.famJoy(pid, x.fam)]); add('Budget de sa faction', this.budgetLoy(pid, x.fam)); add('Rivalités de cour', this.feudAim(pid, x.fam, W, FE)); add('Confréries liées à sa faction', this.netLoyal(pid, x.fam)); add('Partis et peuples', this.partyAim(pid, x, party)); return L;
   },

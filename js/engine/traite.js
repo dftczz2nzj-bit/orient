@@ -4,7 +4,7 @@ import { POLITIES } from '../data/polities.js';
 import { NETS } from '../data/reseaux.js';
 import { displayBuilding } from '../data/slots.js';
 import { OCC } from './occupation.js';
-import { FACT } from '../data/factions.js';
+import { FACT, facNom } from '../data/factions.js';
 import { RIVALS } from './society.js';
 
 /** hab, or : ce qui fait un point de prix ; occ : part payée pour un lieu déjà occupé ; fort : prix d'un niveau de fort ; part : participation à partir de laquelle un allié réclame. */
@@ -57,7 +57,7 @@ export const traite = {
   conditions(q, me = this.player) {
     const p = this.pair(me, q), P = POLITIES[q], out = [], add = (c, nom, dit, cost, why = null) => out.push({ c, nom, dit, cost, why }), N = (x) => POLITIES[x]?.short || x, lie = p.lord ? 'Déjà lié par un protectorat' : null;
     const taille = this.sites.reduce((a, s) => a + (s.owner === q && !this.occupe(s) && !this.cachee(s) && s.kind !== 'mer' && s.kind !== 'pont' ? this.prixLieu(s, false) : 0), 0);
-    for (const { f, par } of this.rivalesDe(q, me)) { add(`fac:${f}`, `Chasser de sa cour : ${FACT[f].name}`, `Réclamé par une faction rivale de votre cour : ${FACT[par].name}. Dix ans d’exil. Votre faction y gagne en loyauté ; oubliée, elle s’en plaindra.`, PRIX.fac, this.facSortieNon(f, q) ? 'Sa cour ne tiendrait pas sans elle' : null); out[out.length - 1].par = par; }
+    for (const { f, par } of this.rivalesDe(q, me)) { add(`fac:${f}`, `Chasser de sa cour : ${facNom(f, q)}`, `Réclamé par une faction rivale de votre cour : ${facNom(par, me)}. Dix ans d’exil. Votre faction y gagne en loyauté ; oubliée, elle s’en plaindra.`, PRIX.fac, this.facSortieNon(f, q) ? 'Sa cour ne tiendrait pas sans elle' : null); out[out.length - 1].par = par; }
     add('tribut', 'Un tribut', `${P.short} vous verse 15 % de ses revenus chaque mois (environ ${Math.max(0, Math.round(0.15 * (this.polities[q].income || 0)))} or).`, PRIX.tribut, lie || (p.chauth ? 'Un tribut existe déjà' : null));
     add('protect', 'Votre protectorat', 'Il garde ses terres, vous suit et vous verse un dixième de ses revenus.', clamp(Math.round(PRIX.protect + taille * 0.25), PRIX.protect, 95), lie || (this.lordOf(q) ? `Il dépend déjà de ${N(this.lordOf(q))}` : this.lordOf(me) ? 'Vous dépendez vous-même d’un autre' : null));
     add('passage', 'Le libre passage', 'Vos armées et vos convois traversent ses terres.', PRIX.passage, p.passage ? 'Déjà accordé' : null);
@@ -78,7 +78,7 @@ export const traite = {
       else if (k === 'exclu') { (this.exclus ||= {})[q] = { k: x, by: me, until: this.t + TRAITE.exclu }; for (let n = 0; n < 2; n++) { const s = this.forceCity(x, q); if (s) this.nets[x].com[s.index] = 1; } delete this.nets[x].ban[q]; this.nets[x].pol[q] = 'charte'; this.shiftOp(x, q, 30); this.shiftOp(x, me, 15); this._np = null; dit(`${NETS[x].name} : dix ans d’exclusivité chez ${N(q)}`); }
       else if (k === 'expel') { this.expelNet(x, q, notes); this.shiftOp(x, me, -40); this.polities[me].rep = clamp(this.polities[me].rep - 4, 0, 100); dit(`${N(q)} chasse la confrérie : ${NETS[x].name}`); }
       else if (k === 'compt') { for (const s of S) if (s.owner === q && s.comptoir === x) s.comptoir = null; if (this.polities[x]?.alive) { const r = this.pair(me, x); r.rel = clamp(r.rel - 15, -100, 100); } dit(`${N(q)} ferme les comptoirs de ${N(x)}`); }
-      else if (k === 'fac') { if (this.facSortir(x, q).ok) { (this.polities[q].facBan ||= {})[x] = this.t + COUR.exil; dit(`${N(q)} chasse de sa cour : ${FACT[x].name}`); } }
+      else if (k === 'fac') { if (this.facSortir(x, q).ok) { (this.polities[q].facBan ||= {})[x] = this.t + COUR.exil; dit(`${N(q)} chasse de sa cour : ${facNom(x, me)}`); } }
       else if (k === 'rompre') { this.leaveAlliance(q, x, 0); dit(`${N(q)} rompt avec ${N(x)}`); }
     }
   },
@@ -86,7 +86,7 @@ export const traite = {
   voeuxCour(voeux, conds, me, notes) {
     const servies = new Set(voeux.filter((c) => conds.includes(c.c)).map((c) => c.par)), oubli = new Set(voeux.map((c) => c.par).filter((f) => !servies.has(f))), chassees = new Set(voeux.filter((c) => conds.includes(c.c)).map((c) => c.c.slice(4)));
     for (const x of this.courtOf(me)) { const d = (servies.has(x.fam) ? COUR.servie : oubli.has(x.fam) ? COUR.ignoree : 0) + (chassees.has(x.fam) ? COUR.parente : 0); if (d) x.loy = clamp(x.loy + d, 0, 100); }
-    const dit = (L, t) => { if (L.size) notes.push({ type: 'gov', text: `${[...L].map((f) => FACT[f].name).join(', ')} : ${t}` }); }; dit(servies, `satisfaits du traité, loyauté +${COUR.servie}`); dit(oubli, `déçus, leurs rivaux gardent leur place chez le vaincu, loyauté ${COUR.ignoree}`);
+    const dit = (L, t) => { if (L.size) notes.push({ type: 'gov', text: `${[...L].map((f) => facNom(f, me)).join(', ')} : ${t}` }); }; dit(servies, `satisfaits du traité, loyauté +${COUR.servie}`); dit(oubli, `déçus, leurs rivaux gardent leur place chez le vaincu, loyauté ${COUR.ignoree}`);
   },
   /** L'exclusivité en vigueur chez q : { k, by, until }, ou null. Une nouvelle guerre l'efface. */
   exclu(q) { const x = this.exclus?.[q]; if (!x) return null; if (x.until <= this.t || !this.polities[x.by]?.alive || this.atWar(x.by, q)) { delete this.exclus[q]; return null; } return x; },

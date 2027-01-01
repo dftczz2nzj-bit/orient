@@ -1,6 +1,7 @@
 // Le palais de la capitale (bâtiments spéciaux, dont certains propres à une culture), déplacement de la capitale, changement de culture et drapeau.
 import { POLITIES } from '../data/polities.js';
 import { CULTURES } from '../data/cultures.js';
+import { PAYS_EU } from '../data/europe.js';
 import { clamp } from './util.js';
 
 /** Bâtiments du palais. nat : avantages par niveau (mêmes clés que les ressources) ; cult : cultures qui peuvent le bâtir ; euro : demande une puissance européenne amicale. */
@@ -34,6 +35,8 @@ const HUE = { eu: ['#21468b', '#ffffff'], ar: ['#1b6e3a', '#ffffff'], pe: ['#1f6
 export const palace = {
   /** Culture de la cour : celle d'origine, ou celle qu'elle a adoptée. */
   cultOf(pid) { return this.polities?.[pid]?.cult || POLITIES[pid].culture; },
+  /** Le nom d'un bâtiment du palais dans ce pays. */
+  palNom(k, pid = this.player) { return PAYS_EU[this.paysEu(pid)]?.pal[k] || PALACE[k]?.name || ''; },
   palaceLv(pid, k) { const p = this.polities?.[pid]; return !p || p.move ? 0 : p.palace?.[k] || 0; },
   palaceNat(pid) { const p = this.polities[pid], o = {}; if (!p.palace || p.move) return o; for (const k in p.palace) for (const n in PALACE[k]?.nat || {}) o[n] = (o[n] || 0) + PALACE[k].nat[n] * p.palace[k]; return o; },
   palaceSlots(pid) { const c = this.capitalOf(pid); return 5 + (c != null && this.sites[c].monument ? 1 : 0); },
@@ -80,7 +83,7 @@ export const palace = {
     for (const [pid, p] of Object.entries(this.polities)) {
       if (!p.alive) continue; const N = this.polityName(pid), me = pid === this.player; p.courtI = p.courtI == null ? p.income : p.courtI * 0.75 + p.income * 0.25;   // la cour suit les revenus avec un peu de retard
 
-      if (p.palaceQ && --p.palaceQ.left <= 0) { const k = p.palaceQ.k; p.palaceQ = null; (p.palace ||= {})[k] = (p.palace[k] || 0) + 1; this.dirty = true; if (me) notes.push({ type: 'build', text: `Palais : ${PALACE[k].name}, niveau ${p.palace[k]}` }); }
+      if (p.palaceQ && --p.palaceQ.left <= 0) { const k = p.palaceQ.k; p.palaceQ = null; (p.palace ||= {})[k] = (p.palace[k] || 0) + 1; this.dirty = true; if (me) notes.push({ type: 'build', text: `Palais : ${this.palNom(k, pid)}, niveau ${p.palace[k]}` }); }
       if (p.move) {
         const to = this.sites[p.move.to]; if (to.owner !== pid) { p.move = null; if (me) notes.push({ type: 'gov', text: `${to.name} est perdue : la cour ne déménage plus` }); }
         else if (--p.move.left <= 0) { const o = this.sites[p.capital]; if (o && o.owner === pid) o.content = Math.max(0, o.content - 15); to.content = Math.min(100, to.content + 10); p.capital = to.index; p.move = null; this.dirty = true; this.moveN = (this.moveN || 0) + 1; notes.push({ type: 'gov', site: to.index, p: [pid], text: `${to.name} devient la capitale de ${N}` }); }

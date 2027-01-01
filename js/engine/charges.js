@@ -1,4 +1,5 @@
 // La cour, une seule : ses grandes charges, tenues par des personnes, et le budget que chaque faction réclame. Remplace l'ancienne priorité de cour et son coût abstrait.
+import { PAYS_EU } from '../data/europe.js';
 import { FACT } from '../data/factions.js';
 import { clamp } from './util.js';
 
@@ -34,8 +35,8 @@ export const PART_JOUEUR = 0.1;   // les factions réclament dix fois moins au j
 export const COURT_FROM = 150, CUT_MONTHS = 24;
 
 export const charges = {
-  chargesOf(pid) { return Object.entries(T[this.cultOf(pid)] || T.hi).filter(([k]) => !CHARGES[k].dev || (pid === this.player && typeof window !== 'undefined' && window.__dev)).map(([k, title]) => ({ k, title, ...CHARGES[k], who: this.holderOf(pid, k) })); },
-  chargeTitle(pid, k) { return (T[this.cultOf(pid)] || T.hi)[k] || CHARGES[k]?.name || ''; },
+  chargesOf(pid) { return Object.entries(T[this.cultOf(pid)] || T.hi).filter(([k]) => !CHARGES[k].dev || (pid === this.player && typeof window !== 'undefined' && window.__dev)).map(([k, title]) => ({ k, title: PAYS_EU[this.paysEu(pid)]?.ch[k] || title, ...CHARGES[k], who: this.holderOf(pid, k) })); },
+  chargeTitle(pid, k) { return PAYS_EU[this.paysEu(pid)]?.ch[k] || (T[this.cultOf(pid)] || T.hi)[k] || CHARGES[k]?.name || ''; },
   holderOf(pid, k) { const id = this.polities[pid].ch?.[k], x = id && this.gen.get(id); return x && x.owner === pid && x.ch === k ? x : null; },
   /** Éclat de la cour, de 0 à 1 : il suit les revenus et porte les charges. */
   courtForce(pid) { const x = this.courtBase(pid); return x / (x + 400); },

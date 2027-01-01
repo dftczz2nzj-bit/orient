@@ -1,12 +1,13 @@
 // Où part l'or : grands monuments, pillage du trésor quand une capitale tombe.
 import { POLITIES } from '../data/polities.js';
+import { PAYS_EU } from '../data/europe.js';
 import { clamp } from './util.js';
 const NAMES = { eu: 'Grande cathédrale', ar: 'Grande mosquée', pe: 'Place royale', mu: 'Grand mausolée', hi: 'Grand temple', sk: 'Temple d’or', bu: 'Grande pagode', zh: 'Palais impérial', ja: 'Grand château', ko: 'Grand palais', ma: 'Grande mosquée', no: 'Tente d’or', af: 'Grand palais', tr: 'Grande maison commune' };
 export const MONUMENT_MONTHS = 24, LOOT = 0.5;
 
 export const splendor = {
   monumentsOf(pid) { let n = 0; for (const s of this.sites) if (s.owner === pid && s.monument) n++; return n; },
-  monumentName(s) { return NAMES[s.owner ? this.cultOf(s.owner) : s.culture] || 'Grand monument'; },
+  monumentName(s) { return PAYS_EU[this.paysEu(s.owner)]?.mon || NAMES[s.owner ? this.cultOf(s.owner) : s.culture] || 'Grand monument'; },
   canMonument(i, pid = this.player) {
     const s = this.sites[i], no = (reason) => ({ ok: false, reason });
     if (!s || s.owner !== pid) return no('Ce lieu n’est pas à vous');

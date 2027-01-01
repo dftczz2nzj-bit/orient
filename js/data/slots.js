@@ -1,5 +1,6 @@
 import { REL_NAMES } from './cultures.js';
 import { RESOURCES } from './resources.js';
+import { PAYS_EU } from './europe.js';
 
 // Cinq catégories d'emplacements. Chaque emplacement porte une catégorie au choix, avec 5 niveaux.
 export const CATS = {
@@ -34,8 +35,8 @@ const PORT = ['Embarcadère', 'Port', 'Grand port', 'Arsenal', 'Port de guerre']
 
 export function costOf(cat, lv) { return cat === 'port' ? PORT_COST[lv] : cat === 'def' ? DEF_COST[lv] : COST[lv]; }
 
-export function slotName(cat, lv, { culture = 'hi', owner = 'hi', res = 'riz' } = {}) {
-  if (!lv) return 'Libre';
+export function slotName(cat, lv, { culture = 'hi', owner = 'hi', res = 'riz', pays = null } = {}) {
+  if (!lv) return 'Libre'; const E = owner === 'eu' && PAYS_EU[pays]; if (E && E[cat] && (cat !== 'rel' || culture === 'eu')) return E[cat][lv - 1];   // chaque puissance européenne a ses mots
   if (cat === 'urb') return (owner === 'eu' ? URB_EU : URB)[lv - 1];
   if (cat === 'def') return DEF[lv - 1];
   if (cat === 'port') return PORT[lv - 1];
@@ -43,7 +44,7 @@ export function slotName(cat, lv, { culture = 'hi', owner = 'hi', res = 'riz' } 
   if (cat === 'res') return `${RESOURCES[res].noun} niv. ${lv}`;
   return '';
 }
-export const wallName = (w) => WALL[w];
+export const wallName = (w, pays = null) => (w && PAYS_EU[pays]?.mur[w - 1]) || WALL[w];
 
 /** Bâtiment d'affichage pour le moteur de rendu, déduit des emplacements. */
 export function displayBuilding(site) {

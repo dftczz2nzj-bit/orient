@@ -8,6 +8,7 @@ import { POLITIES } from '../data/polities.js';
 import { RESOURCES, FOOD_PROD, GOLD_MULT, NAT_CAP } from '../data/resources.js';
 import { COST, PORT_COST, WALL_COST, DEF_COST, DEF_BONUS, WALL_BONUS, RELAY_COST, RELAY_TECH, RELAY_MONTHS, RELAY_UP, BUILD_MONTHS, techReq, POP_MAX, displayBuilding, slotName, wallName } from '../data/slots.js';
 import { NAVS, navOf, CLASSES, TECH_ART_MIN } from '../data/troops.js';
+import { PAYS_EU } from '../data/europe.js';
 import { TROOP_NAMES, ART_NAMES, SHIP_NAMES, tierOf } from '../data/cultures.js';
 import { weatherOfSite } from '../climat.js';
 import { clamp } from './util.js';
@@ -337,15 +338,18 @@ export const economy = {
   lvOf(s, cat) { return cat === 'wall' ? s.wall : cat === 'relais' ? s.relais || 0 : cat === 'quai' ? this.quaiLv(s.index) : s.lv[cat]; },
   slotLabel(s, cat) {
     const lv = this.lvOf(s, cat);
-    if (cat === 'wall') return wallName(lv);
+    if (cat === 'wall') return wallName(lv, this.paysEu(s.owner));
     if (cat === 'relais') return 'Relais d’étape';
     if (cat === 'quai') return 'Embarcadère';
     const owner = s.owner ? this.cultOf(s.owner) : 'hi';
-    return slotName(cat, lv, { culture: cat === 'rel' ? this.culteDe(s) : s.culture, owner, res: s.res });
+    return slotName(cat, lv, { culture: cat === 'rel' ? this.culteDe(s) : s.culture, owner, res: s.res, pays: s.owner });
   },
 
   // ---------- troupes ----------
+  /** La puissance européenne qui donne ses mots à ce royaume, ou null ; une cour qui change de culture les perd. */
+  paysEu(pid) { return pid && PAYS_EU[pid] && this.cultOf(pid) === 'eu' ? pid : null; },
   unitName(u) {
+    const E = u.cls === 'art' || (u.cls !== 'ship' && u.cult !== 'eu') ? null : PAYS_EU[this.paysEu(u.owner)]; if (E) return u.cls === 'spe' ? E.spe : E[u.cls === 'ship' ? (E[u.nav] ? u.nav : 'gue') : u.cls][tierOf(u.tech)];
     if (u.cls === 'art') return ART_NAMES[tierOf(u.tech)];
     if (u.cls === 'ship') return (NAVS[u.nav]?.names || SHIP_NAMES)[tierOf(u.tech)];
     if (u.cls === 'spe') return TROOP_NAMES[u.cult].spe;

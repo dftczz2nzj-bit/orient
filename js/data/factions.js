@@ -2,6 +2,7 @@
 // L'archétype (voir ARCH) donne les talents, le caractère, ce que la faction réclame ; les réglages le précisent. gift : avantage du royaume quand la faction est toute-puissante (voir facPower).
 import { NEEDS } from './familles.js';
 import { NOTICES, LIRE } from './notices.js';
+import { EUROPE } from './factions_europe.js';
 export const ARCH = {
   royale: { good: ['cha', 'tact'], loy: 0, amb: 5, pay: 1.5, style: 'fastueux', w: 0.5 },
   noblesse: { good: ['cha', 'march'], loy: 0, amb: 4, pay: 1.2, style: 'charmeur', w: 1 },
@@ -166,3 +167,7 @@ const CULT = { mu: 'pe', tr: 'hi' };
 export const facCult = (c) => (T[c] ? c : CULT[c] || 'hi');
 export const FACT = {}, BY = {};
 for (const [c, L] of Object.entries(T)) BY[c] = L.map(([k, a, s, name, text, look, o = {}]) => { const id = `${c}_${k}`; FACT[id] = { ...ARCH[a], needs: NEEDS[a], ...o, id, c, a, s, name, text, look, notice: NOTICES[id] || '', lire: (LIRE[id] || '').replace(/\*$/, '') }; return id; });
+/** La faction telle qu'on la nomme à la cour de ce pays : les Européens ont chacun leurs gens. Mêmes réglages, autres nom, texte et histoire. */
+const LOCAL = {};
+export const facDe = (f, pid) => { const F = FACT[f], V = F?.c === 'eu' && EUROPE[pid]?.[f.slice(3)]; if (!V) return F; const [name, text, notice, lire] = V; return (LOCAL[`${pid}|${f}`] ||= { ...F, name, text, notice, lire }); };
+export const facNom = (f, pid) => facDe(f, pid)?.name || '';

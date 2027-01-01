@@ -28,8 +28,8 @@ const POOL = {};
 const famUrl = (x) => {
   const F = FACT[x.fam]; if (!F) return ''; const k = F.id + (F.s === 'x' ? (x.female ? '_f' : '_m') : ''); let L = POOL[k];
   if (!L) { L = POOL[k] = (PFAC[k] || '').split(' ').filter((q) => q && HAVE.has(q)); for (let n = 1; n <= 24; n++) if (HAVE.has(`p_${k}_${n}`)) L.push(`p_${k}_${n}`); }
-  const mine = mineOf(k); if (mine.length) return mineUrl(mine[hash(x.id) % mine.length]);   // les portraits importés passent avant ceux du jeu ; toujours le même pour une même personne
-  return L.length ? `assets/v2/portraits/${L[hash(x.id) % L.length]}.webp?v=7` : '';
+  const mine = mineOf(k); if (mine.length) return mineUrl(mine[(x.pn ?? hash(x.id)) % mine.length]);   // les portraits importés passent avant ceux du jeu ; toujours le même pour une même personne
+  return L.length ? `assets/v2/portraits/${L[(x.pn ?? hash(x.id)) % L.length]}.webp?v=7` : '';
 };
 
 /** URL du portrait d'une personne (x.pk : 'g' homme de guerre, 'v' homme de cour), ou '' si aucun n'est disponible. */

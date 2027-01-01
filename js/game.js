@@ -261,7 +261,7 @@ export class Game {
     this.initNets();
     this.gen = this.gov = new Map();   // un seul vivier : généraux, gouverneurs, ambassadeurs (voir engine/court.js)
     for (const k of Object.keys(this.polities)) this.addHistoric(k);
-    for (const k of Object.keys(this.polities)) { this.firstCourt(k); this.firstCharges(k); }
+    for (const k of Object.keys(this.polities)) { this.firstCourt(k); this.firstCharges(k); } this.premiereCour();
   }
 
   // ---------- accès ----------

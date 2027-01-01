@@ -196,7 +196,7 @@ const F = [
   ['mentewab', 1730, 'et', 'af_ras', 'af_itegues', 'L’itégué Mentewab', 'Elle se fait couronner avec son fils, et bâtit sa propre ville sur la colline de Qusquam.'],
   ['chewa', 1555, 'et', 'af_chewa', 'af_debre', 'Les régiments dispersés', 'Trente ans de guerre ont fondu les chewa. Les monastères nourrissent ce qu’il reste du royaume.'],
   ['nakhodas', 1740, 'sw/om', 'af_swahilis', 'af_nakhodas', 'Les nakhodas au conseil', 'Ceux qui commandent les boutres commandent aussi les prix.'],
-  ['jesuites_eu', 1773, 'pt/es/fr', 'eu_jesuites', 'eu_macons', 'La fin des Jésuites', 'Le pape dissout la Compagnie de Jésus. Dans les ports, les loges ouvrent.'],
+  ['jesuites_eu', 1773, 'pt/es/fr', 'eu_jesuites', 'eu_macons', 'La fin des Jésuites', 'Le pape dissout la Compagnie de Jésus. Ses collèges se vident, d’autres prennent la place.'],
   ['compagnies_eu', 1600, 'nl/gb/fr', 'eu_epee', 'eu_compagnies', 'Les actionnaires avant les gentilshommes', 'Le conseil se réunit le mardi, et l’on parle dividendes.'],
   ['compagnie_fin', 1858, 'gb', 'eu_compagnies', 'eu_maison', 'La Couronne reprend les Indes', 'Après le soulèvement, Victoria remplace les actionnaires.'],
   ['freres_eu', 1720, 'gb/fr/nl', 'eu_freres', 'eu_epee', 'Les derniers forbans pendus', 'Madagascar n’est plus un refuge. La marine royale a enfin des frégates rapides.'],
