@@ -72,6 +72,7 @@ import { EVTS, evtDe } from './engine/histoire.js';
 import { TOURNANTS } from './data/tournants.js';
 import { ARRIVEE_UI, actsArrivee } from './ui_arrivee.js';
 import { RESEAU_UI, actsReseau, chgReseau } from './ui_reseau.js';
+import { ACCORD_UI, actsAccord } from './ui_accord.js';
 import { JOURNAL_UI, actsJournal } from './ui_journal.js';
 import { EXPLORER_UI, actsExplorer, toucherOuverture } from './ui_explorer.js';
 import { PANEL, surPC } from './pc.js';
@@ -565,9 +566,9 @@ export class UI {
     return musterHtml(this) + formingAll(this) + gather + (land.length ? retourHtml(this) : '') + merc + groupsHtml(this) + this.massArmyHtml() + (U ? `<div class="btns col ords">${U}</div>` : '') + (land.length ? `<h4>Armées <small class="muted">${land.length}</small></h4>${this.genAllBtn()}${land.map((f) => this.forceRow(f)).join('')}` : '<p class="muted">Aucune armée en campagne.</p>') + this.renfortsHtml();
   }
   genAllBtn() {
-    const g = this.g, L = g.headless(); if (!L.length) return '';
+    const g = this.g, L = g.headless(), ac = this.accordHtml(); if (!L.length) return ac;
     const libres = g.idleOf(g.player).length, ici = L.filter((f) => f.at != null).length, n = Math.min(ici, libres);
-    return `<div class="btns"><button data-act="genAll" class="${n ? 'primary' : 'dis'}" ${n ? '' : `data-why="${libres ? 'Ces armées sont en route : nommez-les à leur arrivée' : 'Personne de libre à la cour'}"`}>Nommer des généraux partout<br><small>${L.length} armée${L.length > 1 ? 's' : ''} sans général · ${libres} personne${libres > 1 ? 's' : ''} libre${libres > 1 ? 's' : ''} à la cour</small></button></div>`;
+    return `<div class="btns"><button data-act="genAll" class="${n ? 'primary' : 'dis'}" ${n ? '' : `data-why="${libres ? 'Ces armées sont en route : nommez-les à leur arrivée' : 'Personne de libre à la cour'}"`}>Nommer des généraux partout<br><small>${L.length} armée${L.length > 1 ? 's' : ''} sans général · ${libres} personne${libres > 1 ? 's' : ''} libre${libres > 1 ? 's' : ''} à la cour</small></button></div>` + ac;
   }
   /** Les renforts en route, à part des armées, avec les mois qui restent. */
   renfortsHtml() {
@@ -1477,6 +1478,7 @@ export class UI {
     const free = [...g.gen.values()].filter((x) => x.status === 'free' && !g.isCrown(x, me)).sort((a, b) => g.talent(b, 'gov') - g.talent(a, 'gov')).slice(0, 8);
     let b = `<div class="stats"><div><i>Sans gouverneur</i><b class="${none.length ? 'neg' : 'pos'}">${none.length} / ${P.length}</b></div><div><i>Libres à la cour</i><b>${idle.length}</b></div><div><i>Candidats</i><b>${[...g.gen.values()].filter((x) => x.status === 'free' && !g.isCrown(x, me)).length}</b></div></div>`;
     b += `<div class="btns">${none.length && idle.length ? '<button class="primary" data-act="govBest">Nommer les meilleurs partout</button>' : ''}<button data-act="govAll">${this.govShowAll ? 'Seulement les provinces vides' : 'Voir toutes les provinces'}</button></div><p class="muted small">L’effet affiché est celui du mois prochain. Un nouveau gouverneur reçoit 20 % des revenus de sa province pour bâtir ; vous pouvez changer.</p>`;
+    b += this.accordHtml();
     return { title: 'Gouverneurs', sub: '<button class="mini" data-act="provBack">‹ Provinces</button>', body: b + (L.slice(0, 15).map((e) => this.govCard(e, idle, free)).join('') || '<p class="muted">Toutes vos provinces ont un gouverneur.</p>') + (L.length > 15 ? `<p class="muted small">Encore ${L.length - 15} provinces : elles apparaissent à mesure que vous nommez.</p>` : '') };
   }
 
@@ -1568,7 +1570,7 @@ export class UI {
   get acts() {
     const g = this.g;
     return {
-      ...actsChantiers(g), ...actsLogistique(), ...actsOeuvre(g), ...actsMonde(g), ...actsValeur(g), ...actsExplorer, ...actsJournal(g), ...actsReseau(g), ...actsArrivee, ...actsSavoir(g), ...actsListes(g),
+      ...actsChantiers(g), ...actsLogistique(), ...actsOeuvre(g), ...actsMonde(g), ...actsValeur(g), ...actsExplorer, ...actsJournal(g), ...actsReseau(g), ...actsAccord(g), ...actsArrivee, ...actsSavoir(g), ...actsListes(g),
       view(d) { const v = d.view; this.dropMulti(); if (this.view === v) return this.closeSheet(); this.g.selected = null; if (v === 'diplo') this.diploTarget = null; this.open(v); },
       close() { this.dropMulti(); this.closeSheet(); },
       tab(d) { if (d.t === 'mer') return this.acts.armTab.call(this, { t: 'marine' }); if (d.t === 'forces') return this.acts.armTab.call(this, { t: 'forces' }); this.tab = d.t; const v = VUE[d.t] || 'royaume'; if (this.view !== v) { g.selected = null; this.open(v); } else this.renderSheet(); $('sheetBody').scrollTop = 0; { const o = document.querySelector('.tabs.sub .on'); if (o) o.parentNode.scrollLeft = o.offsetLeft - 90; } this.renderer.requestDraw(); },
@@ -2156,4 +2158,4 @@ delete this.chSlider[key]; this.openFin('lot', { L: items.slice(0, n).map((it) =
   }
 }
 function lv0(lv, name) { return lv === 0 ? `${name} : nouveaux (niveau 1)` : `${name} niveau ${lv}`; }
-Object.assign(UI.prototype, CARTES, CHANTIERS_UI, LOGI_UI, EXPLORER_UI, JOURNAL_UI, RESEAU_UI, ARRIVEE_UI, OEUVRE_UI, MONDE_UI, VALEUR_UI, SAVOIR_UI, LISTES_UI);
+Object.assign(UI.prototype, CARTES, CHANTIERS_UI, LOGI_UI, EXPLORER_UI, JOURNAL_UI, ACCORD_UI, RESEAU_UI, ARRIVEE_UI, OEUVRE_UI, MONDE_UI, VALEUR_UI, SAVOIR_UI, LISTES_UI);

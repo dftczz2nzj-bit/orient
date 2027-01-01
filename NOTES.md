@@ -315,3 +315,7 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 ## 49. Traquer les armées ennemies
 - `groupPlan` (marechal.js) : toute armée ennemie dans les provinces confiées, ponts et campagne compris, ou à leurs portes, est une cible ; on vise l'étape où elle arrive (`edge.to`). Les armées trop faibles seules s'attendent ; une armée libre coupe la retraite.
 - `f.traque` = l'armée poursuivie ; `rattraper()` (war.js), avant les batailles, la rejoint à portée sur une route voisine, jamais dans ses propres murs. Même règle pour les missions « Défendre une région » et « Traquer ses armées », et pour les autres royaumes.
+
+## 50. Accorder les postes aux peuples
+- `planGouverneurs`, `planGeneraux`, `accorderPostes(quoi)` (gouverneurs.js), affectation optimale dans `affecter.js`. Le contentement compte d'abord, pondéré par la population et le mécontentement ; puis l'or, les vivres, le talent. Écran : `js/ui_accord.js` (Gouverneurs et Armées).
+- `govEffect` recalcule l'humeur des quartiers (`moods`) pour chaque candidat : avant, la culture du gouverneur n'apparaissait pas dans l'effet affiché.
