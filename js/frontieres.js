@@ -7,6 +7,7 @@ import { BBOX } from './data/land.js';
 import { RIVERS, MOUNTS } from './data/relief.js';
 import { embouchures, dessinerCote } from './embouchures.js';
 import { dessinerCanaux, bouchesCanaux } from './canaux_trait.js';
+import { dessinerBassins } from './bassins.js';
 import { cours } from './tracer.js';
 import { edgeClosed } from './climat.js';
 import { traceRoute, milieuRoute } from './traces.js';
@@ -302,10 +303,11 @@ export function carteStrategique(ov, ctx) {
   // les fleuves, par-dessus les frontières qui les suivent (sinon elles les cachent), liseré clair pour les détacher
   world(); ctx.save(); ctx.clip(r.landPath, 'evenodd'); const rv = fleuves(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   const grand = Math.max(2.4, Math.min(4.5, s / 6)), petit = Math.max(1.3, Math.min(3, s / 10));
-  const eauC = { w: (grand + petit) / 2 * px, bord: 1.6 * px, rive: 'rgba(232,244,250,0.85)', eau: '#2476b8', px, lit: (n) => (cours().some((r) => r.nom === n && r.major) ? grand : petit) * px }; dessinerCanaux(ctx, g, 'rive', eauC);
+  const eauC = { w: (grand + petit) / 2 * px, bord: 1.6 * px, rive: 'rgba(232,244,250,0.85)', eau: '#2476b8', px, lit: (n) => (cours().some((r) => r.nom === n && r.major) ? grand : petit) * px }; dessinerBassins(ctx, 'rive', '#58646c', px); dessinerCanaux(ctx, g, 'rive', eauC);
   for (const [c, plus] of [['rgba(232,244,250,0.85)', 1.6], ['#2476b8', 0]]) { ctx.strokeStyle = c; ctx.lineWidth = (grand + plus) * px; ctx.stroke(rv.grands); ctx.lineWidth = (petit + plus) * px; ctx.stroke(rv.petits); }
   dessinerCanaux(ctx, g, 'eau', eauC);
   if (g.canaux_?.length) { ctx.strokeStyle = '#2476b8'; ctx.lineWidth = grand * px; ctx.stroke(rv.grands); ctx.lineWidth = petit * px; ctx.stroke(rv.petits); }
+  dessinerBassins(ctx, 'eau', MER);
   ctx.restore();
   dessinerCote(ctx, r.landPath, [...embouchures().map((m) => ({ m, w: (m.major ? grand : petit) * px, eau: '#2476b8' })), ...bouchesCanaux(g, eauC.w, eauC.eau)], { cote: '#58646c', trait: px, mer: MER, s, vue: [cam.cx - cam.w / 2 / s, cam.cy - cam.h / 2 / s, cam.cx + cam.w / 2 / s, cam.cy + cam.h / 2 / s] }); dessinerCanaux(ctx, g, 'chantier', eauC);
   // routes terrestres

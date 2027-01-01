@@ -6,6 +6,7 @@ import { carteStrategique } from './frontieres.js';
 import { seaCurve, traceRoute } from './traces.js';
 import { embouchures, dessinerCote } from './embouchures.js';
 import { dessinerCanaux, bouchesCanaux } from './canaux_trait.js';
+import { dessinerBassins } from './bassins.js';
 import { rivieres } from './tracer.js';
 import { DEV_SWAP } from './data/placement2.js';
 import { BORDS } from './data/bords.js';
@@ -633,7 +634,7 @@ export class MapRenderer {
     // fleuves : par-dessus le décor, largeur selon l'importance
     if (this.layers.relief) {
       ctx.save(); world(); ctx.clip(this.landPath); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      const eauC = this.traitCanaux(s, st); dessinerCanaux(ctx, this.game, 'rive', eauC);
+      dessinerBassins(ctx, 'rive', st.coast, 1.3 / s); const eauC = this.traitCanaux(s, st); dessinerCanaux(ctx, this.game, 'rive', eauC);
       for (const pass of this.game?.canaux_?.length ? [0, 1, 2] : [0, 1]) {
         if (pass === 2) dessinerCanaux(ctx, this.game, 'eau', eauC);   // puis l'eau des fleuves une seconde fois, par-dessus le bout des canaux
         for (const r of this.rivers) {
@@ -647,6 +648,7 @@ export class MapRenderer {
           }
         }
       }
+      dessinerBassins(ctx, 'eau', st.coastMode === 'lines' ? '#d0e3e6' : st.river.water);
       ctx.restore();
     }
 
