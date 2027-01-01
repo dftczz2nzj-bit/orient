@@ -1,17 +1,17 @@
 // Les autres grands projets : ligne de défense, province modèle, irrigation, capitale, façade maritime. Même moteur et même financement que les grands projets de transport.
 import { POLITIES } from '../data/polities.js';
 export const IRRIG = { or: 700, mois: 14, gain: 25 };
-const GENRES = { defense: ['🏰', 'Ligne de défense'], province: ['🌾', 'Mise en valeur'], eau: ['💧', 'Irrigation'], capitale: ['🏛', 'Capitale'], marine: ['⚓', 'Façade maritime'] };
+const GENRES = { reseau: ['🛣', 'Réseau'], defense: ['🏰', 'Ligne de défense'], province: ['🌾', 'Mise en valeur'], eau: ['💧', 'Irrigation'], capitale: ['🏛', 'Capitale'], marine: ['⚓', 'Façade maritime'] };
 export const desseins = {
   desGenre(k) { return GENRES[k]; },
   /** Prix d'un lieu mené au niveau `to`, chantiers en cours compris comme payés. */
-  nivPrix(i, cat, to, pid = this.player) { const s = this.sites[i], q = s.queue.find((x) => x.kind === 'build' && x.cat === cat); let c = 0; for (let v = this.lvOf(s, cat) + (q ? 2 : 1); v <= to; v++) c += this.buildCostOf(pid, cat, v, s); return c; },
+  nivPrix(i, cat, to, pid = this.player, de = 0) { const s = this.sites[i], q = s.queue.find((x) => x.kind === 'build' && x.cat === cat); let c = 0; for (let v = Math.max(de + 1, this.lvOf(s, cat) + (q ? 2 : 1)); v <= to; v++) c += this.buildCostOf(pid, cat, v, s); return c; },
   /** Lieux menés à un niveau : ce qui peut s'ouvrir maintenant, ce qui reste. */
   nivPlan(q, pid = this.player) {
-    const L = [], R = { fait: 0, cours: 0, why: '', tot: 0, reste: 0 }; for (const [i, cat] of q.L) { const s = this.sites[i]; if (s.owner !== pid) { R.why = `${s.name} n’est plus à vous`; R.fait++; continue; } const c = this.lvOf(s, cat); if (c >= q.to) { R.fait++; continue; } R.tot += this.nivPrix(i, cat, q.to, pid); const t = s.queue.find((x) => x.kind === 'build' && x.cat === cat); if (t) { R.cours++; R.reste = Math.max(R.reste, t.left); continue; } const P = this.canBuild(i, cat, c + 1, pid); if (P.ok) L.push([i, cat, P]); else R.why = `${s.name} : ${P.reason}`; }
+    const L = [], R = { fait: 0, cours: 0, why: '', tot: 0, reste: 0 }; for (const [i, cat] of q.L) { const s = this.sites[i]; if (s.owner !== pid) { R.why = `${s.name} n’est plus à vous`; R.fait++; continue; } const c = this.lvOf(s, cat); if (c >= q.to) { R.fait++; continue; } R.tot += this.nivPrix(i, cat, q.to, pid, q.de || 0); const t = s.queue.find((x) => x.kind === 'build' && x.cat === cat); if (t) { R.cours++; R.reste = Math.max(R.reste, t.left); continue; } const P = this.canBuild(i, cat, c + 1, pid); if (P.ok) L.push([i, cat, P]); else R.why = `${s.name} : ${P.reason}`; }
     return { ...R, L, n: q.L.length };
   },
-  rtePlan(q, pid = this.player) { const R = { fait: 0, cours: 0, reste: 0, tot: 0, L: [], why: '' }; for (const [a, b] of q.L) { const r = this.roadAt(a, b), to = r && Math.min(q.to, this.roadMax(r)); if (!r || r.l >= to) { R.fait++; continue; } const u = this.roadUp[Math.min(a, b) * 4096 + Math.max(a, b)]; for (let v = r.l + (u?.left ? 2 : 1); v <= to; v++) R.tot += this.roadCost(r, v); if (u?.left) { R.cours++; R.reste = Math.max(R.reste, u.left); } else { const w = this.roadWhy(r, pid); if (w) R.why = w; else R.L.push(r); } } return { ...R, n: q.L.length }; },
+  rtePlan(q, pid = this.player) { const R = { fait: 0, cours: 0, reste: 0, tot: 0, L: [], why: '' }, T = q.L.flatMap(([a, b]) => this.tronconsDe(a, b)); for (const [a, b] of T) { const r = this.roadAt(a, b), to = r && Math.min(q.to, this.roadMax(r)); if (!r || r.l >= to) { R.fait++; continue; } const u = this.roadUp[Math.min(a, b) * 4096 + Math.max(a, b)]; for (let v = Math.max((q.de || 0) + 1, r.l + (u?.left ? 2 : 1)); v <= to; v++) R.tot += this.roadCost(r, v); if (u?.left) { R.cours++; R.reste = Math.max(R.reste, u.left); } else { const w = this.roadWhy(r, pid); if (w) R.why = w; else R.L.push(r); } } return { ...R, n: T.length }; },
   /** État d'un ouvrage de ces projets (voir etatOuvrage). */
   etatDessein(w, pid = this.player) {
     const P = w.k === 'niv' ? this.nivPlan(w.q, pid) : w.k === 'rte' ? this.rtePlan(w.q, pid) : null;
@@ -52,6 +52,7 @@ export const desseins = {
     const c = S[this.capitalOf(pid)]; if (c && c.kind === 'ville') out.push(this.dessein('capitale', `Grandeur de ${c.name}`, 'Une capitale plus peuplée, plus riche et mieux gardée', [['La ville', [niv('Centre urbain de niveau 5', [c], 'urb', 5), ...[1, 2].map((n) => ({ k: 'faubourg', q: { i: c.index, n }, nom: n > 1 ? 'Second quartier neuf' : 'Quartier neuf', vue: [c.index], cost: n > 1 ? 6000 : 2500 })), this.regle >= 2 && !c.aqua ? { k: 'aqueduc', q: { i: c.index }, nom: 'Eau de la ville', vue: [c.index], cost: this.eauPlan('aqueduc', c.index, pid).cost || 2500 } : null]], ['Écoles et lieux de culte', [c.lv.rel > 0 ? niv('Lieu de culte de niveau 4', [c], 'rel', 4) : null]], ['La garde', [niv('Défenses de niveau 4', [c], 'def', 4), c.lv.def > 0 ? niv('Enceinte de niveau 3', [c], 'wall', 3) : null]], ['Le monument', [c.monument ? null : { k: 'monument', q: { i: c.index }, nom: this.monumentName(c), vue: [c.index], cost: this.canMonument(c.index, pid).cost || 0 }]]], pid));
     // les ports
     const M = moi.filter((s) => s.coastal && s.lv.port > 0).sort((a, b) => b.lv.port - a.lv.port || b.pop - a.pop); if (M.length >= 2) { const A = M.slice(0, 3), B = M.slice(3, 9); out.push(this.dessein('marine', 'Façade maritime', `${A.length + B.length} ports agrandis et défendus : plus de commerce, de grands navires, des côtes sûres`, [[`Grands ports : ${A.map((s) => s.name).join(', ')}`, [niv('Ports de niveau 5', A, 'port', 5), niv('Défenses de niveau 3', A, 'def', 3)]], ['Ports d’appui', [niv('Ports de niveau 3', B, 'port', 3), niv('Défenses de niveau 2', B, 'def', 2)]]], pid)); }
+    out.unshift(...this.desseinsReseau(pid));
     const pris = new Set((this.projets_ || []).map((p) => p.nom)); return out.filter((p) => p && !pris.has(p.nom));
   },
 };

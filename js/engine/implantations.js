@@ -228,7 +228,7 @@ export const implantations = {
       if (l.reste > 0 || l.ponts) continue; const k = Math.min(l.a, l.b) * 4096 + Math.max(l.a, l.b), u = this.roadUp[k]; if (!this.passages(l.a, l.b).length) { l.ponts = []; continue; }
       this.roads = this.roads.filter((r) => !(r.kind === 'land' && ((r.a === l.a && r.b === l.b) || (r.a === l.b && r.b === l.a)))); this.adj = this.adj.map((L, i) => (i === l.a ? L.filter((e) => !(e.kind === 'land' && e.to === l.b)) : i === l.b ? L.filter((e) => !(e.kind === 'land' && e.to === l.a)) : L));
       this.ouvrirLien(l); if (!l.ponts.length) continue; const P = [l.a, ...l.ponts, l.b];
-      if (u) { for (let q = 1; q < P.length; q++) this.roadUp[Math.min(P[q - 1], P[q]) * 4096 + Math.max(P[q - 1], P[q])] = { n: u.n || 0, by: u.by, left: u.left || 0 }; delete this.roadUp[k]; }
+      if (u) { for (let q = 1; q < P.length; q++) this.roadUp[Math.min(P[q - 1], P[q]) * 4096 + Math.max(P[q - 1], P[q])] = { n: u.n || 0, by: u.by, left: u.left || 0, ...(u.gc ? { gc: u.gc, m0: u.m0 } : {}) }; delete this.roadUp[k]; }
       const refaire = (T, de = null) => { for (let q = de == null ? 1 : 0; q < T.length; q++) { const x = q ? T[q - 1] : de, y = T[q]; if (x === l.a && y === l.b) { T.splice(q, 0, ...l.ponts); q += l.ponts.length; } else if (x === l.b && y === l.a) { T.splice(q, 0, ...[...l.ponts].reverse()); q += l.ponts.length; } } };
       for (const p of Object.values(this.polities)) for (const r of p.routes || []) refaire(r.path); for (const v of Object.values(this.voies || {})) if (Array.isArray(v.path)) refaire(v.path); for (const f of this.forces.values()) if (f.route?.length && f.at != null) refaire(f.route, f.edge ? null : f.at);
       this._re = null; this.initRoads();

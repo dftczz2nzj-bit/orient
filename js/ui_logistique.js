@@ -2,6 +2,7 @@
 import { openCarte, epingle } from './carte.js';
 import { scene } from './carte_detail.js';
 import { ARMES } from './engine/logistique.js';
+import { ROAD } from './engine/routes.js';
 import { importance } from './frontieres.js';
 import { pointsRoute } from './traces.js';
 import { project, unproject } from './geo.js';
@@ -37,7 +38,7 @@ export const LOGI_UI = {
     const eaux = (w) => { if (w.eaux) return w; if (w.k === 'fleuve') { const B = g.fleuvePlan(w.q.nom, w.q.vers ?? null).brins; return B ? { ...w, eaux: { brins: B } } : null; } if (w.k === 'lit') { const P = g.litPlan(w.q.i, w.q.j); return P.pts ? { ...w, eaux: { nom: P.nom, pts: P.pts } } : null; } return w; };
     const montrer = (p, k = null, cadre = true) => {
       A.pv = p; A.tr = k; A.apres = !!p; if (!p) return; const L = p.L.map(eaux).filter(Boolean); if (!p.M) { p.M = g.avecOuvrages(L, o(), (plus) => g.logiDe(A.de, o(), plus)); p.B = g.logiBilan(p.M); }
-      p.traits = L.filter((w) => !['cite', 'lot'].includes(w.k)).flatMap((w) => (w.k === 'fleuve' ? g.tracesCanal({ brins: w.eaux.brins }) : w.k === 'lit' ? [g.traceCanal({ a: w.q.i, b: w.q.j, pts: w.eaux.pts })] : w.k === 'voie' ? w.q.L.map(([a, b]) => C.routes.find((q) => (q.r.a === a && q.r.b === b) || (q.r.a === b && q.r.b === a))?.pts || [a, b].map((i) => [S[i].x, S[i].y])) : [w.ligne || w.vue.map((i) => [S[i].x, S[i].y])]).map((T) => ({ T, k: w.k, tr: w.tr })));
+      p.traits = L.filter((w) => !['cite', 'lot'].includes(w.k)).flatMap((w) => (w.k === 'fleuve' ? g.tracesCanal({ brins: w.eaux.brins }) : w.k === 'lit' ? [g.traceCanal({ a: w.q.i, b: w.q.j, pts: w.eaux.pts })] : w.k === 'voie' ? w.q.L.map(([a, b]) => C.routes.find((q) => (q.r.a === a && q.r.b === b) || (q.r.a === b && q.r.b === a))?.pts || [a, b].map((i) => { const z = g.lieuP(i); return [z.x, z.y]; })) : [w.ligne || w.vue.map((i) => [S[i].x, S[i].y])]).map((T) => ({ T, k: w.k, tr: w.tr })));
       if (cadre) cadrerPv(); cumuler(p);
     };
     /** L'effet cumulé, tronçon après tronçon : ce que gagne chacun une fois les précédents faits. Calculé en douceur, un tronçon à la fois. */
@@ -47,7 +48,7 @@ export const LOGI_UI = {
     };
     const cumulT = (p, t) => (t.cum == null || p.tr.length < 2 ? '' : ` · cumul −${Math.max(0, Math.round(100 * (1 - t.cum / p.avant)))} %`);
     // ---------- dessiner son propre projet ----------
-    const OUTILS = { canal: ['Canal', 'Touchez le départ, puis l’arrivée : une ville, une ferme, une mine, un pont… ou un fleuve où naîtra une cité.'], fleuve: ['Fleuve', 'Touchez un cours d’eau clair : il devient navigable jusque-là.'], cite: ['Cité', 'Touchez un fleuve navigable ou un lac.'], route: ['Route', 'Touchez deux de vos lieux, ponts compris : meilleur niveau, avec relais.'], quai: ['Embarcadère', 'Touchez un fleuve navigable, ou que ce projet rend navigable : au croisement d’une route, dans un de vos lieux ou sur la rive nue.'], halage: ['Halage', 'Touchez un fleuve ou un canal : ses embarcadères passent au meilleur niveau.'] };
+    const OUTILS = { canal: ['Canal', 'Touchez le départ, puis l’arrivée : une ville, une ferme, une mine, un pont… ou un fleuve où naîtra une cité.'], fleuve: ['Fleuve', 'Touchez un cours d’eau clair : il devient navigable jusque-là.'], cite: ['Cité', 'Touchez un fleuve navigable ou un lac.'], route: ['Route', 'Touchez deux de vos lieux, ponts compris, ou un embarcadère ou une cité prévus : la route les attendra.'], quai: ['Embarcadère', 'Touchez un fleuve navigable, ou que ce projet rend navigable : au croisement d’une route, dans un de vos lieux ou sur la rive nue.'], halage: ['Halage', 'Touchez un fleuve ou un canal : ses embarcadères passent au meilleur niveau.'] };
     const dessiner = (p = null) => {
       const L = p ? g.demonter({ ...p, L: p.L.map(eaux).filter(Boolean) }) : []; A.idees = A.vue = A.vers = null; A.tr = null; A.ed = { L, out: 'canal', deb: null, hist: [], nom: p ? p.nom : null, H: g.poles(A.de), id: p?.id || null, dit: '' }; A.ed.base = g.mesurer([], A.ed.H, o()); rebatir(); if (L.length) cadrerPv();
     };
@@ -63,9 +64,9 @@ export const LOGI_UI = {
     const tracer = (x, y) => {
       const E = A.ed, [lat, lon] = unproject(x, y), r = 26 / ech * KM, non = (why) => { this.toast(why, 2800); };
       if (E.out === 'canal' || E.out === 'route') {
-        const z = E.out === 'canal' ? g.boutTrace(lat, lon, E.L, o(), r) : (() => { const q = g.boutTrace(lat, lon, [], o(), r); return typeof q.e === 'number' ? q : { why: 'Touchez un de vos lieux' }; })(); if (z.why) return non(z.why);
+        const z = E.out === 'canal' ? g.boutTrace(lat, lon, E.L, o(), r) : g.boutTrace(lat, lon, E.L, o(), r, me, true); if (z.why) return non(z.why);
         if (E.deb == null) { E.deb = z.e; return; } if (JSON.stringify(E.deb) === JSON.stringify(z.e)) { E.deb = null; return; }
-        const w = g.ouvrageTrace(E.out, E.deb, z.e, E.L, o(), r); if (w.why) return non(w.why); ajouter(w.w); E.deb = z.e; return;   // on enchaîne depuis l'arrivée
+        const w = g.ouvrageTrace(E.out, E.deb, z.e, E.L, { ...o(), to: E.to || 4, rl: E.rl ?? 3 }, r); if (w.why) return non(w.why); ajouter(w.w); E.deb = z.e; return;   // on enchaîne depuis l'arrivée
       }
       const w = g.ouvrageTrace(E.out, { lat, lon }, null, E.L, o(), r); if (w.why) return non(w.why); ajouter(w.w);
     };
@@ -161,7 +162,7 @@ export const LOGI_UI = {
     const pDessin = () => {
       const E = A.ed, p = E.p, x = Math.round(100 * (1 - p.apres / p.avant)), chaine = E.out === 'canal' || E.out === 'route';
       return `<div class="lg-vif"><b class="${x > 0 ? 'pos' : ''}">${x > 0 ? `−${x}` : 0} %</b><span>${tempsDe(p.avant)} → ${tempsDe(p.apres)}<small>${lances().length ? 'en plus de vos projets lancés' : 'entre vos grandes villes et vos terres'}</small></span><span class="lg-prix">${n0(p.cost)} or${p.L.length ? `<small>${p.or == null ? 'marchands…' : p.or >= 1 ? `+${n0(p.or)} or par mois` : 'rien des marchands'}</small>` : ''}</span></div>`
-        + `<div class="chips lg-ch">${Object.entries(OUTILS).map(([k, [t]]) => btn(`eo:${k}`, t, E.out === k)).join('')}</div><p class="small">${E.deb != null && chaine ? `Depuis <b>${esc(typeof E.deb === 'object' ? 'cette cité' : S[E.deb].name)}</b> : touchez l’arrivée.` : OUTILS[E.out][1]}</p>${E.dit ? `<p class="small lg-dit">${esc(E.dit)}</p>` : ''}`
+        + `<div class="chips lg-ch">${Object.entries(OUTILS).map(([k, [t]]) => btn(`eo:${k}`, t, E.out === k)).join('')}</div><p class="small">${E.deb != null && chaine ? `Depuis <b>${esc(typeof E.deb === 'object' ? 'cette cité' : S[E.deb].name)}</b> : touchez l’arrivée.` : OUTILS[E.out][1]}</p>${E.out === 'route' ? `<div class="chips lg-ch">${[[2, ROAD[2].name], [3, ROAD[3].name], [4, 'Au mieux']].map(([v, t]) => btn(`et:${v}`, t, (E.to || 4) === v)).join('')}</div><div class="chips lg-ch">${[[0, 'Sans relais'], [1, 'Relais I'], [2, 'II'], [3, 'Au mieux']].map(([v, t]) => btn(`er:${v}`, t, (E.rl ?? 3) === v)).join('')}</div>` : ''}${E.dit ? `<p class="small lg-dit">${esc(E.dit)}</p>` : ''}`
         + `<div class="btns">${btn('esave', 'Enregistrer', false, 'primary')}${btn('esuite', 'Lancer…')}</div><div class="chips lg-ch">${E.hist.length ? btn('eundo', '↶ Annuler') : ''}${E.deb != null && chaine ? btn('efin', 'Autre départ') : ''}${p.L.length ? btn(`gap:${A.apres ? 0 : 1}`, A.apres ? 'Voir aujourd’hui' : 'Voir achevé') + btn('enom', 'Nommer') : ''}${btn('eret', '‹ Retour')}</div>`
         + (p.tr.length ? `<h4>${esc(p.nom)}</h4>${p.tr.map((t, k) => `<div class="row lg-id ${A.tr === k ? 'on' : ''}"><button class="lg-nom" data-cact="gt:${k}"><b><i class="lg-num ${t.sorte}">${k + 1}</i>${esc(t.nom)}</b><small>${compte(p.L.filter((w) => w.tr === k))}${t.g >= 0.017 ? ` · <span class="pos">−${tempsDe(t.g)}</span>` : ''}${cumulT(p, t)} · ${n0(p.L.reduce((q, w) => q + (w.tr === k ? w.cost : 0), 0))} or</small></button><button class="mini bad" data-cact="ex:${k}">✕</button></div>${A.tr === k ? p.L.filter((w) => w.tr === k && w.q.bac && t.sorte !== 'bac').map((w) => `<div class="row"><span class="grow"><small>${esc(w.nom)} · ${n0(w.cost)} or</small></span><button class="mini bad" data-cact="eb:${w.q.lat}_${w.q.lon}">✕</button></div>`).join('') : ''}`).join('')}` : '');
     };
@@ -172,7 +173,7 @@ export const LOGI_UI = {
       const lgT = p.tr.map((t, k) => {
         const e = X.T[k], L = p.L.filter((w) => w.tr === k), fini = e.faits === e.n, marche = a && t.on, sub = fini ? 'achevé' : marche ? (p.pause ? 'en pause' : e.cours ? `${pl(e.cours, 'chantier')} en cours` : 'attend son tour') : compte(L), ouvert = A.tr === k;
         return `<div class="row lg-id ${ouvert ? 'on' : ''}"><button class="lg-nom" data-cact="gt:${k}"><b><i class="lg-num ${t.sorte}">${k + 1}</i>${esc(t.nom)}</b><small>${sub}${fini ? '' : gainT(t) + cumulT(p, t)}</small></button>${fini ? '<b class="pos">✓</b>' : `<button class="mini ${marche ? 'on' : ''}" data-cact="gl:${k}">${marche ? 'Arrêter' : 'Lancer'}<br><small>${n0(e.reste)} or</small></button>`}</div>`
-          + (ouvert ? `<div class="lg-det">${p.L.map((w, i) => { if (w.tr !== k) return ''; const q = X.E[i]; return `<div class="row"><span class="grow">${esc(w.nom)}${w.q.Q?.length ? `<small>${w.q.Q.slice(0, 6).map(([i]) => esc(typeof i === 'object' ? p.L.find((c) => c.k === 'cite' && Math.abs(c.q.lat - i.lat) < 0.01 && Math.abs(c.q.lon - i.lon) < 0.01)?.q.nom || 'cité neuve' : S[i].name)).join(', ')}${w.q.Q.length > 6 ? ` et ${w.q.Q.length - 6} autres` : ''}</small>` : w.k === 'voie' ? `<small>${w.q.L.length} tronçons au meilleur niveau, ${w.q.R.length} relais</small>` : ''}${q.e === 'attend' ? `<small>${/embarcad|fleuve navigable|Touchez|Un des bouts|Après la cité/i.test(q.why || '') ? 'après l’ouvrage dont il dépend' : esc(q.why || '')}</small>` : ''}</span>${dit[q.e](q)}</div>`; }).join('')}</div>` : '');
+          + (ouvert ? `<div class="lg-det">${p.L.map((w, i) => { if (w.tr !== k) return ''; const q = X.E[i]; return `<div class="row"><span class="grow">${esc(w.nom)}${w.q.Q?.length ? `<small>${w.q.Q.slice(0, 6).map(([i]) => esc(typeof i === 'object' ? p.L.find((c) => c.k === 'cite' && Math.abs(c.q.lat - i.lat) < 0.01 && Math.abs(c.q.lon - i.lon) < 0.01)?.q.nom || 'cité neuve' : S[i].name)).join(', ')}${w.q.Q.length > 6 ? ` et ${w.q.Q.length - 6} autres` : ''}</small>` : w.k === 'voie' ? `<small>${w.q.L.length} tronçons ${w.q.to ? `en ${ROAD[w.q.to].name.toLowerCase()}` : 'au meilleur niveau'}, ${w.q.R.length} relais</small>` : ''}${q.e === 'attend' ? `<small>${/embarcad|fleuve navigable|Touchez|Un des bouts|Après la cité/i.test(q.why || '') ? 'après l’ouvrage dont il dépend' : esc(q.why || '')}</small>` : ''}</span>${dit[q.e](q)}</div>`; }).join('')}</div>` : '');
       }).join('');
       return `<h3>${esc(p.nom)}</h3><p class="small">${gainP(p)}</p><div class="chips lg-ch">${btn('gap:0', 'Aujourd’hui', !A.apres)}${btn('gap:1', 'Une fois achevé', A.apres)}</div><p class="small muted">Depuis ${esc(nomDe())} : ${tempsDe(MM() === M ? B.moy : p.B.moy)} en moyenne.</p>`
         + (lance ? `<div class="row"><span class="grow"><b>${n0(X.lance)} or à payer</b><small>${this.finDit(p)}</small></span>${btn('gfin', 'Financement')}</div>` : `<p class="small muted">${n0(X.reste)} or en tout. Vous choisirez le financement au lancement.</p>`)
@@ -216,6 +217,7 @@ export const LOGI_UI = {
         if (c === 'a') { A.arme = v; calcul(); } else if (k === 'eau' || k === 'mer') { A[k] = !A[k]; calcul(); } else if (k === 'mois') { A.mois = A.mois == null ? g.month : null; calcul(); }
         else if (k === 'ici') { A.de = [A.vers]; A.vers = null; calcul(); } else if (k === 'fermer') { A.vers = A.idees = A.vue = A.gp = A.pv = A.ed = null; }
         else if (k === 'ed') { if (!Array.isArray(A.gp)) A.gp = null; dessiner(g.brouillon); } else if (k === 'emod') dessiner(A.pv);
+        else if (c === 'et') A.ed.to = +v; else if (c === 'er') A.ed.rl = +v;
         else if (c === 'eo') { A.ed.out = v; A.ed.deb = null; } else if (k === 'efin') A.ed.deb = null; else if (c === 'ex') { A.tr = null; retirer(+v); } else if (c === 'eb') { garder(); A.ed.L = A.ed.L.filter((w) => !(w.q.bac && `${w.q.lat}_${w.q.lon}` === v)); rebatir(); }
         else if (k === 'eundo') { A.ed.L = A.ed.hist.pop(); A.ed.deb = null; A.tr = null; A.ed.dit = ''; rebatir(); }
         else if (k === 'enom') { const t = window.prompt('Nom du projet', A.ed.p.nom || ''); if (t != null) { A.ed.nom = t.replace(/[<>&"]/g, '').trim().slice(0, 40) || null; rebatir(); } }

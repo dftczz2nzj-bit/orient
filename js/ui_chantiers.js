@@ -137,7 +137,7 @@ export const CHANTIERS_UI = {
   /** Les grands ouvrages : fleuves, canaux, réseaux, défense. */
   tProjets() {
     const g = this.g, big = (d, t, sub) => `<button data-act="logi" ${d}>${t}<br><small>${sub}</small></button>`;
-    return `<div class="btns col">${big('data-p="tous"', '🌊 Projets proposés', 'fleuves, canaux, cités et grandes routes, par tronçons et à votre rythme')}${big('data-p="dessin"', `✏️ ${g.brouillon ? 'Reprendre mon projet' : 'Dessiner mon projet'}`, 'tracez vos canaux sur la carte, l’effet s’affiche en direct')}${big('', '🧭 Vue logistique', 'temps de trajet dans tout le royaume, et ce qui les raccourcirait')}</div>${this.desHtml()}`
+    return `<div class="btns col">${big('data-p="tous"', '🌊 Projets proposés', 'fleuves, canaux, cités et grandes routes, par tronçons et à votre rythme')}${big('data-p="dessin"', `✏️ ${g.brouillon ? 'Reprendre mon projet' : 'Dessiner mon projet'}`, 'tracez vos canaux sur la carte, l’effet s’affiche en direct ; routes vers les ouvrages prévus comprises')}${big('', '🧭 Vue logistique', 'temps de trajet dans tout le royaume, et ce qui les raccourcirait')}</div>${this.reseauHtml()}${this.desHtml()}`
       + `<h4>Un seul ouvrage</h4>${this.surCarte('canal', 'Un canal entre deux villes', `${CANAL.or} or par km, sans limite de longueur`)}${this.surCarte('fleuve', 'Un fleuve pour les barges', `${LIT.or} or par km, tout le fleuve ou jusqu’à une ville`)}`;
   },
 

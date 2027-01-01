@@ -99,7 +99,7 @@ export const MONDE_UI = {
   // ---------- autres grands projets ----------
   desListe() { const g = this.g, k = `${g.t}|${g._ov}|${(g.projets_ || []).length}`; if (this._des?.k !== k) this._des = { k, L: g.desseins() }; return this._des.L; },
   desHtml() {
-    const g = this.g, on = this.desOpen; let b = `<div class="btns col"><button data-act="desTog" class="${on ? 'on' : ''}">🏰 Autres grands projets<br><small>défense, provinces, irrigation, capitale, ports</small></button></div>`; if (!on) return b; const L = this.desListe(); if (!L.length) return `${b}<p class="small muted">Rien à proposer pour l’instant.</p>`;
+    const g = this.g, on = this.desOpen; let b = `<div class="btns col"><button data-act="desTog" class="${on ? 'on' : ''}">🏰 Autres grands projets<br><small>routes et relais, défense, provinces, irrigation, capitale, ports</small></button></div>`; if (!on) return b; const L = this.desListe(); if (!L.length) return `${b}<p class="small muted">Rien à proposer pour l’instant.</p>`;
     return b + L.map((p, n) => `<div class="card"><b>${g.desGenre(p.genre)[0]} ${esc(p.nom)}</b><p class="small">${esc(p.effet)}.</p>${p.tr.map((t, k) => `<div class="row"><span class="grow">${esc(t.nom)}<small>${p.L.filter((w) => w.tr === k).map((w) => esc(w.nom)).slice(0, 4).join(', ')}</small></span>${bt('desGo', `${n0(p.L.filter((w) => w.tr === k).reduce((a, w) => a + w.cost, 0))} or`, { n, k }, '', 'mini')}</div>`).join('')}<div class="btns">${bt('desGo', `Tout lancer · ${n0(p.cost)} or`, { n, k: 'tout' }, '', 'primary')}</div></div>`).join('');
   },
   /** Les tronçons d'un projet adopté, à lancer ou à arrêter. */

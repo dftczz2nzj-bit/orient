@@ -31,7 +31,7 @@ export const raccords = {
   /** Les routes d'un royaume où l'on peut greffer un chemin : les siennes, dessinées, sans travaux en cours. */
   routesOuvertes(pid) {
     const k = `${this.version}|${this._ov}|${this.roads.length}|${pid}`; if (this._ro?.k === k && this._ro.R === this.roads) return this._ro.L; const S = this.sites, V = this.regle >= 2 ? this.cheminsVides() : new Set(), ok = (s) => s.kind !== 'mer' && !s.siege && (!s.owner || s.owner === pid);
-    const L = this.roads.filter((r) => r.kind === 'land' && !V.has(r) && ok(S[r.a]) && ok(S[r.b]) && (S[r.a].owner === pid || S[r.b].owner === pid) && !this.roadUp[cle(r.a, r.b)]?.left); this._ro = { k, R: this.roads, L }; return L;
+    const L = this.roads.filter((r) => r.kind === 'land' && !V.has(r) && ok(S[r.a]) && ok(S[r.b]) && (S[r.a].owner === pid || S[r.b].owner === pid)); this._ro = { k, R: this.roads, L }; return L;
   },
   /** D'où partiraient les chemins d'un lieu neuf, le plus proche d'abord : [{ i: lieu } ou { sur: [a, b] : point d'une route }], avec x, y, lat, lon, km, nom, de (un lieu à soi). n : combien, chacun dans une autre direction. */
   raccords(lat, lon, pid = this.player, n = 1, max = RAC.route) {
@@ -53,7 +53,7 @@ export const raccords = {
   surRoute(lat, lon, max = 120, bout = 12) {
     const [x, y] = project(lat, lon), S = this.sites, V = this.regle >= 2 ? this.cheminsVides() : new Set(), g = max / KM + 1; let m = null;
     for (const r of this.roads) {
-      if (r.kind !== 'land' || V.has(r) || this.roadUp[cle(r.a, r.b)]?.left) continue; const a = S[r.a], b = S[r.b]; if (a.kind === 'mer' || b.kind === 'mer' || Math.max(a.x, b.x) < x - g || Math.min(a.x, b.x) > x + g || Math.max(a.y, b.y) < y - g || Math.min(a.y, b.y) > y + g) continue;
+      if (r.kind !== 'land' || V.has(r)) continue; const a = S[r.a], b = S[r.b]; if (a.kind === 'mer' || b.kind === 'mer' || Math.max(a.x, b.x) < x - g || Math.min(a.x, b.x) > x + g || Math.max(a.y, b.y) < y - g || Math.min(a.y, b.y) > y + g) continue;
       const P = traceDe(r, S), p = plusPres(P, { x, y }); if (p.k > max || (m && p.k >= m.km) || Math.min(long(p, a), long(p, b)) < bout) continue; const [la, lo] = unproject(p.x, p.y); m = { sur: [r.a, r.b], x: p.x, y: p.y, lat: la, lon: lo, km: p.k, nom: `la route ${a.name} – ${b.name}` };
     } return m;
   },
@@ -65,7 +65,7 @@ export const raccords = {
   },
   /** Un lieu neuf vient d'être posé sur la route [a, b] : même niveau de part et d'autre, et tous les trajets passent par lui. */
   couperRoute(a, b, n) {
-    const k = cle(a, b), u = this.roadUp[k]; if (u) { for (const v of [a, b]) this.roadUp[v * 4096 + n] = { n: u.n || 0, by: u.by, left: u.left || 0 }; delete this.roadUp[k]; }
+    const k = cle(a, b), u = this.roadUp[k]; if (u) { for (const v of [a, b]) this.roadUp[v * 4096 + n] = { n: u.n || 0, by: u.by, left: u.left || 0, ...(u.gc ? { gc: u.gc, m0: u.m0 } : {}) }; delete this.roadUp[k]; }   // des travaux en cours continuent sur les deux moitiés
     for (const m of [this.roadLoad, this.convLoad]) if (m?.has(k)) { for (const v of [a, b]) m.set(cle(v, n), m.get(k)); m.delete(k); }   // le trafic du mois suit les deux moitiés
     const refaire = (T, de = null) => { for (let q = de == null ? 1 : 0; q < T.length; q++) { const x = q ? T[q - 1] : de, y = T[q]; if ((x === a && y === b) || (x === b && y === a)) { T.splice(q, 0, n); q++; } } };
     for (const p of Object.values(this.polities)) for (const r of p.routes || []) refaire(r.path); for (const v of Object.values(this.voies || {})) if (Array.isArray(v.path)) refaire(v.path); for (const x of this.forces.values()) if (x.route?.length && x.at != null) refaire(x.route, x.edge ? null : x.at);

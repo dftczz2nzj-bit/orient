@@ -71,6 +71,7 @@ import { VALEUR_UI, actsValeur } from './ui_valeur.js';
 import { EVTS, evtDe } from './engine/histoire.js';
 import { TOURNANTS } from './data/tournants.js';
 import { ARRIVEE_UI, actsArrivee } from './ui_arrivee.js';
+import { RESEAU_UI, actsReseau, chgReseau } from './ui_reseau.js';
 import { JOURNAL_UI, actsJournal } from './ui_journal.js';
 import { EXPLORER_UI, actsExplorer, toucherOuverture } from './ui_explorer.js';
 import { PANEL, surPC } from './pc.js';
@@ -1043,7 +1044,7 @@ export class UI {
     if (this.itiA != null && this.itiB != null && this.itiA !== this.itiB) { const L = this.bulkRoads('path'); b += !L.length ? '<p class="small muted">Aucun trajet par terre.</p>' : `<p class="small muted">${pl(L.length, 'tronçon')}, ${n0(L.reduce((a, r) => a + r.km, 0))} km : ${[0, 1, 2, 3, 4].map((l) => [l, L.filter((r) => r.l === l).length]).filter((x) => x[1]).map(([l, n]) => `${n} ${ROAD[l].name.toLowerCase()}`).join(', ')}.</p>` + (this.bulkBtn('path', 'Améliorer l’itinéraire') || '<p class="small muted">Déjà au mieux, en travaux ou bloqué.</p>'); }
     return b;
   }
-  tVoies() { this.g.refreshNat(); return `<h4>Une route neuve</h4>${this.surCarte('lien', 'Relier deux de vos lieux', `${LIEN.or} or pour 100 km ; elle part de la route la plus proche`)}` + this.roadsHtml() + this.bulkRoadsHtml(); }
+  tVoies() { this.g.refreshNat(); return `<h4>Une route neuve</h4>${this.surCarte('lien', 'Relier deux de vos lieux', `${LIEN.or} or pour 100 km ; elle part de la route la plus proche`)}` + this.conseilsHtml() + this.roadsHtml() + this.bulkRoadsHtml(); }
   tConfreries() { return this.netsHtml(); }
   tVivres() {
     const g = this.g, me = g.player, P = this.me(); let b = '';
@@ -1567,7 +1568,7 @@ export class UI {
   get acts() {
     const g = this.g;
     return {
-      ...actsChantiers(g), ...actsLogistique(), ...actsOeuvre(g), ...actsMonde(g), ...actsValeur(g), ...actsExplorer, ...actsJournal(g), ...actsArrivee, ...actsSavoir(g), ...actsListes(g),
+      ...actsChantiers(g), ...actsLogistique(), ...actsOeuvre(g), ...actsMonde(g), ...actsValeur(g), ...actsExplorer, ...actsJournal(g), ...actsReseau(g), ...actsArrivee, ...actsSavoir(g), ...actsListes(g),
       view(d) { const v = d.view; this.dropMulti(); if (this.view === v) return this.closeSheet(); this.g.selected = null; if (v === 'diplo') this.diploTarget = null; this.open(v); },
       close() { this.dropMulti(); this.closeSheet(); },
       tab(d) { if (d.t === 'mer') return this.acts.armTab.call(this, { t: 'marine' }); if (d.t === 'forces') return this.acts.armTab.call(this, { t: 'forces' }); this.tab = d.t; const v = VUE[d.t] || 'royaume'; if (this.view !== v) { g.selected = null; this.open(v); } else this.renderSheet(); $('sheetBody').scrollTop = 0; { const o = document.querySelector('.tabs.sub .on'); if (o) o.parentNode.scrollLeft = o.offsetLeft - 90; } this.renderer.requestDraw(); },
@@ -1925,7 +1926,7 @@ roadBulk(d) { this.openFin('route', { L: this.bulkRoads(d.k).map((r) => [r.a, r.
   get chg() {
     const g = this.g;
     return {
-      ...chgOeuvre(g), ...chgMonde(g),
+      ...chgOeuvre(g), ...chgMonde(g), ...chgReseau(),
       filter(d, v) { this.filter = v; this.renderSheet(); },
       iti(d, v) { this[d.k] = v === '' ? null : Number(v); this.renderSheet(); },
       provF(d, v) { this.provF = v === '' ? null : Number(v); this.renderSheet(); },
@@ -2155,4 +2156,4 @@ delete this.chSlider[key]; this.openFin('lot', { L: items.slice(0, n).map((it) =
   }
 }
 function lv0(lv, name) { return lv === 0 ? `${name} : nouveaux (niveau 1)` : `${name} niveau ${lv}`; }
-Object.assign(UI.prototype, CARTES, CHANTIERS_UI, LOGI_UI, EXPLORER_UI, JOURNAL_UI, ARRIVEE_UI, OEUVRE_UI, MONDE_UI, VALEUR_UI, SAVOIR_UI, LISTES_UI);
+Object.assign(UI.prototype, CARTES, CHANTIERS_UI, LOGI_UI, EXPLORER_UI, JOURNAL_UI, RESEAU_UI, ARRIVEE_UI, OEUVRE_UI, MONDE_UI, VALEUR_UI, SAVOIR_UI, LISTES_UI);

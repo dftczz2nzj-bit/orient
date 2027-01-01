@@ -301,3 +301,9 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 
 ## 46. Arriver d'Europe
 - `start(era, player, seed, regle, port)` : `port` donne une ville côtière à une puissance d'Europe (`debarquable`, `debarquer` dans game.js) : murs, port 2, sept unités, trésor, métropole. Si la puissance existe déjà à cette époque, elle garde ses lieux. Écrans : `js/ui_arrivee.js`.
+
+## 47. Le réseau : plan par étapes, routes vers les ouvrages prévus
+- `js/engine/reseau.js` : `reseauPlan({ quoi, region, to, rl, qu, acces })` (projet de genre `reseau`, `p.etapes` : chaque tronçon attend la fin du précédent), `desseinsReseau` (propositions), `conseilsVoies` et `conseilsEau` (un par un, onglet Travaux › Routes). Écrans : `js/ui_reseau.js`.
+- Un bout de route peut être `{ lat, lon }` : embarcadère ou cité prévus (`prevus`). `voieReelle(q)` donne les vrais tronçons et ceux qui attendent une naissance. Ne pas nommer une méthode `voieTr` : voies.js s'en sert comme champ.
+- Les ingénieurs ajoutent ces routes à leurs systèmes (`acces: 1`, 25 % du prix au plus).
+- Un lieu peut naître sur une route en travaux : `couperRoute` garde les travaux des deux côtés, financement compris (`gc`, `m0`).
