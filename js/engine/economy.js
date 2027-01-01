@@ -117,10 +117,11 @@ export const economy = {
     if (sav !== 1) { P.craft *= sav; P.port *= sav; P.resGold *= sav; }
     if (owner) { const k = 1 + this.govFood(owner, s.region) + nat('farm') / 100 + (s.irr ? IRRIG.gain / 100 : 0); P.base *= k; P.farm *= k; }
     if (travail > 1) for (const k of ['craft', 'taxCity', 'taxRural', 'port', 'resGold', 'resBase', 'farm', 'base']) P[k] *= travail;
-    if (s.occ && this.occupe(s)) { P.base = Math.min(P.base, P.need + s.lv.rel); for (const k of ['craft', 'taxCity', 'taxRural', 'port', 'resGold', 'resBase', 'farm']) P[k] *= OCC.or; }   // elle ne produit rien pour l'occupant
+    const pris = !!s.occ && !!this.occupe(s);
     if (s.lv.rel > 0) { P.relCost = s.lv.rel * 2; P.relFood = s.lv.rel * Math.min(1, s.pop / 3000); }
     if (s.comptoir) P.comptoir = 6 + 2 * s.lv.port;
-    P.up = DEF_UP[s.lv.def] + WALL_UP[s.wall] + RELAY_UP[s.relais || 0] + QUAI.up[s.quai === true ? 1 : s.quai || 0] + s.lv.port + (s.colony ? COLONY_UP : 0) + this.soldeCol(s); P.ransom = owner ? this.ransomGold(s) : 0;
+    P.up = DEF_UP[s.lv.def] + WALL_UP[s.wall] + RELAY_UP[s.relais || 0] + QUAI.up[s.quai === true ? 1 : s.quai || 0] + s.lv.port + (s.colony ? COLONY_UP : 0) + this.soldeCol(s); P.ransom = owner && !pris ? this.ransomGold(s) : 0;
+    if (pris) { for (const k of ['craft', 'taxCity', 'taxRural', 'port', 'resGold', 'resBase', 'comptoir', 'relCost']) P[k] = 0; const n = P.need + P.relFood; P.base = Math.min(n, P.base + P.farm); P.farm = Math.max(0, n - P.base); }   // elle vit de ses champs ; ni l'occupant ni l'ancien maître n'en tirent rien, et l'occupant ne la nourrit pas
     return P;
   },
   ecoReport(pid) {

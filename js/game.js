@@ -94,6 +94,7 @@ import { projets } from './engine/projets.js';
 import { ingenieurs } from './engine/ingenieurs.js';
 import { defense } from './engine/defense.js';
 import { occupation } from './engine/occupation.js';
+import { traite } from './engine/traite.js';
 import { oeuvre } from './engine/oeuvre.js';
 import { war } from './engine/war.js';
 import { diplo } from './engine/diplo.js';
@@ -137,7 +138,7 @@ export class Game {
     this.demands = []; this.asks = []; this.chron = []; this.journal = []; this.journalN = 0; this.suites = []; this.histVus = null; this.histo = []; this.askLast = {}; this.askNext = []; this.dry = {}; this.dryLast = {}; this.tolls = []; this._amb = null;
     this._ov = (this._ov || 0) + 1; this._bd = null; this._pts = null; this._tot = null; this._lc = null;   // caches (propriétaires, frontières, points)
     this.pairs = new Map(); this.lanes = new Map(); this.hot = new Map(); this._coast = null;
-    this.partageDu = null; this.canaux_ = []; this.gcs = []; this.projets_ = []; this.brouillon = null; this.fondations = []; this.fondees = []; this.liens = []; this._near = {}; this._re = null; this.vE = null; this._cnV = (this._cnV || 0) + 1; this._sn = this._sd = this._seaStops = null;
+    this.partageDu = null; this.exclus = {}; this.canaux_ = []; this.gcs = []; this.projets_ = []; this.brouillon = null; this.fondations = []; this.fondees = []; this.liens = []; this._near = {}; this._re = null; this.vE = null; this._cnV = (this._cnV || 0) + 1; this._sn = this._sd = this._seaStops = null;
 
     const base = SITES.map((s, index) => { const [x, y] = project(s.lat, s.lon); return { ...s, index, x, y, ...(LACUSTRES.has(s.id) ? { coastal: false, port: false } : {}) }; });
     const resMap = assignResources(base);
@@ -280,4 +281,4 @@ export class Game {
   recompute() { if (this.busy) return; this.economyPreview(); this.refreshFog(); this.buildAlerts(); }
 }
 
-Object.assign(Game.prototype, lacustre, passage, financement, valeur, marche, ateliers, eaux, villages, raccords, forts, libres, explorer, histoire, tournants, reseau, ingenieurs, defense, occupation, eclaireurs, milice, etrangers, recherche, savoirBilan, envois, privileges, prisonniers, congres, expeditions, confreries, desseins, logistique, projets, oeuvre, canaux, chantiers, implantations, socle, charges, carrieres, agentes, routes, marches, sympathies, solidarite, guerres, coalition, batir, effectifs, gouverneurs, ralliement, retour, rappel, savoir, places, commandants, marechal, bilan, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, dettes, noms, terres, fleuves, transports, fog, events);
+Object.assign(Game.prototype, lacustre, passage, financement, valeur, marche, ateliers, eaux, villages, raccords, forts, libres, explorer, histoire, tournants, reseau, ingenieurs, defense, occupation, traite, eclaireurs, milice, etrangers, recherche, savoirBilan, envois, privileges, prisonniers, congres, expeditions, confreries, desseins, logistique, projets, oeuvre, canaux, chantiers, implantations, socle, charges, carrieres, agentes, routes, marches, sympathies, solidarite, guerres, coalition, batir, effectifs, gouverneurs, ralliement, retour, rappel, savoir, places, commandants, marechal, bilan, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, dettes, noms, terres, fleuves, transports, fog, events);

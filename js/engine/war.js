@@ -711,6 +711,7 @@ export const war = {
     const was = s.owner; let prise = 0;
     if (was) { this.kinFear(f.owner, was); this.pair(f.owner, was).act = this.t; if (s.kind !== 'pont') this.warTake(f.owner, was, s); prise = this.prixPrise(s); this.addScore(f.owner, was, prise + (assault ? 2 : 0)); this.capturerPlace(f, s); }
     if (was && s.relais && !(s.relP && this.relaisVides(s))) s.relP = { o: was, t: this.t };   // les défenseurs emmènent les chevaux
+    const droit = was && this.occupe(s)?.de;
     const libre = was ? this.occuperLieu(s, f.owner, was) : (s.occ = null, false);   // occupée jusqu'à la paix, ou rendue à son maître d'avant-guerre
     { const occ = s.occ, to = this.giveSite(s, f.owner, libre ? { calm: 3, mood: 55, how: 'min' } : { calm: 24, flee: f.pillage ? 0.1 : 0.03 }); s.occ = occ; if (to && to.owner === this.player && s.pop > 400) notes.push({ type: 'gov', site: to.index, p: [to.owner], text: `Des réfugiés de ${s.name} trouvent asile à ${to.name}` }); }
     if (assault && s.lv.def > 1 && this.rand() < 0.5) s.lv.def--;
@@ -721,6 +722,7 @@ export const war = {
       this.polities[f.owner].rep = clamp(this.polities[f.owner].rep - 5, 0, 100);
       if (was) this.addScore(f.owner, was, 3);
     }
+    if (droit && droit !== f.owner && this.memeCamp(f.owner, droit, was)) { this.giveSite(s, droit, { calm: 3, mood: 55, how: 'min' }); notes.push({ type: 'capture', site: s.index, p: [droit, f.owner], text: `${this.polityName(f.owner)} reprend ${s.name} et le rend à ${this.polityName(droit)}` }); }   // un allié qui libère nos terres nous les rend
     s.building = displayBuilding(s);
     f.mode = 'hold';
     if (this.forces.has(f.id)) f.morale = clamp(f.morale + 10, 0, 100);

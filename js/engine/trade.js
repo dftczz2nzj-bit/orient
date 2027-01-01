@@ -103,7 +103,7 @@ export const trade = {
     return (this.regle < 2 ? 1 : reste(A.res, tm) * (fini ? 1 : this.rendement(A))) * price(A.res) * vol * far * city * rare * (wet ? 1.05 : 1.3) * (RESOURCES[A.res].food ? 1 + 1.4 * this.hungerOf(B) : 1) * bon * (B.owner === pid ? OWN : 1);
   },
   /** Droits d'entrée du pays d'arrivée ; un comptoir sur place en dispense. */
-  duty(pid, B) { return !B.owner || B.owner === pid || B.comptoir === pid ? 0 : this.tollRate(B.owner, pid) * 0.7; },
+  duty(pid, B) { return !B.owner || B.owner === pid || B.comptoir === pid || (this.exclus?.[B.owner]?.by === pid && this.exclu(B.owner)) ? 0 : this.tollRate(B.owner, pid) * 0.7; },
   isMarket(pid, B) { return B.owner && B.lv.urb >= 2 && !B.siege && (B.owner === pid || (this.canTrade(pid, B.owner) && this.linked(pid, B.owner))); },
   tradeMax(pid) { let c = 0, w = 0; for (const s of this.sites) if (s.owner === pid) { if (s.lv.urb >= 3) c++; w += s.lv.port; } return Math.min(ROUTES_MAX, 2 + Math.round(0.8 * Math.sqrt(c) + 0.7 * Math.sqrt(w))); },
   tradeCost(v) { return Math.round(40 + 3 * v); },

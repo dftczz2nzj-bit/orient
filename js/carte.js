@@ -1,6 +1,7 @@
 // Carte simple et tactile : les provinces, leurs noms, et ce qu'on y choisit du doigt (cibles d'une mission, lieux exigés à la paix).
 import { scene, dessinerScene, sousLeDoigt } from './carte_detail.js';
 import { POLITIES } from './data/polities.js';
+import { resImg } from './icons.js';
 import { getLandMask, TW, TH } from './territory.js';
 import { WORLD_W } from './geo.js';
 
@@ -116,6 +117,8 @@ export function openCarte(g, o) {
       const s = S[q.i], x = view.x + s.x * e, y = view.y + s.y * e; if (x < -30 || y < -30 || x > W + 30 || y > H + 30 || (q.small && o.detail)) continue;
       ctx.beginPath(); ctx.arc(x, y, q.small ? 2.5 : q.on ? 10 : q.ok ? 9 : o.detail ? 7 : 4, 0, 7); if (o.detail && !q.on) { ctx.strokeStyle = PAPIER; ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = '#1f7a4d'; ctx.lineWidth = 3; ctx.stroke(); } else { ctx.fillStyle = q.on ? '#f4c542' : q.ok || q.small ? '#f3ead2' : '#4a3d2c'; ctx.fill(); ctx.lineWidth = q.small ? 1 : 2; ctx.strokeStyle = '#1b150d'; ctx.stroke(); }
       if (q.label && (q.ok || q.on)) { prix.push([q.label, x, y - 17, q.on ? '#ffe08a' : '#fff']); pris.push([x, y - 17, 18, 12]); }
+      if (q.cur) { ctx.beginPath(); ctx.arc(x, y, 14, 0, 7); ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke(); }
+      if (q.img) { const im = icone(q.img, draw); if (im) { ctx.drawImage(im, x - 12, y - 12, 24, 24); if (q.on) { ctx.beginPath(); ctx.arc(x, y, 13, 0, 7); ctx.lineWidth = 3; ctx.strokeStyle = '#f4c542'; ctx.stroke(); } } }
       if (!o.detail) prix.push([null, x, y + 17, s.name, q.on]);
     }
     if (view.k * TW > W * 2.2) for (const [t, x, y, nom, on] of [...prix].sort((a, b) => (b[4] ? 1 : 0) - (a[4] ? 1 : 0))) { if (t !== null) continue; ctx.font = '700 11px Georgia, serif'; const w = ctx.measureText(nom).width + 4; const place = [[x, y], [x + w / 2 + 12, y - 17], [x - w / 2 - 12, y - 17]].find(([a, b]) => libre(a, b, w, 12)); if (place) { pris.push([...place, w, 12]); texte(nom, ...place, 11, '#f3ead2'); } void on; }
@@ -198,6 +201,9 @@ export function openCarte(g, o) {
   const proche = (p, e = 40) => { if (view.k * K < e * 0.8) vers([p], e); };
   return { redraw, close, vers, proche };
 }
+/** L'image d'une ressource, chargée une fois ; la carte se redessine quand elle arrive. */
+const IMGS = new Map();
+function icone(r, fait) { let im = IMGS.get(r); if (!im) { im = new Image(); im.onload = fait; im.src = /src="([^"]+)"/.exec(resImg(r))[1]; IMGS.set(r, im); } return im.complete && im.naturalWidth ? im : null; }
 /** Une épingle à l'endroit exact, le nom de la ville à naître au-dessus, et en pointillés les chemins qui la relieront. */
 export function epingle(ctx, x, y, nom = '', vers = []) {
   ctx.save(); ctx.lineCap = 'round';

@@ -25,7 +25,7 @@ export const networks = {
   /** Place marchande : port, ou ville caravanière de l'intérieur. */
   isHub(s) { return s.lv.port > 0 || s.lv.urb >= 2; },
   portHolder(i) {
-    const s = this.sites[i]; if (!s.owner || !this.isHub(s)) return null; const L = this.netsAt(i).sort((a, b) => b[1] - a[1]), h = this.netHold?.[i]; if (h && h.by === s.owner && this.nets[h.k].com[i]) return h.k; return L.length ? L[0][0] : null;
+    const s = this.sites[i]; if (!s.owner || !this.isHub(s)) return null; const L = this.netsAt(i).sort((a, b) => b[1] - a[1]), h = this.netHold?.[i], ex = this.exclus?.[s.owner] && this.exclu(s.owner); if (ex && this.nets[ex.k].com[i]) return ex.k; if (h && h.by === s.owner && this.nets[h.k].com[i]) return h.k; return L.length ? L[0][0] : null;
   },
   /** Niveau du quartier, de 1 à 4 selon son activité moyenne ; 0 sans confrérie. */
   quartLv(i) { if (!this.portHolder(i)) return 0; const s = this.sites[i], b = this.quarts?.[i] ?? this.cityBusy(s); return b >= 220 && s.lv.urb >= 3 ? 4 : b >= 110 && s.lv.urb >= 3 ? 3 : b >= 45 && s.lv.urb >= 2 ? 2 : 1; },
@@ -67,7 +67,7 @@ export const networks = {
     if (pol === 'taxe' && !this.netIn(k, pid)) return 'Aucune communauté chez vous'; const c = this.charterCost(k, pid); return pol === 'charte' && this.polities[pid].gold < c ? `Or insuffisant (${c})` : null;
   },
   setNetPol(k, pol, pid = this.player) {
-    const w = this.canNetPol(k, pol, pid); if (w) return { ok: false, reason: w }; const n = this.nets[k], old = this.netPol(k, pid); if (pol === 'charte') { this.polities[pid].gold -= this.charterCost(k, pid); delete n.ban[pid]; }
+    const w = (this.exclu(pid)?.k === k && pol !== 'charte' ? 'Un traité protège cette confrérie' : null) || this.canNetPol(k, pol, pid); if (w) return { ok: false, reason: w }; const n = this.nets[k], old = this.netPol(k, pid); if (pol === 'charte') { this.polities[pid].gold -= this.charterCost(k, pid); delete n.ban[pid]; }
     this.shiftOp(k, pid, { charte: 15, tol: old === 'charte' ? -20 : 5, taxe: old === 'charte' ? -35 : -15 }[pol]); if (pol === 'tol') delete n.pol[pid]; else n.pol[pid] = pol; (n.at ||= {})[pid] = this.t; this.recompute(); this.emit(false); return { ok: true };
   },
   seizeGold(k, pid) { return SEIZE * this.netIn(k, pid); },
@@ -77,7 +77,7 @@ export const networks = {
   inviteCost(k, i) { return Math.round(120 + 8 * Math.min(40, this.netNear(k, i))); },
   /** Un réseau ne vient que là où il a de bonnes raisons d'aller : un port pour les marins, une route proche pour les caravaniers, des affaires à faire. */
   canInvite(k, i, pid = this.player) {
-    const s = this.sites[i], N = NETS[k]; if (s.owner !== pid || !this.isHub(s)) return 'Il faut un port ou une grande ville à vous'; if (this.nets[k].com[i]) return 'Déjà présents'; if ((this.netInv || []).some((x) => x.i === i)) return 'Une confrérie est déjà en route';
+    const s = this.sites[i], N = NETS[k]; if (s.owner !== pid || !this.isHub(s)) return 'Il faut un port ou une grande ville à vous'; if (this.nets[k].com[i]) return 'Déjà présents'; { const x = this.exclu(pid); if (x && x.k !== k) return `Un traité réserve vos marchés : ${NETS[x.k].name}, encore ${x.until - this.t} mois`; } if ((this.netInv || []).some((x) => x.i === i)) return 'Une confrérie est déjà en route';
     if (N.sea && !s.lv.port) return 'Ils ne s’installent que dans un port'; const d = this.netNear(k, i); if (d > (N.land ? 16 : 32)) return 'Trop loin de leurs routes'; if (this.netBanned(k, pid)) return 'Vous les avez expulsés'; if (this.netPol(k, pid) === 'taxe' || this.netOp(k, pid) < -5) return 'Ils se méfient de vous';
     if (this.netsAt(i).length >= 3) return 'Trois confréries sont déjà là'; if (this.cityBusy(s) < 14) return 'Trop peu d’affaires ici'; const c = this.inviteCost(k, i); return this.polities[pid].gold < c ? `Or insuffisant (${c})` : null;
   },
@@ -131,7 +131,7 @@ export const networks = {
       for (const i of Object.keys(n.com)) {
         const s = this.sites[i], q = s.owner, o = q ? this.netOp(k, q) : 0; if (!q) continue;
         if (o < -35 && this.rand() < 0.03) { const x = this.moveCom(k, i, 1, q); if (x && (q === me || x.owner === me)) notes.push({ type: 'gold', site: q === me ? s.index : x.index, text: q === me ? `Des marchands (${N.name}) quittent ${s.name} pour ${x.name}` : `Des marchands (${N.name}) s’installent à ${x.name}` }); }
-        else if (o >= 0 && n.com[i] < this.quartMax(s) && this.rand() < 0.003 * Math.min(2, this.quartBusy(k, s) / 40) * (this.netPol(k, q) === 'charte' ? 2 : this.netPol(k, q) === 'taxe' ? 0 : 1)) n.com[i]++;
+        else if (o >= 0 && n.com[i] < this.quartMax(s) && !(this.exclus?.[q] && this.exclu(q) && this.exclu(q).k !== k) && this.rand() < 0.003 * Math.min(2, this.quartBusy(k, s) / 40) * (this.netPol(k, q) === 'charte' ? 2 : this.netPol(k, q) === 'taxe' ? 0 : 1)) n.com[i]++;
         else if (n.com[i] > 1 && this.quartBusy(k, s) < 5 * n.com[i] && this.rand() < 0.006) n.com[i]--;   // peu d'affaires : la communauté se réduit
       }
       // implantations historiques : une communauté apparaît là et quand elle est attestée, si le maître des lieux n'est pas hostile

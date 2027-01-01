@@ -20,6 +20,8 @@ export const coalition = {
     const L = []; for (const p of this.pairs.values()) { if (!p.war || p.a === me || p.b === me) continue; for (const [x, y] of [[p.a, p.b], [p.b, p.a]]) { const r = this.pair(me, x), lie = r.alliance || r.lord; if ((!lie && r.rel < 20) || this.atWar(me, y) || !this.polities[x]?.alive || !this.polities[y]?.alive) continue; L.push([x, y, this.rejoindrePlan(x, y, me), lie ? 1000 : r.rel]); } } return L.sort((u, v) => v[3] - u[3]);
   },
   /** La guerre du joueur à laquelle appartient q : { gid, lead, foes, friends, mine, theirs, gap }, ou null. */
+  /** a et b combattent-ils e ensemble : même guerre, ou alliés ? */
+  memeCamp(a, b, e) { return this.atWar(a, e) && this.atWar(b, e) && !this.atWar(a, b) && (this.friendly(a, b) || gidOf(this.pair(a, e)) === gidOf(this.pair(b, e))); },
   warGroup(q, me = this.player) {
     if (!this.atWar(me, q)) return null;
     const gid = gidOf(this.pair(me, q)), foes = this.warsOf(me).filter((x) => gidOf(this.pair(me, x)) === gid);
@@ -34,7 +36,7 @@ export const coalition = {
   /** Paix entre a (vainqueur) et b. Si l'adversaire du joueur est le chef de la coalition, toute la guerre s'arrête ; sinon lui seul en sort. */
   groupPeace(a, b, tribute = 0, notes = this.pendingNotes || [], cede = 0) {
     const me = this.player, other = a === me ? b : a, G = (a === me || b === me) && this.warGroup(other);
-    const fin = G && G.lead === other, B = G ? this.butin(fin ? G : { foes: [other], friends: [] }) : null, solde = () => { if (B && B.L.some((x) => this.sites[x.i].owner === me)) this.partageDu = B; return true; };
+    const fin = G && G.lead === other, B = G ? this.butin(fin ? G : { foes: [other], friends: [] }) : null, solde = () => { if (B) for (const d of B.dus) d.tient = d.occ.reduce((a, i) => a + (this.sites[i].owner === d.q ? this.valeurButin(this.sites[i]) : 0), 0); if (B) B.L = B.L.filter((x) => this.sites[x.i].owner === me); if (B?.L.length) B.recl = this.partageJuste(B, me); if (B && B.L.some((x) => this.sites[x.i].owner === me)) this.partageDu = B; return true; };
     if (!this.makePeace(a, b, tribute, notes, cede)) return false;
     if (!fin) return solde();
     // le chef d'abord : ses alliés ne « l'abandonnent » pas en signant avec lui

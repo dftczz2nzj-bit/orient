@@ -70,7 +70,8 @@ export const statecraft = {
   /** Les termes d'une offre, en clair. */
   peaceTerms(d) {
     const L = []; if (d.tribute) L.push(`${d.tribute.toLocaleString('fr-FR')} or`); if (d.cede) L.push(`jusqu’à ${d.cede} lieu${d.cede > 1 ? 'x' : ''}`);   // tournures sans « il » ni « elle » : l’ennemi peut être une compagnie
-    return !L.length ? 'Paix blanche : chacun garde ce qu’il tient.' : d.win === this.player ? `Vous recevez ${L.join(' et ')}.` : `Vous devez céder ${L.join(' et ')}.`;
+    { const me = this.player, n = d.win === me ? this.annexeAuto(me, d.from).size : this.annexeAuto(d.from, me).size; if (n) L.push(`${n} lieu${n > 1 ? 'x' : ''} occupé${n > 1 ? 's' : ''}`); }
+    return !L.length ? 'Paix blanche : chacun rend ce qu’il occupe.' : d.win === this.player ? `Vous recevez ${L.join(' et ')}.` : `Vous devez céder ${L.join(' et ')}.`;
   },
   answerDemand(k, yes) {
     const d = (this.demands || [])[k]; if (!d) return; this.demands.splice(k, 1);

@@ -155,46 +155,6 @@ export const CARTES = {
     });
   },
 
-  /** Traité de paix : le score de guerre se dépense en lieux, puis en or. */
-  openPaix(q, solo = false) {
-    const g = this.g, me = g.player; if (!g.atWar(me, q)) return this.toast('Vous n’êtes pas en guerre');
-    const P0 = g.demandPlan(q, [], g.player, solo), ids = new Set(); let gold = true, x0 = P0.left; for (const e of P0.sites) if (e.notre && e.cost <= x0) { ids.add(e.i); x0 -= e.cost; }   // d'abord ce qu'on nous a pris
-    const chef = P0.chef, cibles = P0.cibles, autres = cibles.length - 1, name = g.polityName(chef);
-    const plan = () => g.demandPlan(chef, [...ids], g.player, P0.seul);
-    const theirs = () => g.sites.filter((s) => cibles.includes(s.owner) && s.kind !== 'pont' && s.kind !== 'mer');
-    openCarte(g, {
-      title: P0.seul ? `${POLITIES[chef].short} quitte la guerre` : `Paix avec ${POLITIES[chef].short}${autres ? ` et ${autres} allié${autres > 1 ? 's' : ''}` : ''}`, hint: () => { const P = plan(); return `Score ${P.gap} · demandé ${P.total} · reste ${P.left}`; },
-      focus: theirs(),
-      strategic: () => partage({ polities: g.polities, sites: g.sites.map((s) => (ids.has(s.index) ? { index: s.index, x: s.x, y: s.y, tier: s.tier, kind: s.kind, owner: me } : s)) }, getLandMask()),
-      owner: (s) => (cibles.includes(s.owner) ? rgb(s.owner) : s.owner === me ? rgb(me) : [112, 102, 84]),
-      sel: () => false,
-      dots: () => { const P = plan(); return P.sites.map((e) => ({ i: e.i, on: ids.has(e.i), ok: !e.why && e.cost <= P.left, label: String(e.cost) })); },
-      tapSite: (i) => {
-        if (ids.has(i)) { ids.delete(i); return; }
-        const P = plan(), e = P.sites.find((x) => x.i === i), s = g.sites[i];
-        if (!e) return this.toast(`${s.name} : pas à eux`);
-        if (e.why) return this.toast(`${s.name} : ${e.why}`, 3000);
-        if (e.cost > P.left) return this.toast(`${s.name} coûte ${e.cost}, il vous reste ${P.left}`, 3000);
-        ids.add(i); this.toast(`${s.name}${e.capital ? ' (leur capitale)' : ''} : ${e.cost} points`);
-      },
-      panel: () => {
-        const P = plan(); if (!P.ready) return `<p class="small neg">${esc(name)} refuse encore de céder. Il faut mener de ${P.seuil} points au score de guerre (ici ${P.seul ? g.warGap(me, chef) : g.warGroup(chef).gap}), ou qu’il soit épuisé.</p><p class="small muted">Gagnez des batailles et prenez des lieux.</p>`;
-        const L = [...ids].map((i) => g.sites[i].name), tombent = cibles.filter((o) => theirs().filter((s) => s.owner === o).every((s) => ids.has(s.index)));
-        return `${tombent.map((o) => `<p class="small neg">${esc(g.polityName(o))} disparaîtra.</p>`).join('')}<p class="small">${L.length ? `Vous exigez : <b>${L.map(esc).join(', ')}</b>.` : 'Touchez un point clair pour l’exiger. Le chiffre est son prix.'}</p>${P.sites.some((e) => e.notre) ? '<p class="small muted">Les lieux qu’ils vous occupent, ou à vos alliés, sont déjà cochés : un point chacun.</p>' : ''}<p class="small muted">La carte montre vos frontières après le traité, les routes, vos citadelles (rouge) et places fortes (bleu).</p><div class="btns"><button data-cact="gold" class="${gold ? 'on' : ''}">${gold ? '☑' : '☐'} Or pour le reste : ${n0(P.gold)}</button><button class="primary" data-cact="sign">Signer la paix</button></div>`;
-      },
-      act: (a) => {
-        if (a === 'gold') gold = !gold;
-        if (a === 'sign') {
-          const P = plan(), L = [...ids].map((i) => g.sites[i].name);
-          const fin = cibles.filter((o) => theirs().filter((s) => s.owner === o).every((s) => ids.has(s.index)));
-          if (!confirm(`${P0.seul ? `Faire sortir ${name} de la guerre ?` : `Signer la paix avec ${cibles.map((o) => g.polityName(o)).join(', ')} ?`}${fin.map((o) => `\n${g.polityName(o)} disparaîtra.`).join('')}\n${L.length ? `Ils cèdent : ${L.join(', ')}.` : 'Aucun lieu cédé.'}${gold && P.gold ? `\nIls paient ${n0(P.gold)} or.` : ''}`)) return;
-          const r = g.demand(chef, [...ids], gold, g.player, P0.seul); if (!r.ok) return this.toast(r.reason, 3000);
-          $('carte').remove(); this.toast(P0.seul ? `${name} quitte la guerre` : 'La paix est signée'); this.renderSheet(); this.renderer.requestDraw(); this.partageVoir();
-        }
-      },
-    });
-  },
-
   /** Renvoyer des hommes chez eux, après confirmation. */
   demob(ids, quoi) {
     const g = this.g; if (!ids.length) return this.toast('Personne à renvoyer');

@@ -335,3 +335,12 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - `relaisPour(pid, s)` : niveau de relais utilisable par un royaume ; 0 pour un ennemi, pour l'occupant, et 24 mois après une prise (`s.relP`). `accesForts` (defense.js) : routes et relais de chaque fort vers la ville de levée et le fort voisin ; un bout `{ lat, lon, ft: 1 }` attend la naissance du fort.
 - `occupation.js` : `s.occ = { de, t }`, valable tant que `occupe(s)` (guerre en cours avec `de`). Ne produit rien, ne donne ni recrues, ni savoir, ni ressource, seulement des défenses à bâtir. Repris par son maître : rendu en l'état. `occMois` à la paix : acquis, 12 mois d'agitation. Carte : hachures (`occ[n]` dans `partage`).
 - Partage : `butin(G)` avant de signer, `partageDu` ensuite (sauvegardé), `humeurAllies`, `partageJuste`, `partager(A)`. Sans réponse avant le mois suivant : on garde tout. Au traité, nos lieux occupés et ceux de nos alliés coûtent 1 point (`demandPlan`, `notre`). Écran : `ui_partage.js`.
+
+## 54. Le traité de paix (remplace en partie le § 53)
+- `traite.js`. Score = écart entre les deux camps, borné à 0–100 (`demandPlan` : `brut`, `gap`, `peut`, `impose`). À 100 on impose ; en dessous, il accepte 60 à 100 % du score selon sa lassitude.
+- Prix d'un lieu : habitants / 1000 + revenus / 10 (`prixLieu`), moitié s'il est occupé. Pont ou fort : 1 + 2 par niveau de défense ; gratuit s'il se retrouve enfermé (`enclaves`, `suivent`).
+- Conditions (`conditions`, `signerConditions`) : tribut (le chauth), protectorat, passage, exclusivité d'une confrérie (`g.exclus[q] = { k, by, until }`, dix ans), expulsion d'une confrérie, fermeture de comptoirs, alliance rompue.
+- Paix sans traité (`reglerOcc` dans `makePeace`, pour tous les royaumes) : le vainqueur garde de ses prises ce que son avance paie, d'un seul tenant, sa culture d'abord ; le reste est rendu. Sous 12 points d'écart, tout est rendu.
+- Lieu occupé : or, vivres, savoir à zéro pour l'occupant ; il vit de ses champs.
+- Un allié qui reprend un de nos lieux occupés nous le rend (`capture`, `memeCamp`). Au traité du joueur, les prises de tout le camp vont au pot commun : `partageDu.L[].par` = qui tient, `partageDu.recl` = ce que les alliés réclament (culture d'abord, jamais un lieu isolé). `A['$uz'] = or` : compensation.
+- Écrans : `ui_partage.js` (deux cartes, vue Pays / Cultures / Ressources, fiche du lieu).
