@@ -2,6 +2,7 @@
 import { RELAY_UP } from '../data/slots.js';
 import { QUAI } from './fleuves.js';
 import { ROAD } from './routes.js';
+import { classeDef } from './defense.js';
 
 /** Ce qu'on peut lui confier : niveau le plus haut, et famille à l'écran. */
 export const OEUVRES = {
@@ -9,10 +10,10 @@ export const OEUVRES = {
   route: { name: 'Routes', max: 4, g: 'logi', un: 'route' }, relais: { name: 'Relais d’étape', max: 3, g: 'logi', un: 'relais' }, quai: { name: 'Embarcadères', max: 3, g: 'logi', un: 'embarcadère' },
 };
 /** Les défenses se commandent par rang : « def|cit », « wall|fort »… ; « pont » : les ponts sans rang. */
-export const RANGS_OE = { cit: 'Citadelles', fort: 'Places fortes', bast: 'Bastions navals', '': 'Villes ordinaires', pont: 'Ponts' };
+export const RANGS_OE = { cit: 'Citadelles', fort: 'Places fortes', bast: 'Bastions navals', '': 'Villes ordinaires', ft: 'Forts et fortins', pont: 'Ponts' };
 export const OE_MAX = (k) => OEUVRES[k]?.max ?? (k.startsWith('def|') ? 5 : 3);
 export const RABAIS = 0.015;   // par point de talent d'administration
-const rangOe = (s) => (s.rang === 'nu' ? null : s.rang || (s.kind === 'pont' ? 'pont' : ''));
+const rangOe = (s) => (s.rang === 'nu' ? null : classeDef(s));
 const cleR = (r) => Math.min(r.a, r.b) * 4096 + Math.max(r.a, r.b);
 
 export const oeuvre = {
@@ -22,7 +23,7 @@ export const oeuvre = {
   /** Confie le chantier du royaume à quelqu'un de libre (null : le remercier). Les ordres donnés restent. */
   nommerOe(id, pid = this.player) {
     const p = this.polities[pid], x = id ? this.gen.get(id) : null; if (id && (!x || x.owner !== pid || !this.isIdle(x))) return false; const old = this.maitreOe(pid); if (old) { old.oe = null; old.since = null; }
-    p.oeuvre ||= { O: {}, budget: 1000, garde: 5000, neuf: true, caisse: 0, pause: false, log: null, tour: 0 }; p.oeuvre.id = x ? x.id : null; if (x) { x.oe = true; x.since = this.t; } this.recompute(); this.emit(false); return true;
+    p.oeuvre ||= { v2: 1, O: {}, budget: 1000, garde: 5000, neuf: true, caisse: 0, pause: false, log: null, tour: 0 }; p.oeuvre.id = x ? x.id : null; if (x) { x.oe = true; x.since = this.t; } this.recompute(); this.emit(false); return true;
   },
   /** F : { k, lv } un ordre (0 : ne pas s'en occuper), ou { budget, garde, neuf, pause, prio }. */
   reglerOe(F, pid = this.player) {

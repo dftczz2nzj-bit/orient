@@ -9,6 +9,7 @@ export const batir = {
     const R = { neuf: [], port: [], mur: [], pont: [], mon: [], col: [], pal: [], quai: [], up: 0, stuck: [], total: 0 }, one = (s, cat) => { const c = this.canBuild(s.index, cat, (cat === 'wall' ? s.wall : s.lv[cat]) + 1, pid); return { cat, ok: c.ok, cost: c.cost, why: c.reason }; };
     for (const s of this.sites) {
       if (s.owner !== pid || s.kind === 'mer' || this.cachee(s)) continue;
+      if (s.ft && !s.rang) { for (const c of ['def', 'wall']) if ((c === 'def' ? s.lv.def < 5 : s.lv.def && s.wall < 3) && one(s, c).ok) R.up++; continue; }
       if (s.kind === 'pont') { if (!s.lv.def) { const o = one(s, 'def'); if (o.ok) R.pont.push({ s, o }); } else if (s.lv.def < 5 && one(s, 'def').ok) R.up++; if (s.lv.def && !s.wall) { const o = one(s, 'wall'); if (o.ok) R.mur.push({ s, o }); } else if (s.wall && s.wall < 3 && one(s, 'wall').ok) R.up++; continue; }
       const n = this.openSlots(s); if (n) { const L = CATS4.filter((c) => !s.lv[c]).map((c) => one(s, c)), O = L.filter((o) => o.ok); if (O.length) R.neuf.push({ s, n: Math.min(n, O.length), O }); else R.stuck.push({ s, n, L }); }
       if (s.coastal && !s.lv.port) { const o = one(s, 'port'); if (o.ok) R.port.push({ s, o }); }
@@ -23,7 +24,7 @@ export const batir = {
     // vos places : la défense et l'enceinte des citadelles d'abord, puis des places fortes
     R.forts = [];
     for (const s of this.sites) {
-      if (s.owner !== pid || !s.rang || s.rang === 'nu') continue;
+      if (s.owner !== pid || s.siege || (!s.rang && !s.ft) || s.rang === 'nu') continue;
       const O = []; if (s.lv.def < 5) { const o = one(s, 'def'); if (o.ok) O.push(o); } if (s.lv.def && s.wall < 3) { const o = one(s, 'wall'); if (o.ok) O.push(o); }
       if (O.length) R.forts.push({ s, O });
     }

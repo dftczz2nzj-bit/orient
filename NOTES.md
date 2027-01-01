@@ -325,3 +325,8 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - `carteDuPossible(o, pid, to)` : graphe de ce qui existe (prix nul) et de ce qu'on peut ajouter (route refaite ou neuve, cours d'eau à aménager, canal de jonction, embarcadère au croisement d'une route). Un canal qui couperait un cours d'eau est écarté : il s'arrête au premier.
 - `traces` : plus court chemin en temps + prix / `or` (or qu'on accepte par mois gagné, quatre ambitions `AXE.or`). `enChantiers` en fait des lots ; `viables` et la vraie mesure (`logiDe`) tranchent ; les lots inutiles sont retirés ; `note` choisit. Une seconde version (« par l'eau », « par la route ») si elle vaut la peine.
 - Vérification : comparé à l'ancien algorithme et à des tracés au hasard par d'autres villes, sur une vingtaine de royaumes.
+
+## 52. Défense, forts partout, routes neuves, la mer
+- `defense.js` : `defensePlan({ contre, t, n, vieux, ports })` (ouvrages `fort` et `niv`), écran `ui_defense.js`. `etatFort` : un emplacement devenu impossible compte comme fait. `classeDef(s)` range un lieu : rang, `ft` (fort), `pont`, ou ville ordinaire ; utilisé par Améliorer, le maître d'œuvre (`def|ft`, `wall|ft`) et la liste des lieux. Les gouverneurs bâtissent aussi l'enceinte des forts.
+- `tronconsNeufs(q)` : les tronçons d'une route à ouvrir ; pointillés sur la carte logistique.
+- Ingénieurs : passage `port` (un port à bâtir, ouvrage `niv` avec `sorte: 'port'`, simulé par `avecOuvrages`) et but `mer` (`butsMer`), retenu seulement si `gainMarchand` rapporte.

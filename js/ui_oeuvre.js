@@ -1,6 +1,7 @@
 // Travaux → Maître d'œuvre : qui bâtit, quoi, jusqu'à quel niveau, et pour combien.
 import { OEUVRES, RANGS_OE, OE_MAX } from './engine/oeuvre.js';
 import { PROJET } from './engine/projets.js';
+import { classeDef } from './engine/defense.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const n0 = (v) => Math.round(v).toLocaleString('fr-FR'), pl = (n, w) => `${n0(n)} ${w}${n > 1 ? 's' : ''}`;
@@ -19,7 +20,7 @@ export const OEUVRE_UI = {
     };
     const etoile = (k) => (o.O[k] ? `<button class="mini oe-p ${o.prio === k ? 'on' : ''}" data-act="oePrio" data-k="${esc(k)}" aria-label="Priorité">${o.prio === k ? '★' : '☆'}</button>` : '');
     const ligne = (k) => `<div class="row oe-l"><span class="grow"><b>${OEUVRES[k].name}</b>${etat(k)}</span>${etoile(k)}${sel(k)}</div>`, bloc = (t, G) => `<h4>${t}</h4>${Object.keys(OEUVRES).filter((k) => OEUVRES[k].g === G && (k !== 'terre' || g.regle >= 2)).map(ligne).join('')}`;
-    const lieux = (r) => g.sites.filter((s) => s.owner === me && s.kind !== 'mer' && s.rang !== 'nu' && (s.rang || (s.kind === 'pont' ? 'pont' : '')) === r).length;
+    const lieux = (r) => g.sites.filter((s) => s.owner === me && s.kind !== 'mer' && s.rang !== 'nu' && classeDef(s) === r).length;
     const rangs = Object.entries(RANGS_OE).filter(([r]) => lieux(r)).map(([r, nom]) => `<div class="oe-r"><div class="row"><b class="grow">${nom} <small class="muted">${n0(lieux(r))}</small></b></div>${[['def', 'Défenses'], ['wall', 'Enceintes']].map(([c, t]) => `<div class="row oe-l"><span class="grow">${t}${etat(`${c}|${r}`)}</span>${etoile(`${c}|${r}`)}${sel(`${c}|${r}`)}</div>`).join('')}</div>`).join('');
     const corps = bloc('Villes et campagnes', 'villes') + bloc('Logistique', 'logi') + `<h4>Défenses, par rang</h4><p class="muted small">Les villes « sans défense » sont laissées de côté. Une enceinte demande d’abord un ouvrage de défense.</p>${rangs}`;
     const L = o.log, mois = o.budget && or ? Math.ceil(or / o.budget) : 0;

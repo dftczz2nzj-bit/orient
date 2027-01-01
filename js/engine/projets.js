@@ -52,6 +52,7 @@ export const projets = {
       else if (w.k === 'fleuve') eau.push({ owner: pid, lit: w.q.nom, brins: w.eaux.brins, vers: w.q.vers ?? null, reste: 0 });
       else if (w.k === 'voie') this.commeVoie(w, o, arcs, defaire);
       else if (w.k === 'lot') Q.add(w.q.L[0][0]);
+      else if (w.k === 'niv') { for (const [i, cat] of w.q.L) if (cat === 'port' && S[i].lv.port < w.q.to) { const v = S[i].lv.port; S[i].lv.port = w.q.to; defaire.push(() => { S[i].lv.port = v; }); } }
       else if (w.k === 'isthme') { const G = ISTHMES[w.q.k]; mer.push([this.byId.get(G.a).index, this.byId.get(G.b).index, G.km]); }
       else if (w.k === 'cite') cites.push(w);
     }
@@ -104,6 +105,8 @@ export const projets = {
       const s = S[i], c = this.lvOf(s, cat), u = s.queue.find((x) => x.cat === cat); let t = u ? u.left : 0; for (let v = c + (u ? 2 : 1); v <= l; v++) t += cat === 'quai' ? QUAI.months[v] : 3; X.duree = Math.max(X.duree, t); if (c >= l) continue; for (let v = c + (u ? 2 : 1); v <= l; v++) X.total += this.buildCostOf(pid, cat, v, s); if (u) X.cours = Math.max(X.cours, u.left); else { const P = this.canBuild(i, cat, c + 1, pid); if (P.ok) { X.R.push([i, cat]); X.cost += P.cost; X.months = Math.max(X.months, P.months); } else X.why ||= P.reason; } }
     const n = X.L.length + X.R.length + X.N.length; return { ...X, n, ok: n > 0, reason: n ? '' : X.cours ? 'Travaux en cours' : X.why || 'Déjà au mieux' };
   },
+  /** Les tronçons d'une route qui n'existent pas encore : [[a, b]…], un bout pouvant être un embarcadère ou une cité à naître. */
+  tronconsNeufs(q) { return (q.L || []).filter(([a, b]) => typeof a === 'object' || typeof b === 'object' || !this.roadAt(a, b) && !this.landPath(a, b).length || (typeof a !== 'object' && typeof b !== 'object' && !this.roadAt(a, b) && this.tronconsDe(a, b).some(([u, v]) => !this.roadAt(u, v)))); },
   voieLancer(q, pid = this.player) {
     const P = this.voiePlan(q, pid), S = this.sites, O = []; if (!P.ok) return null;
     for (const [a, b] of P.N) if (this.relier(a, b, pid).ok) O.push(this.liens[this.liens.length - 1]);
@@ -268,7 +271,7 @@ export const projets = {
   // ---------- le projet adopté ----------
   /** Où en est un ouvrage : 'fait', 'cours', 'pret' ou 'attend' (il lui manque quelque chose), avec la raison, ce qui s'ouvrirait (cost) et ce qu'il reste à payer (tot). */
   etatOuvrage(w, pid = this.player) {
-    const S = this.sites, q = w.q, X = this.canaux_ || [], de = (c) => (c ? { e: c.reste > 0 ? 'cours' : 'fait', reste: c.reste, tot: 0 } : null), [qi, qj] = ['niv', 'rte', 'irrig', 'faubourg', 'monument', 'deriv', 'digue', 'aqueduc', 'terre'].includes(w.k) ? [null, null] : w.k === 'canal' ? [this.neeIci(q.i, pid), this.neeIci(q.j, pid)] : [q.i, q.j], meme = (c) => qi != null && qj != null && ((c.a === qi && c.b === qj) || (c.a === qj && c.b === qi)); let r = this.etatDessein(w, pid); if (r) return r;
+    const S = this.sites, q = w.q, X = this.canaux_ || [], de = (c) => (c ? { e: c.reste > 0 ? 'cours' : 'fait', reste: c.reste, tot: 0 } : null), [qi, qj] = ['niv', 'rte', 'irrig', 'faubourg', 'monument', 'deriv', 'digue', 'aqueduc', 'terre', 'fort'].includes(w.k) ? [null, null] : w.k === 'canal' ? [this.neeIci(q.i, pid), this.neeIci(q.j, pid)] : [q.i, q.j], meme = (c) => qi != null && qj != null && ((c.a === qi && c.b === qj) || (c.a === qj && c.b === qi)); let r = this.etatDessein(w, pid); if (r) return r;
     if (w.k === 'voie') { const P = this.sansCompter(() => this.voiePlan(q, pid), pid)[0]; return P.cours && !P.ok ? { e: 'cours', reste: P.cours, tot: P.total } : P.ok ? { e: 'pret', cost: P.cost, months: P.months, tot: P.total, vague: P.cours > 0 } : P.total > 0 ? { e: 'attend', why: P.reason, cost: P.total, tot: P.total } : { e: 'fait', tot: 0 }; }
     if (w.k === 'canal' || w.k === 'lit') r = de(X.find(meme)); else if (w.k === 'fleuve') r = de(X.find((c) => c.brins && c.lit === q.nom && (c.vers == null || enCle(c.vers) === enCle(q.vers ?? null)))); else if (w.k === 'isthme') r = de(X.find((c) => c.grand === q.k));
     else if (w.k === 'lot') { const s = S[q.L[0][0]], t = s.queue.find((x) => x.cat === 'quai'); r = s.quai || this.hasQuai(s.index) ? { e: 'fait', tot: 0 } : t ? { e: 'cours', reste: t.left, tot: 0 } : null; }

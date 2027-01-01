@@ -72,6 +72,8 @@ import { EVTS, evtDe } from './engine/histoire.js';
 import { TOURNANTS } from './data/tournants.js';
 import { ARRIVEE_UI, actsArrivee } from './ui_arrivee.js';
 import { RESEAU_UI, actsReseau, chgReseau } from './ui_reseau.js';
+import { classeDef } from './engine/defense.js';
+import { DEFENSE_UI, actsDefense, chgDefense } from './ui_defense.js';
 import { ACCORD_UI, actsAccord } from './ui_accord.js';
 import { JOURNAL_UI, actsJournal } from './ui_journal.js';
 import { EXPLORER_UI, actsExplorer, toucherOuverture } from './ui_explorer.js';
@@ -436,7 +438,7 @@ export class UI {
     const line = (x) => `<div class="row col">${where(x.s)}${btn(x.s, x.o)}</div>`;
     return `<p class="muted">Tout ce que vous pouvez bâtir maintenant. Prix en or ; vous en avez ${n0(P.gold)}.</p>${B.up ? `<div class="row link" data-act="tab" data-t="chantiers"><span class="grow"><b>${pl(B.up, 'amélioration')} possible${B.up > 1 ? 's' : ''}</b><small>de bâtiments déjà debout, dans Améliorer</small></span><span>›</span></div>` : ''}`
       + `<h4>Un fort où vous voulez</h4>${this.surCarte('fort', 'Fonder un fort', `à partir de ${n0(FORTS.fortin.or)} or · sur une route, qu’il ferme à l’ennemi, ou en pleine campagne`)}`
-      + part('forts', 'Vos places à fortifier', 'Citadelles d’abord, puis places fortes et bastions.', B.forts, (x) => `<div class="row col">${where(x.s, ` · ${RANGS[x.s.rang].name.toLowerCase()} · défense ${x.s.lv.def}`)}<div class="choices">${x.O.map((o) => btn(x.s, o)).join('')}</div></div>`)
+      + part('forts', 'Vos places à fortifier', 'Citadelles d’abord, puis places fortes et bastions, puis vos forts et fortins.', B.forts, (x) => `<div class="row col">${where(x.s, ` · ${x.s.rang ? RANGS[x.s.rang].name.toLowerCase() : 'fort de frontière'} · défense ${x.s.lv.def}`)}<div class="choices">${x.O.map((o) => btn(x.s, o)).join('')}</div></div>`)
       + part('neuf', 'Nouveaux bâtiments', 'Lieux avec un emplacement libre.', B.neuf, (x) => `<div class="row col">${where(x.s, ` · ${pl(x.n, 'place')} à prendre`)}<div class="choices">${x.O.map((o) => btn(x.s, o)).join('')}</div></div>`)
       + part('port', 'Ports', 'Un port ne prend pas d’emplacement.', B.port, line)
       + part('quai', 'Embarcadères', 'Sur un fleuve ou un lac : les armées y prennent les barges. Pas d’emplacement non plus.', B.quai, (x) => `<div class="row">${where(x.s, ` · ${esc(g.riverOf(x.s.index))}`)}<button class="mini" data-act="build" data-i="${x.s.index}" data-cat="quai">Bâtir · ${n0(x.o.cost)}</button></div>`) + part('mur', 'Enceintes', 'Pour les lieux qui ont déjà une défense. Pas d’emplacement non plus.', B.mur, line) + part('pont', 'Ponts à fortifier', 'Un pont ne reçoit que des défenses.', B.pont, line)
@@ -506,7 +508,7 @@ export class UI {
       ${vus.map((e) => `<div class="stat-l${e.id === me ? ' moi' : ''}"><div class="row"><span>${L.indexOf(e) + 1}. ${esc(g.polityName(e.id))}</span><b>${n0(e[k])}</b></div><div class="stat-b"><i style="width:${Math.max(1, Math.round(100 * e[k] / max))}%;background:hsl(${POLITIES[e.id].hsl[0]} ${POLITIES[e.id].hsl[1]}% ${POLITIES[e.id].hsl[2]}%)"></i></div></div>`).join('')}`;
   }
   tLieux() {
-    const g = this.g; let list = g.sites.filter((s) => s.owner === g.player && s.kind !== 'pont' && !g.cachee(s));
+    const g = this.g; let list = g.sites.filter((s) => s.owner === g.player && (this.filter === 'forts' ? s.ft : s.kind !== 'pont') && !g.cachee(s));
     const f = this.filter;
     if (f === 'villes') list = list.filter((s) => s.kind === 'ville'); else if (f === 'ruraux') list = list.filter((s) => s.kind !== 'ville');
     else if (f === 'alerte') list = list.filter((s) => s.content < 40 || s.foodNet < 0 || s.siege);
@@ -515,13 +517,13 @@ export class UI {
     const sorts = { pros: (a, b) => g.cityPros(b) * !!b.qs - g.cityPros(a) * !!a.qs, gold: (a, b) => g.siteNet(b) - g.siteNet(a), tier: (a, b) => a.tier - b.tier || a.name.localeCompare(b.name), pop: (a, b) => b.pop - a.pop, content: (a, b) => a.content - b.content, tech: (a, b) => b.tech - a.tech };
     list.sort(sorts[this.sortBy]); this._list = list.map((s) => s.index); const provs = g.provStats(g.player).map((e) => [e.r, g.regions[e.r].name]).sort((a, b) => a[1].localeCompare(b[1]));
     const opt = (o, cur) => Object.entries(o).map(([k, v]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${v}</option>`).join('');
-    let b = `<div class="bar"><select data-chg="filter">${opt({ all: 'Tous', villes: 'Villes', ruraux: 'Ruraux', alerte: 'À surveiller', libre: 'Emplacement libre' }, f)}</select>
+    let b = `<div class="bar"><select data-chg="filter">${opt({ all: 'Tous', villes: 'Villes', ruraux: 'Ruraux', alerte: 'À surveiller', libre: 'Emplacement libre', forts: 'Forts et fortins' }, f)}</select>
       <select data-chg="sort">${opt({ tier: 'Importance', pop: 'Population', content: 'Contentement', tech: 'Technologie', pros: 'Prospérité', gold: 'Or rapporté' }, this.sortBy)}</select>
       <select data-chg="provF"><option value="">Toutes les provinces</option>${provs.map(([r, n]) => `<option value="${r}" ${this.provF === r ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
       <button class="mini" data-act="selAll">Tout</button><button class="mini" data-act="multiOff">Aucun</button><button class="mini" data-act="multiMode">Sur la carte</button></div>
       <div class="muted small">${list.length} lieux · « Tout » coche les lieux de cette liste ; touchez ensuite « Actions… » en bas.</div>`;
     const ligne = (s) => `<div class="row site"><label><input type="checkbox" data-act="pick" data-i="${s.index}" ${this.multi.has(s.index) ? 'checked' : ''}></label>
-      <span class="grow" data-act="goSite" data-i="${s.index}"><b>${esc(s.name)}</b><small>${n0(s.pop)} h · ${sgn(g.siteNet(s))} or · cont. ${Math.round(s.content)}${s.qs ? ` · prosp. ${Math.round(g.cityPros(s))}` : ''} · tech ${s.tech} · ${g.freeSlots(s)} libre${s.res ? ' · ' + RESOURCES[s.res].name : ''}</small></span>
+      <span class="grow" data-act="goSite" data-i="${s.index}"><b>${esc(s.name)}</b><small>${n0(s.pop)} h · ${sgn(g.siteNet(s))} or · cont. ${Math.round(s.content)}${s.qs ? ` · prosp. ${Math.round(g.cityPros(s))}` : ''} · tech ${s.tech} · ${s.ft ? `défense ${s.lv.def}, enceinte ${s.wall}` : `${g.freeSlots(s)} libre`}${s.res ? ' · ' + RESOURCES[s.res].name : ''}</small></span>
       <span class="${s.foodNet < 0 ? 'neg' : 'pos'}">${sgn(s.foodNet)}</span></div>`;
     b += this.provF != null || f !== 'all' ? list.slice(0, 250).map(ligne).join('') : this.parProvince('lx', list, { ligne, region: (s) => s.region, urgent: (s) => s.content < 40 || s.foodNet < 0 || s.siege, info: (X) => `${X.length} · ${sgn(X.reduce((a, s) => a + g.siteNet(s), 0))} or` });
     return b;
@@ -531,12 +533,12 @@ export class UI {
     const g = this.g; const me = g.player; let b = '';
     const groups = [];
     // les bâtiments d’abord ; défenses et enceintes en bas, un groupe par rang de ville, citadelles en tête
-    const DEF = (c) => c === 'def' || c === 'wall', passes = [...CAT_ORDER.filter((c) => !DEF(c)).map((c) => [c, null]), ['quai', null], ['relais', null], ...['cit', 'bast', 'fort', '', 'nu'].flatMap((r) => ['def', 'wall'].map((c) => [c, r]))];
+    const DEF = (c) => c === 'def' || c === 'wall', passes = [...CAT_ORDER.filter((c) => !DEF(c)).map((c) => [c, null]), ['quai', null], ['relais', null], ...['cit', 'bast', 'fort', 'ft', '', 'pont', 'nu'].flatMap((r) => ['def', 'wall'].map((c) => [c, r]))];
     for (const [cat, rang] of passes) {
       for (let lv = 0; lv < (cat === 'wall' || cat === 'relais' || cat === 'quai' ? 3 : 5); lv++) {
         const items = [];
         for (const s of g.sites) {
-          if (s.owner !== me || (s.kind === 'pont' && cat !== 'def' && cat !== 'wall') || (rang !== null && (s.rang || '') !== rang)) continue;
+          if (s.owner !== me || (s.kind === 'pont' && !['def', 'wall', 'relais', 'quai'].includes(cat)) || (rang !== null && classeDef(s) !== rang)) continue;
           if (g.lvOf(s, cat) !== lv) continue;
           const c = g.canBuild(s.index, cat, lv + 1, me);
           if (c.ok) items.push({ s, c });
@@ -545,10 +547,12 @@ export class UI {
       }
     }
     if (!groups.length) b += '<p class="muted">Aucune amélioration possible pour le moment.</p>';
+    // des forts qu'on ne peut pas encore renforcer : on dit pourquoi, au lieu de les taire
+    const forts = g.sites.filter((s) => s.ft && s.owner === me), bloque = groups.some((x) => x.rang === 'ft') || !forts.length ? '' : ((W) => `<h4>Défenses · forts et fortins</h4><p class="small muted">${pl(forts.length, 'fort')}. Pas encore d’amélioration possible : ${esc([...new Set(W)].slice(0, 3).join(' ; ').replace(/^./, (c) => c.toLowerCase()))}.</p>`)(forts.flatMap((s) => [['def', 5], ['wall', 3]].filter(([c, m]) => g.lvOf(s, c) < m).map(([c]) => g.canBuild(s.index, c, g.lvOf(s, c) + 1, me).reason)).filter(Boolean));
     let last;
     for (const gr of groups) {
       const key = `${gr.cat}${gr.lv}${gr.rang === null ? '' : `@${gr.rang}`}`;
-      if (gr.rang !== null && gr.rang !== last) b += `<h4>Défenses · ${{ cit: 'citadelles', bast: 'bastions navals', fort: 'places fortes', '': 'villes ordinaires', nu: 'villes sans défense' }[(last = gr.rang)]}</h4>`;
+      if (gr.rang !== null && gr.rang !== last) b += `<h4>Défenses · ${{ cit: 'citadelles', bast: 'bastions navals', fort: 'places fortes', ft: 'forts et fortins', pont: 'ponts', '': 'villes ordinaires', nu: 'villes sans défense' }[(last = gr.rang)]}</h4>`;
       const n = cl(this.chSlider[key] ?? gr.items.length, 1, gr.items.length);
       const sorted = [...gr.items].sort((a, c) => a.s.tier - c.s.tier);
       const total = sorted.slice(0, n).reduce((a, x) => a + x.c.cost, 0);
@@ -556,7 +560,7 @@ export class UI {
       b += `<div class="chant"><div class="ch-h"><span>${catIcon(gr.cat, POLITIES[me].culture)} <b>${label}</b> : ${gr.items.length} lieux</span><button class="mini" data-act="upAll" data-k="${key}">Tout améliorer</button></div>
         <div class="ch-s"><input type="range" min="1" max="${gr.items.length}" value="${n}" data-inp="chs" data-k="${key}"><span>${n} lieux · ${n0(total)} or</span></div><small class="fx nx gain">${esc(this.gainText(sorted.slice(0, n), gr.cat, gr.lv))}</small></div>`;
     }
-    return b;
+    return b + bloque;
   }
   tForces() {
     const g = this.g; const land = [...g.forces.values()].filter((f) => f.owner === g.player && !g.isFleet(f) && !g.isRenfort(f));
@@ -1575,7 +1579,7 @@ export class UI {
   get acts() {
     const g = this.g;
     return {
-      ...actsChantiers(g), ...actsLogistique(), ...actsOeuvre(g), ...actsMonde(g), ...actsValeur(g), ...actsExplorer, ...actsJournal(g), ...actsReseau(g), ...actsAccord(g), ...actsArrivee, ...actsSavoir(g), ...actsListes(g),
+      ...actsChantiers(g), ...actsLogistique(), ...actsOeuvre(g), ...actsMonde(g), ...actsValeur(g), ...actsExplorer, ...actsJournal(g), ...actsReseau(g), ...actsAccord(g), ...actsDefense(g), ...actsArrivee, ...actsSavoir(g), ...actsListes(g),
       view(d) { const v = d.view; this.dropMulti(); if (this.view === v) return this.closeSheet(); this.g.selected = null; if (v === 'diplo') this.diploTarget = null; this.open(v); },
       close() { this.dropMulti(); this.closeSheet(); },
       tab(d) { if (d.t === 'mer') return this.acts.armTab.call(this, { t: 'marine' }); if (d.t === 'forces') return this.acts.armTab.call(this, { t: 'forces' }); this.tab = d.t; const v = VUE[d.t] || 'royaume'; if (this.view !== v) { g.selected = null; this.open(v); } else this.renderSheet(); $('sheetBody').scrollTop = 0; { const o = document.querySelector('.tabs.sub .on'); if (o) o.parentNode.scrollLeft = o.offsetLeft - 90; } this.renderer.requestDraw(); },
@@ -1934,7 +1938,7 @@ roadBulk(d) { this.openFin('route', { L: this.bulkRoads(d.k).map((r) => [r.a, r.
   get chg() {
     const g = this.g;
     return {
-      ...chgOeuvre(g), ...chgMonde(g), ...chgReseau(),
+      ...chgOeuvre(g), ...chgMonde(g), ...chgReseau(), ...chgDefense(),
       filter(d, v) { this.filter = v; this.renderSheet(); },
       iti(d, v) { this[d.k] = v === '' ? null : Number(v); this.renderSheet(); },
       provF(d, v) { this.provF = v === '' ? null : Number(v); this.renderSheet(); },
@@ -1990,8 +1994,8 @@ roadBulk(d) { this.openFin('route', { L: this.bulkRoads(d.k).map((r) => [r.a, r.
     const g = this.g; const [k, rang] = key.split('@'); const cat = k.replace(/\d+$/, ''); const lv = Number(k.slice(cat.length));
     const items = [];
     for (const s of g.sites) {
-      if (s.owner !== g.player || (s.kind === 'pont' && cat !== 'def' && cat !== 'wall')) continue;
-      if (g.lvOf(s, cat) !== lv || (rang !== undefined && (s.rang || '') !== rang)) continue;
+      if (s.owner !== g.player || (s.kind === 'pont' && !['def', 'wall', 'relais', 'quai'].includes(cat))) continue;
+      if (g.lvOf(s, cat) !== lv || (rang !== undefined && classeDef(s) !== rang)) continue;
       const c = g.canBuild(s.index, cat, lv + 1); if (c.ok) items.push({ s, c });
     }
     return { cat, items: items.sort((a, c) => a.s.tier - c.s.tier) };
@@ -2164,4 +2168,4 @@ delete this.chSlider[key]; this.openFin('lot', { L: items.slice(0, n).map((it) =
   }
 }
 function lv0(lv, name) { return lv === 0 ? `${name} : nouveaux (niveau 1)` : `${name} niveau ${lv}`; }
-Object.assign(UI.prototype, CARTES, CHANTIERS_UI, LOGI_UI, EXPLORER_UI, JOURNAL_UI, ACCORD_UI, RESEAU_UI, ARRIVEE_UI, OEUVRE_UI, MONDE_UI, VALEUR_UI, SAVOIR_UI, LISTES_UI);
+Object.assign(UI.prototype, CARTES, CHANTIERS_UI, LOGI_UI, EXPLORER_UI, JOURNAL_UI, ACCORD_UI, DEFENSE_UI, RESEAU_UI, ARRIVEE_UI, OEUVRE_UI, MONDE_UI, VALEUR_UI, SAVOIR_UI, LISTES_UI);
