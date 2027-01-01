@@ -164,6 +164,8 @@ export const diplo = {
     return true;
   },
 
+  /** Combien de points d'avance il faut pour qu'un royaume cède : le double la première année, tant que ses armées n'ont pas dit leur mot. */
+  seuilPaix(q, me = this.player, seul = false) { return (seul ? 5 : 10) * (this.t - (this.pair(me, q).since ?? -99) < 12 ? 2 : 1); },
   /** Ce que l'on peut exiger de q : chaque lieu a un prix en points de score de guerre. */
   demandPlan(q, ids = [], me = this.player, solo = false) {
     const G = this.warGroup(q, me), seul = !!G && solo && G.foes.length > 1 && G.lead !== q, chef = !G || seul ? q : G.lead, cibles = !G || seul ? [q] : G.foes;
@@ -171,13 +173,13 @@ export const diplo = {
     const touche = (s) => s.coastal || s.lv.port > 0 || this.adj[s.index].some((e) => this.sites[e.to].owner === me || sel.has(e.to));
     const sites = this.sites.filter((s) => cibles.includes(s.owner) && s.kind !== 'pont' && s.kind !== 'mer' && this.isKnown(s.index)).map((s) => ({ i: s.index, cost: 3 + 3 * this.weight(s), capital: this.polities[s.owner].capital === s.index, why: touche(s) ? '' : 'Trop loin de chez vous : exigez d’abord un lieu voisin' }));
     const total = sites.reduce((a, e) => a + (sel.has(e.i) ? e.cost : 0), 0);
-    const ready = gap >= (seul ? 5 : 10) || (gap > 0 && (P.weary || 0) >= (seul ? 6 : 10));
-    return { gap, ready, seul, chef, cibles, sites, total, left: gap - total, gold: Math.round(Math.min(P.gold, Math.max(0, gap - total) * 12)) };
+    const seuil = this.seuilPaix(chef, me, seul), ready = gap >= seuil || (gap > 0 && (P.weary || 0) >= (seul ? 6 : 10));
+    return { gap, ready, seuil, seul, chef, cibles, sites, total, left: gap - total, gold: Math.round(Math.min(P.gold, Math.max(0, gap - total) * 12)) };
   },
   /** Impose la paix : les lieux choisis, et l'or pour le reste du score si on le demande. */
   demand(q, ids, gold = false, me = this.player, solo = false) {
     if (!this.atWar(me, q)) return { ok: false, reason: 'Pas en guerre' };
-    const P = this.demandPlan(q, ids, me, solo); if (!P.ready) return { ok: false, reason: `Il refuse encore : menez de ${P.seul ? 5 : 10} points au score de guerre, ou attendez qu’il s’épuise` };
+    const P = this.demandPlan(q, ids, me, solo); if (!P.ready) return { ok: false, reason: `Il refuse encore : menez de ${P.seuil} points au score de guerre, ou attendez qu’il s’épuise` };
     if (P.total > P.gap) return { ok: false, reason: 'Vous demandez plus que votre avantage ne permet' };
     // chaque lieu doit tenir au vôtre, directement ou par un autre lieu cédé
     const reste = new Set(ids), pris = new Set();
@@ -228,6 +230,7 @@ export const diplo = {
         const pw = this.power(from) / Math.max(1, this.power(to));
         if (gap >= 25) return { ok: true, tribute: Math.round(Math.min(this.polities[from].gold, gap * 12)), cede: Math.min(10, Math.floor(gap / 8)) };
         if (gap >= 12) return { ok: true, tribute: Math.round(Math.min(this.polities[from].gold, gap * 12)), cede: 0 };
+        if (gap < 0 && gap > -20 && this.polities[to].weary < 10 && this.t - (p.since ?? -99) < 12) return no('Ils veulent d’abord reprendre ce que vous avez pris');
         if (this.polities[to].weary >= 10 || (gap <= -20 && this.polities[to].weary >= 5) || pw >= 2.2) return { ok: true, tribute: 0, cede: 0 };
         return no('Ils veulent continuer la guerre');
       }

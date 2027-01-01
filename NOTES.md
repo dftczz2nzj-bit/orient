@@ -268,5 +268,7 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 
 ## 40. Forts fondés
 - `js/engine/forts.js` : `fortPlan(lat, lon, t, colle)`, `fonderFort`, `poserFort`. Un fort est un lieu de passage (`kind: 'pont', car: 1, ft: 1`) né avec `lv.def` (et une enceinte pour « fort »). `colle` : posé sur la route la plus proche (`surRoute`), qu'il coupe ; sinon relié par un chemin (`raccords`). Chaque fort coûte 10 % de plus que le précédent.
-- `weight` d'un carrefour ou d'un fort : 0, pour qu'on ne gagne pas la partie en semant des forts. Les royaumes de l'ordinateur n'en fondent pas.
+- `weight` d'un carrefour ou d'un fort : 0, pour qu'on ne gagne pas la partie en semant des forts.
 - Carte des nations : terres vierges et carrefours nus tus, sauf « Terres à ouvrir ».
+- `aiFort` : les royaumes de l'ordinateur en fondent aussi (un pour huit lieux, dix au plus), d'abord sur les routes de l'ennemi. Vingt ans simulés : une centaine de forts, 7 à 17 % de prises en moins.
+- `prixPrise` : une ferme, une mine ou une plantation sans défense vaut 1 point de guerre (et 1 de lassitude), un fort 2 + 2 par niveau, une ville 3 × poids. `seuilPaix` : le double la première année de guerre.

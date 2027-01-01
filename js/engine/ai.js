@@ -91,7 +91,7 @@ export const ai = {
     this.campaignMonth(pid, prof, owned, notes);
     owned = this.sites.filter((s) => s.owner === pid); if (!owned.length) return;   // un traité a pu céder des lieux
     this.aiClaim(pid, owned);
-    this.aiFortify(pid, owned);
+    this.aiFortify(pid, owned); this.aiFort(pid, owned);
     this.aiRansom(pid, owned);
     this.aiBuild(pid, prof, owned.filter((s) => !this.ransomed(s)));   // l'argent des rançons sert à bâtir au pays
     this.aiRelief(pid, owned);

@@ -539,6 +539,8 @@ export const war = {
     if (done) { notes.push({ type: 'capture', p: [winner, loser], lost: loser, text: `${this.polityName(loser)} cède ${done} lieux à ${this.polityName(winner)}` }); this.dirty = true; this.checkAlive(loser, notes); }
     return done;
   },
+  /** Ce que vaut la prise d'un lieu au score de guerre : une ferme ou une mine sans défense ne pèse presque rien, un fort compte selon ses murs. */
+  prixPrise(s) { return s.car ? (s.lv.def ? 2 + 2 * s.lv.def : 0) : s.kind !== 'ville' && !s.lv.def && !s.wall ? 1 : 3 * this.weight(s); },
   addScore(winner, loser, pts) {
     const pr = this.pair(winner, loser);
     pr.sc = pr.sc || {}; pr.sc[winner] = (pr.sc[winner] || 0) + pts;
@@ -694,8 +696,8 @@ export const war = {
   /** Prise d'un lieu par une force. */
   capture(f, s, notes, assault) {
     this.lastCapT = this.t;
-    const was = s.owner;
-    if (was) { this.kinFear(f.owner, was); this.pair(f.owner, was).act = this.t; if (s.kind !== 'pont') this.warTake(f.owner, was, s); this.addScore(f.owner, was, 3 * this.weight(s) + (assault ? 2 : 0)); this.capturerPlace(f, s); }
+    const was = s.owner; let prise = 0;
+    if (was) { this.kinFear(f.owner, was); this.pair(f.owner, was).act = this.t; if (s.kind !== 'pont') this.warTake(f.owner, was, s); prise = this.prixPrise(s); this.addScore(f.owner, was, prise + (assault ? 2 : 0)); this.capturerPlace(f, s); }
     { const to = this.giveSite(s, f.owner, { calm: 24, flee: f.pillage ? 0.1 : 0.03 }); if (to && to.owner === this.player && s.pop > 400) notes.push({ type: 'gov', site: to.index, p: [to.owner], text: `Des réfugiés de ${s.name} trouvent asile à ${to.name}` }); }
     if (assault && s.lv.def > 1 && this.rand() < 0.5) s.lv.def--;
     if (assault && s.lv.urb > 1 && this.rand() < 0.3) s.lv.urb--;
@@ -709,7 +711,7 @@ export const war = {
     f.mode = 'hold';
     if (this.forces.has(f.id)) f.morale = clamp(f.morale + 10, 0, 100);
     const g = this.generalOf(f) || this.chiefOf(f); if (g) { const k = f.general ? 1 : 0.3; this.learn(g, 'siege', 0.8 * k); this.gainXp(g, 4 * k); }
-    if (was) { this.polities[f.owner].weary = Math.max(0, this.polities[f.owner].weary - 1); if (this.polities[was]) this.polities[was].weary = Math.min(150, this.polities[was].weary + 3); }
+    if (was) { this.polities[f.owner].weary = Math.max(0, this.polities[f.owner].weary - 1); if (this.polities[was]) this.polities[was].weary = Math.min(150, this.polities[was].weary + Math.min(3, prise)); }
     if (f.owner === this.player || was === this.player) notes.push({ type: 'capture', site: s.index, p: [f.owner, was], lost: was, lieu: s.name, text: `${s.name} prise par ${this.polityName(f.owner)}` });
     this.dirty = true;
     if (was) { this.sackTreasury(f.owner, was, s, notes); this.capitalOf(was); this.checkAlive(was, notes); }

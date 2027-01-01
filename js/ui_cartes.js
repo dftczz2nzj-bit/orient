@@ -178,7 +178,7 @@ export const CARTES = {
         ids.add(i); this.toast(`${s.name}${e.capital ? ' (leur capitale)' : ''} : ${e.cost} points`);
       },
       panel: () => {
-        const P = plan(); if (!P.ready) return `<p class="small neg">${esc(name)} refuse encore de céder. Il faut mener de ${P.seul ? 5 : 10} points au score de guerre (ici ${P.seul ? g.warGap(me, chef) : g.warGroup(chef).gap}), ou qu’il soit épuisé.</p><p class="small muted">Gagnez des batailles et prenez des lieux.</p>`;
+        const P = plan(); if (!P.ready) return `<p class="small neg">${esc(name)} refuse encore de céder. Il faut mener de ${P.seuil} points au score de guerre (ici ${P.seul ? g.warGap(me, chef) : g.warGroup(chef).gap}), ou qu’il soit épuisé.</p><p class="small muted">Gagnez des batailles et prenez des lieux.</p>`;
         const L = [...ids].map((i) => g.sites[i].name), tombent = cibles.filter((o) => theirs().filter((s) => s.owner === o).every((s) => ids.has(s.index)));
         return `${tombent.map((o) => `<p class="small neg">${esc(g.polityName(o))} disparaîtra.</p>`).join('')}<p class="small">${L.length ? `Vous exigez : <b>${L.map(esc).join(', ')}</b>.` : 'Touchez un point clair pour l’exiger. Le chiffre est son prix.'}</p><p class="small muted">La carte montre vos frontières après le traité, les routes, vos citadelles (rouge) et places fortes (bleu).</p><div class="btns"><button data-cact="gold" class="${gold ? 'on' : ''}">${gold ? '☑' : '☐'} Or pour le reste : ${n0(P.gold)}</button><button class="primary" data-cact="sign">Signer la paix</button></div>`;
       },

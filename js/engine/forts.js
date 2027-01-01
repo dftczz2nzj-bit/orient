@@ -34,6 +34,18 @@ export const forts = {
     const P = this.fortPlan(lat, lon, t, colle, pid); if (!P.ok) return P; const nom = this.nomFort(P.lat, P.lon, t);
     this.polities[pid].gold -= P.cost; (this.fondations ||= []).push({ ft: t, colle: colle ? 1 : 0, lat: P.lat, lon: P.lon, nom, owner: pid, mere: P.mere, cote: false, reste: P.months }); this.emit(); return { ...P, nom };
   },
+  /** Un royaume de l'ordinateur ferme ses frontières, aux mêmes prix et conditions que le joueur : d'abord du côté de l'ennemi, devant ses lieux les plus précieux. */
+  aiFort(pid, owned) {
+    const p = this.polities[pid], W = this.warsOf(pid), n = this.fortsDe(pid); if (p.gold < (W.length ? 450 : 800) + 150 * n || owned.length < 4 || n >= Math.min(10, Math.ceil(owned.length / 8)) || (this.fondations || []).some((f) => f.ft && f.owner === pid) || this.rand() > (W.length ? 0.35 : 0.12)) return;
+    const S = this.sites, mien = new Set(owned.map((s) => s.index)), R = [], vu = new Set();
+    for (const s of owned) for (const e of this.adj[s.index] || []) {
+      if (e.kind !== 'land') continue; const o = S[e.to].owner; if (!o || o === pid || this.friendly(pid, o)) continue; const r = this.pair(pid, o), m = (r.war ? 6 : 0) - r.rel / 25 + 1.5 * Math.min(2, this.power(o) / Math.max(1, this.power(pid)));
+      if (s.ft || S[e.to].ft) continue; R.push({ v: m + this.weight(s) * 0.5 + this.rand(), a: s, b: S[e.to], t: 0.4 });   // devant le lieu frontière
+      for (const f of this.adj[s.index]) { const k = `${s.index}|${f.to}`; if (f.kind === 'land' && mien.has(f.to) && !S[f.to].ft && !vu.has(k)) { vu.add(k); R.push({ v: m - 2 + this.weight(S[f.to]) * 0.7 + this.rand(), a: s, b: S[f.to], t: 0.5 }); } }   // ou juste derrière
+    }
+    R.sort((a, b) => b.v - a.v); const gros = p.gold > 1800 + 200 * n ? ['fort', 'fortin'] : ['fortin'];
+    for (const c of R.slice(0, 6)) for (const t of gros) { const la = c.a.lat + (c.b.lat - c.a.lat) * c.t, lo = c.a.lon + (c.b.lon - c.a.lon) * c.t; if (this.fonderFort(la, lo, t, true, pid).ok) return; }
+  },
   poserFort(f) {
     const T = FORTS[f.ft], c = f.colle ? this.surRoute(f.lat, f.lon, 20, 2) : null, R = c ? [{ sur: c.sur, km: 0, de: f.mere }] : this.raccords(f.lat, f.lon, f.owner, 1, FORT.terre), B = this.brancher(R.length ? R : [{ i: f.mere, km: 0 }], f.owner), q = c || f;
     const s = this.ajouterLieu({ id: `f${(this.fondees || []).length + 1}`, kind: 'pont', car: 1, ft: 1, name: f.nom, lat: Math.round(q.lat * 1000) / 1000, lon: Math.round(q.lon * 1000) / 1000, coastal: false, ...B.d }); B.finir(s.index);

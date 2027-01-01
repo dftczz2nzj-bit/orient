@@ -56,7 +56,7 @@ export const routes = {
   crowdRoad(a, b, more = 0, deja = null) { const x = key(a, b), r = this._re.get(x), l = (this.roadLoad?.get(x) || 0) + (deja?.has(x) ? 0 : more); return r && l ? this.gene(l, ROAD[r.l].cap - (this.convLoad?.get(x) || 0)) : 0; },
   crowdPort(i, more = 0, deja = null) { const l = (this.portLoad?.get(i) || 0) + (deja?.has(`p${i}`) ? 0 : more); return l ? this.gene(l, this.portCap(i)) : 0; },
   /** Tronçons encombrés, les pires d'abord ; pid : ceux qu'il peut élargir. */
-  jams(pid = null) { const L = []; for (const k of new Set([...(this.roadLoad?.keys() || []), ...(this.convLoad?.keys() || [])])) { const r = this._re.get(k), x = this.roadUse(r); if (x.u > 1 && (!pid || this.sites[r.a].owner === pid || this.sites[r.b].owner === pid)) L.push([r, x]); } return L.sort((a, b) => b[1].l - b[1].cap - a[1].l + a[1].cap); },
+  jams(pid = null) { const L = []; for (const k of new Set([...(this.roadLoad?.keys() || []), ...(this.convLoad?.keys() || [])])) { const r = this._re.get(k); if (!r) continue; const x = this.roadUse(r); if (x.u > 1 && (!pid || this.sites[r.a].owner === pid || this.sites[r.b].owner === pid)) L.push([r, x]); } return L.sort((a, b) => b[1].l - b[1].cap - a[1].l + a[1].cap); },
   /** Vivres de convoi qui peuvent encore passer ce mois-ci sur ce trajet ; les autres armées servies avant ont pris leur part. */
   convRoom(path) { let v = Infinity; for (const r of this.pathRoads(path)) v = Math.min(v, (ROAD[r.l].cap - (this._cm?.get(key(r.a, r.b)) || 0)) / CONV_W); return Math.max(0, v); },
   convTake(path, q) { this._cm ||= new Map(); for (const r of this.pathRoads(path)) { const k = key(r.a, r.b); this._cm.set(k, (this._cm.get(k) || 0) + q * CONV_W); } },
