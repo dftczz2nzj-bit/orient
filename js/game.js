@@ -127,7 +127,7 @@ export class Game {
     this.alerts = []; this.reports = []; this.history = []; this.terres = null; this._terresNow = null;
     this.over = null; this.chron = []; this.nextId = 1; this.evDone = new Set();
     this.units = new Map(); this.forces = new Map();
-    this.demands = []; this.asks = []; this.chron = []; this.suites = []; this.histVus = null; this.askLast = {}; this.askNext = []; this.dry = {}; this.dryLast = {}; this.tolls = []; this._amb = null;
+    this.demands = []; this.asks = []; this.chron = []; this.journal = []; this.journalN = 0; this.suites = []; this.histVus = null; this.askLast = {}; this.askNext = []; this.dry = {}; this.dryLast = {}; this.tolls = []; this._amb = null;
     this._ov = (this._ov || 0) + 1; this._bd = null; this._pts = null; this._tot = null; this._lc = null;   // caches (propriétaires, frontières, points)
     this.pairs = new Map(); this.lanes = new Map(); this.hot = new Map(); this._coast = null;
     this.canaux_ = []; this.gcs = []; this.projets_ = []; this.brouillon = null; this.fondations = []; this.fondees = []; this.liens = []; this._near = {}; this._re = null; this.vE = null; this._cnV = (this._cnV || 0) + 1; this._sn = this._sd = this._seaStops = null;

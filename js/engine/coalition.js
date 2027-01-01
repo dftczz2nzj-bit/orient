@@ -2,6 +2,23 @@
 const gidOf = (p) => p.gid ?? `t${p.since ?? 0}`;   // anciennes parties : les guerres nées le même mois vont ensemble
 
 export const coalition = {
+  // ---------- entrer dans la guerre d'un ami ----------
+  /** Peut-on rejoindre « ami » contre « ennemi » ? { ok, reason, foes : ceux qu'on aura contre soi, amis : ceux avec qui l'on se bat }. */
+  rejoindrePlan(ami, ennemi, me = this.player) {
+    const w = this.pair(ami, ennemi), no = (reason) => ({ ok: false, reason, foes: [], amis: [] }); if (!w.war || !this.polities[ami]?.alive || !this.polities[ennemi]?.alive || ami === me || ennemi === me) return no('Cette guerre est finie');
+    const a = this.pair(me, ami), lie = a.alliance || a.lord; if (a.war) return no('Vous êtes en guerre contre lui'); if (!lie && a.rel < 20) return no(`Il faut une alliance, ou des relations d’au moins 20 (ici ${Math.round(a.rel)})`); const c = this.canDeclare(me, ennemi); if (c) return no(c === 'Allié' ? 'Vous êtes aussi l’allié de son ennemi' : c);
+    const gid = gidOf(w), dans = (x, y) => this.atWar(x, y) && gidOf(this.pair(x, y)) === gid, V = Object.keys(this.polities).filter((x) => x !== me && this.polities[x].alive), foes = V.filter((x) => x !== ami && dans(ami, x)), amis = V.filter((x) => !foes.includes(x) && foes.some((e) => dans(x, e)));
+    const contre = foes.filter((e) => e === ennemi || !this.canDeclare(me, e)), nous = [me, ...amis].reduce((s, x) => s + this.power(x), 0), eux = contre.reduce((s, x) => s + this.power(x), 0); return { ok: true, gid, foes: contre, amis, force: nous / Math.max(1, eux), treve: this.pair(me, ennemi).truce > 0 };
+  },
+  rejoindre(ami, ennemi, me = this.player, notes = this.pendingNotes || []) {
+    const P = this.rejoindrePlan(ami, ennemi, me); if (!P.ok) return P; const p = this.polities[me], w = this.pair(ami, ennemi); w.gid = P.gid; if (P.treve) p.rep = Math.max(0, p.rep - 15);
+    for (const e of P.foes) this.startWar(me, e, -30, P.gid); const a = this.pair(me, ami); a.rel = Math.min(100, a.rel + 20); if (a.alliance) this.callToArms(me, ami, ennemi); for (const x of P.amis) if (x !== ami) { const r = this.pair(me, x); r.rel = Math.min(100, r.rel + 8); }
+    notes.push({ type: 'diplo', p: [me, ennemi], text: `Vous rejoignez ${this.polityName(ami)} contre ${this.polityName(ennemi)}` }); this._pw = null; this.recompute(); this.emit(true); return P;
+  },
+  /** Les guerres en cours où le joueur pourrait entrer : [ami, ennemi, plan], alliés et protégés d'abord. */
+  guerresAmies(me = this.player) {
+    const L = []; for (const p of this.pairs.values()) { if (!p.war || p.a === me || p.b === me) continue; for (const [x, y] of [[p.a, p.b], [p.b, p.a]]) { const r = this.pair(me, x), lie = r.alliance || r.lord; if ((!lie && r.rel < 20) || this.atWar(me, y) || !this.polities[x]?.alive || !this.polities[y]?.alive) continue; L.push([x, y, this.rejoindrePlan(x, y, me), lie ? 1000 : r.rel]); } } return L.sort((u, v) => v[3] - u[3]);
+  },
   /** La guerre du joueur à laquelle appartient q : { gid, lead, foes, friends, mine, theirs, gap }, ou null. */
   warGroup(q, me = this.player) {
     if (!this.atWar(me, q)) return null;

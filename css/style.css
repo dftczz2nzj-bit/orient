@@ -275,3 +275,5 @@ button.primary small,button.primary small.muted{color:#3a2a12}
 .pli { cursor: pointer; min-height: 42px; }
 
 .cmp{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}.cmp th{width:21%;text-align:left;font-weight:400;color:var(--muted);font-size:12px}.cmp td{text-align:center;overflow-wrap:break-word}.cmp th,.cmp td{padding:5px 3px;border-bottom:1px solid var(--glass-line);vertical-align:middle}.cmp thead td{padding-top:0}.cmp td.pos{font-weight:700}.cmp .num{width:44px;height:44px;min-height:44px;border-radius:50%;background:#e9c65a;color:#2a1a0a;font-weight:700;font-size:16px;padding:0;border:2px solid #5a3a12}.cmp .num.on{outline:3px solid #fff}.cmp thead button.mini{display:block;min-height:40px;width:96%;margin:6px auto 0;padding:4px 2px}.cmp thead .num{display:inline-block}
+.note.vu { opacity: .6; } .jm { margin: 10px 0 2px; }
+#alertBadge.doux { background: #b58a2c; }

@@ -294,3 +294,7 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - `data/tournants.js` (188), `engine/tournants.js` : `tourDate` (vraie date −8 à +12 ans), `tourPeut` (conditions), `tourChance` (chances de 5 à 95 % selon forces, contentement, alliances, guerres). Un échec est noté dans la chronique avec sa raison. `tourOnde` : routes coupées, ambassades et accords perdus, réfugiés.
 - Genres : prend, nait, eclate, succede, vassal, union, rompt, monde, reseau (confréries), faction (cour). `ARRIVEES` : puissances d'Europe absentes, 12 % de chances par an chacune.
 - Ajouter en fin de liste ; les clés servent dans les sauvegardes (`evDone`, `chron`).
+
+## 45. Nouvelles reliées, guerres des amis
+- `js/journal.js` : `cibleNote(n, g)` rend le geste qui ouvre l'objet d'une nouvelle (champs `force`, `person`, `site`, `p`, `rt`, `rv`, sinon les noms cités, sinon une page) ; `noterMois` les garde un an dans `g.journal` (vues : `v`). Affichage : `js/ui_journal.js`, sous la cloche. Toute nouvelle note doit porter si possible `site`, `force`, `person` ou `p`.
+- `rejoindrePlan`, `rejoindre`, `guerresAmies` (coalition.js) : entrer dans la guerre d'un allié ou d'un ami (relations 20), dans la même coalition (`gid`).

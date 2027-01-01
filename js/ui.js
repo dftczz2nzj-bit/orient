@@ -70,6 +70,7 @@ import { SAVOIR_UI, actsSavoir } from './ui_savoir.js';
 import { VALEUR_UI, actsValeur } from './ui_valeur.js';
 import { EVTS, evtDe } from './engine/histoire.js';
 import { TOURNANTS } from './data/tournants.js';
+import { JOURNAL_UI, actsJournal } from './ui_journal.js';
 import { EXPLORER_UI, actsExplorer, toucherOuverture } from './ui_explorer.js';
 import { PANEL, surPC } from './pc.js';
 import { provinceEn } from './carte.js';
@@ -202,7 +203,7 @@ export class UI {
     const pct = Math.round((100 * g.points(g.player)) / Math.max(1, g.totalPoints()));
     $('pct').textContent = `${pct} %`;
     const na = g.alerts.length;
-    $('alertBadge').textContent = na; $('alertBadge').hidden = !na;
+    const nj = na ? 0 : (g.journal || []).filter((e) => !e.v).length; $('alertBadge').textContent = na || nj; $('alertBadge').hidden = !(na || nj); $('alertBadge').classList.toggle('doux', !na);   // rouge : à régler ; doré : des nouvelles pas encore vues
     if (g.selected != null && this.view !== 'site' && this.view !== 'rang' && !this.moveMode && !this.multiMode) this.view = 'site';
     if (g.selected == null && this.view === 'site') { this.view = null; $('sheet').classList.remove('on', 'tall', 'full'); }
     this.updateNav();
@@ -482,7 +483,12 @@ export class UI {
     const g = this.g, L = [...(g.chron || [])].reverse(), attend = new Set(g.asks.filter((a) => a.h != null).map((a) => a.h));
     return `<p class="muted small">${EVTS.length} événements et ${TOURNANTS.length} grands tournants tirés de l’histoire peuvent survenir. Chaque partie n’en retient qu’une partie, à des dates qui changent.</p>` + ((D) => (D.length ? `<h4>Ce qui dure chez vous</h4>${D.map((x) => `<div class="row link" data-act="goSite" data-i="${x.s}"><span class="grow"><b>${esc(x.t)}</b><small>${x.d}</small></span><small class="muted">encore ${x.m >= 24 ? `${Math.round(x.m / 12)} ans` : `${x.m} mois`}</small></div>`).join('')}<h4>Ce qui est arrivé</h4>` : ''))(g.histEnCours()) + (L.map((c) => { const E = evtDe(c.h), s = g.sites[c.s]; if (E && c.non) return `<div class="row"><span class="grow"><b class="muted">N’a pas eu lieu : ${esc(E.titre)}</b><small class="muted">${g.startYear + Math.floor(c.t / 12)} · ${esc(c.non)} · dans l’histoire : ${E.an}</small></span></div>`; return E && s ? `<div class="row link" data-act="goSite" data-i="${c.s}"><span class="grow"><b>${esc(E.titre)}</b>${typeof c.h === 'string' ? ' <small class="pos">grand tournant</small>' : ''}<small>${esc(E.texte)}</small><small class="muted">${g.startYear + Math.floor(c.t / 12)} · ${esc(s.name)} · dans l’histoire : ${E.an}${attend.has(c.h) ? ' · <span class="pos">attend votre réponse</span>' : ''}</small></span></div>` : ''; }).join('') || '<p class="muted">Rien encore : l’histoire commence.</p>');
   }
-  tGuerres() { return this.congresHtml() + this.peaceOffers() + this.warsHtml() + this.captHtml() + this.medHtml(); }
+  /** Les guerres de ceux avec qui l'on s'entend : y entrer, d'un côté. qui : seulement celles de ce royaume. */
+  rejoindreHtml(qui = null) {
+    const g = this.g, nom = (q) => esc(POLITIES[q].short), L = g.guerresAmies().filter(([a, e, , v]) => (qui ? a === qui : v >= 1000 || (this.knowsPolity(a) && this.knowsPolity(e)))).slice(0, qui ? 6 : 8); if (!L.length) return '';
+    return '<h4>Aider un ami en guerre</h4>' + L.map(([a, e, P]) => { const r = g.pair(g.player, a), f = P.force; return `<div class="card"><b>${nom(a)} contre ${nom(e)}</b><br><small class="muted">${r.alliance ? 'votre allié' : r.lord ? 'sous le même protectorat' : `relations ${Math.round(r.rel)}`}</small>${P.ok ? `<p class="small">Contre vous : ${P.foes.map(nom).join(', ')}. Avec vous : ${P.amis.map(nom).join(', ') || nom(a)}. <span class="${f > 1.2 ? 'pos' : f < 0.8 ? 'neg' : ''}">${f > 1.2 ? 'Votre camp serait le plus fort' : f < 0.8 ? 'Votre camp serait le plus faible' : 'Forces à peu près égales'}.</span>${P.treve ? ' <span class="neg">Vous rompez une trêve : réputation −15.</span>' : ''}</p><div class="btns"><button class="danger" data-act="rejoindre" data-a="${a}" data-e="${e}">Rejoindre la guerre<br><small>relations +20 avec ${nom(a)}</small></button></div>` : `<p class="small muted">${esc(P.reason)}</p>`}</div>`; }).join('');
+  }
+  tGuerres() { return this.congresHtml() + this.peaceOffers() + this.rejoindreHtml() + this.warsHtml() + this.captHtml() + this.medHtml(); }
   tDettes() { const c = this.g.concPay(); return this.loansHtml() + (c >= 0.5 ? `<div class="row link" data-act="tab" data-t="encours"><span>Concessions<br><small class="muted">part de vos gains marchands laissée aux confréries qui ont bâti pour vous</small></span><b class="neg">−${n0(c)} ›</b></div>` : ''); }
   tGrandes() { this.g.refreshNat(); return this.voiesHtml(); }
   /** Se comparer aux autres puissances. */
@@ -1406,6 +1412,7 @@ export class UI {
     let b = band([pr.war ? 'd_guerre' : `d_${famOf(t)}`, `d_${famOf(t)}`, 'd_liste']) + `<div class="stats"><div><i>Relation</i><b class="${pr.rel < 0 ? 'neg' : 'pos'}">${Math.round(pr.rel)}</b></div><div><i>Lieux</i><b>${g.countOwned(t)}</b></div><div><i>Puissance</i><b>${n0(g.power(t))}</b></div></div>`;
     b += this.whyHtml('Ce qui fait bouger la relation chaque mois', g.relParts(t, me)) + this.courtFaceHtml(t);
     b += this.embHtml(t);
+    if (!pr.war) b += this.rejoindreHtml(t);
     { const L = g.knownOf(t).slice(0, 14); if (L.length) b += `<details class="eco"><summary><b>Personnages connus (${g.knownOf(t).length})</b></summary>${L.map((x) => this.pCard(x, '', this.postTxt(x))).join('')}<p class="muted small">Vous voyez ses gouverneurs grâce à votre ambassade, ses généraux quand leurs armées sont en vue.</p></details>`; }
     for (const { enemy, c, p: wp } of g.pactCalls(me)) if (enemy === t || c.ally === t) { const l = g.pactLeft(me, enemy, wp, c), far = !g.pactReach(me, enemy, c); b += `<div class="card"><b>Devoir d’alliance</b><p class="small ${l <= 3 ? 'neg' : ''}">Aidez ${esc(g.polityName(c.ally))} contre ${esc(g.polityName(enemy))} ${l > 0 ? `d’ici ${l} mois` : 'tout de suite'}, sinon vous risquez l’exclusion : réputation −15.</p>${far ? `<button data-act="aid" data-p="${enemy}">Envoyer de l’or · ${n0(g.aidCost(me))}</button><p class="muted small">Ennemi hors de portée : l’or compte pour un an.</p>` : '<p class="muted small">Livrez bataille, assiégez ou prenez un lieu ennemi.</p>'}</div>`; }
     const st = [];
@@ -1506,12 +1513,15 @@ export class UI {
   }
 
   // ---------- vue : alertes ----------
-  vAlertes() { return { title: 'À régler', sub: '', body: this.aReglerHtml() }; }
+  vAlertes() { return { title: 'À régler et nouvelles', sub: '', body: this.aReglerHtml() + this.journalHtml() }; }
   /** Tout ce qui attend une décision : la même liste derrière la cloche et dans l'Aperçu. */
   aReglerHtml(max = 99) {
     const g = this.g, A = g.alerts.filter((a) => !['unrest', 'food'].includes(a.type) && a.id !== 'gold'), T = g.todo(g.player), li = (act, d, t, s, bad) => `<div class="row link ${bad ? 'alert p1' : ''}" data-act="${act}" ${Object.entries(d).map(([k, v]) => `data-${k}="${v}"`).join(' ')}><span class="grow"><b class="${bad ? 'neg' : ''}">${esc(t)}</b>${s ? `<small class="muted">${esc(s)}</small>` : ''}</span><span>›</span></div>`;
     for (const c of g.gcs || []) if (!c.pj && g.gcReste(c) == null) T.unshift({ t: `${c.nom} : à l’arrêt`, s: 'plus personne n’y travaille', act: 'tab', d: { t: 'encours' }, bad: 1 });
+    for (const q of ['mécontent', 'famine']) { const i = T.findIndex((x) => x.bad && x.act === 'goSite' && x.t.includes(q)); if (i >= 0) T.splice(i, 1); }
+    const tas = (type, un, des) => { const L = g.alerts.filter((a) => a.type === type); return !L.length ? '' : L.length < 3 ? L.map((a) => li('alert', { id: a.id }, a.text, '', 1)).join('') : `<details class="eco" data-k="al-${type}"><summary><b class="neg">${L.length} ${des}</b></summary>${L.map((a) => li('alert', { id: a.id }, a.text, '', 1)).join('')}</details>`; }, lieux = tas('unrest', 'lieu mécontent', 'lieux mécontents') + tas('food', 'lieu en famine', 'lieux où la famine menace');
     const U = [...A.map((a) => li('alert', { id: a.id }, a.text, '', a.prio <= 2)), ...T.filter((x) => x.bad).map((x) => li(x.act, x.d, x.t, x.s, 1))], L = T.filter((x) => !x.bad).map((x) => li(x.act, x.d, x.t, x.s, 0));
+    if (lieux) U.push(lieux);
     if (!U.length && !L.length) return '<p class="small pos">Rien ne presse. Bon règne !</p>';
     return (U.length ? `<h4>Urgent</h4>${U.slice(0, max).join('')}${U.length > max ? `<div class="btns"><button data-act="alertes">Voir les ${U.length - max} autres</button></div>` : ''}` : '') + (L.length ? `<h4>Quand vous voudrez</h4>${L.join('')}` : '');
   }
@@ -1556,7 +1566,7 @@ export class UI {
   get acts() {
     const g = this.g;
     return {
-      ...actsChantiers(g), ...actsLogistique(), ...actsOeuvre(g), ...actsMonde(g), ...actsValeur(g), ...actsExplorer, ...actsSavoir(g), ...actsListes(g),
+      ...actsChantiers(g), ...actsLogistique(), ...actsOeuvre(g), ...actsMonde(g), ...actsValeur(g), ...actsExplorer, ...actsJournal(g), ...actsSavoir(g), ...actsListes(g),
       view(d) { const v = d.view; this.dropMulti(); if (this.view === v) return this.closeSheet(); this.g.selected = null; if (v === 'diplo') this.diploTarget = null; this.open(v); },
       close() { this.dropMulti(); this.closeSheet(); },
       tab(d) { if (d.t === 'mer') return this.acts.armTab.call(this, { t: 'marine' }); if (d.t === 'forces') return this.acts.armTab.call(this, { t: 'forces' }); this.tab = d.t; const v = VUE[d.t] || 'royaume'; if (this.view !== v) { g.selected = null; this.open(v); } else this.renderSheet(); $('sheetBody').scrollTop = 0; { const o = document.querySelector('.tabs.sub .on'); if (o) o.parentNode.scrollLeft = o.offsetLeft - 90; } this.renderer.requestDraw(); },
@@ -1847,10 +1857,11 @@ roadBulk(d) { this.openFin('route', { L: this.bulkRoads(d.k).map((r) => [r.a, r.
       batchBuild(d) { this.batchBuild(d.cat); },
       batchRecruit(d) { let n = 0, c = 0; for (const i of this.multi) if (g.recruit(i, d.cls)) { n++; c += g.recruitCost(g.player, d.cls, g.sites[i]); } this.toast(n ? `${n} recrutements lancés` : 'Aucun recrutement possible'); },
       upAll(d) { this.upAll(d.k); },
-      alert(d) { const a = g.alerts.find((x) => x.id === d.id); if (!a) return; if (a.ask) return this.showAsks(); if (a.person) return this.open('person', { pId: a.person }); if (a.view === 'diplo') { this.diploTarget = null; return this.open('monde', { tab: 'royaumes' }); } if (a.view) return this.acts.tab.call(this, { t: VUE[a.view] ? a.view : 'tresor' }); if (a.force) return this.acts.openForce.call(this, { f: a.force }); if (a.site != null) this.goSite(a.site); },
+      alert(d) { const a = g.alerts.find((x) => x.id === d.id); if (!a) return; if (a.ask) return this.showAsks(); if (a.person) return this.open('person', { pId: a.person }); if (a.dem) return this.acts.tab.call(this, { t: 'guerres' }); if (a.pol) return this.acts.diploWith.call(this, { p: a.pol }); if (a.view === 'diplo') { this.diploTarget = null; return this.open('monde', { tab: 'royaumes' }); } if (a.view) return this.acts.tab.call(this, { t: VUE[a.view] ? a.view : 'tresor' }); if (a.force) return this.acts.openForce.call(this, { f: a.force }); if (a.site != null) this.goSite(a.site); },
       alertes() { this.open('alertes'); },
       diploWith(d) { this.diploTarget = d.p; this.g.selected = null; this.open('diplo'); },
       propose(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); const opts = d.opts ? JSON.parse(d.opts.replace(/&quot;/g, '"')) : {}; const r = g.propose(d.type, g.player, this.diploTarget, opts); this.toast(r.ok ? 'Accepté' : r.reason); },
+      rejoindre(d) { const P = g.rejoindrePlan(d.a, d.e); if (!P.ok) return this.toast(P.reason); if (!confirm(`Entrer en guerre contre ${P.foes.map((q) => POLITIES[q].short).join(', ')}, avec ${POLITIES[d.a].short} ?`)) return; g.rejoindre(d.a, d.e); this.toast('Vous entrez en guerre à ses côtés'); this.acts.tab.call(this, { t: 'guerres' }); },
       declare(d, el) { if (el.dataset.why) return this.toast(el.dataset.why); if (confirm(`Déclarer la guerre à ${POLITIES[this.diploTarget].short} ?`)) g.declareWar(g.player, this.diploTarget); g.recompute(); g.emit(true); },
       cancelTreaty(d) {
         if (d.k === 'protectorate') {
@@ -2076,7 +2087,7 @@ delete this.chSlider[key]; this.openFin('lot', { L: items.slice(0, n).map((it) =
     if (g.over) return this.showOver();
     const icon = { battle: ICON.sword, capture: ICON.flag, build: catIcon('urb'), recruit: unitIcon('inf'), diplo: ICON.scroll, revolt: ICON.bell, supply: ICON.food, tech: ICON.star, siege: ICON.sword, gold: ICON.gold, gov: ICON.crown, move: ICON.map };
     const mine = sum.notes.filter((n) => concerns(n, g)), others = sum.notes.filter((n) => !concerns(n, g));
-    const row = (n) => `<div class="row link note" data-act="sumGo" data-i="${n.site ?? ''}"${n.rt ? ` data-r="${n.rt.o}|${n.rt.a}|${n.rt.b}"` : ''}${n.rv != null ? ` data-v="${esc(String(n.rv))}"` : ''}>${icon[n.type] || ''}<span>${esc(n.text)}${n.rt || n.rv != null ? ' <small class="pos">voir la route ›</small>' : ''}</span></div>`;
+    const row = (n) => (!n.rt && n.rv == null) ? this.noteRow(n) : `<div class="row link note" data-act="sumGo" data-i="${n.site ?? ''}"${n.rt ? ` data-r="${n.rt.o}|${n.rt.a}|${n.rt.b}"` : ''}${n.rv != null ? ` data-v="${esc(String(n.rv))}"` : ''}>${icon[n.type] || ''}<span>${esc(n.text)}${n.rt || n.rv != null ? ' <small class="pos">voir la route ›</small>' : ''}</span></div>`;
     md.innerHTML = `<div class="dlg sum"><h3>${sum.month} ${sum.year}</h3><div class="stats"><div><i>Trésor</i><b>${n0(sum.gold)}</b></div><div><i>Variation</i><b class="${sum.delta >= 0 ? 'pos' : 'neg'}">${sgn(sum.delta)}</b></div><div><i>Lieux</i><b>${sum.sites ? sgn(sum.sites) : '='}</b></div></div>
       ${((E) => (E.length ? `<div class="evs">${E.map(([, u, n]) => `<figure data-act="sumGo" data-i="${n.site ?? ''}"${n.rt ? ` data-r="${n.rt.o}|${n.rt.a}|${n.rt.b}"` : ''}${n.rv != null ? ` data-v="${esc(String(n.rv))}"` : ''}><img src="${u}" alt=""><figcaption>${esc(n.text)}</figcaption></figure>`).join('')}</div>` : ''))(evPick(mine, this.g))}
       ${this.peaceOffers()}
@@ -2085,7 +2096,7 @@ delete this.chSlider[key]; this.openFin('lot', { L: items.slice(0, n).map((it) =
       ${this.asksHtml()}
       ${((W) => (W.length ? `<details class="eco"><summary><b>Guerres des autres</b> <small class="muted">${W.length}</small></summary><div class="notes autres">${bloc(W, row)}</div></details>` : ''))(others.filter((n) => WARS.has(n.type)))}
       ${((others) => (others.length ? `<h4 class="ailleurs">Ailleurs dans le monde <small class="muted">${others.length}</small></h4><div class="notes autres">${bloc(others, row)}</div>` : ''))(others.filter((n) => !WARS.has(n.type)))}
-      <div class="btns"><button class="primary" data-act="sumClose">Continuer</button></div></div>`;
+      ${mine.length ? '<p class="muted small">Touchez une nouvelle pour vous en occuper. Vos nouvelles restent un an sous la cloche.</p>' : ''}<div class="btns"><button class="primary" data-act="sumClose">Continuer</button></div></div>`;
   }
   /** Sièges en cours, batailles et territoires : trois cartes qu'on lit d'un coup d'œil. */
   warCards(mine) {
@@ -2142,4 +2153,4 @@ delete this.chSlider[key]; this.openFin('lot', { L: items.slice(0, n).map((it) =
   }
 }
 function lv0(lv, name) { return lv === 0 ? `${name} : nouveaux (niveau 1)` : `${name} niveau ${lv}`; }
-Object.assign(UI.prototype, CARTES, CHANTIERS_UI, LOGI_UI, EXPLORER_UI, OEUVRE_UI, MONDE_UI, VALEUR_UI, SAVOIR_UI, LISTES_UI);
+Object.assign(UI.prototype, CARTES, CHANTIERS_UI, LOGI_UI, EXPLORER_UI, JOURNAL_UI, OEUVRE_UI, MONDE_UI, VALEUR_UI, SAVOIR_UI, LISTES_UI);
