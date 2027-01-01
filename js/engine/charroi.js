@@ -13,34 +13,34 @@ export const BUTIN = { max: 0.4, reste: 0.5, repris: 0.8 };
 export const charroi = {
   // ---------- les défenses ----------
   /** Niveaux qui comptent vraiment : zéro si la place est fermée. */
-  defDe(s) { return s.clos ? 0 : s.lv.def; },
-  murDe(s) { return s.clos ? 0 : s.wall; },
+  defDe(s) { return s.fermee ? 0 : s.lv.def; },
+  murDe(s) { return s.fermee ? 0 : s.wall; },
   /** Combien les défenses d'un royaume pèsent : { n, aise, k }. Plus il y en a, plus chacune coûte cher. */
   defPoids(pid = this.player) { return this._dp?.[pid] || { n: 0, aise: DEFENSES.base, k: 1 }; },
   defCompte() {
-    const D = this._dp = {}, L = {}; for (const s of this.sites) { const p = s.owner; if (!p) continue; if (s.kind !== 'pont' && !this.cachee(s)) L[p] = (L[p] || 0) + 1; if (!s.clos) (D[p] ||= { n: 0 }).n += s.lv.def + s.wall; }
+    const D = this._dp = {}, L = {}; for (const s of this.sites) { const p = s.owner; if (!p) continue; if (s.kind !== 'pont' && !this.cachee(s)) L[p] = (L[p] || 0) + 1; if (!s.fermee) (D[p] ||= { n: 0 }).n += s.lv.def + s.wall; }
     for (const p in D) { const d = D[p]; d.aise = Math.round(DEFENSES.base + DEFENSES.parLieu * Math.sqrt(L[p] || 0)); d.k = d.n <= d.aise ? 1 : Math.min(DEFENSES.max, 1 + DEFENSES.pas * (d.n / d.aise - 1)); } return D;
   },
-  defUp(s) { const b = DEF_UP[s.lv.def] + WALL_UP[s.wall]; return b ? b * (s.clos ? DEFENSES.clos : 1) * (s.owner ? this.defPoids(s.owner).k : 1) : 0; },
+  defUp(s) { const b = DEF_UP[s.lv.def] + WALL_UP[s.wall]; return b ? b * (s.fermee ? DEFENSES.clos : 1) * (s.owner ? this.defPoids(s.owner).k : 1) : 0; },
   /** Les places fortes loin de tout voisin qui n'est pas un ami, et hors des ports : on peut les fermer sans danger. */
   placesInterieures(pid = this.player) {
     const S = this.sites, D = new Map(), Q = []; for (const s of S) if (s.owner && s.kind !== 'mer' && !this.friendly(pid, s.owner)) { D.set(s.index, 0); Q.push(s.index); }
     for (let k = 0; k < Q.length; k++) { const d = D.get(Q[k]); if (d >= DEFENSES.loin) continue; for (const e of this.adj[Q[k]]) { if (e.kind !== 'land' || D.has(e.to)) continue; const pont = S[e.to].kind === 'pont'; D.set(e.to, d + (pont ? 0.5 : 1)); Q.push(e.to); } }
-    return S.filter((s) => s.owner === pid && !s.clos && s.lv.def + s.wall > 0 && !D.has(s.index) && !(s.coastal && s.lv.port > 0) && !s.siege && !s.rang && this.polities[pid].capital !== s.index).sort((a, b) => this.defUp(b) - this.defUp(a));
+    return S.filter((s) => s.owner === pid && !s.fermee && s.lv.def + s.wall > 0 && !D.has(s.index) && !(s.coastal && s.lv.port > 0) && !s.siege && !s.rang && this.polities[pid].capital !== s.index).sort((a, b) => this.defUp(b) - this.defUp(a));
   },
   rouvrirPrix(s) { let c = 0; for (let i = 1; i <= s.lv.def; i++) c += DEF_COST[i]; for (let i = 1; i <= s.wall; i++) c += WALL_COST[i]; return Math.round(c * DEFENSES.prix); },
-  fermerNon(s, pid = this.player) { return s.owner !== pid ? 'Ce lieu n’est pas à vous' : s.clos ? 'Déjà fermée' : !(s.lv.def + s.wall) ? 'Aucune défense' : s.siege ? 'Place assiégée' : null; },
+  fermerNon(s, pid = this.player) { return s.owner !== pid ? 'Ce lieu n’est pas à vous' : s.fermee ? 'Déjà fermée' : !(s.lv.def + s.wall) ? 'Aucune défense' : s.siege ? 'Place assiégée' : null; },
   /** Fermer une place : elle ne coûte presque plus rien et ne protège plus. Les murs restent. */
-  fermerPlace(i, pid = this.player, calcul = true) { const s = this.sites[i], w = this.fermerNon(s, pid); if (w) return { ok: false, reason: w }; s.clos = true; s.rouvre = 0; s.queue = s.queue.filter((q) => { if (q.kind !== 'build' || (q.cat !== 'def' && q.cat !== 'wall')) return true; this.polities[pid].gold += Math.round((q.cost || 0) * 0.5); return false; }); if (calcul) { this.recompute(); this.emit(false); } return { ok: true }; },
-  rouvrirNon(s, pid = this.player) { return s.owner !== pid ? 'Ce lieu n’est pas à vous' : !s.clos ? 'Déjà ouverte' : s.rouvre > 0 ? `Réouverture en cours : encore ${s.rouvre} mois` : s.siege ? 'Place assiégée' : this.polities[pid].gold < this.rouvrirPrix(s) ? `Or insuffisant (${this.rouvrirPrix(s)})` : null; },
+  fermerPlace(i, pid = this.player, calcul = true) { const s = this.sites[i], w = this.fermerNon(s, pid); if (w) return { ok: false, reason: w }; s.fermee = true; s.rouvre = 0; s.queue = s.queue.filter((q) => { if (q.kind !== 'build' || (q.cat !== 'def' && q.cat !== 'wall')) return true; this.polities[pid].gold += Math.round((q.cost || 0) * 0.5); return false; }); if (calcul) { this.recompute(); this.emit(false); } return { ok: true }; },
+  rouvrirNon(s, pid = this.player) { return s.owner !== pid ? 'Ce lieu n’est pas à vous' : !s.fermee ? 'Déjà ouverte' : s.rouvre > 0 ? `Réouverture en cours : encore ${s.rouvre} mois` : s.siege ? 'Place assiégée' : this.polities[pid].gold < this.rouvrirPrix(s) ? `Or insuffisant (${this.rouvrirPrix(s)})` : null; },
   rouvrirPlace(i, pid = this.player, calcul = true) { const s = this.sites[i], w = this.rouvrirNon(s, pid); if (w) return { ok: false, reason: w }; this.polities[pid].gold -= this.rouvrirPrix(s); s.rouvre = DEFENSES.rouvrir; if (calcul) { this.recompute(); this.emit(false); } return { ok: true }; },
   /** Chaque mois : les réouvertures avancent ; les autres royaumes ferment ce qui leur coûte trop et rouvrent face à l'ennemi. */
   placesMois(notes = []) {
-    for (const s of this.sites) if (s.clos && s.rouvre > 0 && !s.siege && --s.rouvre <= 0) { s.clos = false; s.rouvre = 0; if (s.owner === this.player) notes.push({ type: 'build', site: s.index, text: `${s.name} : la place est rouverte` }); }
+    for (const s of this.sites) if (s.fermee && s.rouvre > 0 && !s.siege && --s.rouvre <= 0) { s.fermee = false; s.rouvre = 0; if (s.owner === this.player) notes.push({ type: 'build', site: s.index, text: `${s.name} : la place est rouverte` }); }
     Object.keys(this.polities).forEach((pid, n) => {
       const P = this.polities[pid]; if (pid === this.player || !P.alive || (this.t + n) % 3) return; const k = this.defPoids(pid).k;
       if ((P.net || 0) < 0 || k > 1.3) { const I = this.placesInterieures(pid).slice(0, 6), L = I.length || (P.net || 0) >= 0 ? I : this.sites.filter((s) => !this.fermerNon(s, pid) && P.capital !== s.index && !this.neighborsAtWar(pid, s)).sort((a, b) => this.defUp(b) - this.defUp(a)).slice(0, 4); for (const s of L) this.fermerPlace(s.index, pid, false); }
-      if (this.warsOf(pid).length) for (const s of this.sites) if (s.owner === pid && s.clos && !(s.rouvre > 0) && P.gold > 300 + this.rouvrirPrix(s) && (P.net || 0) > this.defUp(s) * 10 && this.neighborsAtWar(pid, s)) this.rouvrirPlace(s.index, pid, false);
+      if (this.warsOf(pid).length) for (const s of this.sites) if (s.owner === pid && s.fermee && !(s.rouvre > 0) && P.gold > 300 + this.rouvrirPrix(s) && (P.net || 0) > this.defUp(s) * 10 && this.neighborsAtWar(pid, s)) this.rouvrirPlace(s.index, pid, false);
     });
   },
 

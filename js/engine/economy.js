@@ -263,7 +263,7 @@ export const economy = {
   canBuild(i, cat, lv, polity = this.player) {
     const s = this.sites[i];
     const no = (reason) => ({ ok: false, reason });
-    if (!s || !(s.owner === polity || ((cat === 'quai' || cat === 'relais') && this.aMoi(s, polity)))) return no('Ce lieu n’est pas à vous'); if (s.clos && (cat === 'def' || cat === 'wall')) return no('Place fermée : rouvrez-la d’abord'); if (s.occ && cat !== 'def' && cat !== 'wall' && this.occupe(s)) return no('Territoire occupé : rien que des défenses avant la paix');
+    if (!s || !(s.owner === polity || ((cat === 'quai' || cat === 'relais') && this.aMoi(s, polity)))) return no('Ce lieu n’est pas à vous'); if (s.fermee && (cat === 'def' || cat === 'wall')) return no('Place fermée : rouvrez-la d’abord'); if (s.occ && cat !== 'def' && cat !== 'wall' && this.occupe(s)) return no('Territoire occupé : rien que des défenses avant la paix');
     if (cat !== 'relais' && cat !== 'quai' && this.vierge(s)) return no('Terre à mettre en valeur d’abord');
     if (cat === 'wall') {
       if (s.lv.def < 1) return no('Il faut un bâtiment de défense');
