@@ -35,7 +35,7 @@ refreshTerritory();
 
 let ui;
 game.onSaveFail = () => ui.toast('Impossible d’enregistrer : la mémoire du navigateur est pleine', 6000);
-function restart(arg, player, begin) {
+function restart(arg, player, begin, port = null) {
   if (arg === 'load') {
     readSave(localStorage.getItem('inde2_save')).then((d) => { game.loadData(d); document.getElementById('modal').hidden = true; game.live = true; centerOnPlayer(); prepareImages(); }).catch(() => { ui.toast('Sauvegarde illisible'); ui.showStart(false); });
     return;
@@ -46,7 +46,7 @@ function restart(arg, player, begin) {
   }
   if (arg === undefined) { ui.multi.clear(); return ui.showStart(hasSave()); }
   if (!begin) { game.live = false; game.start(arg, firstPolity(arg), 1); ui.showPolities(arg); return; }
-  game.start(arg, player, (Date.now() % 9973) + 1);
+  game.start(arg, player, (Date.now() % 9973) + 1, 2, port);
   ui.multi.clear(); ui.selForce = null; ui.view = null;
   centerOnPlayer(); game.live = true; game.save(); prepareImages();
 }

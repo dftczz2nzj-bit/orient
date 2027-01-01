@@ -70,6 +70,7 @@ import { SAVOIR_UI, actsSavoir } from './ui_savoir.js';
 import { VALEUR_UI, actsValeur } from './ui_valeur.js';
 import { EVTS, evtDe } from './engine/histoire.js';
 import { TOURNANTS } from './data/tournants.js';
+import { ARRIVEE_UI, actsArrivee } from './ui_arrivee.js';
 import { JOURNAL_UI, actsJournal } from './ui_journal.js';
 import { EXPLORER_UI, actsExplorer, toucherOuverture } from './ui_explorer.js';
 import { PANEL, surPC } from './pc.js';
@@ -1566,7 +1567,7 @@ export class UI {
   get acts() {
     const g = this.g;
     return {
-      ...actsChantiers(g), ...actsLogistique(), ...actsOeuvre(g), ...actsMonde(g), ...actsValeur(g), ...actsExplorer, ...actsJournal(g), ...actsSavoir(g), ...actsListes(g),
+      ...actsChantiers(g), ...actsLogistique(), ...actsOeuvre(g), ...actsMonde(g), ...actsValeur(g), ...actsExplorer, ...actsJournal(g), ...actsArrivee, ...actsSavoir(g), ...actsListes(g),
       view(d) { const v = d.view; this.dropMulti(); if (this.view === v) return this.closeSheet(); this.g.selected = null; if (v === 'diplo') this.diploTarget = null; this.open(v); },
       close() { this.dropMulti(); this.closeSheet(); },
       tab(d) { if (d.t === 'mer') return this.acts.armTab.call(this, { t: 'marine' }); if (d.t === 'forces') return this.acts.armTab.call(this, { t: 'forces' }); this.tab = d.t; const v = VUE[d.t] || 'royaume'; if (this.view !== v) { g.selected = null; this.open(v); } else this.renderSheet(); $('sheetBody').scrollTop = 0; { const o = document.querySelector('.tabs.sub .on'); if (o) o.parentNode.scrollLeft = o.offsetLeft - 90; } this.renderer.requestDraw(); },
@@ -2144,13 +2145,14 @@ delete this.chSlider[key]; this.openFin('lot', { L: items.slice(0, n).map((it) =
     };
   }
   showPolities(era) {
+    this.startEra = era;
     const g = this.g; const md = $('modal'); md.hidden = false;
     const list = Object.values(g.polities).map((p) => ({ p, pts: g.points(p.id, true), n: g.countOwned(p.id), nb: g.neighborsOf(p.id).length })).filter((x) => x.n > 0).sort((a, b) => b.pts - a.pts);
     const maxp = list[0]?.pts || 1; syncFlags(g.polities, ERAS[era - 1].start);
     const diff = (x) => { const r = x.pts / maxp; return r > 0.6 ? 'Facile' : r > 0.2 ? 'Moyen' : r > 0.08 ? 'Difficile' : 'Très difficile'; };
-    md.innerHTML = `<div class="dlg start">${band(`era_${era}`)}<h3>${ERAS[era - 1].name} · ${ERAS[era - 1].start}</h3><div class="plist">${list.map((x) => `<div class="row link" data-act="begin" data-p="${x.p.id}"><img class="flag" src="${flagURL(x.p.id, POLITIES[x.p.id].css)}"><span class="grow"><b>${esc(POLITIES[x.p.id].name)}</b><small>${CULTURES[POLITIES[x.p.id].culture].name} · ${x.n} lieux · ${x.nb} voisins</small></span><span class="tag">${diff(x)}</span></div>`).join('')}</div>
+    md.innerHTML = `<div class="dlg start">${band(`era_${era}`)}<h3>${ERAS[era - 1].name} · ${ERAS[era - 1].start}</h3><div class="btns"><button data-act="arrEurope">⛵ Arriver d’Europe dans le port de votre choix</button></div><div class="plist">${list.map((x) => `<div class="row link" data-act="begin" data-p="${x.p.id}"><img class="flag" src="${flagURL(x.p.id, POLITIES[x.p.id].css)}"><span class="grow"><b>${esc(POLITIES[x.p.id].name)}</b><small>${CULTURES[POLITIES[x.p.id].culture].name} · ${x.n} lieux · ${x.nb} voisins</small></span><span class="tag">${diff(x)}</span></div>`).join('')}</div>
       <div class="btns"><button data-act="newGame">‹ Époques</button></div></div>`;
   }
 }
 function lv0(lv, name) { return lv === 0 ? `${name} : nouveaux (niveau 1)` : `${name} niveau ${lv}`; }
-Object.assign(UI.prototype, CARTES, CHANTIERS_UI, LOGI_UI, EXPLORER_UI, JOURNAL_UI, OEUVRE_UI, MONDE_UI, VALEUR_UI, SAVOIR_UI, LISTES_UI);
+Object.assign(UI.prototype, CARTES, CHANTIERS_UI, LOGI_UI, EXPLORER_UI, JOURNAL_UI, ARRIVEE_UI, OEUVRE_UI, MONDE_UI, VALEUR_UI, SAVOIR_UI, LISTES_UI);

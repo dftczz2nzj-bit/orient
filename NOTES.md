@@ -298,3 +298,6 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 ## 45. Nouvelles reliées, guerres des amis
 - `js/journal.js` : `cibleNote(n, g)` rend le geste qui ouvre l'objet d'une nouvelle (champs `force`, `person`, `site`, `p`, `rt`, `rv`, sinon les noms cités, sinon une page) ; `noterMois` les garde un an dans `g.journal` (vues : `v`). Affichage : `js/ui_journal.js`, sous la cloche. Toute nouvelle note doit porter si possible `site`, `force`, `person` ou `p`.
 - `rejoindrePlan`, `rejoindre`, `guerresAmies` (coalition.js) : entrer dans la guerre d'un allié ou d'un ami (relations 20), dans la même coalition (`gid`).
+
+## 46. Arriver d'Europe
+- `start(era, player, seed, regle, port)` : `port` donne une ville côtière à une puissance d'Europe (`debarquable`, `debarquer` dans game.js) : murs, port 2, sept unités, trésor, métropole. Si la puissance existe déjà à cette époque, elle garde ses lieux. Écrans : `js/ui_arrivee.js`.

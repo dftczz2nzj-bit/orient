@@ -117,7 +117,10 @@ export class Game {
 
   // ---------- initialisation ----------
   /** regle : 2 = la campagne se met en valeur et les confréries commercent ; 1 = parties commencées avant cette refonte. */
-  start(era, player, seed = 1, regle = 2) {
+  /** Port où une puissance d'Europe peut débarquer au départ : une ville de la côte, jamais une capitale. */
+  debarquable(i) { const s = this.sites[i]; return !!s && s.kind === 'ville' && !!s.coastal && !this.cachee(s) && !Object.values(this.polities).some((p) => p.capital === i && this.countOwned(p.id) > 1); }
+  /** port : le lieu où le joueur, venu d'Europe, débarque (js/ui_arrivee.js). */
+  start(era, player, seed = 1, regle = 2, port = null) {
     this.regle = regle; this.mar = null; this._acc = this._pt = null;
     this.era = era; this.player = player; this.seed = seed;
     this.rng = mulberry(seed * 7919 + era);
@@ -135,6 +138,7 @@ export class Game {
     const base = SITES.map((s, index) => { const [x, y] = project(s.lat, s.lon); return { ...s, index, x, y, ...(LACUSTRES.has(s.id) ? { coastal: false, port: false } : {}) }; });
     const resMap = assignResources(base);
     const owners = assignOwners(era, base, ROADS);
+    const chasse = port != null ? owners[port] : null; if (port != null) owners[port] = player;
     const techBase = 1 + ((this.startYear - 1498) * 49) / 416;
     const ecart = clamp((this.startYear - 1500) / 380, 0, 1), loinE = (c) => (c === 'eu' ? 10 : c === 'ja' && this.startYear >= 1870 ? -3 : ['tr', 'af', 'no', 'bu', 'ma'].includes(c) ? -10 : -7) * ecart;   // l'écart avec l'Europe se creuse de siècle en siècle
     const bonus = { eu: 3, mu: 0, ar: 0, pe: 0, hi: -1, sk: -1, zh: 1, ja: 0, ko: -1, bu: -2, ma: -2, no: -3, af: -3, tr: -4 };
@@ -177,11 +181,17 @@ export class Game {
     this._fmT = this._strT = this._cfT = null; this._ln = {}; this.roadUp = {}; this.noms = {}; this.initRoads(); this.initVoies();
     if (regle >= 2) { this.friches(); this.peuplerLibres(); }
     this.initPeople();
-    this.initArmies();
+    this.initArmies(); if (port != null) this.debarquer(port, chasse);
     for (const id of Object.keys(this.polities)) this.capitalOf(id);
     this.initKnowledge(); this.refreshNat(); this.initEmbassies();
     this.recompute(); this.initPeuples(); this.marcheMois(true); this.recompute(); this.fairStart(); this._nt = this._ce = this._cpm = null; this.recompute();
     this.emit(true);
+  }
+
+  /** Une seule ville, mais des murs, des navires, des soldats et un trésor ; l'ancien maître n'a pas oublié. */
+  debarquer(port, avant) {
+    const me = this.player, s = this.sites[port], p = this.polities[me], n = this.countOwned(me); p.capital = port; p.gold += n > 1 ? 800 : 2500; s.lv.port = Math.max(2, s.lv.port); s.lv.def = Math.max(2, s.lv.def); s.lv.urb = Math.max(1, s.lv.urb); s.wall = Math.max(1, s.wall); s.content = 60; s.food = Math.max(s.food, s.pop / 10);
+    s.tech = clamp(Math.round(this.eraTech() + 4 + 6 * clamp((this.startYear - 1500) / 380, 0, 1)), s.tech, 50); for (const k of ['ship:gue', 'ship:leg', 'ship:tra', 'inf', 'inf', 'inf', 'art']) this.makeUnit(me, k, s, { cult: 'eu' }); if (avant && avant !== me) { const r = this.pair(me, avant); r.rel = Math.min(r.rel, -20); }
   }
 
   assignRegions() {
