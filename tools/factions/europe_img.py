@@ -93,8 +93,8 @@ for f, D in P.items():
             PT.append([0 if y else 1, [f'p_eu_{f}_{p}' + (('_m' if s == 'h' else '_f') if deux else ''), f'{NF[f][i]} · {NOM[p]}' + ((' (hommes)' if s == 'h' else ' (femmes)') if deux else ''), '★ Europe 3 · Portraits typés' if y else '★ Europe 4 · Portraits · ' + NOM[p], t + FIN, 'portraits', 5 if y else 3]])
 L += [x for _, x in sorted(PT, key=lambda z: z[0])]
 assert len({x[0] for x in L}) == len(L)
-# reçues le 2 janvier 2027 (Lot0101-2353), à intégrer plus tard
-RECU = 'b_atel_douceurs_ea_1 b_atel_etoffes_in_1 b_atel_etoffes_pm_1 b_atel_guerre_ea_1 b_atel_guerre_in_1 b_atel_luxe_pm_1 b_camp_af_1 b_camp_ea_1 b_camp_pm_1 b_camp_sea_1 b_camp_st_1 b_car_af_1 b_car_in_1 b_car_pm_1 b_car_sea_1 b_car_st_1 b_eau_deriv_1 b_eau_digue_1 b_eau_irrig_1 b_plant_st_1_1 b_plant_st_2_1 b_prosp_ea_1 b_prosp_in_1 b_quai_af_1_1 b_quai_af_2_1 b_quai_ea_1_1 b_quai_ea_2_1 b_quai_ea_3_1 b_quai_in_2_1 b_quai_pm_1_1 b_quai_pm_2_1 b_quai_pm_3_1 b_quai_sea_1_1 b_quai_sea_2_1 b_quai_sea_3_1 b_relais_af_1_1 b_relais_af_2_1 b_relais_ea_1_1 b_relais_ea_2_1 b_relais_ea_3_1 b_relais_in_2_1 b_relais_in_3_1 b_relais_pm_1_1 b_relais_pm_2_1 b_relais_pm_3_1 b_relais_st_2_1 r_fab_douceurs_1 r_fab_etoffes_1 r_fab_luxe_1 r_fab_outils_1 r_soufre_1 u_port_1 u_wall_1'.split()
+# reçues le 2 janvier 2027 (Lot0101-2353, Lot0102-0018), à intégrer plus tard
+RECU = 'b_atel_douceurs_ea_1 b_atel_etoffes_in_1 b_atel_etoffes_pm_1 b_atel_guerre_ea_1 b_atel_guerre_in_1 b_atel_luxe_pm_1 b_camp_af_1 b_camp_ea_1 b_camp_pm_1 b_camp_sea_1 b_camp_st_1 b_car_af_1 b_car_in_1 b_car_pm_1 b_car_sea_1 b_car_st_1 b_eau_deriv_1 b_eau_digue_1 b_eau_irrig_1 b_plant_st_1_1 b_plant_st_2_1 b_prosp_ea_1 b_prosp_in_1 b_quai_af_1_1 b_quai_af_2_1 b_quai_ea_1_1 b_quai_ea_2_1 b_quai_ea_3_1 b_quai_in_2_1 b_quai_pm_1_1 b_quai_pm_2_1 b_quai_pm_3_1 b_quai_sea_1_1 b_quai_sea_2_1 b_quai_sea_3_1 b_relais_af_1_1 b_relais_af_2_1 b_relais_ea_1_1 b_relais_ea_2_1 b_relais_ea_3_1 b_relais_in_2_1 b_relais_in_3_1 b_relais_pm_1_1 b_relais_pm_2_1 b_relais_pm_3_1 b_relais_st_2_1 r_fab_douceurs_1 r_fab_etoffes_1 r_fab_luxe_1 r_fab_outils_1 r_soufre_1 u_port_1 u_wall_1 i_bu_1_3 i_bu_3_1 i_bu_3_3 i_hi_1_4 i_ko_1_2 i_ko_1_3 i_ko_1_5 i_ko_2_5 i_sk_1_2'.split()
 if __name__ == '__main__':
     s = open(F, encoding='utf-8').read(); D0, D1 = '// début images Europe\n', '// fin images Europe\n'; R0, R1 = '// début reçues 2\n', '// fin reçues 2\n'
     for a, b in ((D0, D1), (R0, R1)):
@@ -106,6 +106,7 @@ if __name__ == '__main__':
         if len(l) + len(k) > 95: O.append(l); l = ''
         l += k + ' '
     O.append(l.rstrip()); j = s.index('function recuOnce()'); s = s[:j] + R0 + "RECU=RECU.concat((''\n+'" + "'\n+'".join(O) + "').split(' '));\n" + R1 + s[j:]
+    if 'RECU.indexOf(k)>=0)return' not in s: s = s.replace("  REV2.forEach(function(k){\n", "  REV2.forEach(function(k){\n    if(RECU.indexOf(k)>=0)return;\n")
     open(F, 'w', encoding='utf-8').write(s); from collections import Counter; C = Counter()
     for x in L: C[x[2]] += x[5]
     print(len(L), 'sujets', sum(C.values()), 'images'); [print(' ', k, v) for k, v in C.items()]; print(len(RECU), 'reçues')
