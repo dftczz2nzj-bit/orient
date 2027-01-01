@@ -360,3 +360,6 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - Attention : `s.clos` = lieu d'une mer fermée ; `s.fermee` = place forte fermée.
 - Bouches (refait en v2.558) : `dessinerCote` trace la côte et les rives comme un seul contour (rives coupées par la terre, côte coupée par la bouche). `versLaMer` tourne l'arrivée face au large et mesure la place (`large`, `cote`). `raccorder` comble les bouts de fleuve orphelins, avant puis après ce virage. Canaux : `jon` (arrivée d'équerre dans un fleuve), `mer` ; ordre : rives des canaux, rives des fleuves, eau des fleuves, eau des canaux, eau des fleuves. Jamais de trait de rive posé par-dessus la côte.
 - v2.560 : huit cours complétés à la main dans `data/relief.js` (Mahanadi, Xiang, Soungari, Nanpan, Sengge Zangbo, Fleuve Jaune, Akobo, Jourdain) ; à refaire si le fichier est régénéré. `bassins.js` : mer Morte et lac Hamoun, dessin seulement.
+
+## 57. Propositions gardées (`propositions.js`)
+- `g.propos[cle] = { t, L }` (sauvegardé, six études au plus) ; cle = `arme|départ`, ou `des` pour les autres grands projets. `propositionsDe(cle)` rend la liste à jour : sans les projets adoptés (par nom) ni les ouvrages faits, prix du jour. Une nouvelle étude seulement à la demande (« Refaire l'étude »).

@@ -97,10 +97,10 @@ export const MONDE_UI = {
   },
 
   // ---------- autres grands projets ----------
-  desListe() { const g = this.g, k = `${g.t}|${g._ov}|${(g.projets_ || []).length}`; if (this._des?.k !== k) this._des = { k, L: g.desseins() }; return this._des.L; },
+  desListe() { const g = this.g; return g.propositionsDe('des') || g.garderPropositions('des', g.desseins()); },
   desHtml() {
-    const g = this.g, on = this.desOpen; let b = `<div class="btns col"><button data-act="desTog" class="${on ? 'on' : ''}">🏰 Autres grands projets<br><small>routes et relais, défense, provinces, irrigation, capitale, ports</small></button></div>`; if (!on) return b; const L = this.desListe(); if (!L.length) return `${b}<p class="small muted">Rien à proposer pour l’instant.</p>`;
-    return b + L.map((p, n) => `<div class="card"><b>${g.desGenre(p.genre)[0]} ${esc(p.nom)}</b><p class="small">${esc(p.effet)}.</p>${p.tr.map((t, k) => `<div class="row"><span class="grow">${esc(t.nom)}<small>${p.L.filter((w) => w.tr === k).map((w) => esc(w.nom)).slice(0, 4).join(', ')}</small></span>${bt('desGo', `${n0(p.L.filter((w) => w.tr === k).reduce((a, w) => a + w.cost, 0))} or`, { n, k }, '', 'mini')}</div>`).join('')}<div class="btns">${bt('desGo', `Tout lancer · ${n0(p.cost)} or`, { n, k: 'tout' }, '', 'primary')}</div></div>`).join('');
+    const g = this.g, on = this.desOpen; let b = `<div class="btns col"><button data-act="desTog" class="${on ? 'on' : ''}">🏰 Autres grands projets<br><small>routes et relais, défense, provinces, irrigation, capitale, ports</small></button></div>`; if (!on) return b; const L = this.desListe(); const neuf = `<div class="btns">${bt('desNeuf', 'Refaire la liste', {})}</div>`; if (!L.length) return `${b}<p class="small muted">Rien à proposer pour l’instant.</p>${neuf}`;
+    return b + L.map((p, n) => `<div class="card"><b>${g.desGenre(p.genre)[0]} ${esc(p.nom)}</b><p class="small">${esc(p.effet)}.</p>${p.tr.map((t, k) => `<div class="row"><span class="grow">${esc(t.nom)}<small>${p.L.filter((w) => w.tr === k).map((w) => esc(w.nom)).slice(0, 4).join(', ')}</small></span>${bt('desGo', `${n0(p.L.filter((w) => w.tr === k).reduce((a, w) => a + w.cost, 0))} or`, { n, k }, '', 'mini')}</div>`).join('')}<div class="btns">${bt('desGo', `Tout lancer · ${n0(p.cost)} or`, { n, k: 'tout' }, '', 'primary')}</div></div>`).join('') + neuf;
   },
   /** Les tronçons d'un projet adopté, à lancer ou à arrêter. */
   desTr(p, X) { return `${p.tr.map((t, k) => { const e = X.T[k], fini = e.faits === e.n, att = p.L.map((w, i) => [w, X.E[i]]).find(([w, s]) => w.tr === k && s.e === 'attend'); return `<div class="row"><span class="grow">${esc(t.nom)}<small>${fini ? 'achevé' : t.on ? (e.cours ? `${pl(e.cours, 'chantier')} en cours` : att ? esc(att[1].why || 'en attente') : 'attend son tour') : 'pas encore lancé'}</small></span>${fini ? '<b class="pos">✓</b>' : bt('desTron', `${t.on ? 'Arrêter' : 'Lancer'} · ${n0(e.reste)} or`, { id: p.id, k }, '', 'mini')}</div>`; }).join('')}<div class="btns">${bt('desStop', 'Abandonner', { id: p.id }, '', 'danger')}</div>`; },
@@ -126,7 +126,8 @@ export const actsMonde = (g) => {
     confPlace(d) { fait(this, g.confAccueillir(d.k), 'Ils s’installent'); }, confRefus(d) { g.confRefuser(d.k); this.renderSheet(); },
     confMaison(d, el) { if (dis(this, el)) return; fait(this, g.maisonFonder(d.k, +d.i), 'La maison mère s’installe chez vous'); }, confMis(d, el) { if (dis(this, el)) return; const r = g.confMission(d.k, d.m, d.q || null); fait(this, r, r.dit); },
     desTog() { this.desOpen = !this.desOpen; this.renderSheet(); }, desVoir(d) { this.desOn = this.desOn === d.id ? null : d.id; this.renderSheet(); },
-    desGo(d) { const p = this.desListe()[+d.n]; if (!p) return; const tr = d.k === 'tout' ? p.tr.map((_, k) => k) : [+d.k]; this.openFinProjet(p, tr, { adopter: () => g.adopterProjet(p, { tr: [] }).p, apres: (x) => { this.desOpen = false; if (x) this.desOn = x.id; } }); },
+    desNeuf() { g.garderPropositions('des', g.desseins()); this._stay = true; this.renderSheet(); },
+    desGo(d) { const p = this.desListe()[+d.n]; if (!p) return; const tr = d.k === 'tout' ? p.tr.map((_, k) => k) : [+d.k]; this.openFinProjet(p, tr, { adopter: () => g.adopterProjet(p, { tr: [] }).p, apres: (x) => { if (x) this.desOn = x.id; } }); },
     desTron(d) { const p = g.projets_.find((x) => x.id === d.id), k = +d.k; if (!p) return; if (p.tr[k].on) { g.projetRegler(p.id, { tr: [k, false] }); this.renderSheet(); } else this.openFinProjet(p, [k]); },
     desStop(d) { const p = g.projets_.find((x) => x.id === d.id); if (!p || !window.confirm(`Abandonner « ${p.nom} » ? Ce qui est payé s’achève.`)) return; g.projetRegler(p.id, { stop: 1 }); this.renderSheet(); },
   };
