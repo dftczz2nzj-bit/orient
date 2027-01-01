@@ -111,6 +111,8 @@ export const court = {
   // le joueur engage qui il veut : seuls les salaires le retiennent
   courtRoom(pid) { return pid === this.player ? 999 : this.courtMax(pid) - this.courtOf(pid).length; },
   /** Compte comme quelqu'un du pays : né chez nous, ou d'une faction qui a rejoint la cour. */
+  /** Le pays auquel une personne appartient : celui qu'elle sert, sinon celui où elle vit, sinon celui où elle est née. */
+  paysDe(x) { const ok = (k) => k && this.polities[k]?.alive; return x.owner || (x.why ? this.player : null) || (x.status === 'dead' && (this.chron || []).some((c) => c.id === x.id) ? this.player : null) || (ok(x.home) ? x.home : x.k); },
   isHome(x, pid) { return !!pid && (x.k === pid || x.home === pid || (!!x.conq && x.owner === pid)); },
   /** Les factions étrangères qui ont rejoint la cour. */
   joined(pid = this.player) { const S = new Set(Object.keys(this.polities[pid].facs || {})); for (const x of this.courtOf(pid)) if (x.conq) S.add(x.fam); return [...S].filter((f) => FACT[f]); },

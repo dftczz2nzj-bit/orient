@@ -75,10 +75,10 @@ export function drawFlag(ctx, pid, x, y, w, h, fallback = '#888') {
 
 const cache = {};
 /** Drapeau sous forme d'image (data URL) pour les listes HTML. */
-export function flagURL(pid, fallback) {
-  if (cache[pid]) return cache[pid];
-  const cv = document.createElement('canvas'); cv.width = 72; cv.height = 48;
-  const c = cv.getContext('2d'); drawFlag(c, pid, 0, 0, 72, 48, fallback);
+export function flagURL(pid, fallback, grand = false) {
+  if (!grand && cache[pid]) return cache[pid];
+  const z = grand ? 12 : 1, cv = document.createElement('canvas'); cv.width = 72 * z; cv.height = 48 * z;
+  const c = cv.getContext('2d'); drawFlag(c, pid, 0, 0, 72 * z, 48 * z, fallback); if (grand) return cv.toDataURL();
   return (cache[pid] = cv.toDataURL());
 }
 export const hasFlag = (pid) => pid in FLAGS || pid in POLITIES2;

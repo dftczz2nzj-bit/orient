@@ -96,12 +96,12 @@ export const society = {
   /** À appeler juste avant qu'une personne en service disparaisse : chronique du règne, et bonus durable si elle était exceptionnelle. */
   farewell(x, why, notes = this.pendingNotes) {
     const pid = x.owner, p = this.polities[pid]; if (!p) return; const post = this.mainPost(x);
-    if (pid === this.player) { (this.chron ||= []).push({ id: x.id, name: x.name, fam: x.fam, female: !!x.female, k: x.k, pk: x.pk, fictional: !!x.fictional, gv: x.gv, lvl: x.lvl, post, vt: x.vt || 0, ms: x.ms || 0, g: this.glory(x), age: this.ageOf(x), y: this.date.year, why }); this.chron.sort((a, b) => b.g - a.g); this.chron.length = Math.min(this.chron.length, 30); }
+    if (pid === this.player) { (this.chron ||= []).push({ id: x.id, owner: x.owner, name: x.name, fam: x.fam, female: !!x.female, k: x.k, pk: x.pk, fictional: !!x.fictional, gv: x.gv, lvl: x.lvl, post, vt: x.vt || 0, ms: x.ms || 0, g: this.glory(x), age: this.ageOf(x), y: this.date.year, why }); this.chron.sort((a, b) => b.g - a.g); this.chron.length = Math.min(this.chron.length, 30); }
     if (why === 'traître' || !this.isGreat(x)) return; const [txt, b] = LEGACY[post] || LEGACY.cour, n = (p.legs ||= []).filter((l) => l.post === post).length, k = (1 + (x.lvl - 9) * 0.5) / (1 + n), B = {}; for (const q in b) B[q] = Math.round(b[q] * k * 10) / 10;
     p.legs.push({ name: x.name, post, txt, b: B, y: this.date.year, lvl: x.lvl }); this.legN = (this.legN || 0) + 1; if (pid === this.player && notes) notes.push({ type: 'gov', person: x.id, text: `${x.name} laisse un héritage durable. ${txt}` });
   },
   /** Bonus nationaux laissés par les grands personnages disparus. */
   legacyBonus(pid) { const o = {}; for (const l of this.polities[pid]?.legs || []) for (const k in l.b) o[k] = (o[k] || 0) + l.b[k]; return o; },
   /** Les plus grands du règne, morts ou en service. */
-  hallOf(n = 8) { return [...(this.chron || []), ...this.courtOf(this.player).map((x) => ({ id: x.id, name: x.name, fam: x.fam, female: !!x.female, k: x.k, pk: x.pk, fictional: !!x.fictional, gv: x.gv, lvl: x.lvl, post: this.mainPost(x), vt: x.vt || 0, ms: x.ms || 0, g: this.glory(x), age: this.ageOf(x), y: null }))].sort((a, b) => b.g - a.g).slice(0, n); },
+  hallOf(n = 8) { return [...(this.chron || []), ...this.courtOf(this.player).map((x) => ({ id: x.id, owner: x.owner, name: x.name, fam: x.fam, female: !!x.female, k: x.k, pk: x.pk, fictional: !!x.fictional, gv: x.gv, lvl: x.lvl, post: this.mainPost(x), vt: x.vt || 0, ms: x.ms || 0, g: this.glory(x), age: this.ageOf(x), y: null }))].sort((a, b) => b.g - a.g).slice(0, n); },
 };
