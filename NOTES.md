@@ -352,3 +352,9 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - Siège : `tirMois`, `CANONS`. Brèche complète : 85 % de la durée en moins. `siegePrevu(f, s)` pour l'écran.
 - Canons : `prendreCanons` après bataille, reddition ou prise d'une place (la garnison d'artillerie ne disparaît plus).
 - Butin : `f.butin = { or, viv, capt }` (razzia, ravage, pillage, raid de flotte). Ralentit jusqu'à 40 %, versé par `livrerButins` en terre amie non occupée, perdu si l'armée est battue.
+
+## 56. Tracés naturels et jonctions d'eau
+- `tracer.js` : chemin le moins pénible (A* sur une grille de 0,1 unité : relief, mer, fleuves, vallonnement fixe), adouci. Dessin seulement : `km` et durées ne changent pas. Une route neuve est une route dont `path` n'a que deux points (`routeNeuve`). Toujours passer par `pointsRoute` / `traceRoute`, jamais par `r.path`.
+- `cours()` : les fleuves tels qu'on les dessine ; à prendre partout pour que bouches et confluents tombent juste.
+- `canaux_trait.js` : `formeCanal` (ancré au lit du fleuve, à la côte ou à la ville), `dessinerCanaux` en temps 'rive' → fleuves → 'eau' → côte → 'mer'. Travaux en pointillés. Trois cartes : renderer, frontieres, carte_detail.
+- Attention : `s.clos` = lieu d'une mer fermée ; `s.fermee` = place forte fermée.

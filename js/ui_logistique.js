@@ -1,4 +1,6 @@
 // La vue logistique : une carte simplifiée, colorée selon le temps qu'il faut depuis un point, tous les chemins possibles, et les ouvrages qui rapprocheraient le plus.
+import { formeCanal } from './canaux_trait.js';
+import { pointsNeufs } from './traces.js';
 import { openCarte, epingle } from './carte.js';
 import { scene } from './carte_detail.js';
 import { ARMES } from './engine/logistique.js';
@@ -38,7 +40,7 @@ export const LOGI_UI = {
     const eaux = (w) => { if (w.eaux) return w; if (w.k === 'fleuve') { const B = g.fleuvePlan(w.q.nom, w.q.vers ?? null).brins; return B ? { ...w, eaux: { brins: B } } : null; } if (w.k === 'lit') { const P = g.litPlan(w.q.i, w.q.j); return P.pts ? { ...w, eaux: { nom: P.nom, pts: P.pts } } : null; } return w; };
     const montrer = (p, k = null, cadre = true) => {
       A.pv = p; A.tr = k; A.apres = !!p; if (!p) return; const L = p.L.map(eaux).filter(Boolean); if (!p.M) { p.M = g.avecOuvrages(L, o(), (plus) => g.logiDe(A.de, o(), plus)); p.B = g.logiBilan(p.M); }
-      p.traits = L.filter((w) => !['cite', 'lot', 'niv', 'fort'].includes(w.k)).flatMap((w) => (w.k === 'fleuve' ? g.tracesCanal({ brins: w.eaux.brins }) : w.k === 'lit' ? [g.traceCanal({ a: w.q.i, b: w.q.j, pts: w.eaux.pts })] : w.k === 'voie' ? ((N) => w.q.L.map((x) => Object.assign((([a, b]) => C.routes.find((q) => (q.r.a === a && q.r.b === b) || (q.r.a === b && q.r.b === a))?.pts || [a, b].map((i) => { const z = g.lieuP(i); return [z.x, z.y]; }))(x).slice(), { neuf: N.has(x) })))(new Set(g.tronconsNeufs(w.q))) : [w.ligne || w.vue.map((i) => [S[i].x, S[i].y])]).map((T) => ({ T, k: w.k, tr: w.tr, neuf: T.neuf })));
+      p.traits = L.filter((w) => !['cite', 'lot', 'niv', 'fort'].includes(w.k)).flatMap((w) => (w.k === 'fleuve' ? g.tracesCanal({ brins: w.eaux.brins }) : w.k === 'lit' ? [g.traceCanal({ a: w.q.i, b: w.q.j, pts: w.eaux.pts })] : w.k === 'voie' ? ((N) => w.q.L.map((x) => Object.assign((([a, b]) => C.routes.find((q) => (q.r.a === a && q.r.b === b) || (q.r.a === b && q.r.b === a))?.pts || pointsNeufs(g.lieuP(a), g.lieuP(b)))(x).slice(), { neuf: N.has(x) })))(new Set(g.tronconsNeufs(w.q))) : [w.ligne || w.vue.map((i) => [S[i].x, S[i].y])]).map((T) => ({ T, k: w.k, tr: w.tr, neuf: T.neuf })));
       if (cadre) cadrerPv(); cumuler(p);
     };
     /** L'effet cumulé, tronçon après tronçon : ce que gagne chacun une fois les précédents faits. Calculé en douceur, un tronçon à la fois. */
@@ -96,7 +98,7 @@ export const LOGI_UI = {
         if (!flux) { const F = new Map(); for (const p of Object.values(g.polities)) if (p.alive) for (const r of p.routes || []) if (!r.stop) for (let i = 1; i < r.path.length; i++) { const u = r.path[i - 1], v = r.path[i]; if ((u < n) !== (v < n)) continue; const a = u % n, b = v % n; if (!g.isKnown(a) && !g.isKnown(b)) continue; const k = `${Math.min(a, b)}|${Math.max(a, b)}|${u < n ? 1 : 3}`, x = F.get(k) || F.set(k, { u, v, via: u < n ? (g.adj[a].some((q) => q.to === b && q.kind === 'land') ? 1 : 2) : 3, g: 0 }).get(k); x.g += r.g || 0; } flux = [...F.values()].map((x) => ({ ...x, L: trace(x) })); }
         ctx.strokeStyle = 'rgba(122,52,160,.6)'; for (const x of flux) { ligne(x.L); ctx.lineWidth = Math.min(11, 1.5 + Math.sqrt(x.g) * 0.55); ctx.stroke(); }
       }
-      for (const l of g.liens || []) if (l.reste > 0) { const D = l.dep; ligne(D ? [[D.x, D.y], [S[D.vers].x, S[D.vers].y]] : [[S[l.a].x, S[l.a].y], [S[l.b].x, S[l.b].y]]); ctx.setLineDash([5, 5]); ctx.strokeStyle = '#c96f10'; ctx.lineWidth = 2.4; ctx.stroke(); ctx.setLineDash([]); }
+      for (const l of g.liens || []) if (l.reste > 0) { const D = l.dep; ligne(D ? pointsNeufs(D, S[D.vers]) : pointsNeufs(S[l.a], S[l.b])); ctx.setLineDash([5, 5]); ctx.strokeStyle = '#c96f10'; ctx.lineWidth = 2.4; ctx.stroke(); ctx.setLineDash([]); }
       // le trajet demandé, ou l'ouvrage qu'on regarde
       const fort = (L, c, neuf = false) => { ligne(L); ctx.strokeStyle = '#fffaf0'; ctx.lineWidth = 9; ctx.stroke(); ctx.strokeStyle = c; ctx.lineWidth = 5; if (neuf) { ctx.lineCap = 'butt'; ctx.setLineDash([11, 7]); } ctx.stroke(); if (neuf) { ctx.setLineDash([]); ctx.lineCap = 'round'; } };
       if (A.vers != null) for (const p of g.logiPas(M, A.vers)) if (p.u % n !== p.v % n) fort(trace(p), { 1: '#c21f1a', 2: '#1f68a6', 3: '#1f68a6' }[p.via]);
@@ -105,8 +107,8 @@ export const LOGI_UI = {
         for (const w of A.pv.L) if ((w.k === 'lot' || w.q.Q?.length) && sur(w.tr)) for (const q of w.vue) { const x = sx(S[q].x), y = sy(S[q].y); ctx.beginPath(); ctx.arc(x, y, 8, 0, 7); ctx.strokeStyle = '#fffaf0'; ctx.lineWidth = 6; ctx.stroke(); ctx.strokeStyle = '#0f6fc4'; ctx.lineWidth = 3; ctx.stroke(); }
       }
       if (A.vue) {
-        const i = A.vue, v = i.vue, bleu = ['canal', 'fleuve', 'cite', 'quai', 'isthme'].includes(i.sorte), c = bleu ? '#0f6fc4' : '#c21f1a', pts = (a, b) => C.routes.find((q) => (q.r.a === a && q.r.b === b) || (q.r.a === b && q.r.b === a))?.pts || [a, b].map((k) => [S[k].x, S[k].y]);
-        if (i.fleuve) for (const L of g.tracesCanal({ brins: i.eaux.brins })) fort(L, c); else if (i.voie) for (const [a, b] of i.voie) fort(pts(a, b), c); else if (v.length > 1) fort(i.sorte === 'route' ? pts(v[0], v[1]) : v.map((k) => [S[k].x, S[k].y]), c);
+        const i = A.vue, v = i.vue, bleu = ['canal', 'fleuve', 'cite', 'quai', 'isthme'].includes(i.sorte), c = bleu ? '#0f6fc4' : '#c21f1a', pts = (a, b) => C.routes.find((q) => (q.r.a === a && q.r.b === b) || (q.r.a === b && q.r.b === a))?.pts || (bleu ? formeCanal(g, { a, b }).T[0] : pointsNeufs(S[a], S[b]));
+        if (i.fleuve) for (const L of g.tracesCanal({ brins: i.eaux.brins })) fort(L, c); else if (i.voie) for (const [a, b] of i.voie) fort(pts(a, b), c); else if (v.length > 1) fort(['route', 'canal', 'isthme'].includes(i.sorte) ? pts(v[0], v[1]) : v.map((k) => [S[k].x, S[k].y]), c);
         if (!i.pt) for (const [x, y] of v.map((k) => [S[k].x, S[k].y])) { ctx.beginPath(); ctx.arc(sx(x), sy(y), 13, 0, 7); ctx.strokeStyle = '#fffaf0'; ctx.lineWidth = 6; ctx.stroke(); ctx.strokeStyle = c; ctx.lineWidth = 3; ctx.stroke(); }
       }
       // lieux : un point selon l'importance, puis le temps, puis le nom s'il reste de la place

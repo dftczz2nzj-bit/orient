@@ -9,7 +9,10 @@ import { KM } from './engine/util.js';
 import { POLITIES } from './data/polities.js';
 import { partage, lignes, aires, importance, dessinerFort } from './frontieres.js';
 import { getLandMask } from './territory.js';
-import { traceRoute, pointsRoute } from './traces.js';
+import { traceRoute, pointsRoute, traceNeuve } from './traces.js';
+import { embouchures, tracerEmbouchure } from './embouchures.js';
+import { dessinerCanaux } from './canaux_trait.js';
+import { cours } from './tracer.js';
 import { siteBuildingKey } from './icons.js';
 
 const col = (q, k = 1) => `rgb(${(POLITIES[q]?.rgb || [150, 140, 120]).map((v) => Math.round(v * k)).join(',')})`;
@@ -21,7 +24,7 @@ function geographie() {
   if (terre) return;
   terre = new Path2D(); for (const r of LAND_RINGS) { r.forEach(([lon, lat], i) => terre[i ? 'lineTo' : 'moveTo'](...project(lat, lon))); terre.closePath(); }
   const N = new Map(), lie = (nom, pts) => { const e = N.get(nom) || N.set(nom, { nom, brins: [], major: false }).get(nom); e.brins.push(pts); return e; };
-  for (const r of RIVERS) { const e = lie(r.name || '', r.pts.map(([a, b]) => project(a, b))); if (r.major) e.major = true; }
+  for (const r of cours()) { const e = lie(r.nom, r.pts); if (r.major) e.major = true; }
   // les tronçons d'un même cours qui se suivent de près sont raccordés, comme pour les barges
   const bouts = RIVERS.flatMap((r) => [r.pts[0], r.pts[r.pts.length - 1]].map((q) => [r.name, q, r]));
   for (const [n, a, r] of bouts) for (const [m, b, q] of bouts) if (n && n === m && r !== q && a[0] < b[0] && Math.hypot(a[0] - b[0], (a[1] - b[1]) * Math.cos(a[0] * Math.PI / 180)) * 111 < 45) lie(n, [project(...a), project(...b)]);
@@ -93,11 +96,16 @@ export function dessinerScene(ctx, g, C, V, o) {
   monde(); ctx.save(); ctx.clip(terre);
   const wF = Math.min(9, 1.4 + e / 26);
   for (const f of choisis('fleuve')) { const E = eaux.find((q) => q.nom === f.nom); if (E) { ctx.strokeStyle = 'rgba(244,190,40,.95)'; ctx.lineWidth = (wF + 9) * px; ctx.stroke(E.p); } }
+  const eauC = { w: wF * px, bord: 2 * px, rive: PAPIER, eau: '#1b78b8', cote: ENCRE, trait: 1.2 * px, mer: '#a3bcc3', px, s: e };
+  for (const l of etangs) { ctx.strokeStyle = '#1f68a6'; ctx.lineWidth = 2.4 * px; ctx.stroke(l.p); }   // la rive d'abord, l'eau du lac en dernier : les fleuves y entrent sans barre
+  dessinerCanaux(ctx, g, 'rive', eauC);
   for (const E of eaux) { const nav = !!E.nom && portable(g, E.nom), w = wF * (E.major || nav ? 1.15 : 0.7); if (e < 8 && !E.major && !nav) continue; ctx.strokeStyle = 'rgba(250,246,230,.85)'; ctx.lineWidth = (w + 1.8) * px; ctx.stroke(E.p); ctx.strokeStyle = nav ? '#1f68a6' : '#8fb4c6'; ctx.lineWidth = w * px; ctx.stroke(E.p); }
+  dessinerCanaux(ctx, g, 'eau', eauC);
   ctx.restore();
-  for (const l of etangs) { ctx.fillStyle = '#5b9cc9'; ctx.fill(l.p); ctx.strokeStyle = '#1f68a6'; ctx.lineWidth = 2.4 * px; ctx.stroke(l.p); }   // les lacs portent les barges
-  for (const c of g.canaux_ || []) { ctx.beginPath(); for (const L of g.tracesCanal(c)) L.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](x, y)); ctx.setLineDash([]); ctx.lineWidth = (wF + 2) * px; ctx.strokeStyle = PAPIER; ctx.stroke(); ctx.setLineDash(c.reste > 0 ? [6 * px, 6 * px] : []); ctx.lineWidth = wF * px; ctx.strokeStyle = '#1b78b8'; ctx.stroke(); } ctx.setLineDash([]);
+  for (const l of etangs) { ctx.fillStyle = '#5b9cc9'; ctx.fill(l.p); }   // les lacs portent les barges
   ctx.strokeStyle = ENCRE; ctx.lineWidth = 1.2 * px; ctx.stroke(terre);
+  for (const m of embouchures()) { const nav = !!m.nom && portable(g, m.nom), w = wF * (m.major || nav ? 1.15 : 0.7); if (e < 8 && !m.major && !nav) continue; tracerEmbouchure(ctx, m, w * px, e, nav ? '#1f68a6' : '#8fb4c6', ENCRE, 1.2 * px, 0.9, '#a3bcc3'); }   // la côte s'ouvre devant les fleuves
+  dessinerCanaux(ctx, g, 'mer', eauC); dessinerCanaux(ctx, g, 'chantier', eauC);
   if (o.sobre) { ecran(); return; }
   // routes : la largeur et la couleur disent le niveau
   const lvMin = e < 9 ? 4 : e < 16 ? 3 : e < 26 ? 2 : 0, R = C.routes.filter((q) => q.x1 >= x0 && q.x0 <= x1 && q.y1 >= y0 && q.y0 <= y1), lv = (q) => g.roadAt(q.r.a, q.r.b)?.l ?? 0, elu = new Set(choisis('route').map((q) => `${q.a}|${q.b}`)), sur = (q) => elu.has(`${q.r.a}|${q.r.b}`) || elu.has(`${q.r.b}|${q.r.a}`);
@@ -105,7 +113,7 @@ export function dessinerScene(ctx, g, C, V, o) {
   for (const q of R) if (sur(q)) { ctx.strokeStyle = 'rgba(244,190,40,.95)'; ctx.lineWidth = (wR[lv(q)] * f + 9) * px; ctx.stroke(q.path); }
   for (const pas of [0, 1]) for (const q of R) { const l = lv(q); if (l < lvMin && !sur(q)) continue; const w = wR[l] * f, trav = !!g.roadUp[Math.min(q.r.a, q.r.b) * 4096 + Math.max(q.r.a, q.r.b)]?.left; ctx.lineWidth = (pas ? w : w + 2) * px; ctx.strokeStyle = pas ? (trav ? '#d98a1f' : TEINTE_ROUTE[l]) : 'rgba(251,244,222,.9)'; ctx.setLineDash(pas && l < 2 ? [4 * f * px, 3.5 * f * px] : []); ctx.stroke(q.path); }
   ctx.setLineDash([]);
-  for (const l of g.liens || []) if (l.reste > 0) { const a = l.dep || g.sites[l.a], b = g.sites[l.dep ? l.dep.vers : l.b]; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.setLineDash([5 * px, 6 * px]); ctx.strokeStyle = '#d98a1f'; ctx.lineWidth = 2.6 * px; ctx.stroke(); ctx.setLineDash([]); }
+  for (const l of g.liens || []) if (l.reste > 0) { const a = l.dep || g.sites[l.a], b = g.sites[l.dep ? l.dep.vers : l.b]; ctx.beginPath(); traceNeuve(ctx, a, b); ctx.setLineDash([5 * px, 6 * px]); ctx.strokeStyle = '#d98a1f'; ctx.lineWidth = 2.6 * px; ctx.stroke(); ctx.setLineDash([]); }
   // villes
   ecran(); const N = [], eluV = new Set(choisis('ville').map((q) => q.i)); C.vus = [];
   for (const v of C.villes) {

@@ -3,7 +3,7 @@ import { project, unproject } from '../geo.js';
 import { RIVERS } from '../data/relief.js';
 import { isLandAt } from '../terrain.js';
 import { KM } from './util.js';
-import { pointsRoute } from '../traces.js';
+import { pointsRoute, routeNeuve } from '../traces.js';
 import { lacPres, merKm, surLaRive } from '../lacs.js';
 import { NATIONS, LOCAUX, peupleLieu } from '../data/noms_villes.js';
 
@@ -270,7 +270,7 @@ export const implantations = {
   },
   /** Une route coupée garde son tracé : les deux moitiés, chacune de son bout jusqu'au lieu neuf. */
   brisees(a, b, s) {
-    const e = this.roadAt(a, b), r = e && this.roads[e.ri]; if (!r) return null; const P = pointsRoute(r, this.sites[r.a], this.sites[r.b]); let n = 1, v = Infinity; for (let k = 1; k < P.length; k++) { const [ax, ay] = P[k - 1], dx = P[k][0] - ax, dy = P[k][1] - ay, t = Math.max(0, Math.min(1, ((s.x - ax) * dx + (s.y - ay) * dy) / (dx * dx + dy * dy || 1))), e = Math.hypot(ax + dx * t - s.x, ay + dy * t - s.y); if (e < v) { v = e; n = k; } }
+    const e = this.roadAt(a, b), r = e && this.roads[e.ri]; if (!r || routeNeuve(r)) return null; const P = pointsRoute(r, this.sites[r.a], this.sites[r.b]); let n = 1, v = Infinity; for (let k = 1; k < P.length; k++) { const [ax, ay] = P[k - 1], dx = P[k][0] - ax, dy = P[k][1] - ay, t = Math.max(0, Math.min(1, ((s.x - ax) * dx + (s.y - ay) * dy) / (dx * dx + dy * dy || 1))), e = Math.hypot(ax + dx * t - s.x, ay + dy * t - s.y); if (e < v) { v = e; n = k; } }
     const ll = (L) => [...L.filter(([x, y]) => Math.hypot(x - s.x, y - s.y) * KM > 5).map(([x, y]) => unproject(x, y)), [s.lat, s.lon]]; return { [r.a]: ll(P.slice(0, n)), [r.b]: ll(P.slice(n).reverse()) };
   },
   /** Dans les trajets, « lieu + nombre de lieux » désigne la mer : on décale quand la carte s'agrandit. */

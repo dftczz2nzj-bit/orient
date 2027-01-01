@@ -5,6 +5,7 @@ import { PLACED } from './data/placed.js';
 import { carteStrategique } from './frontieres.js';
 import { seaCurve, traceRoute } from './traces.js';
 import { embouchures, tracerEmbouchure } from './embouchures.js';
+import { dessinerCanaux } from './canaux_trait.js';
 import { DEV_SWAP } from './data/placement2.js';
 import { BORDS } from './data/bords.js';
 import { roadPoints, buildRoadSprites, drawRoadSprites, buildRoadside, drawRoadside } from './roadsprites.js';
@@ -454,7 +455,7 @@ export class MapRenderer {
       }
     } finally { [this.ctx, this.cam] = garde; this._mf = null; }
   }
-  cleFond() { const L = this.LA || {}; return [this.season, this.seasonYear, this.seasonA, L.fond, L.calques, L.scenes, this.style.id, this.fluide, !!window.__dev, this.dpr, this.cam.w, this.cam.h].join('|'); }
+  cleFond() { const L = this.LA || {}; return [this.season, this.seasonYear, this.seasonA, L.fond, L.calques, L.scenes, this.style.id, this.fluide, !!window.__dev, this.dpr, this.cam.w, this.cam.h, this.game?._cnV || 0, (this.game?.canaux_ || []).filter((c) => !(c.reste > 0)).length].join('|'); }
   /** La photo du mois à poser sous la carte. Au changement de mois, celle qu'on a préparée d'avance prend la place de l'ancienne. */
   photoFond(s) {
     const { cam } = this, mois = this.seasonMonth(), an = this.anFond(), cle = this.cleFond(), t = performance.now();
@@ -631,6 +632,7 @@ export class MapRenderer {
     // fleuves : par-dessus le décor, largeur selon l'importance
     if (this.layers.relief) {
       ctx.save(); world(); ctx.clip(this.landPath); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      const eauC = this.traitCanaux(s, st); dessinerCanaux(ctx, this.game, 'rive', eauC);
       for (const pass of [0, 1]) {
         for (const r of this.rivers) {
           const px = (1.1 + r.imp * (2.6 + s * 0.085)) * st.river.scale;
@@ -643,6 +645,7 @@ export class MapRenderer {
           }
         }
       }
+      dessinerCanaux(ctx, this.game, 'eau', eauC);
       ctx.restore();
     }
 
@@ -666,7 +669,7 @@ export class MapRenderer {
     ctx.lineWidth = (st.coastMode === 'dots' ? 1.9 : 1.3) / s;
     ctx.strokeStyle = st.coast;
     ctx.stroke(this.landPath);
-    if (this.layers.relief) this.drawEmbouchures(s, st);
+    if (this.layers.relief) { this.drawEmbouchures(s, st); dessinerCanaux(ctx, this.game, 'mer', this.traitCanaux(s, st)); }
     ctx.restore();
   }
 
@@ -877,6 +880,8 @@ export class MapRenderer {
     ctx.restore();
   }
 
+  /** L'épaisseur et les couleurs d'un canal : celles d'une rivière moyenne. */
+  traitCanaux(s, st) { const w = (1.1 + 0.4 * (2.6 + s * 0.085)) * st.river.scale; return { w: Math.max(1, w) / s, bord: 2.4 / s, rive: st.river.bank || 'rgba(246,238,214,0.8)', eau: st.river.water, cote: st.coast, trait: 1.3 / s, px: 1 / s, s }; }
   /** Les fleuves s'ouvrent sur la mer : le trait de côte suit leurs rives. */
   drawEmbouchures(s, st) {
     const ctx = this.ctx, cm = this.cam, x0 = cm.cx - cm.w / 2 / s - 2, x1 = cm.cx + cm.w / 2 / s + 2, y0 = cm.cy - cm.h / 2 / s - 2, y1 = cm.cy + cm.h / 2 / s + 2;

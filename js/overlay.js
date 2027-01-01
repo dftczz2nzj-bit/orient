@@ -1,3 +1,5 @@
+import { dessinerCanaux } from './canaux_trait.js';
+import { pointsRoute } from './traces.js';
 import { dessinerOuvertures } from './ui_explorer.js';
 import { forceAt, forcePath } from './trace.js';
 import { amas } from './amas.js';
@@ -48,10 +50,7 @@ export class Overlay {
     const g = this.game, cam = this.cam; if (!g.canaux_?.length && !g.fondations?.length) return;
     ctx.save(); ctx.lineCap = 'round';
     for (const f of g.fondations || []) { if (f.owner !== g.player) continue; const [x, y] = cam.toScreen(...project(f.lat, f.lon)); ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(x, y, 10, 0, 7); ctx.strokeStyle = 'rgba(70,40,10,.9)'; ctx.lineWidth = 2.5; ctx.stroke(); ctx.setLineDash([]); ctx.font = '700 11px Georgia, serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,248,225,.9)'; ctx.strokeText(f.nom, x, y + 22); ctx.fillStyle = '#46280a'; ctx.fillText(f.nom, x, y + 22); }
-    for (const c of g.canaux_) {
-      ctx.beginPath(); for (const L of g.tracesCanal(c)) L.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](...cam.toScreen(x, y)));
-      ctx.setLineDash([]); ctx.strokeStyle = 'rgba(255,248,225,.8)'; ctx.lineWidth = 5.5; ctx.stroke(); ctx.setLineDash(c.reste > 0 ? [5, 6] : []); ctx.strokeStyle = c.reste > 0 ? '#6d7f8c' : '#2f86c9'; ctx.lineWidth = 3; ctx.stroke();
-    }
+    { const z = cam.scale, [ox, oy] = cam.toScreen(0, 0); ctx.translate(ox, oy); ctx.scale(z, z); dessinerCanaux(ctx, g, 'chantier', { px: 1 / z }); }   // les canaux ouverts sont dessinés avec les fleuves
     ctx.restore();
   }
   /** Routes marchandes du joueur (onglet Commerce, ou lieu choisi au départ ou à l'arrivée) : caravanes brunes, navires bleus, rouges si elles sont coupées. */
@@ -76,7 +75,7 @@ export class Overlay {
     ctx.restore();
   }
   /** Tracé de chaque tronçon, d'après le dessin des routes. */
-  roadPts() { const g = this.game; if (this._rp && this._rp.r === g.roads) return this._rp.m; const m = new Map(); for (const r of g.roads) if (r.path) { const w = r.kind === 'land' ? 0 : 1, q = r.path.map(([la, lo]) => project(la, lo)); m.set(`${r.a}|${r.b}|${w}`, q); m.set(`${r.b}|${r.a}|${w}`, [...q].reverse()); } this._rp = { r: g.roads, m }; return m; }
+  roadPts() { const g = this.game; if (this._rp && this._rp.r === g.roads) return this._rp.m; const m = new Map(); for (const r of g.roads) if (r.path) { const w = r.kind === 'land' ? 0 : 1, q = w ? r.path.map(([la, lo]) => project(la, lo)) : pointsRoute(r, g.sites[r.a], g.sites[r.b]); m.set(`${r.a}|${r.b}|${w}`, q); m.set(`${r.b}|${r.a}|${w}`, [...q].reverse()); } this._rp = { r: g.roads, m }; return m; }
   /** Courant affiché ou grande route sous le doigt. */
   pickLine(sx, sy) {
     const g = this.game, S = g.sites, n = S.length, cam = this.cam, m = this.roadPts(); const near = (path) => { let b = 99; for (let i = 1; i < path.length; i++) { const u = path[i - 1], v = path[i]; if ((u >= n) !== (v >= n)) continue; const a = S[u % n], c = S[v % n], P = [[a.x, a.y], ...(m.get(`${a.index}|${c.index}|${v >= n ? 1 : 0}`) || []), [c.x, c.y]].map((p) => cam.toScreen(p[0], p[1])); for (let j = 1; j < P.length; j++) { const [x1, y1] = P[j - 1], [x2, y2] = P[j], dx = x2 - x1, dy = y2 - y1, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((sx - x1) * dx + (sy - y1) * dy) / l)) : 0, d = Math.hypot(sx - x1 - t * dx, sy - y1 - t * dy); if (d < b) b = d; } } return b; };

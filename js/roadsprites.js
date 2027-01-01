@@ -1,4 +1,5 @@
 // Routes en sprites continus, dessinées en direct au-dessus du décor (largeur réglable).
+import { routeNeuve, pointsNeufs } from './traces.js';
 import { project, unproject } from './geo.js';
 import { ROUTES_HIST } from './data/routes_hist.js';
 export function roadTerrain(lat, lon) {
@@ -17,7 +18,7 @@ export function roadTerrain(lat, lon) {
 export function roadPoints(rd, a, b) {
   const pts = [];
   if (rd.path) {
-    const P = rd.path.map(([la, lo]) => project(la, lo));
+    const P = routeNeuve(rd) ? pointsNeufs(a, b) : rd.path.map(([la, lo]) => project(la, lo));
     let cur = P[0];
     for (let i = 1; i < P.length - 1; i++) {
       const m = [(P[i][0] + P[i + 1][0]) / 2, (P[i][1] + P[i + 1][1]) / 2];
