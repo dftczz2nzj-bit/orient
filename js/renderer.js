@@ -1379,7 +1379,7 @@ export class MapRenderer {
     const vis = visibleLevel(this.cam.scale);
     const strat = this.overlayObj?.layer === 'strategique';   // vue stratégique : toutes vos villes se touchent
     for (const site of this.game.sites) {
-      if (this.game.cachee(site) || (strat && carNu(site))) continue;   // ce qui ne se voit pas ne se touche pas
+      if (this.game.cachee(site) || !this.connu(site) || (strat && carNu(site))) continue;   // ce qui ne se voit pas ne se touche pas
       if (strat ? siteLevel(site) > vis && site.owner !== this.game.player : this.aVoir && !this.aVoir.has(site.index)) continue;
       const [px, py] = this.cam.toScreen(site.x, site.y);
       const d = Math.hypot(px - sx, py - sy);

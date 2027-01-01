@@ -1,3 +1,4 @@
+import { dessinerOuvertures } from './ui_explorer.js';
 import { forceAt, forcePath } from './trace.js';
 import { amas } from './amas.js';
 import { calqueProvinces } from './carte.js';
@@ -23,7 +24,7 @@ export class Overlay {
     renderer.overlayObj = this;
   }
   /** Carte stratégique : tout d'un coup. */
-  draw(ctx) { if (!this.game.sites || !this.game.vis) return; this.cercles(ctx); this.drawCanaux(ctx); this.drawWar(ctx); this.drawForces(ctx); this.drawPath(ctx); }
+  draw(ctx) { if (!this.game.sites || !this.game.vis) return; this.cercles(ctx); this.drawCanaux(ctx); dessinerOuvertures(this, ctx); this.drawWar(ctx); this.drawForces(ctx); this.drawPath(ctx); }
   /** Sous les villes : canaux, routes marchandes et frontières (elles grossissent avec la carte pendant un pincement). */
   dessous(ctx) {
     if (!this.game.sites || !this.game.vis) return;
@@ -31,7 +32,7 @@ export class Overlay {
   }
   /** Sur les villes : pastilles des cartes thématiques, choix multiples, combats, armées et trajets, toujours à la même taille. */
   dessus(ctx) {
-    const g = this.game; if (!g.sites || !g.vis) return; if (this.layer !== 'politique') this.drawLayer(ctx); this.drawWar(ctx); this.drawForces(ctx); this.drawPath(ctx); this.cercles(ctx);
+    const g = this.game; if (!g.sites || !g.vis) return; if (this.layer !== 'politique') this.drawLayer(ctx); dessinerOuvertures(this, ctx); this.drawWar(ctx); this.drawForces(ctx); this.drawPath(ctx); this.cercles(ctx);
   }
   cercles(ctx) {
     const g = this.game, cam = this.cam;

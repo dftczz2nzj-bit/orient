@@ -279,3 +279,7 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - Toute nouvelle liste de lieux doit écarter `g.cachee(s)`.
 - Vieilles parties : converties à la relecture (`vlib`).
 - `js/data/cultes.js` : église chez les Éthiopiens, mosquée chez les autres peuples d'Afrique de l'Est.
+
+## 42. Routes inexplorées
+- `js/engine/explorer.js` : `ouvertures()` (un bout connu, l'autre non ; on suit terres vides et carrefours jusqu'au premier vrai lieu), `explorerRoute(armée, id, suite)`, `explArrivees` en fin de mois. `f.expl = { to, suite }`, effacé par tout autre ordre.
+- `js/ui_explorer.js` : flèche ronde sur la carte, fiche « Route inexplorée », rubrique dans la fiche d'armée. Ne jamais y dire le nom du lieu inconnu.

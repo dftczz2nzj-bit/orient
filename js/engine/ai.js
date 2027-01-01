@@ -475,7 +475,7 @@ export const ai = {
     for (const u of [...this.units.values()]) if (u.force && !this.forces.has(u.force)) { u.force = null; if (u.site == null) this.removeUnit(u.id); }
     for (const [pid, p] of Object.entries(this.polities)) if (p.alive) this.capitalOf(pid);   // capitale cédée ou révoltée : la cour se replie
     this.checkEnd(notes);
-    this.economyPreview(); this.refreshFog(); this.buildAlerts();
+    this.economyPreview(); this.refreshFog(); this.explArrivees(notes); this.buildAlerts();
     // le joueur ne voit que les événements qui le concernent : lui, ses alliés, ses voisins
     { const me = this.player; const rel = new Set([me, ...this.allies(me), ...this.neighborsOf(me)]);
       for (let i = notes.length - 1; i >= 0; i--) { const n = notes[i]; if (n.p && !n.p.some((q) => rel.has(q))) notes.splice(i, 1); } }

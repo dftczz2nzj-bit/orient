@@ -68,6 +68,7 @@ import { unproject, project } from './geo.js';
 import { LISTES_UI, actsListes, COURT } from './ui_listes.js';
 import { SAVOIR_UI, actsSavoir } from './ui_savoir.js';
 import { VALEUR_UI, actsValeur } from './ui_valeur.js';
+import { EXPLORER_UI, actsExplorer, toucherOuverture } from './ui_explorer.js';
 import { PANEL, surPC } from './pc.js';
 import { provinceEn } from './carte.js';
 /** Onglets : méthode qui les écrit, et bannière à défaut de la leur. */
@@ -239,7 +240,7 @@ export class UI {
     const v = this.view;
     if (!v) { sh.classList.remove('on'); return; }
     if (v === 'site' && this.g.selected == null) { this.view = null; sh.classList.remove('on', 'tall', 'full'); return; }
-    const R = { terre: () => this.vTerre(), site: () => this.vSite(), royaume: () => this.vArbre('royaume'), travaux: () => this.vArbre('travaux'), monde: () => this.vArbre('monde'), armees: () => this.vArmees(), force: () => this.vForce(), route: () => this.vRoute(), flux: () => this.vFlux(), person: () => this.vPerson(), diplo: () => this.vDiplo(), alertes: () => this.vAlertes(), govs: () => this.vGovs(), rally: () => this.vRally(), voie: () => this.vVoie(), cour: () => this.vArbre('cour'), prov: () => this.vProv(), rang: () => this.vRang(), quotas: () => this.vQuotas(), cits: () => this.vCits() }[v];
+    const R = { ouverture: () => this.vOuverture(), terre: () => this.vTerre(), site: () => this.vSite(), royaume: () => this.vArbre('royaume'), travaux: () => this.vArbre('travaux'), monde: () => this.vArbre('monde'), armees: () => this.vArmees(), force: () => this.vForce(), route: () => this.vRoute(), flux: () => this.vFlux(), person: () => this.vPerson(), diplo: () => this.vDiplo(), alertes: () => this.vAlertes(), govs: () => this.vGovs(), rally: () => this.vRally(), voie: () => this.vVoie(), cour: () => this.vArbre('cour'), prov: () => this.vProv(), rang: () => this.vRang(), quotas: () => this.vQuotas(), cits: () => this.vCits() }[v];
     if (!R) return;
     const fx0 = this.fluxShow; this.fluxShow = null; const { title, body, sub } = R(); if (fx0 !== this.fluxShow) this.renderer.requestDraw();
     { const S = $('sheetSub'), T = [...S.querySelectorAll('.tabs')].map((x) => x.scrollLeft); $('sheetTitle').innerHTML = title; S.innerHTML = sub || ''; S.querySelectorAll('.tabs').forEach((x, i) => { if (T[i]) x.scrollLeft = T[i]; }); }
@@ -1319,7 +1320,7 @@ export class UI {
     if (f.why?.length) b += this.whyHtml('Pourquoi ce moral (dernier mois)', f.why);
     if (f.conv) { const c = f.conv; b += `<p class="small ${c.none ? 'neg' : ''}">${c.none ? (c.cut ? `Convois coupés par ${esc(g.polityName(c.cut))}. Une armée à vous aussi forte, postée au même endroit, rouvre la route.` : 'Trop loin : aucun convoi ne peut la rejoindre.') : `Convoi depuis <a data-act="goSite" data-i="${c.b}">${esc(g.sites[c.b].name)}</a>, ${n0(c.km)} km${c.sea ? ' dont une partie en mer' : ''} : ${c.eff} % des vivres arrivent${c.got < 99 ? `, et couvrent ${c.got} % du besoin` : ''}.${c.full ? ' La route est trop étroite pour davantage.' : ''}${c.prey ? ` <span class="neg">Les navires de ${esc(g.polityName(c.prey.o))} en prennent ${c.prey.v} %.</span>` : ''}`}</p>`; }
     if (!fleet && f.trail && g.t - f.trail.t <= 1) b += `<p class="muted small">Dernière étape par ${['un sentier', 'une piste', 'un chemin', 'une bonne route', 'une grande route'][f.trail.l]} : ${n0(f.trail.n)} hommes perdus en chemin.</p>`;
-    if (f.route.length || f.edge) b += `<div class="muted">Destination : ${esc(g.sites[f.route[f.route.length - 1] ?? f.edge.to].name)}</div>`;
+    if (f.route.length || f.edge) { const i = f.route[f.route.length - 1] ?? f.edge.to; b += `<div class="muted">Destination : ${g.isKnown(i) ? esc(g.sites[i].name) : 'le bout d’une route inexplorée'}</div>`; }
     if (this.moveList === f.id) return { title: `Déplacer : ${esc(f.name)}`, sub: '', body: this.moveHtml(f) };
     if (fleet) {
       const cale = g.holdOf(f);
@@ -1328,6 +1329,7 @@ export class UI {
     }
     if (!fleet && f.at != null && !f.route.length && g.resiste(site)) b += `<div class="btns">${this.soumettreHtml(site)}</div>`;
     if (!fleet && f.at != null && !site.owner && g.claimable(site)) b += `<div class="btns"><button class="primary" data-act="occupy" data-i="${site.index}">Occuper ${esc(site.name)} · gratuit</button></div>`;
+    if (!fleet) b += this.explHtml(f);
     b += `<div class="btns"><button class="primary" data-act="moveMode">Déplacer…</button><button data-act="stopForce">Arrêter</button>`;
     if (!fleet || (f.at != null && site.owner === f.owner)) b += `<button data-act="garrison">Mettre en garnison</button>`;
     if (fleet && f.at != null && g.forceUnits(f).some((u) => u.cls !== 'ship')) b += `<button data-act="disembark">Débarquer les troupes</button>`;
@@ -1547,7 +1549,7 @@ export class UI {
   get acts() {
     const g = this.g;
     return {
-      ...actsChantiers(g), ...actsLogistique(), ...actsOeuvre(g), ...actsMonde(g), ...actsValeur(g), ...actsSavoir(g), ...actsListes(g),
+      ...actsChantiers(g), ...actsLogistique(), ...actsOeuvre(g), ...actsMonde(g), ...actsValeur(g), ...actsExplorer, ...actsSavoir(g), ...actsListes(g),
       view(d) { const v = d.view; this.dropMulti(); if (this.view === v) return this.closeSheet(); this.g.selected = null; if (v === 'diplo') this.diploTarget = null; this.open(v); },
       close() { this.dropMulti(); this.closeSheet(); },
       tab(d) { if (d.t === 'mer') return this.acts.armTab.call(this, { t: 'marine' }); if (d.t === 'forces') return this.acts.armTab.call(this, { t: 'forces' }); this.tab = d.t; const v = VUE[d.t] || 'royaume'; if (this.view !== v) { g.selected = null; this.open(v); } else this.renderSheet(); $('sheetBody').scrollTop = 0; { const o = document.querySelector('.tabs.sub .on'); if (o) o.parentNode.scrollLeft = o.offsetLeft - 90; } this.renderer.requestDraw(); },
@@ -2002,6 +2004,10 @@ delete this.chSlider[key]; this.openFin('lot', { L: items.slice(0, n).map((it) =
     const g = this.g; const ov = this.overlay;
     const site = this.renderer.pick(sx, sy);
     if (this.voieMode) { if (!site) return; const i = site.index; if (site.kind !== 'ville') this.toast('Choisissez une ville ou un port'); else if (!g.isKnown(i)) this.toast('Terre inconnue'); else if (!this.voiePts.length && site.owner !== g.player) this.toast('Le départ doit être une ville à vous'); else if (this.voiePts.includes(i)) this.toast('Déjà sur la route'); else { this.voiePts.push(i); this.voieMode = false; this.open('voie'); this.voieFit(); } return; }
+    // une route qui se perd dans l'inconnu : on y envoie l'armée choisie, ou on demande laquelle
+    if (!this.multiMode) { const q = toucherOuverture(ov, sx, sy), c = q && site && this.renderer.cam.toScreen(site.x, site.y); if (q && (!site || q.d < Math.hypot(c[0] - sx, c[1] - sy))) {
+      const f = this.moveMode && g.forces.get(this.selForce); if (f && !g.isFleet(f)) { this.acts.explorer.call(this, { f: f.id, o: q.o.id }); return; }
+      this.ouvId = q.o.id; g.selected = null; this.open('ouverture'); this.revealPt(...this.renderer.cam.toWorld(sx, sy)); this.renderer.requestDraw(); return; } }
     if (this.moveMode && site) {
       const f = g.forces.get(this.selForce);
       if (this.preview && this.preview.to === site.index) return this.orderTo(site.index);
@@ -2129,4 +2135,4 @@ delete this.chSlider[key]; this.openFin('lot', { L: items.slice(0, n).map((it) =
   }
 }
 function lv0(lv, name) { return lv === 0 ? `${name} : nouveaux (niveau 1)` : `${name} niveau ${lv}`; }
-Object.assign(UI.prototype, CARTES, CHANTIERS_UI, LOGI_UI, OEUVRE_UI, MONDE_UI, VALEUR_UI, SAVOIR_UI, LISTES_UI);
+Object.assign(UI.prototype, CARTES, CHANTIERS_UI, LOGI_UI, EXPLORER_UI, OEUVRE_UI, MONDE_UI, VALEUR_UI, SAVOIR_UI, LISTES_UI);
