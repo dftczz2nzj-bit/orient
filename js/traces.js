@@ -45,10 +45,18 @@ export function milieuRoute(r, a, b) {
   const [x1, y1, x2, y2] = courbe(r, a, b); return [(a.x + 3 * x1 + 3 * x2 + b.x) / 8, (a.y + 3 * y1 + 3 * y2 + b.y) / 8];
 }
 
+/** Les points où passe vraiment la plume : les virages sont arrondis, le trait ne touche pas les angles. */
+function arrondis(Q) {
+  if (Q.length < 3) return Q; const L = [Q[0]]; let p = Q[0];
+  for (let i = 1; i < Q.length - 1; i++) { const c = Q[i], f = [(c[0] + Q[i + 1][0]) / 2, (c[1] + Q[i + 1][1]) / 2]; for (const t of [0.33, 0.67, 1]) { const u = 1 - t; L.push([u * u * p[0] + 2 * u * t * c[0] + t * t * f[0], u * u * p[1] + 2 * u * t * c[1] + t * t * f[1]]); } p = f; }
+  L.push(Q[Q.length - 1]); return L;
+}
+/** Le trait d'une route à naître entre deux points du monde. */
+export const pointsAVenir = (a, b) => arrondis(tracer(a, b));
 /** La route en une suite de points : de quoi mesurer à quelle distance un doigt en est tombé. */
 export function pointsRoute(r, a, b) {
-  if (routeNeuve(r)) return pointsNeufs(a, b);
-  if (r.path) return r.path.map(([lat, lon]) => project(lat, lon));
+  if (routeNeuve(r)) return arrondis(pointsNeufs(a, b));
+  if (r.path) return arrondis(r.path.map(([lat, lon]) => project(lat, lon)));
   const [x1, y1, x2, y2] = courbe(r, a, b), L = [];
   for (let k = 0; k <= 8; k++) { const t = k / 8, u = 1 - t; L.push([u * u * u * a.x + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * b.x, u * u * u * a.y + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * b.y]); }
   return L;

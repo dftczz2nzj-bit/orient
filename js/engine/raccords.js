@@ -6,7 +6,7 @@ import { lacPres, surLaRive } from '../lacs.js';
 import { pointsRoute } from '../traces.js';
 import { KM } from './util.js';
 
-export const RAC = { bout: 14, village: 7, biais: 6, route: 200, angle: 1.3, rive: 9, gain: 0.8, detour: 1.3 };   // km ; écart entre deux routes d'une même ville (radians) ; ce que doit faire gagner un départ en chemin
+export const RAC = { bout: 14, village: 7, biais: 6, route: 200, angle: 1.3, rive: 9, gain: 0.8, detour: 1.3, double: 1.5, porte: 4 };   // km ; écart entre deux routes d'une même ville (radians) ; ce que doit faire gagner un départ en chemin
 const long = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) * KM, cle = (a, b) => Math.min(a, b) * 4096 + Math.max(a, b);
 const sec = (a, b) => [0.2, 0.35, 0.5, 0.65, 0.8].every((t) => isLandAt(a.lat + (b.lat - a.lat) * t, a.lon + (b.lon - a.lon) * t));
 const TR = new WeakMap(), traceDe = (r, S) => { let P = TR.get(r); if (!P) TR.set(r, P = pointsRoute(r, S[r.a], S[r.b])); return P; };
@@ -28,6 +28,17 @@ export const raccords = {
     for (let k = 0; k < n / 2; k++) { const a = this.rand() * 6.283, d = rayon * Math.sqrt(this.rand()), q = lacPres(c.lat + d * Math.sin(a) / 111, c.lon + d * Math.cos(a) / (111 * co), 40); if (!q || q.l.sale) continue; const [la, lo] = surLaRive(q); if (Math.hypot((la - c.lat) * 111, (lo - c.lon) * 111 * co) <= rayon + 10) R.push({ lat: la, lon: lo }); }
     return R;
   },
+  /** Celles dont un seul bout est à nous : on peut s'y greffer de notre côté de la frontière. */
+  routesFrontiere(pid) {
+    const k = `${this.version}|${this._ov}|${this.roads.length}|${pid}`; if (this._rf?.k === k && this._rf.R === this.roads) return this._rf.L; const S = this.sites, V = this.regle >= 2 ? this.cheminsVides() : new Set(), ok = (s) => s.kind !== 'mer' && !s.siege;
+    const L = this.roads.filter((r) => { const a = S[r.a], b = S[r.b]; return r.kind === 'land' && !V.has(r) && ok(a) && ok(b) && (a.owner === pid) !== (b.owner === pid) && a.owner && b.owner; }); this._rf = { k, R: this.roads, L }; return L;
+  },
+  /** Par la route, de l'un des lieux A à l'un des lieux B, en kilomètres ; Infinity au-delà de max. dA, dB : ce qu'il faut déjà pour les rejoindre. */
+  parLaRoute(A, B, max) {
+    const D = new Map(A), but = new Map(B), F = A.map(([i, d]) => [d, i]); let m = Infinity;
+    while (F.length) { let q = 0; for (let k = 1; k < F.length; k++) if (F[k][0] < F[q][0]) q = k; const [d, u] = F[q]; F[q] = F[F.length - 1]; F.pop(); if (d >= m || d > max) break; if (d > D.get(u)) continue; if (but.has(u)) m = Math.min(m, d + but.get(u)); for (const e of this.adj[u] || []) { const v = d + (e.km ?? Infinity); if (e.kind === 'land' && v <= max && v < (D.get(e.to) ?? Infinity)) { D.set(e.to, v); F.push([v, e.to]); } } }
+    return m <= max ? m : Infinity;
+  },
   /** Les routes d'un royaume où l'on peut greffer un chemin : les siennes, dessinées, sans travaux en cours. */
   routesOuvertes(pid) {
     const k = `${this.version}|${this._ov}|${this.roads.length}|${pid}`; if (this._ro?.k === k && this._ro.R === this.roads) return this._ro.L; const S = this.sites, V = this.regle >= 2 ? this.cheminsVides() : new Set(), ok = (s) => s.kind !== 'mer' && !s.siege && (!s.owner || s.owner === pid);
@@ -36,16 +47,18 @@ export const raccords = {
   /** D'où partiraient les chemins d'un lieu neuf, le plus proche d'abord : [{ i: lieu } ou { sur: [a, b] : point d'une route }], avec x, y, lat, lon, km, nom, de (un lieu à soi). n : combien, chacun dans une autre direction. */
   raccords(lat, lon, pid = this.player, n = 1, max = RAC.route) {
     const [x, y] = project(lat, lon), ici = { lat, lon, x, y }, S = this.sites, L = [], mien = (s) => s.owner === pid && !s.siege, m = max / KM, bouts = new Set();
-    for (const r of this.routesOuvertes(pid)) {
-      const a = S[r.a], b = S[r.b], g = m + 1; if (Math.max(a.x, b.x) < x - g || Math.min(a.x, b.x) > x + g || Math.max(a.y, b.y) < y - g || Math.min(a.y, b.y) > y + g) continue; const p = plusPres(traceDe(r, S), ici); if (p.k > max) continue;
-      const da = long(p, a), db = long(p, b), c = da < db ? a : b; if (Math.min(da, db) < RAC.bout) { if (mien(c)) bouts.add(c.index); continue; }
+    const chez = (p) => { let b = null, v = Infinity; for (const s of S) { if (s.kind === 'mer') continue; const k = (s.x - p.x) ** 2 + (s.y - p.y) ** 2; if (k < v && !this.cachee(s)) { v = k; b = s; } } return b?.owner === pid; }, V = this.routesFrontiere(pid), front = new Set(V);
+    for (const r of [...this.routesOuvertes(pid), ...V]) {
+      const a = S[r.a], b = S[r.b], g = m + 1; if (Math.max(a.x, b.x) < x - g || Math.min(a.x, b.x) > x + g || Math.max(a.y, b.y) < y - g || Math.min(a.y, b.y) > y + g) continue; const p = plusPres(traceDe(r, S), ici); if (p.k > max || (front.has(r) && !chez(p))) continue;
+      const da = long(p, a), db = long(p, b), c = da < db ? a : b; if (Math.min(da, db) < (mien(c) ? RAC.bout : RAC.porte)) { if (mien(c)) bouts.add(c.index); continue; }   // tout près d'un lieu à soi, on part de lui ; près d'un lieu étranger, on rejoint la route avant d'y entrer
       const [la, lo] = unproject(p.x, p.y), de = mien(a) && (da < db || !mien(b)) ? a : mien(b) ? b : null; if (de) L.push({ v: p.k + RAC.biais, km: p.k, x: p.x, y: p.y, lat: la, lon: lo, sur: [r.a, r.b], de: de.index, mien: true, bout: da < db ? da : db, nom: `la route ${a.name} – ${b.name}` });
     }
     for (const s of S) { if (s.kind === 'mer' || Math.abs(s.x - x) > m || Math.abs(s.y - y) > m) continue; const k = long(s, ici); if (k > max || k < 1 || (this.cachee(s) && !bouts.has(s.index))) continue; L.push({ v: k, km: k, x: s.x, y: s.y, lat: s.lat, lon: s.lon, i: s.index, de: s.index, mien: mien(s), nom: s.name }); }
     L.sort((a, b) => a.v - b.v); const R = [], prises = new Set();
     for (const c of L) {
-      if (R.length >= n) break; if (!R.length ? !c.mien : R.some((o) => { const d = Math.abs(Math.atan2(o.y - y, o.x - x) - Math.atan2(c.y - y, c.x - x)); return Math.min(d, 6.2832 - d) < RAC.angle; })) continue;
+      if (R.length >= n) break; if (!c.mien || R.some((o) => { const d = Math.abs(Math.atan2(o.y - y, o.x - x) - Math.atan2(c.y - y, c.x - x)); return Math.min(d, 6.2832 - d) < RAC.angle; })) continue;
       const B = c.sur || [c.i]; if (R.length && (B.some((i) => prises.has(i)) || (c.i != null && [...prises].some((i) => this.roadAt(i, c.i))))) continue;   // déjà relié par la première
+      if (R.length) { const pied = (o) => (o.sur ? o.sur.map((i) => [i, long(S[i], o)]) : [[o.i, 0]]); if (R.some((o) => this.parLaRoute(pied(o).map(([i, d]) => [i, d + o.km]), pied(c), RAC.double * c.km) < Infinity)) continue; }   // les routes qui existent y mènent déjà, à peine plus long
       if (!sec(ici, c)) continue; R.push(c); for (const i of B) prises.add(i);
     } return R;
   },

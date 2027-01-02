@@ -7,7 +7,7 @@ import { scene } from './carte_detail.js';
 import { ARMES } from './engine/logistique.js';
 import { ROAD } from './engine/routes.js';
 import { importance } from './frontieres.js';
-import { pointsRoute } from './traces.js';
+import { pointsRoute, pointsAVenir } from './traces.js';
 import { project, unproject } from './geo.js';
 import { KM } from './engine/util.js';
 
@@ -133,7 +133,7 @@ export const LOGI_UI = {
         if (A.pv.tr.length > 1) A.pv.tr.forEach((t, k) => { let L = (A.pv.traits || []).filter((x) => x.tr === k).flatMap((x) => x.T); if (!L.length) { const w = A.pv.L.find((z) => z.tr === k), s = w && S[w.vue[Math.floor(w.vue.length / 2)]]; if (s) L = [[s.x, s.y - 14 / e]]; } if (!L.length || (A.tr != null && A.tr !== k)) return; const [mx, my] = L[Math.floor(L.length / 2)], [px, py] = L[Math.max(0, Math.floor(L.length / 2) - 1)], x = sx((mx + px) / 2), y = sy((my + py) / 2); ctx.beginPath(); ctx.arc(x, y, 11, 0, 7); ctx.fillStyle = { canal: '#0f6fc4', isthme: '#0f6fc4', fleuve: '#0b8f8a', lit: '#0b8f8a', voie: '#c4581a' }[t.sorte] || '#0f6fc4'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#fffaf0'; ctx.stroke(); ctx.font = '700 13px system-ui, sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText(k + 1, x, y + 0.5); });
       }
       if (A.ed?.deb != null) { const q = g.lieuP(A.ed.deb), x = sx(q.x), y = sy(q.y); ctx.beginPath(); ctx.arc(x, y, 14, 0, 7); ctx.strokeStyle = '#fffaf0'; ctx.lineWidth = 7; ctx.stroke(); ctx.strokeStyle = '#d3261f'; ctx.lineWidth = 3.5; ctx.stroke(); }
-      if (A.vue?.pt) { const i = A.vue; epingle(ctx, sx(i.pt[0]), sy(i.pt[1]), i.q.nom, g.cheminsNeufs(i.q.lat, i.q.lon).map((s) => [sx(s.x), sy(s.y)])); }
+      if (A.vue?.pt) { const i = A.vue; epingle(ctx, sx(i.pt[0]), sy(i.pt[1]), i.q.nom, g.cheminsNeufs(i.q.lat, i.q.lon).map((s) => pointsAVenir(i.pt, [s.x, s.y]).map(([a, b]) => [sx(a), sy(b)]))); }
     };
     const legende = () => `<div class="lg-leg">${TEINTES.map((c, i) => `<span><i style="background:rgb(${c})"></i>${i < 6 ? `${P[i] < 1 ? `${Math.round(P[i] * 30)} j` : `${vir(P[i])} m`}` : '+'}</span>`).join('')}</div>`;
     const reglages = () => `<div class="chips lg-ch">${Object.entries(ARMES).map(([k, t]) => btn(`a:${k}`, t, A.arme === k)).join('')}${btn('eau', '≈ Fleuves', A.eau)}${btn('mer', '⚓ Mer', A.mer)}${mar() ? '' : btn('mois', A.mois == null ? 'Année moyenne' : 'Ce mois-ci', A.mois != null)}</div>`;

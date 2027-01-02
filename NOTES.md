@@ -381,3 +381,7 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - `appeler()` (`APPEL`) : 100 colons contre de l'or tous les 6 mois ; de la métropole pour un Européen, sinon pris dans ses villes. `poolGain` : +0,2 par mois et par village européen (5 au plus).
 - Premier lieu de culte : plus de condition. Sous `CULTE_SIEN` (15 %) des vôtres, il est bâti pour les gens du lieu (`relC`).
 - `ouvrirIci` : la céréale est réajustée après la création, sinon des villages naissaient morts.
+
+## 61. Chemins des lieux neufs
+- `raccords` : greffe aussi sur les routes dont un seul bout est à nous (`routesFrontiere`), de notre côté (le lieu visible le plus proche est à nous). Le second chemin doit mener chez soi et ne pas doubler ce que le réseau relie déjà (`parLaRoute`, `RAC.double`).
+- `pointsRoute` rend le trait vraiment dessiné (virages arrondis). `pointsAVenir(a, b)` : tracé d'un chemin à naître, pour tous les aperçus.

@@ -123,7 +123,7 @@ export function openCarte(g, o) {
     }
     if (view.k * TW > W * 2.2) for (const [t, x, y, nom, on] of [...prix].sort((a, b) => (b[4] ? 1 : 0) - (a[4] ? 1 : 0))) { if (t !== null) continue; ctx.font = '700 11px Georgia, serif'; const w = ctx.measureText(nom).width + 4; const place = [[x, y], [x + w / 2 + 12, y - 17], [x - w / 2 - 12, y - 17]].find(([a, b]) => libre(a, b, w, 12)); if (place) { pris.push([...place, w, 12]); texte(nom, ...place, 11, '#f3ead2'); } void on; }
     for (const [t, x, y, c] of prix) if (t !== null) texte(t, x, y, 11, c);
-    const pin = o.pin?.(); if (pin) epingle(ctx, view.x + pin[0] * e, view.y + pin[1] * e, pin[2], (pin[3] || []).map(([a, b]) => [view.x + a * e, view.y + b * e]));
+    const pin = o.pin?.(); if (pin) epingle(ctx, view.x + pin[0] * e, view.y + pin[1] * e, pin[2], (pin[3] || []).map((L) => L.map(([a, b]) => [view.x + a * e, view.y + b * e])));
     const ordre = o.strategic || o.detail || o.couche ? [] : [...centres].sort((a, b) => (o.sel?.(S[b.s]) ? 1 : 0) - (o.sel?.(S[a.s]) ? 1 : 0) || (o.can?.(S[b.s]) ? 1 : 0) - (o.can?.(S[a.s]) ? 1 : 0) || b.n - a.n);
     for (const c of ordre) {
       const x = view.x + c.x * view.k, y = view.y + c.y * view.k; if (x < -40 || y < -20 || x > W + 40 || y > H + 20) continue;
@@ -204,10 +204,11 @@ export function openCarte(g, o) {
 /** L'image d'une ressource, chargée une fois ; la carte se redessine quand elle arrive. */
 const IMGS = new Map();
 function icone(r, fait) { let im = IMGS.get(r); if (!im) { im = new Image(); im.onload = fait; im.src = /src="([^"]+)"/.exec(resImg(r))[1]; IMGS.set(r, im); } return im.complete && im.naturalWidth ? im : null; }
+/** vers : le tracé de chaque chemin, en points de l'écran. */
 /** Une épingle à l'endroit exact, le nom de la ville à naître au-dessus, et en pointillés les chemins qui la relieront. */
 export function epingle(ctx, x, y, nom = '', vers = []) {
   ctx.save(); ctx.lineCap = 'round';
-  for (const [a, b] of vers) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(a, b); ctx.setLineDash([]); ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(251,244,222,.95)'; ctx.stroke(); ctx.setLineDash([2, 7]); ctx.lineWidth = 3; ctx.strokeStyle = '#7a4a24'; ctx.stroke(); } ctx.setLineDash([]);
+  for (const L of vers) { ctx.beginPath(); L.forEach(([a, b], i) => (i ? ctx.lineTo(a, b) : ctx.moveTo(a, b))); ctx.setLineDash([]); ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(251,244,222,.95)'; ctx.stroke(); ctx.setLineDash([2, 7]); ctx.lineWidth = 3; ctx.strokeStyle = '#7a4a24'; ctx.stroke(); } ctx.setLineDash([]);
   ctx.beginPath(); ctx.moveTo(x, y); ctx.bezierCurveTo(x - 4, y - 10, x - 13, y - 14, x - 13, y - 25); ctx.arc(x, y - 25, 13, Math.PI, 0); ctx.bezierCurveTo(x + 13, y - 14, x + 4, y - 10, x, y); ctx.fillStyle = '#e0483a'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = PAPIER; ctx.stroke(); ctx.beginPath(); ctx.arc(x, y - 25, 4.5, 0, 7); ctx.fillStyle = PAPIER; ctx.fill();
   if (nom) { ctx.font = '700 15px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const w = ctx.measureText(nom).width + 16; ctx.beginPath(); ctx.roundRect(x - w / 2, y - 66, w, 24, 7); ctx.fillStyle = PAPIER; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#7a4a24'; ctx.stroke(); ctx.fillStyle = '#2a1a10'; ctx.fillText(nom, x, y - 53.5); }
   ctx.restore();

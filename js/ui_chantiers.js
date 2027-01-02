@@ -14,6 +14,7 @@ import { CANAL, LIT } from './engine/canaux.js';
 import { FORTS } from './engine/forts.js';
 import { CATS } from './data/slots.js';
 import { project, unproject } from './geo.js';
+import { pointsAVenir } from './traces.js';
 import { POLITIES } from './data/polities.js';
 import { catIcon } from './icons.js';
 
@@ -210,9 +211,9 @@ export const CHANTIERS_UI = {
       terres: () => false, detail: true, sel: () => false, choix: () => A.sel, tete: () => (A.mode ? '<button data-cact="quit">Annuler</button>' : `<button data-cact="plus" class="${A.plus ? 'on' : ''}">Plusieurs</button>`),
       focus: sel ? (sel.t === 'ville' ? [S[sel.i]] : sel.t === 'route' ? [S[sel.a], S[sel.b]] : boiteFleuve(sel.nom)) : null,
       dots: () => (A.mode === 'lien' || A.mode === 'canal' ? (A.de == null ? [] : [{ i: A.de, on: true }, ...dest().map((i) => ({ i, on: i === A.vers }))]) : []),
-      pin: () => { const V = vise(); return V && [...V.xy, V.P.mere != null ? V.nom : '', V.P.mere != null ? (V.fort ? (V.P.R ? [V.P.R] : []) : V.seul ? g.raccords(V.q.lat, V.q.lon) : g.cheminsNeufs(V.q.lat, V.q.lon)).map((s) => [s.x, s.y]) : []]; },
+      pin: () => { const V = vise(); return V && [...V.xy, V.P.mere != null ? V.nom : '', V.P.mere != null ? (V.fort ? (V.P.R ? [V.P.R] : []) : V.seul ? g.raccords(V.q.lat, V.q.lon) : g.cheminsNeufs(V.q.lat, V.q.lon)).map((s) => pointsAVenir(V.xy, [s.x, s.y])) : []]; },
       trait: () => {
-        if ((A.mode === 'lien' || A.mode === 'canal') && A.vers != null) { const D = g.ouvragePlan(A.mode, { i: A.de, j: A.vers }).dep; return D ? [[D.x, D.y], [S[D.vers].x, S[D.vers].y]] : [[S[A.de].x, S[A.de].y], [S[A.vers].x, S[A.vers].y]]; }
+        if ((A.mode === 'lien' || A.mode === 'canal') && A.vers != null) { const D = g.ouvragePlan(A.mode, { i: A.de, j: A.vers }).dep; const b = D ? [[D.x, D.y], [S[D.vers].x, S[D.vers].y]] : [[S[A.de].x, S[A.de].y], [S[A.vers].x, S[A.vers].y]]; return A.mode === 'lien' ? pointsAVenir(...b) : b; }
         const q = un(); if (q?.t === 'fleuve' && !portable(g, q.nom)) { const P = g.ouvragePlan('fleuve', { nom: q.nom, vers: A.nav ?? null }); return P.brins ? g.tracesCanal({ brins: P.brins }) : null; } return null;
       },
       tapObjet: (L, p) => {
