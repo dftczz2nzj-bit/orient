@@ -387,8 +387,8 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - `pointsRoute` rend le trait vraiment dessiné (virages arrondis). `pointsAVenir(a, b)` : tracé d'un chemin à naître, pour tous les aperçus.
 
 ## 62. Images de janvier 2027
-- Le 2 janvier, lots 0110, 0123 et 0136 intégrés aussi : villes, forts, églises et portraits des six pays, peuples sikhs refaits (194 images). Douze à refaire (`RATEES`).
-- Essai de villes en 2D : `tools/factions/essai_ville.py` (`b_essai_01` à `15`, fond blanc), à poser sur la carte autour de Delhi et d'Agra quand l'utilisateur envoie le zip.
+- Le 2 janvier, lots 0110, 0123 et 0136 intégrés aussi : villes, forts, églises et portraits des six pays, peuples sikhs refaits (194 images). Les douze ratées sont refaites et intégrées.
+- Essai de villes en 2D : `tools/factions/essai_ville.py` (`b_essai_01` à `15`, fond blanc), reçu (`/home/claude/recus/Auto0102-0156.zip`) et posé sur la carte ; l'utilisateur choisit un style sur les planches. Rendu d'essai : sans ombre, teinte papier, bas qui s'efface (`mkst.py`).
 - Intégrées : 132 « Manquantes », 6 monuments, la Russie, les portraits typés, 9 galants refaits. À refaire (groupe « Europe 0 · À refaire ») : `RATEES` dans `europe_img.py`.
-- `regKey(pre, lieu, n)` (icons.js) : image d'un ouvrage dans le style de la région, sinon d'une région voisine. Carte : camp de défricheurs, prospecteurs, carrefour, embarcadère. `FINI` garde le fer et la canne pour deux produits finis, à retirer quand `r_fab_outils` et `r_fab_douceurs` seront refaits.
+- `regKey(pre, lieu, n)` (icons.js) : image d'un ouvrage dans le style de la région, sinon d'une région voisine. Carte : camp de défricheurs, prospecteurs, carrefour, embarcadère.
 - Nouvelles illustrées : règles dans `evenements.js` ; test_images vérifie les clés.
