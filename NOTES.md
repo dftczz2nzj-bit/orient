@@ -415,3 +415,16 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - Atelier : « +1 par prompt » et « +5 par prompt » ajoutent à la file, même pendant la génération.
 - Jeu : les portraits importés s'ajoutent à ceux du jeu au lieu de les remplacer ; `visageLibre` donne un rang à chacun, aussi en relisant une ancienne partie (`test_visages`).
 - Place : le site publié pèse 836 Mo sur 1 000 permis par GitHub Pages. Livrer les nouveaux portraits en 400 px de large (environ 30 ko) ; les exclure s'ils ont l'air jeunes ou trop décolletés.
+
+## 67. Confréries : choisir ses alliées (`js/engine/alliances.js`)
+- **Deux alliées au plus** (`ALLIEES`) : une charte = une alliée ; `polities[pid].confP` = la principale (force 1), l'autre 0,6 (`confForce`). Signer refroidit ses deux `rivales` (−10). Anciennes parties : `chartesDeTrop`, retirer la charte en trop ne coûte rien et n'attend pas.
+- **Accord** (`ACCORDS`, `nets[k].acc[pid] = {a,t}`) : transport, credit, ateliers, chantiers, nouvelles ; la même liste pour toutes, 24 mois avant d'en changer.
+- **Grandes routes réservées** (`RESERVES`, data/reseaux.js) : Chine, Japon des Tokugawa, Moscou, Venise, galion. `reserveNon` bloque la route (`destStop`, `tradeFrom`) sauf alliée reçue, coopération, alliance, même culture, ou porte tenue. `porteur` prend alors cette alliée.
+- **Caisse** (`nets[k].or`, `confCout`) → `confOu` : meilleure place à portée (`confVoies`, `confPas`). Recul : siège, hostilité, manque d'affaires, concurrence. Le joueur peut payer (`confFinancer`).
+- **Estimation** `confApport` : calée sur le gain mesuré en accordant la charte.
+- **Visites** : audiences `confoffre/confaccord/confcomptoir/confdem`, champ `net` ; images `e_a_conf_<k>` (à défaut, motif `netBg`). La dernière réponse est neutre : se taire ne fâche pas.
+- IA : `aiAlliees`, `confDepart` (une alliée au départ). Tests : `tools/test_confreries.mjs`.
+
+## 68. L'or du mois (`js/engine/comptes.js`)
+- `endTurn` ouvre `bilanOuvre()` et appelle `note(poste)` après chaque groupe de phases : annoncé (bandeau) + écarts = réel. Une nouvelle phase qui touche à l'or du joueur doit être suivie d'un `PL.note(...)`, sinon elle tombe dans le poste suivant.
+- Affichage : `bilanHtml` (ui.js), ouvert si l'écart dépasse 5 %. Test : `tools/test_comptes.mjs`.

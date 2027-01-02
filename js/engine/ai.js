@@ -446,27 +446,30 @@ export const ai = {
     const notes = []; this.pendingNotes = notes;
     const before = Math.round(this.polities[this.player].gold);
     const sitesBefore = this.countOwned(this.player);
+    const PL = this.bilanOuvre();   // ce que le bandeau annonçait, et chaque mouvement d'or du mois
     this.spawnPool();
     for (const [pid, p] of Object.entries(this.polities)) if (p.alive && pid !== this.player) this.aiMonth(pid, notes);
+    PL.note('diplo');
     for (const [pid, p] of Object.entries(this.polities)) if (p.alive) this.governorsMonth(pid, notes);
+    PL.note('gouv');
     this.reunirConvois(); this.groupsMonth(notes); this.autoMonth(notes); this.moveForces(notes); this.gardeMonth(notes); this.commanderMonth(notes); this.concentrate(this.player, notes); this.portMonth(); this.sendHome(notes);
     await this.resolveBattles(notes, ask);
     this.siegeMonth(notes); this.ordersMonth(notes); this.findCuts(); this.indexForces();
     for (const f of [...this.forces.values()]) { if (!f.units.length) this.removeForce(f.id); else this.supplyMonth(f, notes); }
-    this.economyPreview();
-    this.monthEconomy(notes);
-    this.metropoleMonth(notes);
-    this.palaceMonth(notes); this.chargesMonth(); this.careersMonth(notes); this.furyMonth(notes); this.elitesMonth(notes); this.peuplesMonth(notes);
-    this.occMois(notes); this.captMois(notes); this.gcMois(notes); this.canauxMois(notes); this.liensMois(notes); this.implantMois(notes); this.eclMois(notes); this.roadsMonth(notes); this.gcFin(notes); this.projetsMois(notes); this.oeuvreMois(notes); this.privMois(notes); this.envoisMois(notes); this.valeurMois(notes); this.marcheMois(); this.confAffaires(notes); this.tradeMonth(notes); this.netMonth(notes); this.confMois(notes); this.expeMois(notes); this.congresMois(notes);
-    this.payMonth(notes);
-    this.debtMonth(notes); this.nameMonth(notes);
-    this.diploMonth(notes);
+    PL.note('guerre'); this.economyPreview();
+    this.monthEconomy(notes); PL.note('chantiers');
+    this.metropoleMonth(notes); PL.note('metro');
+    this.palaceMonth(notes); this.chargesMonth(); this.careersMonth(notes); this.furyMonth(notes); this.elitesMonth(notes); this.peuplesMonth(notes); PL.note('cour');
+    this.occMois(notes); this.captMois(notes); PL.note('guerre'); this.gcMois(notes); this.canauxMois(notes); this.liensMois(notes); this.implantMois(notes); this.eclMois(notes); this.roadsMonth(notes); this.gcFin(notes); this.projetsMois(notes); this.oeuvreMois(notes); PL.note('chantiers'); this.privMois(notes); this.envoisMois(notes); this.valeurMois(notes); this.marcheMois(); this.confAffaires(notes); this.tradeMonth(notes); this.netMonth(notes); this.confMois(notes); PL.note('marchands'); this.expeMois(notes); PL.note('expe'); this.congresMois(notes); PL.note('diplo');
+    PL.paie(); this.payMonth(notes); PL.note('paie');
+    this.debtMonth(notes); this.nameMonth(notes); PL.note('cour');
+    this.diploMonth(notes); PL.note('diplo');
     // des troupes sans navire au large sont perdues
     for (const f of [...this.forces.values()]) if (f.at != null && this.sites[f.at].kind === 'mer' && !this.isFleet(f)) {
       if (f.owner === this.player) notes.push({ type: 'battle', text: `${f.name} a perdu ses navires et disparaît en mer` });
       for (const id of [...f.units]) this.removeUnit(id); this.removeForce(f.id);
     }
-    this.reunirConvois(); this.askMonth(notes);
+    this.reunirConvois(); this.confVisites(notes); this.askMonth(notes);
     this.t++;
     this.tourMois(notes); this.histMois(notes);
     // états dérivés remis d'aplomb : sièges sans assiégeant, apparence des lieux
@@ -482,7 +485,7 @@ export const ai = {
     { const me = this.player; const rel = new Set([me, ...this.allies(me), ...this.neighborsOf(me)]);
       for (let i = notes.length - 1; i >= 0; i--) { const n = notes[i]; if (n.p && !n.p.some((q) => rel.has(q))) notes.splice(i, 1); } }
     const d = this.date;
-    this.summary = { turn: this.t, year: d.year, month: MONTHS[d.month], notes, gold: Math.round(this.polities[this.player].gold), delta: Math.round(this.polities[this.player].gold) - before, sites: this.countOwned(this.player) - sitesBefore };
+    PL.note('divers'); this.summary = { bilan: PL.fin(), turn: this.t, year: d.year, month: MONTHS[d.month], notes, gold: Math.round(this.polities[this.player].gold), delta: Math.round(this.polities[this.player].gold) - before, sites: this.countOwned(this.player) - sitesBefore };
     noterMois(this, notes); this.noteTerres();
     this.history.push({ t: this.t, pts: Math.round(this.points(this.player) / Math.max(1, this.totalPoints()) * 100), ...this.snapshot() });
     if (this.history.length > 240) this.history.splice(0, this.history.length - 240);   // parties sans fin : la sauvegarde ne doit pas grossir sans limite

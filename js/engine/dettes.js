@@ -29,7 +29,7 @@ export const dettes = {
     return this.pretDe(from, Math.min(this.debtRoom(pid), Math.floor(part * this.debtIncome(pid) / 100) * 100), ans);
   },
   /** Les conditions d'un emprunt d'un montant donné. */
-  pretDe(from, a, ans) { const total = Math.round(a * (1 + PRET_TAUX[from === 'metro' ? 'metro' : 'net'] * ans)); return { a, total, pay: Math.ceil(total / (12 * ans)), ans }; },
+  pretDe(from, a, ans, pid = this.player) { const total = Math.round(a * (1 + PRET_TAUX[from === 'metro' ? 'metro' : 'net'] * ans * (from === 'metro' ? 1 : 1 - 0.5 * this.accordForce('credit', from, pid)))); return { a, total, pay: Math.ceil(total / (12 * ans)), ans }; },
   borrow(from, part, ans, pid = this.player) {
     const l = this.lenders(pid).find((x) => x.from === from); if (!l || l.why) return { ok: false, reason: l?.why || 'Ce prêteur n’est pas là' };
     const T = this.loanTerms(from, part, ans, pid); if (T.a < 100) return { ok: false, reason: 'Vous avez atteint le plafond' };

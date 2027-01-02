@@ -63,12 +63,13 @@ export const networks = {
   // ---------- décisions ----------
   charterCost(k, pid) { return 50 + 15 * this.netIn(k, pid); },
   canNetPol(k, pol, pid = this.player) {
-    if (this.netPol(k, pid) === pol) return 'Déjà en vigueur'; if (this.netBanned(k, pid) && pol !== 'charte') return 'Expulsés : offrez-leur une charte pour les faire revenir'; const w = 12 - (this.t - (this.nets[k].at?.[pid] ?? -99)); if (w > 0) return `Statut changé récemment : encore ${w} mois`;
-    if (pol === 'taxe' && !this.netIn(k, pid)) return 'Aucune communauté chez vous'; const c = this.charterCost(k, pid); return pol === 'charte' && this.polities[pid].gold < c ? `Or insuffisant (${c})` : null;
+    if (this.netPol(k, pid) === pol) return 'Déjà en vigueur'; if (this.netBanned(k, pid) && pol !== 'charte') return 'Expulsés : offrez-leur une charte pour les faire revenir'; const w = 12 - (this.t - (this.nets[k].at?.[pid] ?? -99)); if (w > 0 && !(pol === 'tol' && this.regle >= 2 && this.chartesDeTrop(pid))) return `Statut changé récemment : encore ${w} mois`;
+    if (pol === 'charte' && this.regle >= 2 && this.alliees(pid).length >= 2) return 'Deux alliées au plus : retirez d’abord une charte'; if (pol === 'taxe' && !this.netIn(k, pid)) return 'Aucune communauté chez vous'; const c = this.charterCost(k, pid); return pol === 'charte' && this.polities[pid].gold < c ? `Or insuffisant (${c})` : null;
   },
   setNetPol(k, pol, pid = this.player) {
     const w = (this.exclu(pid)?.k === k && pol !== 'charte' ? 'Un traité protège cette confrérie' : null) || this.canNetPol(k, pol, pid); if (w) return { ok: false, reason: w }; const n = this.nets[k], old = this.netPol(k, pid); if (pol === 'charte') { this.polities[pid].gold -= this.charterCost(k, pid); delete n.ban[pid]; }
-    this.shiftOp(k, pid, { charte: 15, tol: old === 'charte' ? -20 : 5, taxe: old === 'charte' ? -35 : -15 }[pol]); if (pol === 'tol') delete n.pol[pid]; else n.pol[pid] = pol; (n.at ||= {})[pid] = this.t; this.recompute(); this.emit(false); return { ok: true };
+    const trop = this.regle >= 2 && old === 'charte' && this.chartesDeTrop(pid) > 0; if (pol === 'charte' && this.regle >= 2) for (const o of this.rivales(k)) if (this.netIn(o, pid)) this.shiftOp(o, pid, -10);
+    if (old === 'charte' && this.regle >= 2 && !trop && this.emprise(k, pid) >= 60) { (n.greve ||= {})[pid] = this.t + 12; const p = this.polities[pid]; p.routes = (p.routes || []).filter((r) => r.net !== k); } if (old === 'charte' && n.acc) delete n.acc[pid]; this.shiftOp(k, pid, { charte: 15, tol: trop ? 0 : old === 'charte' ? -20 : 5, taxe: old === 'charte' ? -35 : -15 }[pol]); if (pol === 'tol') delete n.pol[pid]; else n.pol[pid] = pol; (n.at ||= {})[pid] = this.t; this.recompute(); this.emit(false); return { ok: true };
   },
   seizeGold(k, pid) { return SEIZE * this.netIn(k, pid); },
   // ---------- invitations ----------
@@ -138,7 +139,7 @@ export const networks = {
       if (this.t % 12 === 7) for (const [name, , era] of N.ports) { const E = ERAS[era - 1]; if (era <= this.era || this.date.year < E.start || this.rand() > 0.05) continue; const x = this.sites.find((y) => y.name === name); if (!x?.owner || n.com[x.index] || x.lv.urb < 1 || this.netOp(k, x.owner) < -10 || this.netBanned(k, x.owner)) continue; n.com[x.index] = 1; if (x.owner === me) notes.push({ type: 'gold', site: x.index, text: `Des marchands (${N.name}) s’installent à ${x.name}` }); }
       if (n.loan && !this.netBanned(k, me)) { const p = this.polities[me]; if (p.gold >= n.loan.pay) { p.gold -= n.loan.pay; if (--n.loan.left <= 0) { n.loan = null; this.shiftOp(k, me, 8); notes.push({ type: 'gold', text: `Prêt remboursé (${N.name}) : leur confiance grandit` }); } } else { this.shiftOp(k, me, -6); notes.push({ type: 'gold', text: `Échéance manquée (${N.name}) : ${n.loan.pay} or` }); } }
     }
-    this.pleaMonth(notes); this.inviteMonth(notes); for (const x of this.sites) if (this.portHolder(x.index)) { const v = this.cityBusy(x); this.quarts[x.index] = Math.round(((this.quarts[x.index] ?? v) * 0.92 + v * 0.08) * 10) / 10; } else delete this.quarts[x.index];
+    if (this.regle >= 2) { this.confDepart(); this.confExtension(notes); } this.pleaMonth(notes); this.inviteMonth(notes); for (const x of this.sites) if (this.portHolder(x.index)) { const v = this.cityBusy(x); this.quarts[x.index] = Math.round(((this.quarts[x.index] ?? v) * 0.92 + v * 0.08) * 10) / 10; } else delete this.quarts[x.index];
     this._np = null; if (this.t % 12 === 5) for (const pid of Object.keys(this.polities)) if (this.polities[pid].alive && pid !== me) this.aiNets(pid, notes); this.netSizes();
   },
   // ---------- appel à un protecteur ----------
@@ -181,6 +182,7 @@ export const networks = {
   aiNets(pid, notes) {
     // un prince marchand confie parfois un quartier au réseau qui fait commerce de ce que la ville produit
     if (POLITIES[pid].profile === 'marchand' && this.rand() < 0.3) { const L = this.sites.filter((s) => s.owner === pid && this.isHub(s)).flatMap((s) => this.netsAt(s.index).filter(([k]) => NETS[k].res.includes(s.res) && !this.canHold(k, s.index, pid)).map(([k]) => [k, s.index])); if (L.length) this.giveHold(...L[Math.floor(this.rand() * L.length)], pid); }
+    if (this.regle >= 2 && this.rand() < (POLITIES[pid].profile === 'marchand' ? 0.6 : 0.3)) this.aiAlliees(pid);
     const p = this.polities[pid], prof = POLITIES[pid].profile; for (const k in this._np?.[pid] || this.netSizes()[pid] || {}) {
       const r = this.rand(), pol = this.netPol(k, pid);
       if (p.gold < 100 && p.net < 0 && prof !== 'marchand' && r < 0.05) this.expelNet(k, pid, notes);
@@ -189,9 +191,9 @@ export const networks = {
       else if (p.gold < 200 && p.net < 5 && pol !== 'taxe' && r < 0.12) this.setNetPol(k, 'taxe', pid);
       else if (pol === 'taxe' && p.gold > 600) this.setNetPol(k, 'tol', pid);
       else if (prof === 'marchand' && pol === 'charte' && p.gold > 1500 && r < 0.08) { const L = this.sites.filter((x) => x.owner === pid && !this.canInvite(k, x.index, pid)); if (L.length) this.invite(k, L.sort((a, b) => this.cityBusy(b) - this.cityBusy(a))[0].index, pid); }
-      else if (pol === 'tol' && p.gold > 6 * this.charterCost(k, pid) && r < (prof === 'marchand' ? 0.25 : 0.06)) this.setNetPol(k, 'charte', pid);
+      else if (this.regle < 2 && pol === 'tol' && p.gold > 6 * this.charterCost(k, pid) && r < (prof === 'marchand' ? 0.25 : 0.06)) this.setNetPol(k, 'charte', pid);
     }
   },
   /** Les villes où vit un réseau ami vous sont connues. */
-  netEyes(pid) { const L = []; for (const k in NETS) if (this.netPol(k, pid) === 'charte' && this.netOp(k, pid) > 0 && this.netIn(k, pid)) for (const i in this.nets[k].com) L.push(+i); return L; },
+  netEyes(pid) { const L = []; for (const k in NETS) if (this.netPol(k, pid) === 'charte' && this.netOp(k, pid) > 0 && this.netIn(k, pid)) { const r = 25 + 125 * this.accordForce('nouvelles', k, pid); for (const i in this.nets[k].com) L.push([+i, r]); } return L; },
 };

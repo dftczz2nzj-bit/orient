@@ -110,7 +110,7 @@ export const trade = {
   /** Meilleurs débouchés d'une exploitation. */
   tradeFrom(pid, a, n = 4, K = this.tradeMarket(), fini = null) {
     const A = fini ? this.produitFini(this.sites[a], fini) : this.sites[a]; if (A.owner !== pid || !A.res || A.lv.res < 1 || this.routesOf(pid).some((r) => r.a === a && (r.fini || null) === fini)) return []; const M = this.tradeMap(a, pid), L = [], seen = {};
-    for (const B of this.sites) { const b = B.index; if (b === a || B.region === A.region || M.D[b] > FAR || this.insense(a, b, M.km[b]) || !this.isMarket(pid, B) || (fini ? B.atel === fini : B.res === A.res && B.lv.res > 0)) continue; const g = this.tradeGross(pid, a, b, M.tm[b], M.wet[b], K, false, fini), v = g * M.keep[b] * (1 - this.duty(pid, B)); if (v >= 2) L.push({ a, b, res: A.res, g, v, km: Math.round(M.km[b]), tm: M.tm[b], sea: M.wet[b], cost: this.tradeCost(v) }); }
+    for (const B of this.sites) { const b = B.index; if (b === a || B.region === A.region || M.D[b] > FAR || this.insense(a, b, M.km[b]) || !this.isMarket(pid, B) || this.reserveNon(pid, B) || (fini ? B.atel === fini : B.res === A.res && B.lv.res > 0)) continue; const g = this.tradeGross(pid, a, b, M.tm[b], M.wet[b], K, false, fini), v = g * M.keep[b] * (1 - this.duty(pid, B)); if (v >= 2) L.push({ a, b, res: A.res, g, v, km: Math.round(M.km[b]), tm: M.tm[b], sea: M.wet[b], cost: this.tradeCost(v) }); }
     if (!fini) L.push(...this.farFrom(pid, a, M)); L.sort((x, y) => y.v - x.v); const out = L.filter((x) => { const k = x.mk || this.sites[x.b].region; return seen[k] ? false : (seen[k] = 1); }).slice(0, n); for (const x of out) { x.path = this.tradePath(M, x.u ?? x.b); delete x.u; x.jam = this.jamOf(x.path, x.g); x.v *= x.jam.k * BASE * (1 + this.riverBonus(x.path)); } return out;
   },
   /** Idées de routes du royaume : les produits les plus précieux d'abord. */
@@ -143,7 +143,7 @@ export const trade = {
         if (s.owner && s.owner !== last && s.owner !== pid && (i < r.path.length - 1 || s.owner !== B.owner)) cut(s.owner, this.peage(s.owner, pid, r.net)); if (s.owner) last = s.owner;
       } else if (w >= n) for (const x of this.tradeSea()[w % n].find((e) => e.to === at)?.st || []) { const h = (this.straitHold || {})[x]; if (h && h !== pid) cut(h, this.tollRate(h, pid)); }
     }
-    cut(B.owner, this.duty(pid, B)); out.v = v * Math.max(0.3, 1 + (out.net = (B.owner ? this.netRoute(pid, B.owner) : 0) + this.holdRoute(pid, r.a, r.b))) * (1 + (out.voie = this.voieBonus(r.path)).b) * BASE * (1 + (out.river = this.riverBonus(r.path))); out.raw = out.g; if (r.jam && r.jam.k < 1) { out.jam = r.jam; out.v *= r.jam.k; out.g *= r.jam.k; for (const x of out.pay) x[1] *= r.jam.k; } return out;
+    cut(B.owner, this.duty(pid, B)); out.v = v * Math.max(0.3, 1 + (out.net = (B.owner ? this.netRoute(pid, B.owner) : 0) + this.holdRoute(pid, r.a, r.b))) * (1 + (out.voie = this.voieBonus(r.path)).b) * BASE * (1 + (out.river = this.riverBonus(r.path))); out.raw = out.g; if (r.jam && r.jam.k < 1) { out.jam = r.jam; out.v *= r.jam.k; out.g *= r.jam.k; for (const x of out.pay) x[1] *= r.jam.k; } if (r.net) out.v *= 1 + 0.2 * this.accordForce('transport', r.net, pid); return out;
   },
   /** Or du commerce de tous les royaumes : p.tradeR (ses routes), p.tollIn (péages et droits reçus). */
   tradeFlows() {

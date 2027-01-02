@@ -2,7 +2,7 @@
 import { Game } from '../js/game.js';
 let ko = 0; const ok = (c, m) => { console.log(`${c ? 'ok ' : 'NON'} ${m}`); if (!c) ko++; };
 for (const [e, p] of [[1, 'et'], [2, 'ot'], [3, 'mu']]) { const g = new Game(); g.start(e, p, 7); const L = g.ouvertures(); ok(L.length > 0 && L.every((o) => g.isKnown(o.de) && !g.isKnown(o.vers) && !g.cachee(g.sites[o.vers])), `${p} : ${L.length} ouvertures, toutes vers un vrai lieu inconnu`); }
-const g = new Game(); g.start(1, 'et', 7); let T = null;
+const g = new Game(); g.start(1, 'et', 9); let T = null;
 for (const f of g.forces.values()) if (f.owner === 'et' && !g.isFleet(f)) { const q = g.explProches(f, 3, true)[0]; if (q && (!T || q.p.m < T.p.m)) T = { f, ...q }; }
 ok(T, `l’armée trouve une route : ${T?.p.m} mois, vers ${T?.o.cap}`); ok(g.explArmees(T.o).some((x) => x.f === T.f), 'la route trouve l’armée');
 const but = T.o.vers, avant = g.ouvertures().length; ok(g.explorerRoute(T.f.id, T.o.id, true) && T.f.expl?.to === but, 'ordre donné');

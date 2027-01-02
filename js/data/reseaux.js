@@ -47,3 +47,14 @@ export const NETS = {
     notice: 'Musulmans de langue chinoise, les Huis tiennent des marchés du Nord-Ouest et une grande part des caravanes de mules du Yunnan. Au XIXe siècle, ces caravanes vont régulièrement en Birmanie et au Siam.', lire: 'Andrew Forbes et David Henley, The Haw',
     ports: [['Lanzhou', 4, 1], ['Xining', 3, 1], ['Dali', 4, 1], ['Hami', 1, 1], ['Dunhuang', 1, 1], ['Turfan', 1, 2]] },
 };
+
+/** Les grandes routes réservées : vers ces puissances, seules quelques confréries sont reçues ; elles y conduisent les marchandises de leurs alliés.
+ *  mk : marché lointain (data/marches.js) ; chez : royaumes de la carte qui filtrent leurs marchands. Qui tient la porte, ou a signé une coopération, passe librement.
+ *  par : [confrérie, première année]. */
+export const RESERVES = {
+  chine: { nom: 'la Chine', chez: ['mg', 'mc'], par: [['chinois', 0], ['huis', 0], ['boukhariotes', 0], ['parsis', 1756]], text: 'L’empire ne reçoit que des marchands connus, à ses ports et à ses portes du désert.' },
+  japon: { nom: 'le Japon', chez: ['ty'], par: [['chinois', 0]], text: 'Sous les Tokugawa, Nagasaki n’ouvre qu’à de rares étrangers : les jonques chinoises en sont.' },
+  russie: { nom: 'Moscou', mk: 'russie', chez: [], maitre: ['ru'], par: [['armeniens', 1667], ['boukhariotes', 0], ['multanis', 1620]], text: 'Le tsar donne ses privilèges maison par maison, à Astrakhan et en Sibérie.' },
+  venise: { nom: 'Venise et Marseille', mk: 'venise', chez: [], par: [['juifs', 0], ['armeniens', 0]], text: 'Dans les échelles du Levant, l’affaire se fait entre maisons qui se connaissent.' },
+  acapulco: { nom: 'le galion du Mexique', mk: 'acapulco', chez: [], maitre: ['es'], par: [['chinois', 1571], ['armeniens', 1660]], text: 'À Manille, ceux qui apportent la soie au galion sont toujours les mêmes.' },
+};

@@ -259,7 +259,7 @@ export const economy = {
   // ---------- construction ----------
   buildCostOf(polity, cat, lv, site) {
     const base = cat === 'wall' ? WALL_COST[lv] : cat === 'relais' ? RELAY_COST[lv] : cat === 'quai' ? QUAI.cost[lv] : cat === 'port' ? PORT_COST[lv] : cat === 'def' ? DEF_COST[lv] : COST[lv];
-    const bonus = this.nv(polity, 'buildCost') - this.govBonus(polity, site.region, 'build') * 2 - (cat === 'relais' || cat === 'quai' ? 0 : this.confBatir(site));
+    const bonus = this.nv(polity, 'buildCost') - this.govBonus(polity, site.region, 'build') * 2 - (cat === 'relais' || cat === 'quai' ? 0 : this.confBatir(site)) - this.confChantier(polity, cat);
     return Math.max(10, Math.round(base * (1 + bonus / 100)));
   },
   /** Retourne { ok, reason, cost, months } pour construire ou améliorer. */

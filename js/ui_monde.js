@@ -1,6 +1,7 @@
 // Écrans du monde : prisonniers et razzias, congrès de paix et médiation, expéditions, rôle des confréries, et les autres grands projets.
 import { POLITIES } from './data/polities.js';
-import { NETS } from './data/reseaux.js';
+import { NETS, RESERVES } from './data/reseaux.js';
+import { ACCORDS, ALLIEES } from './engine/alliances.js';
 import { flagURL } from './flags.js';
 import { CAPT, RAZZIEURS } from './engine/prisonniers.js';
 import { CONGRES } from './engine/congres.js';
@@ -84,6 +85,20 @@ export const MONDE_UI = {
     const g = this.g, L = g.confDemandes(); if (!L.length) return '';
     return `<h4>Ce qu’elles vous demandent</h4>${L.map(([k, d]) => `<div class="card"><b>${esc(NETS[k].full)}</b><p class="small">${esc(g.confDit(d))}</p><p class="small muted">Confiance +12, ${n0(g.confOr(k))} or et un pas vers le rang suivant. Encore ${moisDe(Math.max(1, d.fin - g.t))}.</p><div class="btns">${d.k === 'place' ? bt('confPlace', 'Les accueillir', { k }, '', 'primary') : d.i != null ? bt('goSite', 'Voir le lieu', { i: d.i }) : d.q ? bt('diploWith', `Voir ${court(d.q)}`, { p: d.q }) : bt('goSite', 'Voir la route', { i: d.a })}${bt('confRefus', 'Refuser', { k })}</div></div>`).join('')}`;
   },
+  /** Vos deux alliées, leur accord, et les onze côte à côte avant de signer. */
+  allieesHtml() {
+    const g = this.g, me = g.player; if (g.regle < 2) return ''; const A = g.alliees(), trop = g.chartesDeTrop(); let b = `<h4>Vos alliées <small class="muted">${Math.min(A.length, ALLIEES)} sur ${ALLIEES}</small></h4>`;
+    if (trop) b += `<p class="small neg">Vous protégez ${A.length} confréries, deux comptent. Retirez ${trop > 1 ? `${trop} chartes` : 'une charte'} : cette fois, sans perte de confiance.</p>`;
+    if (!A.length) b += '<p class="small">Aucune. Une charte fait d’une confrérie votre alliée : elle transporte pour vous en priorité, conduit vos marchandises sur ses grandes routes et signe un accord de votre choix.</p>';
+    b += A.map((k, i) => { const a = g.accordDe(k), N = NETS[k], f = g.confForce(k), v = g.emprise(k), on = this.accOpen === k, G = g.routesDe(k), la = g.netIn(k, me); return `<div class="card"><div class="row"><span class="grow"><b>${esc(N.name)}</b><small>${i >= ALLIEES ? 'en trop' : i ? 'seconde alliée' : 'alliée principale'} · ${la ? pl(la, 'quartier') + ' chez vous' : 'pas encore chez vous : faites-la venir'}</small></span>${trop ? bt('netPol', 'Retirer', { k, p: 'tol' }, '', 'mini') : i && la ? bt('confPrinc', 'En faire la principale', { k }, '', 'mini') : ''}</div>${i < ALLIEES && la ? `<p class="small">Accord : ${a ? `<b>${ACCORDS[a].nom}</b>, ${ACCORDS[a].text(f, N)}` : '<span class="neg">aucun</span>'}.${G.length ? ` Grandes routes : ${G.map((r) => RESERVES[r].nom).join(', ')}.` : ''}${v >= 40 ? ` Sa place dans votre commerce : ${v} sur 100. À partir de 60, lui reprendre sa charte ou un privilège arrête ses affaires chez vous pendant un an.` : ''}</p><div class="btns">${bt('accTog', on ? 'Fermer' : a ? 'Changer d’accord' : 'Choisir un accord', { k }, '', a ? '' : 'primary')}</div>${on ? `<div class="btns col">${Object.entries(ACCORDS).map(([q, X]) => bt('confAcc', `${X.nom}<br><small>${X.text(f, N)}</small>`, { k, a: q }, g.accordNon(k, q) || '')).join('')}</div>` : ''}` : ''}</div>`; }).join('');
+    const L = Object.keys(NETS).filter((k) => !A.includes(k) && !g.netBanned(k, me)).map((k) => [k, g.confApport(k)]).sort((x, y) => !!y[1].chez - !!x[1].chez || y[1].or - x[1].or);
+    return `${b}<details class="eco" ${!A.length ? 'open' : ''}><summary><b>Comparer les confréries</b> <small class="muted">avant de signer</small></summary>${L.map(([k, x]) => `<div class="row link" data-act="confVoir" data-k="${k}"><span class="grow"><b>${esc(NETS[k].name)}</b><small>${x.chez ? pl(x.chez, 'quartier') + ' chez vous' : 'absente de chez vous'} · ${x.villes} villes à l’étranger${x.neuves.length ? ` · <span class="pos">${x.neuves.map((r) => RESERVES[r].nom).join(', ')}</span>` : ''}</small></span><b class="pos">≈ +${n0(x.or)} or</b></div>`).join('')}<p class="muted small">Or par mois, estimé d’après vos produits et vos routes d’aujourd’hui. En vert : les grandes routes qu’elle seule vous ouvrirait.</p></details>`;
+  },
+  /** Ce qu'elle ouvre, où elle va s'étendre, qui elle gêne. */
+  confApportHtml(k) {
+    const g = this.g; if (g.regle < 2) return ''; const x = g.confApport(k), c = g.confCout(k), or = Math.round(g.nets[k].or || 0), R = g.rivales(k), L = g.confFinances(k), s = g.confOu(k), prix = g.confFinanceOr(k), su = s && (s.owner === g.player || g.vis[s.index]);
+    return `${x.routes.map((r) => `<p class="small"><b>Grande route : ${RESERVES[r].nom}.</b> ${RESERVES[r].text}</p>`).join('')}<p class="small">Sa caisse : ${or} sur ${c}. Pleine, elle ouvre un comptoir${su ? `, sans doute à <b>${esc(s.name)}</b>` : ''}. La guerre, les surtaxes et les péages la font fuir ; de bonnes routes et la confiance l’attirent.${R.length ? ` Rivales : ${R.map((o) => esc(NETS[o].name)).join(', ')}.` : ''}</p>${L.length ? `<details class="eco"><summary><small>Payer son prochain comptoir à l’étranger · ${n0(prix)} or</small></summary><div class="btns col">${L.map((z) => bt('confFin', `${esc(z.name)}<br><small>${court(z.owner)}</small>`, { k, i: z.index }, this.me().gold < prix ? `Or insuffisant (${prix})` : '')).join('')}</div></details>` : ''}`;
+  },
   /** Le rang de la confrérie, ce qu'il ouvre, et ce qu'on peut lui confier. */
   confHtml(k) {
     const g = this.g, r = g.confRang(k), R = RANGS_CONF[r], m = g.confMaison(k), man = g.confManque(k); let b = `<div class="card"><b>${R.nom}</b> <small>${'●'.repeat(r)}${'○'.repeat(4 - r)}</small><p class="small">${esc(R.text)}.</p>${r < 4 ? `<p class="small muted">Rang suivant, ${RANGS_CONF[r + 1].nom.toLowerCase()} : ${esc(RANGS_CONF[r + 1].text.toLowerCase())}. Il faut : ${esc(man)}.</p>` : ''}`;
@@ -123,6 +138,8 @@ export const actsMonde = (g) => {
     expeGo(d, el) { if (dis(this, el)) return; const r = g.expeLancer(g.regions.find((x) => String(x.id) === d.r).id, d.p, d.g || null); this.expeSel = null; fait(this, r, `Ils partent : retour dans ${moisDe(r.mois || 1)} environ`); },
     expeChoix(d, el) { if (dis(this, el)) return; const r = g.expeChoix(d.id, +d.k); fait(this, r, r.reussi ? r.dit || 'Tout se passe bien' : `Cela tourne mal${r.dit ? ` : ${r.dit}` : ''}`); },
     expeRappel(d) { if (!window.confirm('Rappeler cette expédition ? L’or dépensé est perdu.')) return; g.expeRappeler(d.id); this.renderSheet(); },
+    accTog(d) { this.accOpen = this.accOpen === d.k ? null : d.k; this.renderSheet(); }, confAcc(d, el) { if (dis(this, el)) return; this.accOpen = null; fait(this, g.signerAccord(d.k, d.a), 'Accord signé'); }, confPrinc(d) { fait(this, g.choisirPrincipale(d.k), 'Alliée principale'); }, confFin(d, el) { if (dis(this, el)) return; fait(this, g.confFinancer(d.k, Number(d.i)), 'Le comptoir ouvre'); },
+    confVoir(d) { const x = document.getElementById(`net_${d.k}`); if (x) { x.open = true; x.scrollIntoView({ block: 'start' }); } },
     confPlace(d) { fait(this, g.confAccueillir(d.k), 'Ils s’installent'); }, confRefus(d) { g.confRefuser(d.k); this.renderSheet(); },
     confMaison(d, el) { if (dis(this, el)) return; fait(this, g.maisonFonder(d.k, +d.i), 'La maison mère s’installe chez vous'); }, confMis(d, el) { if (dis(this, el)) return; const r = g.confMission(d.k, d.m, d.q || null); fait(this, r, r.dit); },
     desTog() { this.desOpen = !this.desOpen; this.renderSheet(); }, desVoir(d) { this.desOn = this.desOn === d.id ? null : d.id; this.renderSheet(); },

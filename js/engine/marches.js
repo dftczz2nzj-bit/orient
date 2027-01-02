@@ -9,8 +9,8 @@ export const marches = {
   destName(r) { return r.mk ? MARKETS[r.mk].name : this.sites[r.b].name; },
   /** Peut-on vendre au bout de cette route ? '' si oui, sinon la raison. */
   destStop(pid, r) {
-    const B = this.sites[r.b]; if (!r.mk) return this.isMarket(pid, B) ? '' : !B.owner ? 'ville sans maître' : B.siege ? 'ville assiégée' : this.atWar(pid, B.owner) ? 'guerre' : 'plus d’ambassade';
-    return B.siege ? `${B.name} est assiégée` : B.owner && !this.canTrade(pid, B.owner) ? `${this.polityName(B.owner)} ferme ${B.name}` : '';
+    const B = this.sites[r.b]; if (!r.mk) return this.isMarket(pid, B) ? (r.food ? '' : this.reserveNon(pid, B)) : !B.owner ? 'ville sans maître' : B.siege ? 'ville assiégée' : this.atWar(pid, B.owner) ? 'guerre' : 'plus d’ambassade';
+    const z = this.reserveNon(pid, null, r.mk); if (z) return z; return B.siege ? `${B.name} est assiégée` : B.owner && !this.canTrade(pid, B.owner) ? `${this.polityName(B.owner)} ferme ${B.name}` : '';
   },
   /** Vendeurs de chaque produit sur chaque marché : { 'marché|produit': { royaume: routes } }. */
   farSales() { const o = {}; for (const p of Object.values(this.polities)) for (const r of p.routes || []) if (r.mk) { const e = (o[r.mk + '|' + r.res] ||= {}); e[p.id] = (e[p.id] || 0) + 1; } return o; },

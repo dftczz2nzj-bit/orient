@@ -56,7 +56,7 @@ export const confreries = {
         else if (this.confCaduc(d) || this.netBanned(k, me) || !this.netIn(k, me)) { delete n.dem; n.demT = this.t; } else if (this.t >= d.fin) { delete n.dem; n.demT = this.t; this.shiftOp(k, me, -5); notes.push({ type: 'gold', text: `Les marchands (${N.name}) n’attendent plus : ${this.confDit(d)}` }); }
         continue;
       }
-      if (this.confRang(k, me) < 1 || this.t - (n.demT ?? -99) < 9 || this.confDemandes().length >= CONF.max || this.rand() > 0.08) continue; const x = this.confTrouver(k); if (!x) continue; n.dem = { ...x, t: this.t, fin: this.t + CONF.delai }; notes.push({ type: 'gold', ...(x.i != null ? { site: x.i } : {}), text: `Les marchands (${N.name}) vous demandent : ${this.confDit(x)} (Monde, Confréries)` });
+      if (this.confRang(k, me) < 1 || this.t - (n.demT ?? -99) < 9 || this.confDemandes().length >= CONF.max || this.rand() > 0.08) continue; const x = this.confTrouver(k); if (!x) continue; n.dem = { ...x, t: this.t, fin: this.t + CONF.delai }; notes.push({ type: 'gold', ...(x.i != null ? { site: x.i } : {}), text: `Les marchands (${N.name}) vous demandent : ${this.confDit(x)} (Monde, Confréries)` }); if (this.regle >= 2 && (this.polities[me].askMode ?? 2) && this.asks.length < 2) this.confVisite(k, 'dem');
     }
   },
 

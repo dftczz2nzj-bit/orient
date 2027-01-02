@@ -59,6 +59,8 @@ import { prisonniers } from './engine/prisonniers.js';
 import { congres } from './engine/congres.js';
 import { expeditions } from './engine/expeditions.js';
 import { confreries } from './engine/confreries.js';
+import { alliances } from './engine/alliances.js';
+import { comptes } from './engine/comptes.js';
 import { desseins } from './engine/desseins.js';
 import { financement } from './engine/financement.js';
 import { valeur } from './engine/valeur.js';
@@ -191,7 +193,7 @@ export class Game {
     this.initArmies(); if (port != null) this.debarquer(port, chasse);
     for (const id of Object.keys(this.polities)) this.capitalOf(id);
     this.initKnowledge(); this.refreshNat(); this.initEmbassies();
-    this.recompute(); this.initPeuples(); this.marcheMois(true); this.recompute(); this.fairStart(); this._nt = this._ce = this._cpm = null; this.recompute();
+    this.recompute(); this.initPeuples(); this.marcheMois(true); this.confDepart(); this.recompute(); this.fairStart(); this._nt = this._ce = this._cpm = null; this.recompute();
     this.emit(true);
   }
 
@@ -283,4 +285,4 @@ export class Game {
   recompute() { if (this.busy) return; this.batisseurs(); this.economyPreview(); this.refreshFog(); this.buildAlerts(); }
 }
 
-Object.assign(Game.prototype, lacustre, passage, financement, valeur, marche, ateliers, eaux, villages, raccords, forts, libres, explorer, histoire, tournants, reseau, ingenieurs, defense, occupation, traite, charroi, propositions, eclaireurs, milice, etrangers, recherche, savoirBilan, envois, privileges, prisonniers, congres, expeditions, confreries, desseins, logistique, projets, oeuvre, canaux, chantiers, implantations, socle, charges, carrieres, agentes, routes, marches, sympathies, solidarite, guerres, coalition, batir, effectifs, gouverneurs, ralliement, retour, rappel, savoir, places, commandants, marechal, bilan, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, dettes, noms, terres, fleuves, transports, fog, events);
+Object.assign(Game.prototype, alliances, comptes, lacustre, passage, financement, valeur, marche, ateliers, eaux, villages, raccords, forts, libres, explorer, histoire, tournants, reseau, ingenieurs, defense, occupation, traite, charroi, propositions, eclaireurs, milice, etrangers, recherche, savoirBilan, envois, privileges, prisonniers, congres, expeditions, confreries, desseins, logistique, projets, oeuvre, canaux, chantiers, implantations, socle, charges, carrieres, agentes, routes, marches, sympathies, solidarite, guerres, coalition, batir, effectifs, gouverneurs, ralliement, retour, rappel, savoir, places, commandants, marechal, bilan, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, dettes, noms, terres, fleuves, transports, fog, events);

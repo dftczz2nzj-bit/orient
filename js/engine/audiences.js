@@ -3,6 +3,8 @@ import { clamp } from './util.js';
 import { FACT, facCult, facDe, facNom } from '../data/factions.js';
 import { CULTURES } from '../data/cultures.js';
 import { PLUS } from '../data/audiences_plus.js';
+import { NETS, RESERVES } from '../data/reseaux.js';
+import { ACCORDS } from './alliances.js';
 
 const MAX = 2, WAIT = 4, REST_KIND = 20;
 const c100 = (v) => clamp(v, 0, 100), rd = (v) => Math.max(20, Math.round(v / 10) * 10);
@@ -53,6 +55,14 @@ K.peuple = { w: 0, m: 0, make: () => null, title: (a) => `${a.X.name} plaide pou
   ['Les protéger par une charte', 'statut « Protégés », loyauté +10, impôt −10 % sur ces quartiers', (g, a) => { const p = g.polities[g.player]; (p.law ||= {})[a.cu] = 'charte'; (p.lawT ||= {})[a.cu] = g.t; loy(a.X, 10); }],
   ['Secourir leurs quartiers', 'prospérité +8 dans ces quartiers, loyauté +5', (g, a) => { for (const s of g.sites) if (s.owner === g.player && s.qs) { const q = g.quarter(s, a.cu); if (q) q.p = c100(q.p + 8); } loy(a.X, 5); }, 1],
   ['Refuser', 'loyauté −10, acceptation −4', (g, a) => { loy(a.X, -10); const E = (g.polities[g.player].elite ||= {}), f = facCult(a.cu); E[f] = Math.max(0, (E[f] || 0) - 4); }]] };
+
+// Une confrérie envoie ses délégués : posées par confVisites et confMois. La dernière réponse vaut silence : elle ne fâche pas.
+const netImg = (a) => `conf_${a.net}`, netNom = (a) => NETS[a.net].full, dernier = (n) => [n, 'rien ne change', () => {}];
+K.confoffre = { w: 0, m: 0, img: netImg, make: () => null, title: (a) => `${netNom(a)} : une offre d’alliance`, text: (a, g) => { const x = g.confApport(a.net); return `« Accordez-nous une charte, et nos maisons de ${x.villes} villes étrangères travailleront avec les vôtres. »${x.neuves.length ? ` Vos marchands passeraient par ses grandes routes : ${x.neuves.map((r) => RESERVES[r].nom).join(', ')}.` : ''} Environ ${x.or} or par mois.`; }, ch: [
+  ['Signer la charte', (g, a) => { const R = g.rivales(a.net).filter((o) => g.netIn(o, g.player)); return `l’une de vos deux alliées${R.length ? ` ; ${R.map((o) => NETS[o].name).join(' et ')} : confiance −10` : ''}`; }, (g, a) => { gold(g, g.charterCost(a.net, g.player)); const r = g.setNetPol(a.net, 'charte'); if (!r.ok) return r.reason; return 'La charte est signée'; }, 1], dernier('Pas maintenant')] };
+K.confaccord = { w: 0, m: 0, img: netImg, make: () => null, title: (a) => `${netNom(a)} : quel accord ?`, text: () => 'Vos alliés demandent sur quoi travailler ensemble. Un accord ne change pas avant deux ans.', ch: [...Object.entries(ACCORDS).map(([q, A]) => [A.nom, (g, a) => A.text(g.confForce(a.net), NETS[a.net]), (g, a) => { g.signerAccord(a.net, q); }]), dernier('Nous en reparlerons')] };
+K.confcomptoir = { w: 0, m: 0, img: netImg, make: () => null, title: (a, g) => `${netNom(a)} : un comptoir à ${g.sites[a.i].name} ?`, text: (a, g) => `« Nos coffres n’y suffisent pas encore. Avancez le reste, et nous ouvrons ce mois-ci${g.sites[a.i].owner ? ` chez ${g.polityName(g.sites[a.i].owner)}` : ''}. »`, ch: [['Avancer l’or', 'un comptoir de vos alliés, confiance +4', (g, a) => { gold(g, g.confFinanceOr(a.net)); const r = g.confFinancer(a.net, a.i); if (!r.ok) { gold(g, a.c - g.confFinanceOr(a.net)); return r.reason; } }, 1], dernier('Qu’ils attendent')] };
+K.confdem = { w: 0, m: 0, img: netImg, make: () => null, title: (a) => `${netNom(a)} : une demande`, text: (a, g) => `« ${g.confDit(g.nets[a.net].dem)}. » En échange : confiance +12 et ${g.confOr(a.net)} or.`, ch: [['Refuser', 'confiance −5', (g, a) => { g.confRefuser(a.net); }], [(a) => (a.place ? 'Les accueillir' : 'Promettre de s’en occuper'), (g, a) => (a.place ? 'ils s’installent aussitôt' : 'la demande reste dans Monde, Confréries'), (g, a) => { if (a.place) g.confAccueillir(a.net); }], ['Y réfléchir', 'la demande reste dans Monde, Confréries', () => {}]] };
 
 // ---------- les affaires du quotidien (data/audiences_plus.js) : textes et effets en données, l'annonce de l'effet est tirée des mêmes données ----------
 const TGT = {
@@ -118,11 +128,11 @@ export { K as ASKS };
 export const audiences = {
   /** Demande complétée de ses personnages et lieux, prête à afficher. */
   askView(a) {
-    const k = K[a.k], x = { ...a, S: a.s != null ? this.sites[a.s] : null, F: a.f ? this.forces.get(a.f) : null, X: a.x ? this.gen.get(a.x) : null, Y: a.y ? this.gen.get(a.y) : null };
+    const k = K[a.k], x = { ...a, place: a.net && this.nets[a.net].dem?.k === 'place', S: a.s != null ? this.sites[a.s] : null, F: a.f ? this.forces.get(a.f) : null, X: a.x ? this.gen.get(a.x) : null, Y: a.y ? this.gen.get(a.y) : null };
     return { x, img: typeof k.img === 'function' ? k.img(a) : k.img || a.k, title: k.title(x, this), text: k.text(x, this), choices: k.ch.map(([n, e, , pay]) => ({ n: typeof n === 'function' ? n(x, this) : n, e: typeof e === 'function' ? e(this, x) : e, cost: pay ? a.c : 0 })) };
   },
   askValid(a) {
-    const me = this.player; if (!K[a.k]) return false; if (a.s != null && this.sites[a.s].owner !== me) return false; if (a.f && this.forces.get(a.f)?.owner !== me) return false; if (a.q && (!this.polities[a.q]?.alive || this.atWar(me, a.q))) return false;
+    const me = this.player; if (!K[a.k]) return false; if (a.net) { const k = a.net; if (!this.nets[k] || this.netBanned(k, me) || !this.netIn(k, me)) return false; if (a.k === 'confoffre' && this.canNetPol(k, 'charte', me) && this.polities[me].gold >= a.c) return false; if (a.k === 'confaccord' && (!this.estAlliee(k) || this.accordDe(k))) return false; if (a.k === 'confcomptoir' && (!this.estAlliee(k) || this.nets[k].com[a.i])) return false; if (a.k === 'confdem' && !this.nets[k].dem) return false; } if (a.s != null && this.sites[a.s].owner !== me) return false; if (a.f && this.forces.get(a.f)?.owner !== me) return false; if (a.q && (!this.polities[a.q]?.alive || this.atWar(me, a.q))) return false;
     if (a.r != null && !this.sites.some((s) => s.owner === me && s.region === a.r)) return false; if (a.fam && !this.subjects(me)[FACT[a.fam].c]) return false; if (a.cu && !CULTURES[a.cu]) return false; return ![a.x, a.y].some((i) => i && this.gen.get(i)?.owner !== me);
   },
   /** Prix d'une faveur : elle suit les revenus, et davantage encore l'or qui dort. */
@@ -136,7 +146,7 @@ export const audiences = {
   /** Une fois par mois : les demandes sans réponse se fâchent, une nouvelle peut arriver, plus volontiers quand le mois est calme. */
   askMonth(notes) {
     const me = this.player, p = this.polities[me]; this.asks = this.asks.filter((a) => this.askValid(a));
-    for (const a of this.asks.filter((a) => this.t - a.t >= WAIT)) { const v = this.askView(a); this.asks.splice(this.asks.indexOf(a), 1); const suite = K[a.k].ch[K[a.k].ch.length - 1][2](this, v.x); if (suite && K[a.k].hist) notes.push({ type: 'diplo', p: [me], text: suite }); notes.push({ type: 'gov', site: a.s, text: `Sans réponse de vous : ${v.title} (${v.choices[v.choices.length - 1].e})` }); }
+    for (const a of this.asks.filter((a) => this.t - a.t >= WAIT)) { const v = this.askView(a); this.asks.splice(this.asks.indexOf(a), 1); const suite = K[a.k].ch[K[a.k].ch.length - 1][2](this, v.x); if (suite && K[a.k].hist) notes.push({ type: 'diplo', p: [me], text: suite }); if (!a.net) notes.push({ type: 'gov', site: a.s, text: `Sans réponse de vous : ${v.title} (${v.choices[v.choices.length - 1].e})` }); }
     const mode = p.askMode ?? 2; if (!p.alive || !mode || this.t < 1 || this.asks.length >= MAX) return; const calm = !notes.some((n) => n.p?.includes(me) || (n.site != null && this.sites[n.site].owner === me));
     if (this.rand() > (calm ? 0.55 : 0.12) * (mode === 1 ? 0.4 : 1)) return; const rich = p.gold > Math.max(2500, 10 * p.income);
     const push = (k, t) => { this.askLast[k] = this.t; this.asks.push({ id: this.newId('a'), k, t: this.t, c: K[k].m ? this.askCost(K[k].m) : 0, ...t }); };
