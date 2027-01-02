@@ -397,3 +397,9 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 - Les lieux sans habitants (`kind: 'pont'` : ponts, forts, embarcadères, carrefours) naissaient tous de culture `ar`. Ils retiennent désormais leur bâtisseur : `s.bati = { p, c }` (royaume, culture), posé par `marquerBati` à la construction (fort, bac, pont de route, carrefour, premier ouvrage de défense d'un pont) et par `batisseurs()` pour les anciennes sauvegardes (maître du moment). Un pont naturel sans garde n'a pas de bâtisseur : image de sa région.
 - L'image (`villePlate`, `ouvrageDe`), le nom (`slotLabel`) et la fiche (« Bâti par ») le suivent, même après une conquête. Les lieux habités gardent la culture de leur population.
 - Images européennes de pont, quai et carrefour (`b_cpont_eu_1..3`, `b_cquai_eu_1..3`, `b_ccar_eu`) livrées (un seul style pour les six puissances). `tools/test_batisseur.mjs`.
+
+## 64. La carte vue de loin
+- Sous le zoom 50, une ville rapetisse moins vite que le fond (`spriteW`, puissance 0,45) et sa pastille devient un petit insigne (`fanionR`).
+- `serres()` (renderer.js) : jusqu'au zoom 175, les lieux qui se marcheraient dessus sont cachés, les plus importants restent (capitale, villes, forts, ponts gardés, villages, ponts, bacs, terres vierges). Calcul par palier de zoom pour toute la carte, donc rien ne clignote en la déplaçant ; un lieu caché n'a ni nom ni toucher (`aVoir`), un lieu choisi est toujours montré.
+- Noms des forts dès 60, des ponts dès 34, des carrefours dès 115. Les réglages de taille enregistrés sont remis d'origine une fois (`inde2_plat`).
+- Reste en relief, hors carte : 275 images de fiches (temples, ports, quartiers, palais, ateliers, relais).

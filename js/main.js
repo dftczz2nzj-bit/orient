@@ -189,6 +189,7 @@ try { if (localStorage.getItem('inde2_pays') === '0') { renderer.sansPays = true
 {
   const lire = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch (_) { return d; } }, lu = (k, d) => +lire(k, d) || d, garder = (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} };
   const RELIEFS = [['ombre', 'Ombre'], ['halo', 'Halo clair'], ['socle', 'Socle'], ['lisere', 'Couleur du pays'], ['rien', 'Rien']], ROUTES = [['trait', 'Au trait'], ['dessin', 'Dessinées']];
+  if (!lire('inde2_plat', '')) { try { for (const k of ['inde2_villes', 'inde2_fanions']) localStorage.removeItem(k); localStorage.setItem('inde2_plat', '1'); } catch (_) {} }   // nouvelles villes à plat : tailles remises d'origine, une fois
   Object.assign(renderer, { citySize: lu('inde2_villes', 1), fanionK: lu('inde2_fanions', 1), nameSize: lu('inde2_names', 1), reliefV: lire('inde2_relief', 'ombre'), reliefK: lu('inde2_reliefK', 1), routeV: lire('inde2_routeV', 'trait'), routeK: lu('inde2_routeK', 1), routeA: lu('inde2_routeA', 1) });
   const box = document.createElement('div'); box.id = 'villesBox'; box.style.display = 'none';
   const ligne = (id, nom, val, min, max) => `<label for="${id}">${nom} <b>${val.toFixed(2)}×</b></label><input id="${id}" type="range" min="${min}" max="${max}" step="0.05" value="${val}">`, choix = (id, L) => `<div class="seg" id="${id}">${L.map(([k, n]) => `<button type="button" data-v="${k}">${n}</button>`).join('')}</div>`;

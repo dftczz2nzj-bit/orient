@@ -1157,22 +1157,37 @@ export class MapRenderer {
   }
 
   /** Largeur (px écran) du sprite d'un lieu : suit le zoom, l'importance (tier) et le curseur de taille. */
-  /** Largeur d'un lieu : fixe sur la carte, elle grandit et rapetisse avec le fond. */
-  spriteW(site) { return LIEU[rangLieu(site)].w * (this.citySize || 1) * this.cam.scale / REF; }
-  /** Rayon de la pastille au drapeau : la même à l'écran à tous les zooms. */
-  fanionR(site) { return LIEU[rangLieu(site)].f * (this.fanionK || 1); }
+  /** Largeur d'un lieu : elle grandit avec le fond ; vue de loin, elle rapetisse moins vite que lui, pour que la ville se reconnaisse. */
+  spriteW(site) { const k = this.cam.scale / REF; return LIEU[rangLieu(site)].w * (this.citySize || 1) * (k < 1 ? k ** 0.45 : k); }
+  /** Rayon de la pastille au drapeau : la même de près ; de loin, un petit insigne au coin de la ville. */
+  fanionR(site) { return LIEU[rangLieu(site)].f * (this.fanionK || 1) * clamp(this.cam.scale / REF, 0.5, 1); }
   /** Les fanions, au coin des villes, les plus importantes par-dessus ; ils ne grossissent pas avec la carte. */
   drawFanions() {
     const { ctx, cam } = this, L = this.lieuxVus(); this.vus = new Set(L.map((s) => s.index)); if (!this.enFab) this.aVoir = this.vus;
-    for (const s of L.sort((a, b) => rangLieu(b) - rangLieu(a) || a.y - b.y)) { if (s.kind === 'mer' || carNu(s)) continue; const [x, y] = cam.toScreen(s.x, s.y), w = this.spriteW(s), f = this.fanionR(s), k = Math.max(0, w * 0.46 - f * 0.25); ctx.drawImage(flagDisc(s.owner, s.owner ? POLITIES[s.owner].css : NEUTRAL), x + k - f, y - f, f * 2, f * 2); }
+    for (const s of L.sort((a, b) => rangLieu(b) - rangLieu(a) || a.y - b.y)) { if (s.kind === 'mer' || carNu(s)) continue; const [x, y] = cam.toScreen(s.x, s.y), w = this.spriteW(s), f = this.fanionR(s), k = Math.max(f, w * 0.46 - f * 0.25); ctx.drawImage(flagDisc(s.owner, s.owner ? POLITIES[s.owner].css : NEUTRAL), x + k - f, y - f, f * 2, f * 2); }
   }
   /** Les noms suivent aussi la carte, sans devenir illisibles de loin ni énormes de près. */
   nomPx(site) { return LIEU[rangLieu(site)].n * (this.nameSize || 1) * clamp(this.cam.scale / REF, 0.76, 1.9); }
   markerSize(site) { return this.spriteW(site) * 0.5; }
+  /** De loin, les lieux qui se marcheraient dessus : les plus importants restent, les autres attendent qu'on s'approche. Calculé par palier de zoom, pour toute la carte : rien ne clignote quand on la déplace. */
+  serres() {
+    const { cam, game: g } = this, z = cam.scale; if (z >= 175) return null;
+    const pal = Math.round(Math.log2(z) * 5), cle = `${pal}|${g.sites.length}|${g.t}|${this.fogKey()}|${this.citySize || 1}`; if (this._ser?.cle === cle && this._ser.g === g) return this._ser.X;
+    const e = 2 ** (pal / 5), t0 = clamp((180 - e) / 70, 0, 1), vis = visibleLevel(z), X = new Set(), G = new Map(), cap = new Set(Object.values(g.polities).filter((p) => p.alive).map((p) => p.capital)), L = [], k0 = z / e;
+    const prio = (s) => (cap.has(s.index) ? 0 : s.kind === 'ville' ? Math.min(4, s.tier || 4) : s.ft ? 5 : s.kind === 'pont' ? (s.lv.def > 0 ? 6 : s.car ? 9 : 8) : g.vierge(s) ? 10 : 7);
+    for (const s of g.sites) if (s.kind !== 'mer' && siteLevel(s) <= vis && !carNu(s) && this.siteShown(s)) L.push([prio(s), s]);
+    L.sort((a, b) => a[0] - b[0] || (b[1].owner === g.player) - (a[1].owner === g.player) || a[1].index - b[1].index);
+    for (const [p, s] of L) {
+      const w = this.spriteW(s) * k0, x = s.x * e, y = s.y * e, cx = Math.floor(x / 60), cy = Math.floor(y / 60), t = t0 * (p <= 1 ? 0.3 : p <= 4 ? 0.62 : 0.95); let cache = false;
+      for (let i = cx - 1; i <= cx + 1 && !cache; i++) for (let j = cy - 1; j <= cy + 1 && !cache; j++) for (const q of G.get(`${i},${j}`) || []) if (Math.abs(q.x - x) < (q.w + w) * 0.5 * t && Math.abs(q.y - y) < (q.w + w) * 0.42 * t) { cache = true; break; }
+      if (cache) { X.add(s.index); continue; } const c = `${cx},${cy}`; if (!G.has(c)) G.set(c, []); G.get(c).push({ x, y, w });
+    }
+    this._ser = { cle, g, X }; return X;
+  }
   /** Les lieux à dessiner dans la vue : plus on s'approche, plus il y en a. */
   lieuxVus() {
-    const { cam, game } = this, vis = visibleLevel(cam.scale), L = [], sel = game.selected;
-    for (const s of game.sites) { if (((siteLevel(s) > vis || (cam.scale < 45 && carNu(s))) && sel !== s.index) || !this.siteShown(s)) continue; const [x, y] = cam.toScreen(s.x, s.y), m = 40 + this.spriteW(s); if (x < -m || y < -m || x > cam.w + m || y > cam.h + m) continue; L.push(s); }
+    const { cam, game } = this, vis = visibleLevel(cam.scale), L = [], sel = game.selected, X = this.serres();
+    for (const s of game.sites) { if (((siteLevel(s) > vis || X?.has(s.index) || (cam.scale < 45 && carNu(s))) && sel !== s.index) || !this.siteShown(s)) continue; const [x, y] = cam.toScreen(s.x, s.y), m = 40 + this.spriteW(s); if (x < -m || y < -m || x > cam.w + m || y > cam.h + m) continue; L.push(s); }
     return L;
   }
   drawSites() {
@@ -1295,7 +1310,7 @@ export class MapRenderer {
       let priority;
       if (site.kind === 'mer') { if (!selected) continue; }
       if (selected) priority = 100;
-      else if (site.kind === 'pont') priority = s >= 24 ? 20 + rank : -1;
+      else if (site.kind === 'pont') priority = s >= (site.ft ? 60 : site.car ? 115 : 34) ? 4 + rank : -1;   // forts, ponts et carrefours : leur nom seulement de près
       else if (rural) priority = s >= 30 ? 1 + rank : -1;
       else if (site.tier === 1 || rank >= 3) priority = 50 + rank;
       else if (site.tier === 2 || rank === 2) priority = s >= 16 ? 30 + rank : -1;
