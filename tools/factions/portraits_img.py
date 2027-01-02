@@ -1,4 +1,4 @@
-"""Nouveaux portraits pour le jeu : groupes « ★ Portraits · <civilisation> », clés p_<faction>[_<pays>][_m|_f]_<n>. Chaque faction est portée à 20 visages en tout (communs compris), chaque faction européenne à 10 par pays.
+"""Nouveaux portraits pour le jeu : groupes « ★ Portraits · <civilisation> », clés p_<faction>[_<pays>][_m|_f]_<n>. Chaque faction est portée à 25 visages en tout (BUT), visages communs compris ; une faction européenne a au moins 10 visages à elle par pays.
 Textes : ceux des factions (textes.json, europe_img.py), rendus bien plus variés (carrure, âge, teint, traits, pose, couleur). rcTurn (atelier) fait tourner les listes d'une version à l'autre : leurs longueurs sont premières entre elles, deux visages ne reçoivent pas les mêmes traits.
 Écrit aussi la liste « Pour mon iPhone » (LOCAUX) avec ces textes et les factions européennes. Après carte_villes.py. Puis : python3 tools/mk_atelier.py"""
 import json, os, re, sys
@@ -42,16 +42,20 @@ def varier(t, c, arch):
             + ('' if uni else f'The clothing shows touches of {COUL}. ') + 'Every layer of clothing is worn closed and covers the neck line, chest and shoulders. ' + POSE +
             ', close head and shoulders framing, the face large and evenly lit, the shoulders spanning the whole width of the picture and the clothing continuing past the bottom edge. A distinct individual with a memorable face. Behind the figure only plain pure white, empty and even')
 def n_own(k): return sorted(i for i in range(1, 41) if f'p_{k}_{i}' in HAVE)
+BUT = 25   # visages visés par faction, tous compris
+def commun(k):
+    """Visages européens communs à toutes les puissances, qui complètent ceux du pays."""
+    b = re.sub(r'_(pt|nl|gb|fr|es|ru)(?=_|$)', '', k); return len([q for q in PF.get(b, '').split() if q in HAVE]) + len(n_own(b))
 L, LOC = [], []
 for c, nom in CIV.items():
     for k in TX:
         if k[:2] != c: continue
         b = re.sub(r'_[mf]$', '', k); n, t = TX[k]; v = varier(t, c, ARC[b]); com = len([q for q in PF.get(k, '').split() if q in HAVE]); O = n_own(k)
-        L.append([f'p_{k}', n, f'★ Portraits · {nom}', v, 'portraits', max([20 - com, 10] + O)]); LOC.append((k, n, v, ARC[b]))
+        L.append([f'p_{k}', n, f'★ Portraits · {nom}', v, 'portraits', max([BUT - com, 10] + O)]); LOC.append((k, n, v, ARC[b]))
 for p, nom in E.NOM.items():
     for k, (n, t) in EU.items():
         if k.split('_')[2] != p: continue
-        v = varier(t, 'eu', ARC['_'.join(k.split('_')[:2])]); L.append([f'p_{k}', n, f'★ Portraits · {nom}', v, 'portraits', max([10] + n_own(k))]); LOC.append((k, n, v, ARC['_'.join(k.split('_')[:2])]))
+        v = varier(t, 'eu', ARC['_'.join(k.split('_')[:2])]); L.append([f'p_{k}', n, f'★ Portraits · {nom}', v, 'portraits', max([BUT - commun(k), 10] + n_own(k))]); LOC.append((k, n, v, ARC['_'.join(k.split('_')[:2])]))
 for k in TX:
     if k[:2] == 'eu': LOC.append((k, TX[k][0], varier(TX[k][1], 'eu', ARC[re.sub(r'_[mf]$', '', k)]), ARC[re.sub(r'_[mf]$', '', k)]))
 MANQUE = sum(x[5] - len(n_own(x[0][2:])) for x in L)
