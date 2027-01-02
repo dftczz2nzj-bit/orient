@@ -159,7 +159,7 @@ export const implantations = {
   poserBac(f) {
     const [a, b] = f.bac, coupe = a != null && !!this.roadAt(a, b), P = !coupe && a != null ? this.parPassages(a, b) : null, q = P && P.slice(1).map((v, k) => [P[k], v]).sort((u, v) => this.ecartRoute(u, f) - this.ecartRoute(v, f))[0]; if (q) return this.poserBac({ ...f, bac: q }); const R = coupe ? [] : this.cheminsNeufs(f.lat, f.lon, f.owner), B = R.length && this.brancher(R, f.owner), V = coupe ? [a, b] : B ? B.d.voisins : [f.mere];
     const s = this.ajouterLieu({ id: `f${(this.fondees || []).length + 1}`, kind: 'pont', bac: 1, name: f.nom, lat: Math.round(f.lat * 1000) / 1000, lon: Math.round(f.lon * 1000) / 1000, coastal: false, voisins: V, ...(coupe || B?.d.coupe ? { coupe: 1 } : {}) }), n = s.index;
-    s.owner = f.owner; s.quai = true; s.content = 65; s.building = 'none'; s.tech = this.sites[f.mere].tech;
+    s.owner = f.owner; this.marquerBati(s); s.quai = true; s.content = 65; s.building = 'none'; s.tech = this.sites[f.mere].tech;
     if (coupe) this.couperRoute(a, b, n); else B?.finir(n);
     this.voieNeuve?.(n); this.recompute(); return s;
   },
@@ -216,7 +216,7 @@ export const implantations = {
         if (this.sites.some((q) => q.kind !== 'mer' && Math.hypot(q.x - p.x, q.y - p.y) * KM < 8)) continue; const court = (q) => q.name.replace(/^(Pont|Passage|Gué) d(e |u |’)/, ''), [u, v] = Math.hypot(p.x - a.x, p.y - a.y) <= Math.hypot(p.x - b.x, p.y - b.y) ? [a, b] : [b, a], pris = new Set(this.sites.map((q) => q.name)), nom = [`Pont de ${court(u)}`, `Pont de ${court(v)}`, `Pont ${court(u)} – ${court(v)}`].find((q) => !pris.has(q)) || `Pont ${court(u)} – ${court(v)} ${N.length + 2}`;
         s = this.ajouterLieu({ id: `f${(this.fondees || []).length + 1}`, kind: 'pont', tier: Math.min(a.tier || 4, b.tier || 4), name: nom, lat: Math.round(p.lat * 1000) / 1000, lon: Math.round(p.lon * 1000) / 1000, coastal: false, voisins: [bout] }); s.tech = a.tech; s.content = 65; s.building = 'none';
       }
-      if (!s.owner && this.polities[l.owner]) s.owner = l.owner; this.ajouterRoute(bout, s.index); N.push(s.index); neufs.push(s); bout = s.index;
+      if (!s.owner && this.polities[l.owner]) s.owner = l.owner; if (!la) this.marquerBati(s, l.owner); this.ajouterRoute(bout, s.index); N.push(s.index); neufs.push(s); bout = s.index;
     }
     l.ponts = N; this.ajouterRoute(bout, l.b); this._ov++; return neufs;
   },

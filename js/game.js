@@ -280,7 +280,7 @@ export class Game {
   select(index) { this.selected = index; this.emit(false); }
   setPlayer(polity) { this.player = polity; this.recompute(); this.emit(false); }
   /** Pendant la fin de tour (this.busy) les recalculs sont différés : endTurn les fait une seule fois à la fin. */
-  recompute() { if (this.busy) return; this.economyPreview(); this.refreshFog(); this.buildAlerts(); }
+  recompute() { if (this.busy) return; this.batisseurs(); this.economyPreview(); this.refreshFog(); this.buildAlerts(); }
 }
 
 Object.assign(Game.prototype, lacustre, passage, financement, valeur, marche, ateliers, eaux, villages, raccords, forts, libres, explorer, histoire, tournants, reseau, ingenieurs, defense, occupation, traite, charroi, propositions, eclaireurs, milice, etrangers, recherche, savoirBilan, envois, privileges, prisonniers, congres, expeditions, confreries, desseins, logistique, projets, oeuvre, canaux, chantiers, implantations, socle, charges, carrieres, agentes, routes, marches, sympathies, solidarite, guerres, coalition, batir, effectifs, gouverneurs, ralliement, retour, rappel, savoir, places, commandants, marechal, bilan, convois, economy, war, diplo, ai, campaign, splendor, fort, colony, pact, statecraft, naval, trade, embassy, court, envoys, society, networks, intrigues, orders, marine, voies, grain, elites, peuples, masse, canonniere, audiences, palace, dettes, noms, terres, fleuves, transports, fog, events);

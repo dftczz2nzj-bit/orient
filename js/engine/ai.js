@@ -527,7 +527,7 @@ export const ai = {
 
   // ---------- sauvegarde ----------
   saveData() {
-    const SF = ['owner', 'lv', 'wall', 'pop', 'content', 'food', 'reserve', 'vets', 'tech', 'techPts', 'queue', 'garrison', 'conquered', 'comptoir', 'siege', 'milU', 'building', 'pillaged', 'monument', 'fort', 'slots', 'colony', 'scorch', 'course', 'redoutes', 'fermee', 'rouvre', 'relais', 'quai', 'rang', 'veut', 'veutNav', 'depot', 'cdt', 'vie', 'prep', 'ouvrage', 'horsDef', 'freed', 'foodIn', 'canal', 'defr', 'defrR', 'culture', 'qs', 'qm', 'law', 'lawT', 'relC', 'cm', 'col', 'colC', 'faub', 'raz', 'irr', 'fri', 'gis', 'mv', 'reg', 'resX', 'promu', 'occ', 'relP', 'kind0', 'atel', 'eau', 'dig', 'aqua', 'vl', 'assT'];
+    const SF = ['bati', 'owner', 'lv', 'wall', 'pop', 'content', 'food', 'reserve', 'vets', 'tech', 'techPts', 'queue', 'garrison', 'conquered', 'comptoir', 'siege', 'milU', 'building', 'pillaged', 'monument', 'fort', 'slots', 'colony', 'scorch', 'course', 'redoutes', 'fermee', 'rouvre', 'relais', 'quai', 'rang', 'veut', 'veutNav', 'depot', 'cdt', 'vie', 'prep', 'ouvrage', 'horsDef', 'freed', 'foodIn', 'canal', 'defr', 'defrR', 'culture', 'qs', 'qm', 'law', 'lawT', 'relC', 'cm', 'col', 'colC', 'faub', 'raz', 'irr', 'fri', 'gis', 'mv', 'reg', 'resX', 'promu', 'occ', 'relP', 'kind0', 'atel', 'eau', 'dig', 'aqua', 'vl', 'assT'];
     return {
       v: 2, regle: this.regle, mar: this.mar, era: this.era, player: this.player, seed: this.seed, t: this.t, nextId: this.nextId, noCore: this.noCore || 0, endless: !!this.endless, hadCore: this.hadCore, evDone: [...(this.evDone || [])], knownReg: [...(this.knownReg || [])],
       sites: this.sites.map((s) => { const o = {}; for (const k of SF) o[k] = s[k]; return o; }),

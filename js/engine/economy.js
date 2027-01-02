@@ -335,6 +335,10 @@ export const economy = {
     s.queue.splice(k, 1); this.emit(false);
   },
 
+  /** Retient qui a bâti un ouvrage sans habitants (fort, pont, quai, carrefour) : { p: royaume, c: sa culture }. Il garde ce style s'il change de maître. */
+  marquerBati(s, pid = s.owner) { if (s.kind === 'pont' && pid && POLITIES[pid]) s.bati = { p: pid, c: this.cultOf(pid) }; },
+  /** Ceux qui n'ont pas encore de bâtisseur connu (début de partie, ancienne sauvegarde) : leur maître du moment. */
+  batisseurs() { for (const s of this.sites) if (s.kind === 'pont' && !s.bati && s.owner && (s.foundee || s.lv.def > 0)) this.marquerBati(s); },
   /** Niveau actuel d'un ouvrage, qu'il prenne ou non un emplacement. */
   lvOf(s, cat) { return cat === 'wall' ? s.wall : cat === 'relais' ? s.relais || 0 : cat === 'quai' ? this.quaiLv(s.index) : s.lv[cat]; },
   slotLabel(s, cat) {
@@ -342,6 +346,7 @@ export const economy = {
     if (cat === 'wall') return wallName(lv, this.paysEu(s.owner));
     if (cat === 'relais') return 'Relais d’étape';
     if (cat === 'quai') return 'Embarcadère';
+    if (s.bati) return slotName(cat, lv, { culture: s.bati.c, owner: s.bati.c, res: s.res, pays: s.bati.p });
     const owner = s.owner ? this.cultOf(s.owner) : 'hi';
     return slotName(cat, lv, { culture: cat === 'rel' ? this.culteDe(s) : s.culture, owner, res: s.res, pays: s.owner });
   },
@@ -489,7 +494,7 @@ export const economy = {
         if ((q.gc && !this.gcFeu(q, q.left)) || --q.left > 0) continue;
         s.queue.splice(k, 1);
         if (q.kind === 'build') {
-          if (q.cat === 'wall') s.wall = q.lv; else if (q.cat === 'relais') s.relais = q.lv; else if (q.cat === 'quai') s.quai = q.lv > 1 ? q.lv : true; else s.lv[q.cat] = q.lv; if (['relais', 'quai', 'port'].includes(q.cat)) this.voieNeuve(s.index);
+          if (q.cat === 'wall') s.wall = q.lv; else if (q.cat === 'relais') s.relais = q.lv; else if (q.cat === 'quai') s.quai = q.lv > 1 ? q.lv : true; else { if (q.cat === 'def' && !s.lv.def && !s.ft) this.marquerBati(s); s.lv[q.cat] = q.lv; } if (['relais', 'quai', 'port'].includes(q.cat)) this.voieNeuve(s.index);
           if (q.cat === 'rel' && q.lv === 1) s.relC = owner && this.shareOf(s, s.culture) < 0.999 && this.shareOf(s, this.cultOf(owner)) >= CULTE_SIEN ? this.cultOf(owner) : s.culture;   // trop peu des vôtres : on bâtit pour les gens du lieu
           s.building = displayBuilding(s);
           if (owner === this.player) notes.push({ type: 'build', site: s.index, fait: q.cat, text: `${s.name} : ${this.slotLabel(s, q.cat)} terminé` });

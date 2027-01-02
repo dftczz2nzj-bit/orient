@@ -120,7 +120,7 @@ export const commandants = {
         if (w?.pace) {
           s.ouvrage = (s.ouvrage || 0) + w.pace;
           if (s.ouvrage >= w.cost) {
-            s.ouvrage = 0; if (w.cat === 'redoute') { s.redoutes = w.lv; this.garnirRedoute(s); this._dispo = null; } else if (w.cat === 'wall') s.wall = w.lv; else { if (!s.lv.def) s.horsDef = true; s.lv.def = w.lv; } this.dirty = true;
+            s.ouvrage = 0; if (w.cat === 'redoute') { s.redoutes = w.lv; this.garnirRedoute(s); this._dispo = null; } else if (w.cat === 'wall') s.wall = w.lv; else { if (!s.lv.def) { s.horsDef = true; if (!s.ft) this.marquerBati(s); } s.lv.def = w.lv; } this.dirty = true;
             if (s.owner === this.player) notes.push({ type: 'build', site: s.index, fait: w.cat, text: w.cat === 'redoute' ? `${s.name} : la garnison a élevé une redoute (${w.lv})` : `${s.name} : la garnison a élevé ${w.cat === 'wall' ? 'les remparts' : 'les défenses'} (niveau ${w.lv})` });
           }
         }

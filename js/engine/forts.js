@@ -49,6 +49,6 @@ export const forts = {
   poserFort(f) {
     const T = FORTS[f.ft], c = f.colle ? this.surRoute(f.lat, f.lon, 20, 2) : null, R = c ? [{ sur: c.sur, km: 0, de: f.mere }] : this.raccords(f.lat, f.lon, f.owner, 1, FORT.terre), B = this.brancher(R.length ? R : [{ i: f.mere, km: 0 }], f.owner), q = c || f;
     const s = this.ajouterLieu({ id: `f${(this.fondees || []).length + 1}`, kind: 'pont', car: 1, ft: 1, name: f.nom, lat: Math.round(q.lat * 1000) / 1000, lon: Math.round(q.lon * 1000) / 1000, coastal: false, ...B.d }); B.finir(s.index);
-    s.owner = f.owner; s.content = 65; s.lv.def = T.def; s.wall = T.wall; s.building = 'fort'; s.tech = this.sites[f.mere].tech; if (f.owner === this.player && this.vis) this.vis[s.index] = 1; this.recompute(); return s;
+    s.owner = f.owner; s.content = 65; s.lv.def = T.def; s.wall = T.wall; s.building = 'fort'; this.marquerBati(s); s.tech = this.sites[f.mere].tech; if (f.owner === this.player && this.vis) this.vis[s.index] = 1; this.recompute(); return s;
   },
 };

@@ -74,7 +74,7 @@ export const raccords = {
   poserCarrefour(c, pid) {
     const [a, b] = c.sur, S = this.sites, v = S.filter((s) => s.kind === 'ville' && s.owner === pid).reduce((m, s) => (!m || long(s, c) < long(m, c) ? s : m), null) || S[c.de], base = `Carrefour ${/^[AEIOUYÉÈÊÂÎÔH]/i.test(v.name) ? 'd’' : 'de '}${v.name}`, pris = new Set(S.map((s) => s.name)); let nom = base; for (let k = 2; pris.has(nom); k++) nom = `${base} ${k}`;
     const s = this.ajouterLieu({ id: `f${(this.fondees || []).length + 1}`, kind: 'pont', car: 1, name: nom, lat: Math.round(c.lat * 1000) / 1000, lon: Math.round(c.lon * 1000) / 1000, coastal: false, voisins: [a, b], coupe: 1 });
-    s.owner = pid; s.content = 65; s.building = 'none'; s.tech = S[c.de].tech; this.couperRoute(a, b, s.index); if (this.known && pid === this.player && this.vis) this.vis[s.index] = 1; return s.index;
+    s.owner = pid; this.marquerBati(s); s.content = 65; s.building = 'none'; s.tech = S[c.de].tech; this.couperRoute(a, b, s.index); if (this.known && pid === this.player && this.vis) this.vis[s.index] = 1; return s.index;
   },
   /** Un lieu neuf vient d'être posé sur la route [a, b] : même niveau de part et d'autre, et tous les trajets passent par lui. */
   couperRoute(a, b, n) {

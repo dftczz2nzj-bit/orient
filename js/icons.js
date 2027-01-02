@@ -99,14 +99,24 @@ export const plat = (k) => {
 };
 /** Ville ouverte (urb), ville murée (fort) ou fort (def) à plat, dans le style du lieu, au niveau livré le plus proche. */
 export function villePlate(cat, s, lv) {
+  if (cat === 'def' && s.bati) s = { ...s, culture: s.bati.c, owner: s.bati.p };   // un fort garde le style de son bâtisseur
   let st = styleCarte(s); if (cat === 'def' && !st.startsWith('eu')) st = FORTS[st] || 'mu';
   const l = Math.max(1, Math.min(5, lv || 1)); for (let d = 0; d < 5; d++) for (const n of [l - d, l + d]) if (BIMG.has(`b_c${cat}_${st}_${n}`)) return `b_c${cat}_${st}_${n}`;
+  return null;
+}
+/** Un pont, un bac, un quai ou un carrefour, dans le style de qui l'a bâti ; null si ce style n'a pas d'image : celui de la région sert. */
+const OUVR = { hi: 'in', sk: 'in', ar: 'pm', pe: 'pm', af: 'af', zh: 'ea', ko: 'ea', ja: 'ea', bu: 'sea', ma: 'sea', no: 'st', eu: 'eu' };
+function ouvrageDe(s, k) {
+  const m = /^b_(pont|bac|quai|car)(?:_[a-z]+)?(?:_(\d))?$/.exec(k); if (!m) return null;
+  const la = s.lat, lo = s.lon, c = s.bati.c, tibet = c === 'no' && la >= 26 && la < 37 && lo >= 78 && lo <= 103;
+  const r = tibet ? 'hm' : c === 'pe' && lo >= 68 && lo < 97 && la < 35.5 ? 'in' : OUVR[c];
+  for (const q of { hm: ['hm', 'st'], in: m[1] === 'bac' ? ['pm'] : ['in'], st: ['st', 'pm'] }[r] || [r]) { const x = plat(`b_${m[1]}_${q}${m[2] ? `_${m[2]}` : ''}`); if (BIMG.has(x) && aPlat(x)) return x; }
   return null;
 }
 /** L'image d'un lieu sur la carte et dans sa fiche : celle à plat au niveau le plus proche, à défaut l'ancienne. */
 export function carteKey(s) {
   const k = siteBuildingKey(s); if (!k) return k;
-  const m = /^b_(urb|fort|def)_/.exec(k); if (!m) return plat(k);
+  const m = /^b_(urb|fort|def)_/.exec(k); if (!m) return (s.bati && ouvrageDe(s, k)) || plat(k);
   return villePlate(m[1], s, m[1] === 'def' ? s.lv?.def : s.lv?.urb) || k;
 }
 /** Vrai pour une image à plat : elle se pose sur la carte sans ombre. */

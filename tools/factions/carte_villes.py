@@ -71,7 +71,7 @@ L += [[f'b_cfort_{k}_{l}', f'{n} · {HV[l]} fortifié{"" if l < 4 else "e"} (niv
 L += [[f'b_cdef_{k}_{l}', f'{n} · {FN[l]} (niveau {l})', G3, texte(l, fort(l, q, w, k2)), 'buildings', N] for k, (n, q, w, k2) in D.items() for l in range(1, 6)]
 assert len(L) == 240, len(L)
 # ponts, quais, campagnes : mêmes régions et mêmes niveaux que les anciennes images, clé précédée d'un c
-RG = {'af': 'Afrique de l’Est', 'pm': 'Moyen-Orient', 'in': 'Inde', 'ea': 'Asie de l’Est', 'sea': 'Asie du Sud-Est', 'st': 'Steppe', 'hm': 'Himalaya'}
+RG = {'eu': 'Europe', 'af': 'Afrique de l’Est', 'pm': 'Moyen-Orient', 'in': 'Inde', 'ea': 'Asie de l’Est', 'sea': 'Asie du Sud-Est', 'st': 'Steppe', 'hm': 'Himalaya'}
 PONT = {
  'af': ('an old Ethiopian footbridge, a single brown stone arch with a low parapet', 'an old Ethiopian fortified bridge, four round brown stone arches, one round guard tower with a golden straw roof at one end', 'a great Ethiopian fortified bridge, seven round brown stone arches, one tall battlemented gate tower with a red pennant at each end'),
  'pm': ('a simple Persian bridge, two low pointed arches of ochre brick with a turquoise tiled band', 'a fortified Persian bridge, five pointed arches of ochre brick, one square tower with a turquoise dome in the middle', 'a great Persian bridge, two storeys of many pointed ochre brick arches, a tall tower with a turquoise dome at each end'),
@@ -80,6 +80,7 @@ PONT = {
  'sea': ('a small yellow bamboo bridge on thin stilts with a little golden thatched shelter', 'a brown teak bridge on tall stilts with one guard house with a red pointed roof and a palisade gate', 'a great brown teak bridge on tall stilts, a carved red and gold roofed gate at each end and a roofed pavilion in the middle'),
  'hm': ('a Tibetan rope bridge hanging between two grey stone posts with a line of blue, white, red, green and yellow prayer flags', 'a Himalayan timber cantilever bridge on grey stone piers, one white stone guard tower with a red band and a golden top at one end', 'a great Himalayan covered timber bridge, a tall white stone gate tower with a red band and a golden roof at each end, lines of coloured prayer flags'),
 }
+PONT_EU = ('a European colonial bridge, two low round arches of pale grey stone with a plain parapet and one iron lantern', 'a European fortified bridge, four round arches of pale grey stone, one square guard house with a slate blue roof and a small red pennant at one end', 'a great European fortified bridge, seven round arches of pale grey stone, a tall square gate tower with a slate blue pointed roof at each end, red pennants')
 PN = {1: 'pont simple', 2: 'pont fortifié', 3: 'grand pont fortifié'}
 TRAV = [('gue_af', 'Gué · Afrique de l’Est', 'a straight line of flat brown stepping stones between two tall wooden marker poles with red cloth'),
  ('gue_st', 'Gué · Steppe et Moyen-Orient', 'one long low horizontal row of ten separate flat grey stones seen from the side, a stone cairn with a tall pole and a blue cloth at each end, no hills, no horizon, no shore'),
@@ -137,6 +138,9 @@ def texte2(v, eau=0):   # eau : le fleuve ou la mer est déjà dessiné sur la c
 G4, G5, G6 = '★ Carte 4 · Ponts, gués et bacs', '★ Carte 5 · Quais', '★ Carte 6 · Campagnes'
 ROM = {1: 'I', 2: 'II'}; M = []
 M += [[f'b_cpont_{r}_{l}', f'{RG[r]} · {PN[l]}', G4, texte2(PONT[r][l - 1], 2)] for r in PONT for l in (1, 2, 3)]
+M += [[f'b_cpont_eu_{l}', f'Europe · {PN[l]}', G4, texte2(PONT_EU[l - 1], 2)] for l in (1, 2, 3)]
+EU = ('European colonial', 'cream warehouse with a slate blue roof and green shutters', 'round green trees', 'brown longboat with a white sail and a red and blue hull')
+M += [[f'b_cquai_eu_{l}', f'Europe · {QN[l]} (niveau {l})', G5, texte2(quai(l, *EU), 1)] for l in (1, 2, 3)] + [['b_ccar_eu', 'Carrefour · Europe', G6, texte2(car(*EU[:3]))]]
 M += [['b_c' + k, n, G4, texte2(v, 2 if k == 'pontons' else 1)] for k, n, v in TRAV]
 M += [[f'b_cquai_{r}_{l}', f'{RG[r]} · {QN[l]} (niveau {l})', G5, texte2(quai(l, *LIEU[r]), 1)] for r in LIEU if r != 'st' for l in (1, 2, 3)]
 for nom, k, f in (('Ferme', 'ferme', ferme), ('Plantation', 'plant', plant), ('Mine', 'mine', mine), ('Camp forestier', 'foret', foret)):
@@ -144,7 +148,7 @@ for nom, k, f in (('Ferme', 'ferme', ferme), ('Plantation', 'plant', plant), ('M
 for nom, k, f in (('Camp de défricheurs', 'camp', camp), ('Carrefour', 'car', car)): M += [[f'b_c{k}_{r}', f'{nom} · {RG[r]}', G6, texte2(f(*LIEU[r][:3]))] for r in LIEU]
 M += [['b_c' + k, n, G6, texte2(v, k[:6] == 'perles')] for k, n, v in DIV]
 BIS = {'b_cpontons', 'b_cgue_ea', 'b_cgue_st'}   # première version ratée : on demande la deuxième
-assert len(M) == 108, len(M); L += [x + ['buildings', 2 if x[0] in BIS else N] for x in M]; assert len({x[0] for x in L}) == 348; L = [x for x in L if x[0] not in RECUS]
+assert len(M) == 115, len(M); L += [x + ['buildings', 2 if x[0] in BIS else N] for x in M]; assert len({x[0] for x in L}) == 355; L = [x for x in L if x[0] not in RECUS]
 NEG = 'isometric, three quarter view, corner view, side walls, perspective, 3d render, photo, monochrome, sepia only, colourless, realistic lighting, dark shadow, cast shadow, ground slab, rocks, cliff, island, pedestal, landscape, sky, clouds, people, animals, text, letters, signature, frame, border, sheet of paper, scroll, torn paper, coloured background, blurry, modern buildings'
 if __name__ == '__main__':
     s = open(F, encoding='utf-8').read(); D0, D1 = '// début essai ville\n', '// fin essai ville\n'
