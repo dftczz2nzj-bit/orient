@@ -26,7 +26,7 @@ MW = o('fine arched eyebrows', 'deep set dark eyes', 'heavy eyelids', 'laugh lin
 EX = o('a sharp wary gaze', 'a calm wise look', 'a slight ironic smile', 'a severe frown', 'a dreamy thoughtful look', 'a proud raised chin', 'a warm open smile', 'tired but steady eyes', 'a hard cold stare', 'an amused raised eyebrow', 'a worried look', 'a stern tight mouth', 'a gentle kind expression', 'a sly sideways glance', 'a determined look', 'a melancholy look', 'a haughty look')
 POSE = o('Three quarter view turned to the left', 'Three quarter view turned to the right', 'Facing the viewer directly', 'Near profile view turned to the left', 'Three quarter view turned to the right with the head slightly tilted', 'Near profile view turned to the right', 'Facing the viewer with the head slightly lowered')
 # le costume est l'uniforme de la faction : le même pour tous, à un détail près
-COUL = o('worn exactly like this', 'in a slightly lighter shade', 'a little worn and faded', 'in a slightly darker shade', 'clean and new', 'with one small extra ornament')
+COUL = o('exactly as described', 'in a slightly lighter shade', 'a little worn and faded', 'in a slightly darker shade', 'clean and new', 'exactly as described with one small extra ornament')
 UNI = {'{white|red} turban': 'white turban', '{crimson|peacock blue|gold|emerald} silk': 'crimson silk', '{gold|blue|crimson} brocade': 'gold brocade', '{saffron|ochre|dark orange} robe': 'saffron robe'}   # couleurs fixées
 AGES = '{about thirty years old|'
 def varier(t, c, arch):
@@ -41,7 +41,7 @@ def varier(t, c, arch):
     vieux = 'sixty years old|about fifty' in age               # moines et sages : ils restent âgés
     qui = (PW if f else PM) if not vieux else o('a thin old man of about seventy with deep wrinkles', 'a heavy man of about fifty five', 'a gaunt man of about sixty five', 'a broad faced man of about sixty', 'a small frail man of about seventy five')
     return (f'Engraved portrait of one adult {"woman" if f else "man"}, {qui}, {role}. {"She" if f else "He"} has {visage}, {'' if 'skin' in role else TEINT[c] + ', '}{MW if f else MM}{", " + reste if reste else ""} and {EX}. '
-            + f'The costume is the same for every member of this group, {COUL}. ' + 'Every layer of clothing is worn closed and covers the neck line, chest and shoulders. ' + POSE +
+            + f'The costume is {COUL}. ' + 'Every layer of clothing is worn closed and covers the neck line, chest and shoulders. ' + POSE +
             ', close head and shoulders framing, the face large and evenly lit, the shoulders spanning the whole width of the picture and the clothing continuing past the bottom edge. A distinct individual with a memorable face. Behind the figure only plain pure white, empty and even')
 def n_own(k): return sorted(i for i in range(1, 41) if f'p_{k}_{i}' in HAVE)
 BUT = 25   # visages visés par faction, tous compris
