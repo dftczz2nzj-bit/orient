@@ -93,6 +93,7 @@ export function styleCarte(s) {
 /** La version à plat d'une image, au niveau le plus proche ; à défaut l'image elle-même. */
 export const plat = (k) => {
   const c = `b_c${k.slice(2)}`; if (BIMG.has(c)) return c;
+  if (c.startsWith('b_cgue_') && BIMG.has('b_cgue_af')) return 'b_cgue_af';   // gué sans image à lui : des planches entre deux mâts
   const m = /^(.*_)(\d)$/.exec(c); if (m) for (let d = 1; d < 3; d++) for (const n of [+m[2] - d, +m[2] + d]) if (BIMG.has(m[1] + n)) return m[1] + n;
   return k;
 };
