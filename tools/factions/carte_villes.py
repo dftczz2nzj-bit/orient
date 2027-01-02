@@ -65,11 +65,11 @@ def texte(l, v, sans=''):
             'Fine sepia ink outlines filled with flat washes of rich coloured ink, each colour clearly visible on roofs, domes and walls, on warm parchment toned stone. Matte aged ink colours, bold simple shapes readable at tiny size. '
             'Centered alone on a plain empty white background, no perspective, no ground, no landscape, no sky, no people, no text, no frame' + sans + '.')
 N = 1; G1, G2, G3 = '★ Carte 1 · Villes sans muraille', '★ Carte 2 · Villes fortifiées', '★ Carte 3 · Forts'
-RECUS = {f'b_curb_{k}_1' for k in C} | {f'b_cfort_{k}_4' for k in C}
+RECUS = {k[:-2] for k in __import__('json').load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets/v2/buildings/manifest.json')))}   # déjà livrées dans le jeu
 L = [[f'b_curb_{k}_{l}', f'{n} · {HV[l]} (niveau {l})', G1, texte(l, ouverte(l, q, h, v, m, M, pal), ', no city wall'), 'buildings', N] for k, (n, q, h, v, m, M, pal, w, c) in C.items() for l in range(1, 6)]
 L += [[f'b_cfort_{k}_{l}', f'{n} · {HV[l]} fortifié{"" if l < 4 else "e"} (niveau {l})', G2, texte(l, muree(l, q, h, v, m, M, pal, w, c)), 'buildings', N] for k, (n, q, h, v, m, M, pal, w, c) in C.items() for l in range(1, 6)]
 L += [[f'b_cdef_{k}_{l}', f'{n} · {FN[l]} (niveau {l})', G3, texte(l, fort(l, q, w, k2)), 'buildings', N] for k, (n, q, w, k2) in D.items() for l in range(1, 6)]
-L = [x for x in L if x[0] not in RECUS]; assert len(L) == 202, len(L)
+assert len(L) == 240, len(L)
 # ponts, quais, campagnes : mêmes régions et mêmes niveaux que les anciennes images, clé précédée d'un c
 RG = {'af': 'Afrique de l’Est', 'pm': 'Moyen-Orient', 'in': 'Inde', 'ea': 'Asie de l’Est', 'sea': 'Asie du Sud-Est', 'st': 'Steppe', 'hm': 'Himalaya'}
 PONT = {
@@ -143,7 +143,7 @@ for nom, k, f in (('Ferme', 'ferme', ferme), ('Plantation', 'plant', plant), ('M
     M += [[f'b_c{k}_{r}_{l}', f'{nom} {ROM[l]} · {RG[r]}', G6, texte2(f(l, r, *LIEU[r][:3]))] for r in LIEU if not (k == 'foret' and r == 'af') for l in (1, 2)]
 for nom, k, f in (('Camp de défricheurs', 'camp', camp), ('Carrefour', 'car', car)): M += [[f'b_c{k}_{r}', f'{nom} · {RG[r]}', G6, texte2(f(*LIEU[r][:3]))] for r in LIEU]
 M += [['b_c' + k, n, G6, texte2(v, k[:6] == 'perles')] for k, n, v in DIV]
-assert len(M) == 108, len(M); L += [x + ['buildings', N] for x in M]; assert len({x[0] for x in L}) == 310
+assert len(M) == 108, len(M); L += [x + ['buildings', N] for x in M]; assert len({x[0] for x in L}) == 348; L = [x for x in L if x[0] not in RECUS]
 NEG = 'isometric, three quarter view, corner view, side walls, perspective, 3d render, photo, monochrome, sepia only, colourless, realistic lighting, dark shadow, cast shadow, ground slab, rocks, cliff, island, pedestal, landscape, sky, clouds, people, animals, text, letters, signature, frame, border, sheet of paper, scroll, torn paper, coloured background, blurry, modern buildings'
 if __name__ == '__main__':
     s = open(F, encoding='utf-8').read(); D0, D1 = '// début essai ville\n', '// fin essai ville\n'

@@ -81,10 +81,30 @@ export function siteBuildingKey(site) {
   }
   return buildingKey('urb', cult, 1, site.owner) || null;
 }
+// Images à plat de la carte (b_curb_, b_cfort_, b_cdef_ et l'ancienne clé avec un c devant) ; les fiches gardent les images en relief.
+const FORTS = { ar: 'ar', ma: 'ar', af: 'ar', zh: 'zh', ko: 'zh', no: 'zh', bu: 'zh', ja: 'ja' };
+/** Style d'un lieu sur la carte : une puissance européenne a le sien ; l'Inde de culture persane est moghole, le bas Gange et l'Assam bengalis. */
+export function styleCarte(s) {
+  const c = s.culture || 'hi', la = s.lat, lo = s.lon;
+  if (c === 'eu') return BIMG.has(`b_curb_eu${s.owner}_1`) ? `eu${s.owner}` : 'eupt';
+  if ((c === 'hi' || c === 'pe') && lo >= 87 && lo < 97 && la >= 21 && la < 28.5) return 'as';
+  return c === 'pe' && lo >= 70 && lo < 90 && la < 35.5 ? 'mu' : c;
+}
+/** L'image d'un lieu sur la carte : celle à plat au niveau le plus proche, à défaut l'ancienne. */
+export function carteKey(s) {
+  const k = siteBuildingKey(s); if (!k) return k;
+  const m = /^b_(urb|fort|def)_/.exec(k); if (!m) { const c = `b_c${k.slice(2)}`; return BIMG.has(c) ? c : k; }
+  let st = styleCarte(s); if (m[1] === 'def' && !st.startsWith('eu')) st = FORTS[st] || 'mu';
+  const l = Math.max(1, Math.min(5, (m[1] === 'def' ? s.lv?.def : s.lv?.urb) || 1));
+  for (let d = 0; d < 5; d++) for (const n of [l - d, l + d]) if (BIMG.has(`b_c${m[1]}_${st}_${n}`)) return `b_c${m[1]}_${st}_${n}`;
+  return k;
+}
+/** Vrai pour une image à plat : elle se pose sur la carte sans ombre. */
+export const aPlat = (k) => /^b_c(urb|fort|def|pont|pontons|glace|gue|bac|quai|camp|prosp|car|ferme|mine|plant|foret|perles|saline)(_|$)/.test(k);
 /** Première image livrée parmi ces clés, ou null. */
 export const haveB = (...keys) => keys.find((x) => BIMG.has(x)) || null;
 /** Petite traversée d'une route : pont, pontons, gue, bac ou glace, dans le style de la région ; null tant que l'image n'existe pas. */
-export function crossKey(type, la, lo) {
+function traversee(type, la, lo) {
   const af = (lo < 44 && la < 25) || (la < 12 && lo < 52), inde = lo >= 68 && lo < 95 && la < 27, steppe = la >= 38 && lo >= 45 && lo <= 118;
   const st = la >= 27 && lo >= 70 && lo <= 100 ? 'hm' : lo >= 100 && la >= 22 ? 'ea' : lo >= 95 && la < 22 ? 'sea' : 'pm';
   if (type === 'pontons') return haveB('b_pontons'); if (type === 'glace') return haveB('b_glace');
@@ -92,6 +112,7 @@ export function crossKey(type, la, lo) {
   if (type === 'bac') return haveB(`b_bac_${af ? 'af' : st}`);
   return haveB(...(af ? ['b_pont_af_1'] : inde ? ['b_pont_in_1'] : []), `b_pont_${st}_1`);
 }
+export function crossKey(type, la, lo) { const k = traversee(type, la, lo), c = k && `b_c${k.slice(2)}`; return c && BIMG.has(c) ? c : k; }
 /** Image d'un bâtiment nommé (palais, monument, quartier), ou '' tant qu'elle n'est pas dessinée. */
 export const bImg = (...keys) => { const k = keys.find((x) => BIMG.has(x)); return k ? `<img class="bimg" loading="lazy" src="assets/v2/buildings/${k}_1.webp?v=13" alt="">` : ''; };
 /** Quartier marchand, selon la confrérie qui le tient et son niveau (1 à 3). */

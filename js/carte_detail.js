@@ -14,7 +14,7 @@ import { embouchures, dessinerCote } from './embouchures.js';
 import { dessinerCanaux, bouchesCanaux } from './canaux_trait.js';
 import { dessinerBassins } from './bassins.js';
 import { cours } from './tracer.js';
-import { siteBuildingKey } from './icons.js';
+import { carteKey } from './icons.js';
 
 const col = (q, k = 1) => `rgb(${(POLITIES[q]?.rgb || [150, 140, 120]).map((v) => Math.round(v * k)).join(',')})`;
 const ENCRE = '#2a1a10', PAPIER = '#fbf4de';
@@ -131,7 +131,7 @@ export function dessinerScene(ctx, g, C, V, o) {
     if (h === -2) { ctx.beginPath(); ctx.moveTo(x - 6, y + 3); ctx.quadraticCurveTo(x, y - 6, x + 6, y + 3); ctx.strokeStyle = PAPIER; ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = s.owner ? col(s.owner, 0.8) : '#6b5a44'; ctx.lineWidth = 2.6; ctx.stroke(); if (e > 110) N.push([s.name, x, y + 13, 10, 0]); continue; }
     if (!on && !libre(x, y - h * 0.2, h * 1.3, h * 1.1)) { if (libre(x, y, 4, 4)) { ctx.beginPath(); ctx.arc(x, y, 2.2, 0, 7); ctx.fillStyle = PAPIER; ctx.fill(); ctx.strokeStyle = ENCRE; ctx.lineWidth = 1; ctx.stroke(); } continue; }
     // de tout près, la ville peinte du jeu
-    const k = e >= 130 && siteBuildingKey(s), im = k && image(k, o.redraw);
+    const k = e >= 130 && carteKey(s), im = k && image(k, o.redraw);
     if (im) { const w = Math.min(150, e * 0.32 * (0.8 + 0.12 * importance(s))), hh = w * im.naturalHeight / im.naturalWidth; ctx.drawImage(im, x - w / 2, y - hh * 0.72, w, hh); pris.push([x, y - hh * 0.22, w * 0.8, hh * 0.8]); N.push([s.name, x, y + hh * 0.28 + 9, 14, v.cap ? 9 : importance(s)]); if (s.owner) { ctx.fillStyle = col(s.owner); ctx.strokeStyle = PAPIER; ctx.lineWidth = 2; ctx.beginPath(); ctx.rect(x + w * 0.3, y - hh * 0.7, 14, 9); ctx.fill(); ctx.stroke(); } }
     else { dessinVille(ctx, x, y, h, s, v.cap); pris.push([x, y - h * 0.3, h * 1.7, h * 1.4]); N.push([s.name, x, y + h * 0.35 + 8, v.cap ? 13.5 : importance(s) >= 3 ? 12.5 : 11.5, v.cap ? 9 : importance(s)]); }
     if (s.owner === g.player && s.rang && s.rang !== 'nu') { const r = Math.max(4.5, h * 0.36), a = im ? x - 34 : x + h * 0.95, b = im ? y - 30 : y - h * 0.75; ctx.beginPath(); ctx.moveTo(a - r, b - r); ctx.lineTo(a + r, b - r); ctx.lineTo(a + r, b + r * 0.3); ctx.lineTo(a, b + r * 1.3); ctx.lineTo(a - r, b + r * 0.3); ctx.closePath(); ctx.fillStyle = s.rang === 'cit' ? '#c8372d' : s.rang === 'bast' ? '#178a86' : '#2f5d8c'; ctx.fill(); ctx.strokeStyle = PAPIER; ctx.lineWidth = 1.5; ctx.stroke(); }

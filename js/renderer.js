@@ -29,7 +29,7 @@ import { drawSeasonSprites } from './saisonsprites.js';
 import { calquesView, calquesPrets, oublierCalques, renderCalque, calqueSig } from './calques.js';
 import { TileCache, renderBase } from './livetiles.js';
 import { yearClimate, weather, regionAt } from './climat.js';
-import { siteBuildingKey, crossKey } from './icons.js';
+import { carteKey, aPlat, crossKey } from './icons.js';
 import { drawLevelBadge, onUnitLoad } from './unitsprites.js';
 import { reliefKey } from './relief_keys.js';
 import { loadDecorSprites, decorKey, mountKey, decorImg, assignVariants, DECOR_MAP, SHIP_BY, FAUNA, SEA_KINDS } from './decorsprites.js';
@@ -1197,7 +1197,7 @@ export class MapRenderer {
       }
       const selected = game.selected === site.index;
 
-      const bk = siteBuildingKey(site);
+      const bk = carteKey(site);
       if (bk) {
         let im = this.bimgs.get(bk);
         if (!im) { im = new Image(); im.onload = () => this.requestDraw(); im.src = `assets/v2/buildings/${bk}_1.webp?v=12`; this.bimgs.set(bk, im); }
@@ -1243,7 +1243,7 @@ export class MapRenderer {
    * coul : la couleur du maître, pour le liseré. Renvoie l'image, son échelle et sa marge.
    */
   detache(key, im, w, h, coul) {
-    const z = this.dpr || 1, st = this.reliefV || 'ombre', K = this.reliefK ?? 1, M = this._encre ||= new Map(), W = Math.min(900, Math.round(2 ** (Math.ceil(Math.log2(Math.max(8, w * z)) * 2) / 2))), f = W / w, k = `${key}|${W}|${st}|${K}|${st === 'lisere' ? coul : ''}`; let c = M.get(k); if (c) return [c, f];
+    const z = this.dpr || 1, st = (!this.reliefV || this.reliefV === 'ombre') && aPlat(key) ? 'plat' : this.reliefV || 'ombre', K = this.reliefK ?? 1, M = this._encre ||= new Map(), W = Math.min(900, Math.round(2 ** (Math.ceil(Math.log2(Math.max(8, w * z)) * 2) / 2))), f = W / w, k = `${key}|${W}|${st}|${K}|${st === 'lisere' ? coul : ''}`; let c = M.get(k); if (c) return [c, f];
     const H = Math.round(h * f), p = Math.ceil(W * 0.45) + 2, s = this.softImg(key, im, W / z); c = document.createElement('canvas'); c.width = W + 2 * p; c.height = H + 2 * p; const q = c.getContext('2d'); q.imageSmoothingQuality = 'high';
     // une silhouette unie du dessin, floutée ou décalée
     const forme = (col) => { const t = document.createElement('canvas'); t.width = c.width; t.height = c.height; const x = t.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(s, p, p, W, H); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, t.width, t.height); return t; };
@@ -1317,7 +1317,7 @@ export class MapRenderer {
       ctx.font = `${L.italic && !cf ? 'italic ' : ''}${bold ? '700' : '500'} ${size + (cf ? 1 : 0)}px ${cf ? `"${cf}", ` : ''}${L.font}`;
       const text = c.site.name;
       const tw = ctx.measureText(text).width;
-      const spr = siteBuildingKey(c.site) && this.bimgs.get(siteBuildingKey(c.site)) && this.bimgs.get(siteBuildingKey(c.site)).complete;
+      const spr = !!this.bimgs.get(carteKey(c.site))?.complete;
       const cap = c.site.owner && game.polities && game.polities[c.site.owner]?.capital === c.site.index, prod = c.site.kind !== 'ville' && c.site.kind !== 'pont' && s >= 30;
       const r = game.vierge(c.site) ? Math.max(3.5, this.spriteW(c.site) * 0.13) * 1.45 : spr ? Math.max(this.spriteW(c.site) * 0.12, this.fanionR(c.site) * 0.75) : this.markerSize(c.site);
       const x = c.sx;
