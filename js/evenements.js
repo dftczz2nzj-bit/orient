@@ -14,12 +14,16 @@ const RULES = [
   [/démasqu|en plein complot|exécuté/, 'demasque'], [/prise par|cède \d+ lieux/, 'prise', 1], [/mutinée|dispersée faute|solde impayée/, 'mutinerie'], [/^Siège de/, 'siege', 1],
   [/grande campagne/, 'campagne'], [/paie le chauth|sous la protection|tribut secret à/, 'tribut'], [/^La flotte de .* revient/, 'presents'], [/expulsés :|trouvent refuge|quittent /, 'exil'],
   [/[Cc]orsaire|^Prise en mer|^Descente de/, 'corsaires'], [/fermé par la neige/, 'neige'], [/la mousson n’est pas venue|la sécheresse brûle/, 'disette'], [/^Vos greniers s’ouvrent/, 'greniers'], [/n’est plus ravitaillée/, 'convois'], [/manque de vivres/, 'vivres'], [/métropole/, 'renforts'], [/^Route .*(perdue|coupée)/, 'route'], [/s’installent à/, 'marchands'], [/: technologie niveau/, 'savoir'],
+  [/^Congrès de paix chez .* signent/, 'congres'], [/congrès de paix se sépare/, 'rupture'], [/^Razzia|razzia/, 'razzia'], [/[Pp]risonniers? .*(libér|rentr|rachet)|relâche .* des vôtres/, 'liberes'], [/[Mm]ilice/, 'milice'], [/cesse toute affaire|ferment boutique/, 'greve'],
+  [/^L’expédition rentre/, 'expedition'], [/^Expédition vers .* étape/, 'etape'], [/^Vos éclaireurs reviennent/, 'eclaireurs'], [/ est achevé : \d+ ouvrages/, 'ouvrage'], [/maison mère .*s’installe|installe sa maison mère/, 'maison'], [/^Concession terminée/, 'concession'],
+  [/^(Canal|Aménagement|Isthme).* est ouvert$/, 'canal'], [/vos barges et vos marchands y chargent/, 'quai'], [/: l’eau (arrive|coule)/, 'eau'], [/^La route .* est ouverte|^Une route est née/, 'chemin'],
+  [/on a trouvé .* gisement|: on a trouvé/, 'filon'], [/filon est épuisé/, 'epuise'], [/la mine est ouverte/, 'mine'], [/l’installation a échoué|colonie militaire est abandonnée/, 'abandon'], [/est devenu une ville|^La ville de .* est fondée/, 'bourg'], [/nouveau village se fonde|premiers champs sont cultivés/, 'village'], [/premières récoltes|récoltes \+/, 'recolte'],
 ];
 export const EVENT_KEYS = [...new Set(RULES.map((r) => r[1])), 'victoire', 'defaite', 'naval'];
 /** [clé de l'image, rang] d'une nouvelle, ou null. */
 export function evOf(n, g) {
   if (n.ev) return [n.ev, 0]; const s = n.site != null ? g.sites[n.site] : null, cul = (k) => `${k}_${s && ['prise', 'siege', 'revolte'].includes(k) ? famOf(s.owner && POLITIES[s.owner]?.culture === s.culture ? s.owner : null, s.culture) : famOf(n.p?.[0] || g.player)}`;
-  if (n.won !== undefined) return [n.sea ? 'naval' : `${n.won ? 'victoire' : 'defaite'}_${famOf(g.player)}`, 8]; const i = RULES.findIndex(([re]) => re.test(n.text)); if (i < 0) return null;
+  if (/la milice (tient bon|est débordée)/.test(n.text)) return ['milice', 9]; if (n.won !== undefined) return [n.sea ? 'naval' : `${n.won ? 'victoire' : 'defaite'}_${famOf(g.player)}`, 8]; const i = RULES.findIndex(([re]) => re.test(n.text)); if (i < 0) return null;
   if (/^Marj|Empire ottoman déclare la guerre à Sultanat mamelouk/.test(n.text) && g.date.year < 1518) return ['h_marj', 1]; return [RULES[i][2] ? cul(RULES[i][1]) : RULES[i][1], i];
 }
 /** Image d'une nouvelle ; les puissances européennes ont parfois leur propre version. */

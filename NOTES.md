@@ -385,3 +385,8 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 ## 61. Chemins des lieux neufs
 - `raccords` : greffe aussi sur les routes dont un seul bout est à nous (`routesFrontiere`), de notre côté (le lieu visible le plus proche est à nous). Le second chemin doit mener chez soi et ne pas doubler ce que le réseau relie déjà (`parLaRoute`, `RAC.double`).
 - `pointsRoute` rend le trait vraiment dessiné (virages arrondis). `pointsAVenir(a, b)` : tracé d'un chemin à naître, pour tous les aperçus.
+
+## 62. Images de janvier 2027
+- Intégrées : 132 « Manquantes », 6 monuments, la Russie, les portraits typés, 9 galants refaits. À refaire (groupe « Europe 0 · À refaire ») : `RATEES` dans `europe_img.py`.
+- `regKey(pre, lieu, n)` (icons.js) : image d'un ouvrage dans le style de la région, sinon d'une région voisine. Carte : camp de défricheurs, prospecteurs, carrefour, embarcadère. `FINI` garde le fer et la canne pour deux produits finis, à retirer quand `r_fab_outils` et `r_fab_douceurs` seront refaits.
+- Nouvelles illustrées : règles dans `evenements.js` ; test_images vérifie les clés.

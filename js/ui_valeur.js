@@ -9,7 +9,7 @@ import { TOLLS } from './engine/trade.js';
 import { EAUX } from './engine/eaux.js';
 import { PRIVS, SEUIL } from './engine/privileges.js';
 import { PROS, prosLv } from './engine/peuples.js';
-import { resImg } from './icons.js';
+import { resImg, bImg, regKey } from './icons.js';
 import { project } from './geo.js';
 import { surPC, PANEL } from './pc.js';
 
@@ -98,8 +98,8 @@ export const VALEUR_UI = {
   /** L'eau : ce qu'on peut faire ici. */
   eauHtml(s, own) {
     const g = this.g; if (g.regle < 2 || !own || s.kind === 'pont' || s.kind === 'mer') return ''; const L = [], fait = Object.keys(EAUX).filter((k) => s[EAUX[k].champ]).map((k) => EAUX[k].nom.toLowerCase());
-    for (const k in EAUX) { const P = g.eauPlan(k, s.index); if (P.cost) L.push(`<div class="row"><span class="grow"><b>${EAUX[k].nom}</b><br><small class="fx">${EAUX[k].text}${P.de != null ? `, depuis ${esc(g.sites[P.de].name)} (${P.km} km)` : ''}</small></span>${bt('eauFaire', `${n0(P.cost)} or · ${P.months} mois`, { k, i: s.index }, P.ok ? '' : P.reason, 'mini')}</div>`); }
-    if (s.kind !== 'ville') { const P = g.irrigPlan(s.index); if (P.cost) L.push(`<div class="row"><span class="grow"><b>Irrigation</b><br><small class="fx">+25 % de vivres, un niveau de plus</small></span>${bt('eauIrr', `${n0(P.cost)} or · ${P.months} mois`, { i: s.index }, P.ok ? '' : P.reason, 'mini')}</div>`); }
+    for (const k in EAUX) { const P = g.eauPlan(k, s.index); if (P.cost) L.push(`<div class="row"><span class="grow">${bImg(`b_eau_${k}`)}<b>${EAUX[k].nom}</b><br><small class="fx">${EAUX[k].text}${P.de != null ? `, depuis ${esc(g.sites[P.de].name)} (${P.km} km)` : ''}</small></span>${bt('eauFaire', `${n0(P.cost)} or · ${P.months} mois`, { k, i: s.index }, P.ok ? '' : P.reason, 'mini')}</div>`); }
+    if (s.kind !== 'ville') { const P = g.irrigPlan(s.index); if (P.cost) L.push(`<div class="row"><span class="grow">${bImg('b_eau_irrig')}<b>Irrigation</b><br><small class="fx">+25 % de vivres, un niveau de plus</small></span>${bt('eauIrr', `${n0(P.cost)} or · ${P.months} mois`, { i: s.index }, P.ok ? '' : P.reason, 'mini')}</div>`); }
     const c = s.queue.find((q) => EAUX[q.kind] || q.kind === 'irrig'); return L.length || fait.length || c ? `<details class="eco"><summary><b>L’eau</b> <small class="muted">${c ? `chantier en cours, ${c.left} mois` : fait.length ? fait.join(', ') : 'travaux possibles'}</small></summary>${L.join('')}</details>` : '';
   },
   /** Envoyer des vivres : à soi, ou par une confrérie. */
@@ -114,9 +114,9 @@ export const VALEUR_UI = {
   },
   /** L'atelier d'une ville. */
   atelierHtml(s, own) {
-    const g = this.g; if (g.regle < 2 || s.kind !== 'ville' || (!own && !s.atel)) return ''; if (s.atel) return `<h4>Atelier</h4><p class="small"><b>${ATELIERS[s.atel].nom}</b> : ${n0(100 * g.atelierMarche(s))} % de sa capacité, +${n1(g.atelierOr(s))} or par mois. ${((r) => (r ? `${RESOURCES[r.res].name} vendu${/s$/.test(RESOURCES[r.res].name) ? 's' : ''} jusqu’à ${esc(g.destName(r))} : +${n1(r.v || 0)} or.` : 'Tout est vendu dans la province.'))(g.routesOf(s.owner).find((r) => r.a === s.index && r.fini))}${g.atelierMarche(s) < 0.6 ? ' Il manque de matière première : ouvrez des terres ou attirez des marchands.' : ''}</p>`;
+    const g = this.g; if (g.regle < 2 || s.kind !== 'ville' || (!own && !s.atel)) return ''; if (s.atel) return `<h4>Atelier</h4><p class="small">${bImg(regKey(`b_atel_${s.atel}`, s))}<b>${ATELIERS[s.atel].nom}</b> : ${n0(100 * g.atelierMarche(s))} % de sa capacité, +${n1(g.atelierOr(s))} or par mois. ${((r) => (r ? `${RESOURCES[r.res].name} vendu${/s$/.test(RESOURCES[r.res].name) ? 's' : ''} jusqu’à ${esc(g.destName(r))} : +${n1(r.v || 0)} or.` : 'Tout est vendu dans la province.'))(g.routesOf(s.owner).find((r) => r.a === s.index && r.fini))}${g.atelierMarche(s) < 0.6 ? ' Il manque de matière première : ouvrez des terres ou attirez des marchands.' : ''}</p>`;
     if (s.lv.urb < 2) return ''; const L = Object.keys(ATELIERS).map((k) => [k, g.atelierPlan(s.index, k), g.atelierOr(s, k, 1)]).filter(([, P]) => P.ok || /Or insuffisant/.test(P.reason)).sort((a, b) => b[2] - a[2]); if (!L.length) return '';
-    return `<details class="eco"><summary><b>Ouvrir un atelier</b> <small class="muted">jusqu’à +${n1(L[0][2])} or par mois</small></summary><p class="muted small">Un seul par ville. Il transforme ce que la province produit ou reçoit.</p>${L.map(([k, P, v]) => `<div class="row"><span class="grow"><b>${ATELIERS[k].nom}</b><br><small class="fx">${ATELIERS[k].de} → ${ATELIERS[k].fait} · +${n1(v)} or par mois</small></span>${bt('atelier', `${n0(P.cost)} or`, { i: s.index, k }, P.ok ? '' : P.reason, 'mini')}</div>`).join('')}</details>`;
+    return `<details class="eco"><summary><b>Ouvrir un atelier</b> <small class="muted">jusqu’à +${n1(L[0][2])} or par mois</small></summary><p class="muted small">Un seul par ville. Il transforme ce que la province produit ou reçoit.</p>${L.map(([k, P, v]) => `<div class="row"><span class="grow">${bImg(regKey(`b_atel_${k}`, s))}<b>${ATELIERS[k].nom}</b><br><small class="fx">${ATELIERS[k].de} → ${ATELIERS[k].fait} · +${n1(v)} or par mois</small></span>${bt('atelier', `${n0(P.cost)} or`, { i: s.index, k }, P.ok ? '' : P.reason, 'mini')}</div>`).join('')}</details>`;
   },
   /** Le marché d'une province : ce qui manque, ce qu'elle a en trop, ce qui rapporterait le plus. */
   marcheHtml(r) {

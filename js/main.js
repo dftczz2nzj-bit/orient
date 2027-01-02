@@ -79,7 +79,7 @@ game.onChange((structural) => {
 
 // barre du bas et bandeau : dessins gravés, remplacés par des images peintes dès qu'elles existent
 const PAL = { zh: 'ea', ja: 'ea', ko: 'ea', bu: 'ea', no: 'ea', eu: 'eu' };
-const navIcons = () => { const c = game.player && game.polities?.[game.player] ? game.cultOf(game.player) : 'pe', e = PAL[c] || 'in'; for (const [id, k] of [['n1', `palais_${e}`], ['n2', c === 'eu' ? 'armees_eu' : 'armees'], ['n3', 'tour'], ['n4', 'diplo'], ['n5', 'cour'], ['n6', 'wall'], ['bell', 'bell'], ['layIc', 'layers'], ['icG', 'gold'], ['icF', 'food'], ['icP', 'crown']]) { const el = document.getElementById(id); if (el) el.innerHTML = uiIcon(k); } };
+const navIcons = () => { const c = game.player && game.polities?.[game.player] ? game.cultOf(game.player) : 'pe', e = PAL[c] || 'in'; for (const [id, k] of [['n1', `palais_${e}`], ['n2', c === 'eu' ? 'armees_eu' : 'armees'], ['n3', 'tour'], ['n4', 'diplo'], ['n5', 'cour'], ['n6', 'travaux'], ['bell', 'bell'], ['layIc', 'layers'], ['icG', 'gold'], ['icF', 'food'], ['icP', 'crown']]) { const el = document.getElementById(id); if (el) el.innerHTML = uiIcon(k); } };
 navIcons(); ui.navIcons = navIcons; { const cr = document.getElementById('credits'); if (cr) cr.textContent = ICONES_CREDIT; }
 
 function startUp() {

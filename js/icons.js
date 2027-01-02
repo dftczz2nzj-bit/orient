@@ -43,7 +43,14 @@ export const buildingKey = (cat, culture, lv, pays = null) => {
 };
 /** Image de bâtiment représentant un lieu sur la carte (urbain d'abord, sinon défense), ou null. */
 const RURAL = { ferme: 'b_ferme', plantation: 'b_plant', mine: 'b_mine', saline: 'b_saline', perles: 'b_perles', foret: 'b_foret' };
+/** Région d'image d'un lieu : af Afrique de l'Est, st steppe, pm Moyen-Orient, in Inde, ea Asie de l'Est, sea Asie du Sud-Est. */
+export const regImg = (la, lo) => ((lo < 44 && la < 20) || (la < 12 && lo < 52) ? 'af' : la >= 41 && lo >= 50 && lo <= 122 ? 'st' : lo < 68 ? 'pm' : lo < 95 ? 'in' : (lo >= 100 && la >= 22) || lo >= 118 ? 'ea' : 'sea');
+const PROCHE = { af: 'pm', st: 'pm', sea: 'ea', pm: 'in', in: 'pm', ea: 'sea' };
+/** La clé livrée pour cette région, à défaut celle d'une région voisine : regKey('b_relais', s, 2). n : niveau, ou null. */
+export function regKey(pre, s, n = null) { const r = regImg(s.lat, s.lon), R = [r, PROCHE[r], PROCHE[PROCHE[r]]]; for (const q of R) for (let k = n ?? 0; k >= (n == null ? 0 : 1); k--) { const c = `${pre}_${q}${n == null ? '' : `_${k}`}`; if (BIMG.has(c)) return c; } return null; }
 export function siteBuildingKey(site) {
+  if (site.car && !site.ft) { const k = site.lv?.def > 0 ? buildingKey('def', site.culture || 'hi', site.lv.def, site.owner) : regKey('b_car', site); if (k) return k; }
+  if (site.bac && !(site.lv?.def > 0)) { const k = regKey('b_quai', site, Math.max(1, Number(site.quai) || 1)); if (k) return k; }
   if (site.ft && site.lv?.def > 0) { const k = buildingKey('def', site.culture || 'hi', site.lv.def, site.owner); if (k) return k; }
   if (site.kind === 'pont') {
     const n = { none: 1, fort: 2 }[site.building] || 3, la = site.lat, lo = site.lon;
@@ -58,6 +65,7 @@ export function siteBuildingKey(site) {
   }
   if (site.kind !== 'ville') {
     const pre = RURAL[site.kind]; if (!pre) return null;
+    if (site.mv && !(site.lv?.res > 0)) { const k = regKey(site.mv.m === 'prosp' ? 'b_prosp' : 'b_camp', site); if (k) return k; }
     const lv = site.building === 'rural2' ? 2 : 1, la = site.lat, lo = site.lon;
     // variante régionale : Afrique de l'Est, steppe, Moyen-Orient, Inde, Asie de l'Est, Asie du Sud-Est
     const st = (lo < 44 && la < 20) || (la < 12 && lo < 52) ? 'af' : la >= 41 && lo >= 50 && lo <= 122 ? 'st' : lo < 68 ? 'pm' : lo < 95 ? 'in' : (lo >= 100 && la >= 22) || lo >= 118 ? 'ea' : 'sea';
@@ -102,8 +110,8 @@ export const ICON = {
 };
 export const resIcon = (res) => BASE.res;
 /** Vignette illustrée d'une ressource (v2) ; disparaît si l'image manque. */
-/** Un produit fini prend l'image de sa matière. */
-const FINI = { fab_etoffes: 'coton', fab_douceurs: 'canne', fab_outils: 'fer', fab_luxe: 'porcelaine', fab_guerre: 'salpetre' };
+/** Deux produits finis dont l'image est à refaire prennent celle de leur matière. */
+const FINI = { fab_douceurs: 'canne', fab_outils: 'fer' };
 export const resImg = (id, cls = '') => `<img class="rimg ${cls}" src="assets/v2/resources/r_${FINI[id] || id}_1.webp?v=2" alt="" onerror="this.remove()">`;
 
 /** Dessine un petit étendard de force sur le canvas (provisoire). */
