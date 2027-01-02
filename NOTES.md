@@ -396,4 +396,4 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 ## 63. Le bâtisseur d'un ouvrage
 - Les lieux sans habitants (`kind: 'pont'` : ponts, forts, embarcadères, carrefours) naissaient tous de culture `ar`. Ils retiennent désormais leur bâtisseur : `s.bati = { p, c }` (royaume, culture), posé par `marquerBati` à la construction (fort, bac, pont de route, carrefour, premier ouvrage de défense d'un pont) et par `batisseurs()` pour les anciennes sauvegardes (maître du moment). Un pont naturel sans garde n'a pas de bâtisseur : image de sa région.
 - L'image (`villePlate`, `ouvrageDe`), le nom (`slotLabel`) et la fiche (« Bâti par ») le suivent, même après une conquête. Les lieux habités gardent la culture de leur population.
-- Images européennes de pont, quai et carrefour (`b_cpont_eu_1..3`, `b_cquai_eu_1..3`, `b_ccar_eu`) demandées dans l'atelier ; d'ici là, style de la région. `tools/test_batisseur.mjs`.
+- Images européennes de pont, quai et carrefour (`b_cpont_eu_1..3`, `b_cquai_eu_1..3`, `b_ccar_eu`) livrées (un seul style pour les six puissances). `tools/test_batisseur.mjs`.

@@ -9,9 +9,9 @@ FAM = 'urb|fort|def|pont|pontons|glace|gue|bac|quai|camp|prosp|car|ferme|mine|pl
 VIDE = re.compile(r'b_c(pont|pontons|gue|bac|quai|perles)(_|$)')   # rien sous le tablier : le fleuve passe dessous
 TROUS = {'b_cplant_pm_1', 'b_cplant_sea_1', 'b_cplant_in_2', 'b_ccar_in', 'b_ccar_af', 'b_ccar_sea', 'b_cforet_in_1', 'b_cforet_in_2', 'b_cforet_pm_1', 'b_cforet_pm_2', 'b_cforet_sea_1', 'b_cforet_sea_2', 'b_cforet_st_1', 'b_cforet_st_2', 'b_cforet_ea_2', 'b_cferme_in_2', 'b_cferme_af_1', 'b_cferme_pm_1', 'b_cprosp_ea', 'b_cquai_sea_2', 'b_cquai_in_3', 'b_cquai_af_2',
  'b_curb_ma_2', 'b_curb_ar_1', 'b_curb_as_1', 'b_curb_hi_2', 'b_curb_ma_1', 'b_curb_bu_1'}   # du ciel enfermé entre les palmiers
-DEUX = {'b_cforet_sea_2', 'b_cmine_af_2', 'b_cpont_in_1', 'b_cfort_ma_1', 'b_curb_ja_3'}   # une seconde feuille de papier derrière la ville
+DEUX = {'b_cpont_eu_2', 'b_cforet_sea_2', 'b_cmine_af_2', 'b_cpont_in_1', 'b_cfort_ma_1', 'b_curb_ja_3'}   # une seconde feuille de papier derrière la ville
 COUPE = {'b_cperles_2': (14, 14, 0, 14), 'b_cferme_ea_1': (62, 28, 0, 28), 'b_cforet_ea_2': (92, 8, 0, 8), 'b_cferme_pm_1': (16, 16, 12, 16), 'b_cplant_st_2': (138, 6, 0, 6), 'b_cquai_sea_3': (98, 8, 0, 8), 'b_cquai_sea_1': (146, 8, 0, 8), 'b_cfort_bu_1': 16, 'b_curb_ko_2': 22}   # reste de cadre ou bord déchiré
-BAS = {'b_cpontons': .655, 'b_cperles_2': .635, 'b_csaline_2': .655, 'b_cbac_ea': .755, 'b_cbac_hm': .66, 'b_cbac_pm': .71, 'b_cbac_sea': .605, 'b_cpont_af_3': .83, 'b_cpont_pm_2': .815, 'b_cpont_pm_3': .74, 'b_cperles_1': .59,
+BAS = {'b_cpont_eu_2': .71, 'b_cpont_eu_3': .835, 'b_cquai_eu_1': .755, 'b_cquai_eu_2': .745, 'b_cquai_eu_3': .765, 'b_cpontons': .655, 'b_cperles_2': .635, 'b_csaline_2': .655, 'b_cbac_ea': .755, 'b_cbac_hm': .66, 'b_cbac_pm': .71, 'b_cbac_sea': .605, 'b_cpont_af_3': .83, 'b_cpont_pm_2': .815, 'b_cpont_pm_3': .74, 'b_cperles_1': .59,
  'b_cquai_af_1': .785, 'b_cquai_af_2': .80, 'b_cquai_af_3': .675, 'b_cquai_ea_1': .70, 'b_cquai_ea_2': .645, 'b_cquai_ea_3': .58, 'b_cquai_in_1': .685, 'b_cquai_in_2': .61, 'b_cquai_in_3': .70, 'b_cquai_pm_1': .69, 'b_cquai_pm_2': .665, 'b_cquai_pm_3': .64, 'b_cquai_sea_1': .73, 'b_cquai_sea_2': .655, 'b_cquai_sea_3': .65,
  'b_cferme_ea_1': .76, 'b_cforet_ea_2': .79, 'b_cplant_st_2': .735,
  'b_cdef_ja_3': .775, 'b_cgue_af': .69, 'b_cbac_af': .80, 'b_cpont_ea_2': .715, 'b_cpont_ea_3': .77, 'b_cpont_hm_2': .755, 'b_cpont_in_2': .795, 'b_cpont_sea_2': .665, 'b_cpont_sea_3': .835, 'b_cgue_hm': .85, 'b_cfort_af_3': .74}   # eau ou terrain en trop : on coupe à cette hauteur
@@ -42,7 +42,7 @@ def detoure(im, k):
     if k in DEUX:
         an = al & ~nd.binary_erosion(al, iterations=9); c = A[an]; c = c[c.min(1) > 170]; b2 = np.median(c, 0); m = (np.abs(A - b2).max(2) < 26) | ~al; l, n = nd.label(m); al &= ~np.isin(l, np.unique(l[~al & (l > 0)])); al = nd.binary_opening(al, iterations=1)
     if (VIDE.match(k) and not re.match(r'b_c(quai|perles)', k)) or k in TROUS:
-        l, n = nd.label((d < 16) & al); t = nd.sum(l > 0, l, range(1, n + 1)); al &= ~nd.binary_dilation(np.isin(l, [i + 1 for i in range(n) if t[i] > 150]), iterations=1)
+        l, n = nd.label(((d < 16) | ((np.abs(A - b2).max(2) < 20) if k in DEUX else False)) & al); t = nd.sum(l > 0, l, range(1, n + 1)); al &= ~nd.binary_dilation(np.isin(l, [i + 1 for i in range(n) if t[i] > 150]), iterations=1)
     l, n = nd.label(al); t = nd.sum(al, l, range(1, n + 1)); T = nd.find_objects(l); al = np.isin(l, [i + 1 for i in range(n) if t[i] > .012 * t.max() and T[i][1].stop - T[i][1].start > 9])
     al = nd.gaussian_filter(nd.binary_erosion(al).astype(float), .9)
     B = np.clip(A * 255 / np.maximum(bg, 1), 0, 255); C = B * np.array([246, 236, 212.]) / 255 * .97 + np.array([196, 178, 140.]) * .03
