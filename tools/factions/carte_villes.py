@@ -1,5 +1,5 @@
 """Villes et forts de la carte, dessinés à plat (style retenu : gravure coloriée, façade de face, couleur attachée à chaque partie). Cinq niveaux, 13 civilisations et 6 puissances européennes.
-Clés : b_curb_<culture>_<niveau> ville ouverte, b_cfort_<culture>_<niveau> ville murée, b_cdef_<style>_<niveau> fort. Fond blanc, sans le style commun de l'atelier.
+Clés : b_curb_<culture>_<niveau> ville ouverte, b_cfort_<culture>_<niveau> ville murée, b_cdef_<style>_<niveau> fort ; pour le reste de la carte, l'ancienne clé avec un c devant (b_pont_hm_1 → b_cpont_hm_1, b_ferme_in_2 → b_cferme_in_2…). Fond blanc, sans le style commun de l'atelier.
 Déjà reçus à l'essai (Lot0102-0836) : b_essai_c<culture>_1 = b_curb_…_1 et b_essai_c<culture>_4 = b_cfort_…_4. Après europe_img.py. Puis : python3 tools/mk_atelier.py"""
 import sys, os, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -70,6 +70,80 @@ L = [[f'b_curb_{k}_{l}', f'{n} · {HV[l]} (niveau {l})', G1, texte(l, ouverte(l,
 L += [[f'b_cfort_{k}_{l}', f'{n} · {HV[l]} fortifié{"" if l < 4 else "e"} (niveau {l})', G2, texte(l, muree(l, q, h, v, m, M, pal, w, c)), 'buildings', N] for k, (n, q, h, v, m, M, pal, w, c) in C.items() for l in range(1, 6)]
 L += [[f'b_cdef_{k}_{l}', f'{n} · {FN[l]} (niveau {l})', G3, texte(l, fort(l, q, w, k2)), 'buildings', N] for k, (n, q, w, k2) in D.items() for l in range(1, 6)]
 L = [x for x in L if x[0] not in RECUS]; assert len(L) == 202, len(L)
+# ponts, quais, campagnes : mêmes régions et mêmes niveaux que les anciennes images, clé précédée d'un c
+RG = {'af': 'Afrique de l’Est', 'pm': 'Moyen-Orient', 'in': 'Inde', 'ea': 'Asie de l’Est', 'sea': 'Asie du Sud-Est', 'st': 'Steppe', 'hm': 'Himalaya'}
+PONT = {
+ 'af': ('an old Ethiopian footbridge, a single brown stone arch with a low parapet', 'an old Ethiopian fortified bridge, four round brown stone arches, one round guard tower with a golden straw roof at one end', 'a great Ethiopian fortified bridge, seven round brown stone arches, one tall battlemented gate tower with a red pennant at each end'),
+ 'pm': ('a simple Persian bridge, two low pointed arches of ochre brick with a turquoise tiled band', 'a fortified Persian bridge, five pointed arches of ochre brick, one square tower with a turquoise dome in the middle', 'a great Persian bridge, two storeys of many pointed ochre brick arches, a tall tower with a turquoise dome at each end'),
+ 'in': ('a small Indian bridge, flat ochre stone slabs on four short carved pillars', 'a fortified Indian bridge, five brick red stone arches, one gate tower with a small white dome at one end', 'a great Rajput bridge, ten brick red stone arches, a scalloped gate with white domed kiosks at each end'),
+ 'ea': ('a small humped Chinese wooden bridge with bright red lacquered railings', 'a Chinese moon bridge of pale stone with one high round arch, one red gate pavilion with a blue grey upturned roof at its top', 'a great Chinese covered bridge on grey stone piers, a long red pillared gallery with three tiered blue grey roofs, a red gate tower at each end'),
+ 'sea': ('a small yellow bamboo bridge on thin stilts with a little golden thatched shelter', 'a brown teak bridge on tall stilts with one guard house with a red pointed roof and a palisade gate', 'a great brown teak bridge on tall stilts, a carved red and gold roofed gate at each end and a roofed pavilion in the middle'),
+ 'hm': ('a Tibetan rope bridge hanging between two grey stone posts with a line of blue, white, red, green and yellow prayer flags', 'a Himalayan timber cantilever bridge on grey stone piers, one white stone guard tower with a red band and a golden top at one end', 'a great Himalayan covered timber bridge, a tall white stone gate tower with a red band and a golden roof at each end, lines of coloured prayer flags'),
+}
+PN = {1: 'pont simple', 2: 'pont fortifié', 3: 'grand pont fortifié'}
+TRAV = [('gue_af', 'Gué · Afrique de l’Est', 'a straight line of flat brown stepping stones between two tall wooden marker poles with red cloth'),
+ ('gue_st', 'Gué · Steppe et Moyen-Orient', 'a straight line of low flat grey stones between two stone cairns with blue cloth on poles'),
+ ('gue_hm', 'Gué · Himalaya', 'a straight line of round grey boulders between two posts joined by a rope with coloured prayer flags'),
+ ('gue_ea', 'Gué · Asie de l’Est', 'a neat straight line of square grey stepping stones between a red wooden signpost and a small stone lantern'),
+ ('bac_af', 'Bac · Afrique et Nil', 'a Nile ferry boat, a wide brown wooden barge with one tall slanted cream sail with a red stripe, loaded with sacks'),
+ ('bac_pm', 'Bac · Perse et Inde', 'an Indian ferry boat, a broad brown flat boat with a high carved blue and red stern and a striped awning, loaded with bales'),
+ ('bac_hm', 'Bac · Himalaya', 'a Tibetan ferry boat, a long flat brown barge with a carved horse head at the prow and coloured prayer flags, loaded with bundles'),
+ ('bac_ea', 'Bac · Asie de l’Est', 'a Chinese ferry boat, a long flat brown sampan with an arched golden bamboo mat roof and red lanterns'),
+ ('bac_sea', 'Bac · Asie du Sud-Est', 'a Siamese ferry boat, a long brown canoe with a bamboo platform, a golden thatched shade and a carved red prow'),
+ ('pontons', 'Pont de bateaux', 'a bridge of boats, eight small brown boats with red and blue hulls side by side in one row, a long plank roadway with rope railings laid on top of them'),
+ ('glace', 'Passage sur la glace', 'a long flat band of pale blue ice with fine cracks, a row of small green fir branches planted on it, a red wooden sledge in the middle')]
+# région : peuple, hangar, arbre, bateau, grue
+LIEU = {
+ 'af': ('Ethiopian and Nile', 'round hut with a golden conical straw roof and a reddish earth wall', 'green acacia trees', 'brown boat with a slanted cream sail'),
+ 'pm': ('Persian and Mesopotamian', 'ochre mud brick shed with small domes and a blue door', 'green date palms', 'brown boat with a cream triangular sail'),
+ 'in': ('Indian', 'brick red shed with a terracotta tiled roof and green shutters', 'dark green mango trees', 'brown boat with a carved blue stern'),
+ 'ea': ('Chinese', 'white shed with a blue grey upturned tiled roof and a red door', 'green pine trees', 'brown junk with ribbed russet sails'),
+ 'sea': ('Siamese and Malay', 'brown stilt house with a steep golden thatched roof', 'green coconut palms', 'long brown boat with a red carved prow'),
+ 'st': ('Mongolian and Central Asian', 'round white felt yurt with red and blue bands and an orange door', 'green poplar trees', ''),
+}
+QN = {1: 'embarcadère', 2: 'halage', 3: 'grand halage'}
+def quai(l, q, h, v, b):
+    return {1: f'a small {q} boat landing, one short wooden jetty on posts, one {b} beside it and two clay jars',
+            2: f'a {q} boat landing, one {h}, a long wooden jetty on posts with a wooden winch, two boats, each a {b}',
+            3: f'a large {q} boat harbour, one long stone quay with steps, three warehouses in a row, each a {h}, one tall wooden crane, four boats, each a {b}'}[l]
+def camp(q, h, v): return f'a pioneer camp of {q} settlers, two cream tents with red edges, one unfinished house frame of yellow timber, one {h}, stacked brown logs, a brown furrowed strip of earth along the bottom'
+def car(q, h, v): return f'a small {q} roadside stop at a crossroads, one tall carved stone waymarker with a red painted top in the middle, one {h} with a striped awning on the left, one of the {v} on the right'
+CHAMP = {'af': 'golden sorghum', 'pm': 'golden wheat and green clover', 'in': 'bright green rice', 'ea': 'bright green rice', 'sea': 'bright green rice', 'st': 'golden barley and green pasture'}
+def ferme(l, r, q, h, v):
+    c = CHAMP[r]
+    return f'a small {q} farm, one {h}, one golden haystack, one of the {v}, two flat horizontal strips of {c} along the bottom' if l == 1 else f'a large {q} farm estate, a row of four buildings, the biggest in the middle and each a {h}, a tall round granary, two golden haystacks, {v}, four flat horizontal strips of {c} along the bottom'
+PL = {'af': 'round dark green coffee bushes with red berries', 'pm': 'green date palms heavy with orange dates', 'in': 'dark green tea bushes and blue flowering indigo', 'ea': 'rounded dark green tea bushes', 'sea': 'dark green clove trees with red buds', 'st': 'white cotton plants and small apricot trees'}
+def plant(l, r, q, h, v):
+    c = PL[r]
+    return f'a small {q} plantation, one {h} behind one neat straight row of {c}, one thin brown strip of earth along the bottom' if l == 1 else f'a large {q} plantation, a big white planter house in the middle and two drying sheds, each a {h}, three neat straight rows of {c} stacked in flat horizontal bands along the bottom, baskets of harvest'
+def mine(l, r, q, h, v):
+    return f'a small {q} mine, one dark arched tunnel mouth framed with brown timber in a low flat grey and ochre rock face, one {h} beside it, a small cart of orange ore' if l == 1 else f'a large {q} mining works, three dark tunnel mouths framed with brown timber in a wide flat grey and ochre rock face, two brick red smelting furnaces with orange fire, two sheds, each a {h}, a tall wooden winch, piles of orange and green ore'
+AR = {'pm': 'dark green cedar trees', 'in': 'tall green teak trees', 'ea': 'dark green pine trees', 'sea': 'tall green jungle trees and ferns', 'st': 'white birch trees with yellow green leaves'}
+CAB = {'st': 'small brown log cabin with a dark green roof'}
+def foret(l, r, q, h, v):
+    a, h = AR[r], CAB.get(r, h)
+    return f'a small {q} woodcutter camp, one {h}, three {a} in a row behind it, one stack of cut orange brown logs in front' if l == 1 else f'a large {q} timber yard, a row of seven {a} behind, one wooden sawmill with a red water wheel in the middle, two sheds, each a {h}, three big stacks of cut orange brown logs in front'
+DIV = [('prosp_in', 'Prospecteurs · Inde', 'a small Indian prospecting camp, one tall wooden tripod with a rope and a bucket over a dark pit, one cream tent with red edges, piles of orange and green ore, picks and sieves'),
+ ('prosp_ea', 'Prospecteurs · Asie de l’Est', 'a small Chinese prospecting camp, one bamboo hoist with a rope and a basket over a dark pit, one golden straw shelter with a red lantern, piles of orange and green ore, a wooden sluice'),
+ ('perles_1', 'Pêcherie de perles I', 'a small pearl fishery, one golden palm frond hut on a wooden pier, one brown boat with a cream sail, two baskets of pale pink shells'),
+ ('perles_2', 'Pêcherie de perles II', 'a large pearl fishery, a long wooden pier with four golden palm frond huts, three brown boats with cream and red sails, green date palms, many baskets of pale pink shells and white pearls'),
+ ('saline_1', 'Saline I', 'a small salt works, one brown wooden hut with a red tiled roof, three pointed white heaps of salt in a row, one flat strip of pale blue salt pans along the bottom'),
+ ('saline_2', 'Saline II', 'a large salt works, a row of three long brown storehouses with red tiled roofs and a small windmill, seven pointed white heaps of salt in a row, three flat strips of pale blue and pink salt pans along the bottom')]
+def texte2(v, eau=0):   # eau : le fleuve ou la mer est déjà dessiné sur la carte, on laisse vide dessous
+    base = {0: 'lined up on one straight horizontal base', 1: 'with nothing below it', 2: 'the openings under the deck are empty and show the plain white background'}[eau]
+    return ('Hand coloured antique map engraving, flat two dimensional drawing like a paper theatre backdrop. Straight side elevation of ' + v + '. Everything is drawn squarely from the side at eye level, ' + base + '. Compact strip, about twice as wide as tall. '
+            'Fine sepia ink outlines filled with flat washes of rich coloured ink, each colour clearly visible. Matte aged ink colours, bold simple shapes readable at tiny size. '
+            'Centered alone on a plain empty white background, no perspective, no landscape, no sky, no people, no animals, no text, no frame' + (', no water, no river, no waves, no reflection' if eau else '') + '.')
+G4, G5, G6 = '★ Carte 4 · Ponts, gués et bacs', '★ Carte 5 · Quais', '★ Carte 6 · Campagnes'
+ROM = {1: 'I', 2: 'II'}; M = []
+M += [[f'b_cpont_{r}_{l}', f'{RG[r]} · {PN[l]}', G4, texte2(PONT[r][l - 1], 2)] for r in PONT for l in (1, 2, 3)]
+M += [['b_c' + k, n, G4, texte2(v, 2 if k == 'pontons' else 1)] for k, n, v in TRAV]
+M += [[f'b_cquai_{r}_{l}', f'{RG[r]} · {QN[l]} (niveau {l})', G5, texte2(quai(l, *LIEU[r]), 1)] for r in LIEU if r != 'st' for l in (1, 2, 3)]
+for nom, k, f in (('Ferme', 'ferme', ferme), ('Plantation', 'plant', plant), ('Mine', 'mine', mine), ('Camp forestier', 'foret', foret)):
+    M += [[f'b_c{k}_{r}_{l}', f'{nom} {ROM[l]} · {RG[r]}', G6, texte2(f(l, r, *LIEU[r][:3]))] for r in LIEU if not (k == 'foret' and r == 'af') for l in (1, 2)]
+for nom, k, f in (('Camp de défricheurs', 'camp', camp), ('Carrefour', 'car', car)): M += [[f'b_c{k}_{r}', f'{nom} · {RG[r]}', G6, texte2(f(*LIEU[r][:3]))] for r in LIEU]
+M += [['b_c' + k, n, G6, texte2(v, k[:6] == 'perles')] for k, n, v in DIV]
+assert len(M) == 108, len(M); L += [x + ['buildings', N] for x in M]; assert len({x[0] for x in L}) == 310
 NEG = 'isometric, three quarter view, corner view, side walls, perspective, 3d render, photo, monochrome, sepia only, colourless, realistic lighting, dark shadow, cast shadow, ground slab, rocks, cliff, island, pedestal, landscape, sky, clouds, people, animals, text, letters, signature, frame, border, sheet of paper, scroll, torn paper, coloured background, blurry, modern buildings'
 if __name__ == '__main__':
     s = open(F, encoding='utf-8').read(); D0, D1 = '// début essai ville\n', '// fin essai ville\n'
@@ -79,4 +153,6 @@ if __name__ == '__main__':
     s = s[:i] + "var ESSNEG='" + NEG.replace(', rocks', ",'\n+'rocks").replace(', people', ",'\n+'people") + "';\n" + s[i:]
     i = s.index('var NEUF={};EXTRA.forEach'); s = s[:i] + D0 + "var ESSAI=JSON.parse(''\n+'" + ecrire(L) + "'\n);\nEXTRA=ESSAI.concat(EXTRA);\n" + D1 + s[i:]
     s = s.replace('/^b_essai_/', '/^b_(essai|curb|cfort|cdef)_/').replace('/^(l|b_essai)_/', '/^(l|b_essai|b_curb|b_cfort|b_cdef)_/').replace("\\u2605 Essai'", "\\u2605 Carte'")
+    CL = 'c(urb|fort|def|pont|pontons|glace|gue|bac|quai|camp|prosp|car|ferme|mine|plant|foret|perles|saline)'
+    s = s.replace('/^b_(essai|curb|cfort|cdef)_/', f'/^b_(essai|{CL})(_|$)/').replace('/^(l|b_essai|b_curb|b_cfort|b_cdef)_/', f'/^(l_|b_(essai|{CL})(_|$))/')
     open(F, 'w', encoding='utf-8').write(s); from collections import Counter; print(len(L), 'images', dict(Counter(x[2] for x in L)))
