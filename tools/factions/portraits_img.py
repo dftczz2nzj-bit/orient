@@ -1,5 +1,5 @@
 """Nouveaux portraits pour le jeu : groupes « ★ Portraits · <civilisation> », clés p_<faction>[_<pays>][_m|_f]_<n>. Chaque faction est portée à 25 visages en tout (BUT), visages communs compris ; une faction européenne a au moins 10 visages à elle par pays.
-Textes : ceux des factions (textes.json, europe_img.py), rendus bien plus variés (carrure, âge, teint, traits, pose, couleur). rcTurn (atelier) fait tourner les listes d'une version à l'autre : leurs longueurs sont premières entre elles, deux visages ne reçoivent pas les mêmes traits.
+Textes : ceux des factions (textes.json, europe_img.py), rendus bien plus variés (carrure, âge, teint, traits, regard, pose) ; le costume reste celui de la faction, à un détail près. rcTurn (atelier) fait tourner les listes d'une version à l'autre : leurs longueurs sont premières entre elles, deux visages ne reçoivent pas les mêmes traits.
 Écrit aussi la liste « Pour mon iPhone » (LOCAUX) avec ces textes et les factions européennes. Après carte_villes.py. Puis : python3 tools/mk_atelier.py"""
 import json, os, re, sys
 ICI = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, ICI); os.chdir(ICI + '/../..')
@@ -25,21 +25,23 @@ MM = o('bushy eyebrows', 'deep set dark eyes', 'a scar on one cheek', 'heavy tir
 MW = o('fine arched eyebrows', 'deep set dark eyes', 'heavy eyelids', 'laugh lines around the eyes', 'strong straight eyebrows', 'a beauty mark on the cheek', 'large bright eyes', 'a high bare forehead', 'narrow piercing eyes', 'a thin scar on the brow', 'full lips', 'a dimple in the chin', 'thin pressed lips')
 EX = o('a sharp wary gaze', 'a calm wise look', 'a slight ironic smile', 'a severe frown', 'a dreamy thoughtful look', 'a proud raised chin', 'a warm open smile', 'tired but steady eyes', 'a hard cold stare', 'an amused raised eyebrow', 'a worried look', 'a stern tight mouth', 'a gentle kind expression', 'a sly sideways glance', 'a determined look', 'a melancholy look', 'a haughty look')
 POSE = o('Three quarter view turned to the left', 'Three quarter view turned to the right', 'Facing the viewer directly', 'Near profile view turned to the left', 'Three quarter view turned to the right with the head slightly tilted', 'Near profile view turned to the right', 'Facing the viewer with the head slightly lowered')
-COUL = o('deep crimson', 'dark green', 'indigo blue', 'ochre yellow', 'plum purple', 'silver grey', 'burnt orange', 'sky blue', 'warm brown', 'cream white', 'black and gold', 'turquoise', 'rose red')
+# le costume est l'uniforme de la faction : le même pour tous, à un détail près
+COUL = o('worn exactly like this', 'in a slightly lighter shade', 'a little worn and faded', 'in a slightly darker shade', 'clean and new', 'with one small extra ornament')
+UNI = {'{white|red} turban': 'white turban', '{crimson|peacock blue|gold|emerald} silk': 'crimson silk', '{gold|blue|crimson} brocade': 'gold brocade', '{saffron|ochre|dark orange} robe': 'saffron robe'}   # couleurs fixées
 AGES = '{about thirty years old|'
 def varier(t, c, arch):
     f = ' adult woman, ' in t; m = re.search(r'(?:He|She) is (.*?)(, with .*?)? and (\{a sharp[^}]*\})\. Every', t); assert m, t[:200]
     tete, age, mil = t[:m.start()], m[1], m[2] or ''
     role = re.sub(r'^Engraved portrait of one adult (man|woman), ', '', tete).strip().rstrip('.')
+    for a, b in UNI.items(): role = role.replace(a, b)
     visage = (VW if f else VM).replace('NEZ', NEZ['e' if c in ('zh', 'ko', 'ja', 'no', 'bu', 'ma') else 'w'])
     reste = re.sub(r'^, with \{[^}]*\},? ?', '', mil)          # la barbe de la faction ; chez les femmes un simple teint, remplacé
     if 'hair' in reste and f: reste = re.search(r'\{[^}]*\} hair|[^,]*hair', reste)[0]
     elif f: reste = ''
     vieux = 'sixty years old|about fifty' in age               # moines et sages : ils restent âgés
     qui = (PW if f else PM) if not vieux else o('a thin old man of about seventy with deep wrinkles', 'a heavy man of about fifty five', 'a gaunt man of about sixty five', 'a broad faced man of about sixty', 'a small frail man of about seventy five')
-    uni = arch == 'religieux' or re.search(r'\bplain\b|cassock|uniform', role)
     return (f'Engraved portrait of one adult {"woman" if f else "man"}, {qui}, {role}. {"She" if f else "He"} has {visage}, {'' if 'skin' in role else TEINT[c] + ', '}{MW if f else MM}{", " + reste if reste else ""} and {EX}. '
-            + ('' if uni else f'The clothing shows touches of {COUL}. ') + 'Every layer of clothing is worn closed and covers the neck line, chest and shoulders. ' + POSE +
+            + f'The costume is the same for every member of this group, {COUL}. ' + 'Every layer of clothing is worn closed and covers the neck line, chest and shoulders. ' + POSE +
             ', close head and shoulders framing, the face large and evenly lit, the shoulders spanning the whole width of the picture and the clothing continuing past the bottom edge. A distinct individual with a memorable face. Behind the figure only plain pure white, empty and even')
 def n_own(k): return sorted(i for i in range(1, 41) if f'p_{k}_{i}' in HAVE)
 BUT = 25   # visages visés par faction, tous compris
