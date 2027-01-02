@@ -41,7 +41,7 @@ import { CLASSES, NAVS, navSpeed } from './data/troops.js';
 import { ERAS } from './data/eras.js';
 import { MONTHS, aLieu, deLieu } from './engine/util.js';
 import { Game } from './game.js';
-import { unitIcon, catIcon, ICON, resImg, bImg, quartImg, popImg, siteBuildingKey, regKey } from './icons.js';
+import { unitIcon, catIcon, ICON, resImg, bImg, quartImg, popImg, carteKey, plat, regKey } from './icons.js';
 import { portraitUrl } from './portraits.js';
 import { STOCKS, GRAIN_PRICE } from './engine/grain.js';
 import { evPick, evUrl } from './evenements.js';
@@ -349,14 +349,14 @@ export class UI {
       const nxt = lv < 5 ? g.canBuild(s.index, cat, lv + 1) : null;
       const nm = slotName(cat, lv, { culture: cat === 'rel' ? g.culteDe(s) : ownerCult, owner: ownerCult, res: s.res, pays: s.owner });
       const q = s.queue.find((x) => x.kind === 'build' && x.cat === cat);
-      b += `<div class="tile"><div class="ti">${catIcon(cat, cat === 'rel' ? g.culteDe(s) : s.culture, lv, s.owner)}</div><div class="tn">${esc(nm)}</div><div class="tl">niv. ${lv}${q ? ` → ${q.lv} (${q.left} m)` : ''}</div><small class="fx">${esc(g.effectText(s, cat, 0, lv))}</small>`
+      b += `<div class="tile"><div class="ti">${catIcon(cat, cat === 'rel' ? g.culteDe(s) : s.culture, lv, s.owner, s)}</div><div class="tn">${esc(nm)}</div><div class="tl">niv. ${lv}${q ? ` → ${q.lv} (${q.left} m)` : ''}</div><small class="fx">${esc(g.effectText(s, cat, 0, lv))}</small>`
         + (lv < 5 && !q ? `<small class="fx nx">↑ ${esc(g.effectText(s, cat, lv, lv + 1))}</small>` : '')
         + (lv < 5 && !q ? (nxt.ok ? `<button data-act="build" data-cat="${cat}">↑ ${n0(nxt.cost)} or</button>` : `<small class="why">${esc(nxt.reason)}</small>`) : '') + `</div>`;
     }
     const free = g.openSlots(s), quay = s.coastal && !s.lv.port && s.kind !== 'pont' && !s.queue.some((q) => q.kind === 'build' && q.cat === 'port') ? g.canBuild(s.index, 'port', 1) : null;
     if (free > 0 || quay?.ok) {
       const opts = CAT_ORDER.filter((c) => !s.lv[c] && g.canBuild(s.index, c, 1).ok);
-      if (opts.length) b += `<div class="fxlist"><b>Que bâtir ?</b>${opts.map((c) => `<div>${catIcon(c, c === 'rel' ? g.culteDe(s) : s.culture, 0, s.owner)} <b>${esc(CATS[c].name)}</b> : ${esc(g.effectText(s, c, 0, 1))}${c === 'rel' && s.qs && g.shareOf(s, ownerCult) < CULTE_SIEN ? ` · pour les gens du lieu (à partir de ${100 * CULTE_SIEN} % des vôtres, ce serait le vôtre)` : ''}</div>`).join('')}</div>`;
+      if (opts.length) b += `<div class="fxlist"><b>Que bâtir ?</b>${opts.map((c) => `<div>${catIcon(c, c === 'rel' ? g.culteDe(s) : s.culture, 0, s.owner, s)} <b>${esc(CATS[c].name)}</b> : ${esc(g.effectText(s, c, 0, 1))}${c === 'rel' && s.qs && g.shareOf(s, ownerCult) < CULTE_SIEN ? ` · pour les gens du lieu (à partir de ${100 * CULTE_SIEN} % des vôtres, ce serait le vôtre)` : ''}</div>`).join('')}</div>`;
     }
     for (let i = 0; i < free; i++) b += `<div class="tile free"><div class="ti">+</div><div class="tn">Libre</div>${this.freeChoices(s)}</div>`;
     if (quay) b += `<div class="tile free"><div class="ti">${catIcon('port', s.culture)}</div><div class="tn">Port</div><small class="fx">ne prend pas d’emplacement</small>${quay.ok ? `<button data-act="build" data-cat="port">Bâtir · ${n0(quay.cost)} or</button><small class="fx nx">${esc(g.effectText(s, 'port', 0, 1))}</small>` : `<small class="why">${esc(quay.reason)}</small>`}</div>`;
@@ -373,7 +373,7 @@ export class UI {
     { const eau = g.riverOf(s.index);
       if (eau) {
         const h = g.quaiLv(s.index), ok = h > 0, c = h < 3 ? g.canBuild(s.index, 'quai', h + 1) : null, x = (v) => `×${String(Math.round(v * 10) / 10).replace('.', ',')}`, lac = g.auLac(s.index), allure = (l) => lac ? `${x(FLUVIAL.lac * QUAI.mul[l])} sur le lac` : `${x(CANAL.vitesse * QUAI.mul[l])} sur un canal, ${x(FLUVIAL.amont * QUAI.mul[l])} à la remonte, ${x(FLUVIAL.aval * QUAI.mul[l])} en descendant`;
-        b += `<div class="row"><span>${ok ? bImg(regKey('b_quai', s, h)) : ''}${lac ? `Port fluvial${h > 1 ? ` (niveau ${h})` : ''}` : h > 1 ? `${QUAI.nom[h]} (embarcadère ${h})` : 'Embarcadère'} · ${esc(eau)}${ok ? (s.quai ? ` <button class="mini bad" data-act="raze" data-cat="quai">Raser</button>` : '') : ''}<br><small class="fx">${ok ? `barges : ${allure(h)}${h > 1 ? `, jusqu’à ${QUAI.portee} km d’ici` : ''}` : 'pour faire voyager les armées en barge'}${ok && !s.quai ? ' (le port en tient lieu)' : ''}${ok && h < 3 ? ` <span class="nx">↑ ${lac ? `niveau ${h + 1} : ${x(FLUVIAL.lac * QUAI.mul[h + 1])} sur le lac` : `${QUAI.nom[h + 1].toLowerCase()} : ${x(CANAL.vitesse * QUAI.mul[h + 1])} sur un canal`}</span>` : ''}</small></span>${!c ? '' : c.ok ? `<button class="mini" data-act="build" data-cat="quai">${ok ? '↑' : 'Bâtir ·'} ${n0(c.cost)} or</button>` : `<small class="why">${esc(c.reason)}</small>`}</div>`;
+        b += `<div class="row"><span>${ok ? bImg(plat(regKey('b_quai', s, h) || '')) : ''}${lac ? `Port fluvial${h > 1 ? ` (niveau ${h})` : ''}` : h > 1 ? `${QUAI.nom[h]} (embarcadère ${h})` : 'Embarcadère'} · ${esc(eau)}${ok ? (s.quai ? ` <button class="mini bad" data-act="raze" data-cat="quai">Raser</button>` : '') : ''}<br><small class="fx">${ok ? `barges : ${allure(h)}${h > 1 ? `, jusqu’à ${QUAI.portee} km d’ici` : ''}` : 'pour faire voyager les armées en barge'}${ok && !s.quai ? ' (le port en tient lieu)' : ''}${ok && h < 3 ? ` <span class="nx">↑ ${lac ? `niveau ${h + 1} : ${x(FLUVIAL.lac * QUAI.mul[h + 1])} sur le lac` : `${QUAI.nom[h + 1].toLowerCase()} : ${x(CANAL.vitesse * QUAI.mul[h + 1])} sur un canal`}</span>` : ''}</small></span>${!c ? '' : c.ok ? `<button class="mini" data-act="build" data-cat="quai">${ok ? '↑' : 'Bâtir ·'} ${n0(c.cost)} or</button>` : `<small class="why">${esc(c.reason)}</small>`}</div>`;
       } }
     if (own && s.kind === 'ville') {
       const P = g.defrPlan(s.index), n = s.defr || 0, eau = g.arrose(s), ligne = (t, sub, btn) => `<div class="row"><span class="grow">${t}<br><small class="fx">${sub}</small></span>${btn}</div>`, fin = (k, q, p, t) => (p.ok || p.cost ? this.finBtn(k, q, `${t} · ${n0(p.cost)} or`) : `<small class="why">${esc(p.reason)}</small>`);
@@ -420,7 +420,7 @@ export class UI {
   }
   /** Bandeau d'une ville : la ville dessinée dans son paysage et sa saison, le drapeau, l'essentiel. */
   cityHero(s, own, seen) {
-    const g = this.g, k = siteBuildingKey(s), P = s.owner ? POLITIES[s.owner] : null, cap = s.owner && g.polities[s.owner]?.capital === s.index, h = g.portHolder(s.index), kind = s.kind === 'ville' ? slotName('urb', Math.max(1, s.lv.urb), { culture: s.culture, owner: s.owner ? g.cultOf(s.owner) : s.culture, pays: s.owner }) : '';
+    const g = this.g, k = carteKey(s), P = s.owner ? POLITIES[s.owner] : null, cap = s.owner && g.polities[s.owner]?.capital === s.index, h = g.portHolder(s.index), kind = s.kind === 'ville' ? slotName('urb', Math.max(1, s.lv.urb), { culture: s.culture, owner: s.owner ? g.cultOf(s.owner) : s.culture, pays: s.owner }) : '';
     return `<div class="hero ${seen ? '' : 'old'}" style="${cityBg(s, g.date.month, g.regions[s.region]?.name)}">${k ? `<img class="hcity" src="assets/v2/buildings/${k}_1.webp?v=12" alt="">` : ''}${P ? `<img class="hflag" src="${flagURL(s.owner, P.css)}" alt="">` : ''}<div class="hcap">${cap ? `<span class="tagc gold">${ICON.crown} Capitale</span>` : kind ? `<span class="tagc">${esc(kind)}</span>` : ''}${s.monument ? `<span class="tagc gold">${ICON.star} ${esc(s.monument)}</span>` : ''}${s.siege ? '<span class="tagc red">Assiégée</span>' : ''}${h && seen ? `<span class="tagc"><span class="dotp" style="background:${NETS[h].col}"></span>${esc(NETS[h].name)}</span>` : ''}</div></div>`;
   }
   /** Range la fiche en quatre onglets : vue d'ensemble, bâtiments, commerce, armée. Les chantiers en cours restent visibles dans les deux premiers. */
@@ -431,13 +431,13 @@ export class UI {
   }
   freeChoices(s) {
     const g = this.g;
-    return `<div class="choices">${CAT_ORDER.filter((c) => c !== 'port' && !s.lv[c]).map((cat) => { const c = g.canBuild(s.index, cat, 1); return `<button class="mini ${c.ok ? '' : 'dis'}" data-act="build" data-cat="${cat}" ${c.ok ? '' : `data-why="${esc(c.reason)}"`}>${catIcon(cat, cat === 'rel' ? g.culteDe(s) : s.culture, 0, s.owner)}${c.ok ? c.cost : ''}</button>`; }).join('')}</div>`;
+    return `<div class="choices">${CAT_ORDER.filter((c) => c !== 'port' && !s.lv[c]).map((cat) => { const c = g.canBuild(s.index, cat, 1); return `<button class="mini ${c.ok ? '' : 'dis'}" data-act="build" data-cat="${cat}" ${c.ok ? '' : `data-why="${esc(c.reason)}"`}>${catIcon(cat, cat === 'rel' ? g.culteDe(s) : s.culture, 0, s.owner, s)}${c.ok ? c.cost : ''}</button>`; }).join('')}</div>`;
   }
 
   /** Tous les emplacements libres du royaume, avec choix de construction direct. */
   mainClassOf(f) { const by = {}; for (const u of this.g.forceUnits(f)) by[u.cls] = (by[u.cls] || 0) + u.men; let b = 'inf', v = -1; for (const k in by) if (by[k] > v) { v = by[k]; b = k; } return b; }
   tLibres() {
-    const g = this.g, B = g.buildables(), P = this.me(), first = ['forts', 'neuf', 'port', 'quai', 'mur', 'pont', 'mon', 'col', 'pal'].find((k) => B[k].length), name = (s, o) => `${catIcon(o.cat, o.cat === 'rel' ? g.culteDe(s) : s.culture, 0, s.owner)} ${o.cat === 'wall' ? 'Enceinte' : esc(slotName(o.cat, 1, { culture: o.cat === 'rel' ? g.culteDe(s) : s.culture, owner: g.cultOf(g.player), res: s.res, pays: g.player }))} · ${n0(o.cost)}`;
+    const g = this.g, B = g.buildables(), P = this.me(), first = ['forts', 'neuf', 'port', 'quai', 'mur', 'pont', 'mon', 'col', 'pal'].find((k) => B[k].length), name = (s, o) => `${catIcon(o.cat, o.cat === 'rel' ? g.culteDe(s) : s.culture, 0, s.owner, s)} ${o.cat === 'wall' ? 'Enceinte' : esc(slotName(o.cat, 1, { culture: o.cat === 'rel' ? g.culteDe(s) : s.culture, owner: g.cultOf(g.player), res: s.res, pays: g.player }))} · ${n0(o.cost)}`;
     const where = (s, x = '') => `<span class="grow link" data-act="goBat" data-i="${s.index}"><b>${esc(s.name)}</b> <small>${n0(s.pop)} h · tech ${s.tech}${s.res ? ` · ${RESOURCES[s.res].name}` : ''}${x}</small></span>`, btn = (s, o) => `<button class="mini gainb" data-act="build" data-i="${s.index}" data-cat="${o.cat}">${name(s, o)}<small class="fx nx">${esc(g.effectText(s, o.cat, o.cat === 'wall' ? s.wall : s.lv[o.cat], (o.cat === 'wall' ? s.wall : s.lv[o.cat]) + 1))}</small></button>`;
     const part = (k, t, sub, L, row) => { if (!L.length) return ''; const all = this.batAll === k, n = all ? L.length : 12; return `<details class="eco" ${k === first ? 'open' : ''}><summary><b>${t}</b> <small class="muted">${L.length}</small></summary><p class="muted small">${sub}</p>${L.slice(0, n).map(row).join('')}${L.length > n ? `<button data-act="batAll" data-k="${k}">Voir les ${L.length - n} autres</button>` : ''}</details>`; };
     const line = (x) => `<div class="row col">${where(x.s)}${btn(x.s, x.o)}</div>`;

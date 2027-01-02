@@ -81,7 +81,7 @@ export function siteBuildingKey(site) {
   }
   return buildingKey('urb', cult, 1, site.owner) || null;
 }
-// Images à plat de la carte (b_curb_, b_cfort_, b_cdef_ et l'ancienne clé avec un c devant) ; les fiches gardent les images en relief.
+// Images à plat de la carte et des fiches (b_curb_, b_cfort_, b_cdef_ et l'ancienne clé avec un c devant) ; les autres bâtiments gardent leur image en relief.
 const FORTS = { ar: 'ar', ma: 'ar', af: 'ar', zh: 'zh', ko: 'zh', no: 'zh', bu: 'zh', ja: 'ja' };
 /** Style d'un lieu sur la carte : une puissance européenne a le sien ; l'Inde de culture persane est moghole, le bas Gange et l'Assam bengalis. */
 export function styleCarte(s) {
@@ -91,19 +91,22 @@ export function styleCarte(s) {
   return c === 'pe' && lo >= 70 && lo < 90 && la < 35.5 ? 'mu' : c;
 }
 /** La version à plat d'une image, au niveau le plus proche ; à défaut l'image elle-même. */
-const plat = (k) => {
+export const plat = (k) => {
   const c = `b_c${k.slice(2)}`; if (BIMG.has(c)) return c;
   const m = /^(.*_)(\d)$/.exec(c); if (m) for (let d = 1; d < 3; d++) for (const n of [+m[2] - d, +m[2] + d]) if (BIMG.has(m[1] + n)) return m[1] + n;
   return k;
 };
-/** L'image d'un lieu sur la carte : celle à plat au niveau le plus proche, à défaut l'ancienne. */
+/** Ville ouverte (urb), ville murée (fort) ou fort (def) à plat, dans le style du lieu, au niveau livré le plus proche. */
+export function villePlate(cat, s, lv) {
+  let st = styleCarte(s); if (cat === 'def' && !st.startsWith('eu')) st = FORTS[st] || 'mu';
+  const l = Math.max(1, Math.min(5, lv || 1)); for (let d = 0; d < 5; d++) for (const n of [l - d, l + d]) if (BIMG.has(`b_c${cat}_${st}_${n}`)) return `b_c${cat}_${st}_${n}`;
+  return null;
+}
+/** L'image d'un lieu sur la carte et dans sa fiche : celle à plat au niveau le plus proche, à défaut l'ancienne. */
 export function carteKey(s) {
   const k = siteBuildingKey(s); if (!k) return k;
   const m = /^b_(urb|fort|def)_/.exec(k); if (!m) return plat(k);
-  let st = styleCarte(s); if (m[1] === 'def' && !st.startsWith('eu')) st = FORTS[st] || 'mu';
-  const l = Math.max(1, Math.min(5, (m[1] === 'def' ? s.lv?.def : s.lv?.urb) || 1));
-  for (let d = 0; d < 5; d++) for (const n of [l - d, l + d]) if (BIMG.has(`b_c${m[1]}_${st}_${n}`)) return `b_c${m[1]}_${st}_${n}`;
-  return k;
+  return villePlate(m[1], s, m[1] === 'def' ? s.lv?.def : s.lv?.urb) || k;
 }
 /** Vrai pour une image à plat : elle se pose sur la carte sans ombre. */
 export const aPlat = (k) => /^b_c(urb|fort|def|pont|pontons|glace|gue|bac|quai|camp|prosp|car|ferme|mine|plant|foret|perles|saline)(_|$)/.test(k);
@@ -123,8 +126,8 @@ export function crossKey(type, la, lo) { const k = traversee(type, la, lo); retu
 export const bImg = (...keys) => { const k = keys.find((x) => BIMG.has(x)); return k ? `<img class="bimg" loading="lazy" src="assets/v2/buildings/${k}_1.webp?v=13" alt="">` : ''; };
 /** Quartier marchand, selon la confrérie qui le tient et son niveau (1 à 3). */
 export const quartImg = (net, n) => { return bImg(...[4, 3, 2, 1].filter((x) => x <= n).map((x) => `b_quart_${net}_${x}`)); };
-export const catIcon = (cat, culture = 'hi', lv = 0, pays = null) => {
-  const key = buildingKey(cat, culture, lv, pays);
+export const catIcon = (cat, culture = 'hi', lv = 0, pays = null, s = null) => {   // s : le lieu, pour montrer la même image que sur la carte
+  const key = ((cat === 'urb' || cat === 'def') && villePlate(cat, s || { culture, owner: pays }, lv)) || buildingKey(cat, culture, lv, pays);
   if (!key) return cat === 'rel' ? REL[culture] || REL.hi : BASE[cat] || BASE.res;
   const num = lv > 0 ? `<i class="rn">${ROMAN[Math.min(lv, 5)]}</i>` : '';
   return `<span class="bicw" style="--bc:${CAT_COLOR[cat] || '#888'}"><img class="bic" src="assets/v2/buildings/${key}_1.webp?v=13" alt="">${num}</span>`;
