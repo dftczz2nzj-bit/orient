@@ -101,7 +101,7 @@ export const plat = (k) => {
 /** Ville ouverte (urb), ville murée (fort) ou fort (def) à plat, dans le style du lieu, au niveau livré le plus proche. */
 export function villePlate(cat, s, lv) {
   if (cat === 'def' && s.bati) s = { ...s, culture: s.bati.c, owner: s.bati.p };   // un fort garde le style de son bâtisseur
-  let st = styleCarte(s); if (cat === 'def' && !st.startsWith('eu')) st = FORTS[st] || 'mu';
+  let st = styleCarte(s); if (cat === 'def' && !st.startsWith('eu') && ![1, 2, 3, 4, 5].some((n) => BIMG.has(`b_cdef_${st}_${n}`))) st = FORTS[st] || 'mu';   // pas encore de fort à lui : le plus proche
   const l = Math.max(1, Math.min(5, lv || 1)); for (let d = 0; d < 5; d++) for (const n of [l - d, l + d]) if (BIMG.has(`b_c${cat}_${st}_${n}`)) return `b_c${cat}_${st}_${n}`;
   return null;
 }

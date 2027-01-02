@@ -45,6 +45,15 @@ D = {
  'mu': ('Indien et persan', 'Mughal Indian', 'brick red sandstone walls with pointed merlons and round towers capped with small white domes', 'a cream palace hall with flat roofs'),
  'zh': ('Chinois', 'Chinese', 'grey brick crenellated walls and square towers with blue grey upturned roofs and red columns', 'a red hall with a golden yellow roof'),
  'ja': ('Japonais', 'Japanese', 'sloping grey stone bases, white plaster walls and turrets with indigo blue tiled roofs', 'a white keep with stacked indigo blue roofs'),
+ 'hi': ('Hindou', 'Hindu Rajput', 'ochre stone walls with rounded merlons and round bastions topped with small saffron domed kiosks', 'a pink palace hall with blue balconies'),
+ 'sk': ('Sikh', 'Punjabi Sikh', 'warm brick orange walls with pointed merlons and round towers with cream tops', 'a little white Sikh gurdwara with a golden fluted dome'),
+ 'pe': ('Persan', 'Persian', 'ochre mud brick walls with a band of turquoise tiles and tapering round towers', 'a pillared hall with a turquoise dome'),
+ 'as': ('Bengali', 'Bengali', 'low terracotta red brick walls with round towers capped with curved golden yellow thatched roofs', 'a terracotta red hall with a curved roof'),
+ 'ko': ('Coréen', 'Korean', 'low walls of grey stone blocks and open wooden pavilions with red and green painted beams and blue grey curved tiled roofs', 'a low white hall with a jade green double roof'),
+ 'no': ('Des steppes', 'Mongolian steppe', 'thick ochre rammed earth walls with brown timber palisades and square wooden watchtowers with red cloth banners', 'a large round white felt yurt with red and blue bands'),
+ 'bu': ('Indochinois', 'Siamese and Burmese', 'white walls with leaf shaped merlons and brown teak towers with tiered vermilion red and green pointed roofs', 'a teak hall with a layered red and green roof and a golden spire'),
+ 'ma': ('Insulindien', 'Javanese Malay', 'red brick walls and brown wooden stockades with towers under sweeping brown palm thatch roofs', 'an open wooden hall with a three tiered terracotta red roof'),
+ 'af': ('Est-africain', 'Ethiopian highland', 'tawny brown stone walls with rounded crenellations and round towers with domed stone tops', 'a tawny stone keep with a golden conical straw roof beside it'),
  'eupt': ('Portugais', 'Portuguese', 'whitewashed walls with yellow corner stones and round sentry boxes with red caps', 'a white chapel with a tile red roof'),
  'eunl': ('Néerlandais', 'Dutch', 'low brick red ramparts with grass on top and white stone corners', 'a brick red barracks with stepped gables and an orange roof'),
  'eugb': ('Britannique', 'English', 'grey stone ramparts with square cannon openings', 'a brick red barracks with white windows and a slate blue roof'),
@@ -69,7 +78,7 @@ RECUS = {k[:-2] for k in __import__('json').load(open(os.path.join(os.path.dirna
 L = [[f'b_curb_{k}_{l}', f'{n} · {HV[l]} (niveau {l})', G1, texte(l, ouverte(l, q, h, v, m, M, pal), ', no city wall'), 'buildings', N] for k, (n, q, h, v, m, M, pal, w, c) in C.items() for l in range(1, 6)]
 L += [[f'b_cfort_{k}_{l}', f'{n} · {HV[l]} fortifié{"" if l < 4 else "e"} (niveau {l})', G2, texte(l, muree(l, q, h, v, m, M, pal, w, c)), 'buildings', N] for k, (n, q, h, v, m, M, pal, w, c) in C.items() for l in range(1, 6)]
 L += [[f'b_cdef_{k}_{l}', f'{n} · {FN[l]} (niveau {l})', G3, texte(l, fort(l, q, w, k2)), 'buildings', N] for k, (n, q, w, k2) in D.items() for l in range(1, 6)]
-assert len(L) == 240, len(L)
+assert len(L) == 285, len(L)
 # ponts, quais, campagnes : mêmes régions et mêmes niveaux que les anciennes images, clé précédée d'un c
 RG = {'eu': 'Europe', 'af': 'Afrique de l’Est', 'pm': 'Moyen-Orient', 'in': 'Inde', 'ea': 'Asie de l’Est', 'sea': 'Asie du Sud-Est', 'st': 'Steppe', 'hm': 'Himalaya'}
 PONT = {
@@ -148,7 +157,7 @@ for nom, k, f in (('Ferme', 'ferme', ferme), ('Plantation', 'plant', plant), ('M
 for nom, k, f in (('Camp de défricheurs', 'camp', camp), ('Carrefour', 'car', car)): M += [[f'b_c{k}_{r}', f'{nom} · {RG[r]}', G6, texte2(f(*LIEU[r][:3]))] for r in LIEU]
 M += [['b_c' + k, n, G6, texte2(v, k[:6] == 'perles')] for k, n, v in DIV]
 BIS = set()   # clés dont on redemande une deuxième version
-assert len(M) == 115, len(M); L += [x + ['buildings', 2 if x[0] in BIS else N] for x in M]; assert len({x[0] for x in L}) == 355; L = [x for x in L if x[0] not in RECUS]
+assert len(M) == 115, len(M); L += [x + ['buildings', 2 if x[0] in BIS else N] for x in M]; assert len({x[0] for x in L}) == 400; L = [x for x in L if x[0] not in RECUS]
 NEG = 'isometric, three quarter view, corner view, side walls, perspective, 3d render, photo, monochrome, sepia only, colourless, realistic lighting, dark shadow, cast shadow, ground slab, rocks, cliff, island, pedestal, landscape, sky, clouds, people, animals, text, letters, signature, frame, border, sheet of paper, scroll, torn paper, coloured background, blurry, modern buildings'
 if __name__ == '__main__':
     s = open(F, encoding='utf-8').read(); D0, D1 = '// début essai ville\n', '// fin essai ville\n'
