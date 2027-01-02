@@ -7,11 +7,16 @@ from scipy import ndimage as nd
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'); D = R + '/assets/v2/buildings/'
 FAM = 'urb|fort|def|pont|pontons|glace|gue|bac|quai|camp|prosp|car|ferme|mine|plant|foret|perles|saline'
 VIDE = re.compile(r'b_c(pont|pontons|gue|bac|quai|perles)(_|$)')   # rien sous le tablier : le fleuve passe dessous
-TROUS = {'b_curb_ma_2', 'b_curb_ar_1', 'b_curb_as_1', 'b_curb_hi_2', 'b_curb_ma_1', 'b_curb_bu_1'}   # du ciel enfermé entre les palmiers
-DEUX = {'b_cpont_in_1', 'b_cfort_ma_1', 'b_curb_ja_3'}   # une seconde feuille de papier derrière la ville
-COUPE = {'b_cfort_bu_1': 16, 'b_curb_ko_2': 22}   # reste de cadre ou bord déchiré
-BAS = {'b_cdef_ja_3': .775, 'b_cgue_af': .69, 'b_cbac_af': .80, 'b_cpont_ea_2': .715, 'b_cpont_ea_3': .77, 'b_cpont_hm_2': .755, 'b_cpont_in_2': .795, 'b_cpont_sea_2': .665, 'b_cpont_sea_3': .835, 'b_cgue_hm': .85, 'b_cfort_af_3': .74}   # eau ou terrain en trop : on coupe à cette hauteur
-FIN = {'b_cfort_zh_1': 9, 'b_curb_ko_2': 10, 'b_cfort_eues_1': 8, 'b_cfort_bu_2': 10, 'b_cfort_no_2': 10, 'b_cfort_no_1': 10}   # mur presque blanc : tolérance réduite
+TROUS = {'b_ccar_sea', 'b_cforet_in_1', 'b_cforet_in_2', 'b_cforet_pm_1', 'b_cforet_pm_2', 'b_cforet_sea_1', 'b_cforet_sea_2', 'b_cforet_st_1', 'b_cforet_st_2', 'b_cforet_ea_2', 'b_cferme_in_2', 'b_cferme_af_1', 'b_cferme_pm_1', 'b_cprosp_ea', 'b_cquai_sea_2', 'b_cquai_in_3', 'b_cquai_af_2',
+ 'b_curb_ma_2', 'b_curb_ar_1', 'b_curb_as_1', 'b_curb_hi_2', 'b_curb_ma_1', 'b_curb_bu_1'}   # du ciel enfermé entre les palmiers
+DEUX = {'b_cforet_sea_2', 'b_cmine_af_2', 'b_cpont_in_1', 'b_cfort_ma_1', 'b_curb_ja_3'}   # une seconde feuille de papier derrière la ville
+COUPE = {'b_cferme_ea_1': (62, 28, 0, 28), 'b_cforet_ea_2': (92, 8, 0, 8), 'b_cferme_pm_1': (16, 16, 12, 16), 'b_cplant_st_2': (138, 6, 0, 6), 'b_cquai_sea_3': (98, 8, 0, 8), 'b_cquai_sea_1': (146, 8, 0, 8), 'b_cfort_bu_1': 16, 'b_curb_ko_2': 22}   # reste de cadre ou bord déchiré
+BAS = {'b_cbac_ea': .755, 'b_cbac_hm': .66, 'b_cbac_pm': .71, 'b_cbac_sea': .605, 'b_cpont_af_3': .83, 'b_cpont_pm_2': .815, 'b_cpont_pm_3': .74, 'b_cperles_1': .59,
+ 'b_cquai_af_1': .785, 'b_cquai_af_2': .80, 'b_cquai_af_3': .675, 'b_cquai_ea_1': .70, 'b_cquai_ea_2': .645, 'b_cquai_ea_3': .58, 'b_cquai_in_1': .685, 'b_cquai_in_2': .61, 'b_cquai_in_3': .70, 'b_cquai_pm_1': .69, 'b_cquai_pm_2': .665, 'b_cquai_pm_3': .64, 'b_cquai_sea_1': .73, 'b_cquai_sea_2': .655, 'b_cquai_sea_3': .65,
+ 'b_cferme_ea_1': .76, 'b_cforet_ea_2': .79, 'b_cplant_st_2': .735,
+ 'b_cdef_ja_3': .775, 'b_cgue_af': .69, 'b_cbac_af': .80, 'b_cpont_ea_2': .715, 'b_cpont_ea_3': .77, 'b_cpont_hm_2': .755, 'b_cpont_in_2': .795, 'b_cpont_sea_2': .665, 'b_cpont_sea_3': .835, 'b_cgue_hm': .85, 'b_cfort_af_3': .74}   # eau ou terrain en trop : on coupe à cette hauteur
+FIN = {'b_cfort_zh_1': 9, 'b_curb_ko_2': 10, 'b_cfort_eues_1': 8, 'b_cfort_bu_2': 10, 'b_cfort_no_2': 10, 'b_cfort_no_1': 10, 'b_cferme_st_1': 9, 'b_cplant_st_1': 8, 'b_cplant_ea_2': 9}   # mur presque blanc : tolérance réduite
+REFAIRE = {'b_cpontons', 'b_cgue_ea', 'b_cgue_st'}   # reçues mais ratées : barques posées sur un pont, chemin en perspective, rivage au loin
 def cle(n):
     m = re.fullmatch(r'b_essai_c([a-z]+)_([14])_1\.jpg', n)
     if m: return f'b_cfort_{m[1]}_4' if m[2] == '4' else f'b_curb_{m[1]}_1'
@@ -29,13 +34,14 @@ def cadre(A, bas=True):
     return A
 def detoure(im, k):
     if k in BAS: im = im.crop((0, 0, im.width, round(im.height * BAS[k])))
-    A = cadre(np.asarray(im.convert('RGB')).astype(float), k not in BAS); c = COUPE.get(k, 0); A = A[c:, c:-c] if c else A; H, W = A.shape[:2]
+    A = cadre(np.asarray(im.convert('RGB')).astype(float), k not in BAS); c = COUPE.get(k, 0); h, dr, ba, ga = c if isinstance(c, tuple) else (c, c, 0, c); A = A[h:A.shape[0] - ba, ga:A.shape[1] - dr]; H, W = A.shape[:2]
     bord = np.concatenate([A[1:9].reshape(-1, 3), A[:H * 2 // 3, 1:9].reshape(-1, 3), A[:H * 2 // 3, -9:-1].reshape(-1, 3)]); bg = np.median(bord, 0)
+    if bg.mean() < 190: bg = np.array([250, 244, 230.])   # le dessin remplit toute l'image
     d = np.abs(A - bg).max(2); d = np.minimum(d, nd.median_filter(d, 3)); lab, n = nd.label(d < FIN.get(k, 30)); b = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]])); al = ~np.isin(lab, b[b > 0])
     al = nd.binary_opening(al, iterations=1)
     if k in DEUX:
         an = al & ~nd.binary_erosion(al, iterations=9); c = A[an]; c = c[c.min(1) > 170]; b2 = np.median(c, 0); m = (np.abs(A - b2).max(2) < 26) | ~al; l, n = nd.label(m); al &= ~np.isin(l, np.unique(l[~al & (l > 0)])); al = nd.binary_opening(al, iterations=1)
-    if VIDE.match(k) or k in TROUS:
+    if (VIDE.match(k) and not re.match(r'b_c(quai|perles)', k)) or k in TROUS:
         l, n = nd.label((d < 16) & al); t = nd.sum(l > 0, l, range(1, n + 1)); al &= ~nd.binary_dilation(np.isin(l, [i + 1 for i in range(n) if t[i] > 150]), iterations=1)
     l, n = nd.label(al); t = nd.sum(al, l, range(1, n + 1)); T = nd.find_objects(l); al = np.isin(l, [i + 1 for i in range(n) if t[i] > .012 * t.max() and T[i][1].stop - T[i][1].start > 9])
     al = nd.gaussian_filter(nd.binary_erosion(al).astype(float), .9)
@@ -49,6 +55,6 @@ if __name__ == '__main__':
         Z = zipfile.ZipFile(z)
         for i in Z.infolist():
             k = cle(i.filename)
-            if not k or i.file_size > 5e6: continue
+            if not k or (k in REFAIRE and i.filename.endswith('_1.jpg')) or i.file_size > 5e6: continue
             detoure(Image.open(io.BytesIO(Z.read(i.filename))), k).save(f'{D}{k}_1.webp', 'WEBP', quality=86, method=5); M.add(k + '_1'); N.append(k)
     json.dump(sorted(M), open(D + 'manifest.json', 'w')); print(len(N), 'images livrées')

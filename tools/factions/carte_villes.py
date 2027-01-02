@@ -82,15 +82,15 @@ PONT = {
 }
 PN = {1: 'pont simple', 2: 'pont fortifié', 3: 'grand pont fortifié'}
 TRAV = [('gue_af', 'Gué · Afrique de l’Est', 'a straight line of flat brown stepping stones between two tall wooden marker poles with red cloth'),
- ('gue_st', 'Gué · Steppe et Moyen-Orient', 'a straight line of low flat grey stones between two stone cairns with blue cloth on poles'),
+ ('gue_st', 'Gué · Steppe et Moyen-Orient', 'one long low horizontal row of ten separate flat grey stones seen from the side, a stone cairn with a tall pole and a blue cloth at each end, no hills, no horizon, no shore'),
  ('gue_hm', 'Gué · Himalaya', 'a straight line of round grey boulders between two posts joined by a rope with coloured prayer flags'),
- ('gue_ea', 'Gué · Asie de l’Est', 'a neat straight line of square grey stepping stones between a red wooden signpost and a small stone lantern'),
+ ('gue_ea', 'Gué · Asie de l’Est', 'one long low horizontal row of ten separate square grey stepping stones seen from the side, a tall red wooden lantern post at the left end and a red wooden signpost at the right end, no path, no road'),
  ('bac_af', 'Bac · Afrique et Nil', 'a Nile ferry boat, a wide brown wooden barge with one tall slanted cream sail with a red stripe, loaded with sacks'),
  ('bac_pm', 'Bac · Perse et Inde', 'an Indian ferry boat, a broad brown flat boat with a high carved blue and red stern and a striped awning, loaded with bales'),
  ('bac_hm', 'Bac · Himalaya', 'a Tibetan ferry boat, a long flat brown barge with a carved horse head at the prow and coloured prayer flags, loaded with bundles'),
  ('bac_ea', 'Bac · Asie de l’Est', 'a Chinese ferry boat, a long flat brown sampan with an arched golden bamboo mat roof and red lanterns'),
  ('bac_sea', 'Bac · Asie du Sud-Est', 'a Siamese ferry boat, a long brown canoe with a bamboo platform, a golden thatched shade and a carved red prow'),
- ('pontons', 'Pont de bateaux', 'a bridge of boats, eight small brown boats with red and blue hulls side by side in one row, a long plank roadway with rope railings laid on top of them'),
+ ('pontons', 'Pont de bateaux', 'one long straight wooden plank walkway with rope railings lying directly on the decks of eight small rowing boats, the eight boats packed side by side in one single row underneath the walkway and carrying it, their pointed bows with red and blue painted hulls facing the viewer, no pillars, no posts, no pier'),
  ('glace', 'Passage sur la glace', 'a long flat band of pale blue ice with fine cracks, a row of small green fir branches planted on it, a red wooden sledge in the middle')]
 # région : peuple, hangar, arbre, bateau, grue
 LIEU = {
@@ -143,7 +143,8 @@ for nom, k, f in (('Ferme', 'ferme', ferme), ('Plantation', 'plant', plant), ('M
     M += [[f'b_c{k}_{r}_{l}', f'{nom} {ROM[l]} · {RG[r]}', G6, texte2(f(l, r, *LIEU[r][:3]))] for r in LIEU if not (k == 'foret' and r == 'af') for l in (1, 2)]
 for nom, k, f in (('Camp de défricheurs', 'camp', camp), ('Carrefour', 'car', car)): M += [[f'b_c{k}_{r}', f'{nom} · {RG[r]}', G6, texte2(f(*LIEU[r][:3]))] for r in LIEU]
 M += [['b_c' + k, n, G6, texte2(v, k[:6] == 'perles')] for k, n, v in DIV]
-assert len(M) == 108, len(M); L += [x + ['buildings', N] for x in M]; assert len({x[0] for x in L}) == 348; L = [x for x in L if x[0] not in RECUS]
+BIS = {'b_cpontons', 'b_cgue_ea', 'b_cgue_st'}   # première version ratée : on demande la deuxième
+assert len(M) == 108, len(M); L += [x + ['buildings', 2 if x[0] in BIS else N] for x in M]; assert len({x[0] for x in L}) == 348; L = [x for x in L if x[0] not in RECUS]
 NEG = 'isometric, three quarter view, corner view, side walls, perspective, 3d render, photo, monochrome, sepia only, colourless, realistic lighting, dark shadow, cast shadow, ground slab, rocks, cliff, island, pedestal, landscape, sky, clouds, people, animals, text, letters, signature, frame, border, sheet of paper, scroll, torn paper, coloured background, blurry, modern buildings'
 if __name__ == '__main__':
     s = open(F, encoding='utf-8').read(); D0, D1 = '// début essai ville\n', '// fin essai ville\n'
