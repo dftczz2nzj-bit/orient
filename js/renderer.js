@@ -166,7 +166,9 @@ const rangLieu = (s) => (s.kind === 'ville' ? Math.max(1, Math.min(4, s.tier || 
 
 /** La taille suit aussi ce que le lieu est devenu : un hameau ou un village reste petit, même au rang d'une ville ; fermes, mines et ouvrages plus encore. */
 const GRAND = [0.6, 0.62, 0.74, 0.9, 1.05, 1.18];
-const grandeur = (s) => (s.kind === 'ville' ? GRAND[Math.max(0, Math.min(5, s.lv?.urb || 0))] : s.kind === 'pont' ? 0.85 : 0.76);
+/** Carrefours, fortins et forts : toujours sous la taille d'une ville, une citadelle se voit un peu plus. */
+const OUVRAGE = [0.5, 0.52, 0.56, 0.64, 0.74, 0.84];
+const grandeur = (s) => (s.kind === 'ville' ? GRAND[Math.max(0, Math.min(5, s.lv?.urb || 0))] : s.kind === 'pont' ? (s.ft || s.car ? OUVRAGE[Math.max(0, Math.min(5, s.lv?.def || 0))] : 0.66) : 0.66);
 /** Village : hameau, village, ferme, mine ou ouvrage. Son nom ne s'écrit que s'il y a la place. */
 const petitLieu = (s) => s.kind !== 'ville' || (s.lv?.urb || 0) <= 2;
 
