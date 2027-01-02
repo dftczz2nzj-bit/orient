@@ -2,9 +2,10 @@
 // À l'import, chaque image est réduite et son fond blanc repéré ; à l'affichage, elle est recomposée une seule fois. Rien n'est chargé tant que la personne n'apparaît pas.
 import { importAll } from './zips.js';
 import { FACT } from './data/factions.js';
-const RE = /^l_([a-z]{2}_[a-z]+(?:_[mf])?)_([1-9]|1[0-5])\.(jpe?g|png|webp)$/i, MAX = 12e6, W = 384, H = 576, KEEP = 150, KEYS = new Set(), URLS = new Map(), WAIT = new Set(), POOL = {}, WAITING = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+const RE = /^l_([a-z]{2}_[a-z]+(?:_(?:pt|nl|gb|fr|es|ru))?(?:_[mf])?)_([1-9]|1[0-5])\.(jpe?g|png|webp)$/i, MAX = 12e6, W = 384, H = 576, KEEP = 150, KEYS = new Set(), URLS = new Map(), WAIT = new Set(), POOL = {}, WAITING = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 let dbP = null, onReady = () => {}, tm = 0;
-const FAMS = new Set(Object.values(FACT).flatMap((F) => (F.s === 'x' ? [F.id + '_m', F.id + '_f'] : [F.id])));
+const PAYS = ['', '_pt', '_nl', '_gb', '_fr', '_es', '_ru'];   // les factions européennes ont aussi leurs visages par puissance
+const FAMS = new Set(Object.values(FACT).flatMap((F) => (F.c === 'eu' ? PAYS : ['']).flatMap((p) => (F.s === 'x' ? [F.id + p + '_m', F.id + p + '_f'] : [F.id + p]))));
 const db = () => (dbP ||= new Promise((ok, ko) => { const r = indexedDB.open('inde2_portraits', 1); r.onupgradeneeded = () => r.result.createObjectStore('img'); r.onsuccess = () => { const d = r.result; d.onversionchange = () => { d.close(); dbP = null; }; ok(d); }; r.onerror = () => { dbP = null; ko(r.error); }; }));
 const tx = async (mode, f) => { const d = await db(); return new Promise((ok, ko) => { const t = d.transaction('img', mode), r = f(t.objectStore('img')); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => ko(t.error || new Error('stockage plein')); }); };
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, blob = (c, t, q) => new Promise((ok, ko) => c.toBlob((b) => (b ? ok(b) : ko(new Error('image illisible'))), t, q));

@@ -557,7 +557,8 @@ export const ai = {
     if (!d.pop2) for (const s of this.sites) { s.pop *= 2; s.food *= 2; s.reserve = Math.round(s.pop * 0.15); }
     this.asks = d.asks || []; this.journal = d.journal || []; this.journalN = d.journalN || 0; this.histo = d.histo || (d.chron || []).filter((c) => c.h != null); this.suites = d.suites || []; this.histVus = null; this.askLast = d.askLast || {}; this.askNext = d.askNext || []; this.dry = d.dry || {}; this.dryLast = d.dryLast || {}; this.demands = d.demands || []; this.polities = d.polities; this.nextId = d.nextId; this.noCore = d.noCore; this.endless = !!d.endless; this.hadCore = d.hadCore; this.t = d.t; this.evDone = new Set(d.evDone || []); this.knownReg = new Set(d.knownReg || []); this.fogVer = (this.fogVer || 0) + 1;
     this.units = new Map(d.units.map((u) => [u.id, u])); this.forces = new Map(d.forces.map((f) => [f.id, f])); if (!d.fn) this.renameOld(); this.warsPast = d.warsPast || []; this.armyGroups = d.armyGroups || [];
-    this.loadPeople(d); this.cong = d.cong || null; this.congInv = d.congInv || undefined;
+    this.loadPeople(d); for (const x of this.gen.values()) if (x.fictional && x.fam && x.pn == null && x.owner && x.status === 'hired') this.visageLibre(x);   // ancienne partie : chacun retrouve un visage à lui
+    this.cong = d.cong || null; this.congInv = d.congInv || undefined;
     this._lc = null; this._pw = null; this.partageDu = d.partageDu || null; this.exclus = d.exclus || {}; this.propos = d.propos || {}; this._ppr = null;
     this.pairs = new Map(d.pairs.map((p) => [p.a < p.b ? `${p.a}|${p.b}` : `${p.b}|${p.a}`, p]));
     this._nt = this._ce = this._cpm = null; this.vis = Uint8Array.from(d.vis); this.known = d.known; this.history = d.history; this.terres = d.terres || null; this._terresNow = null; this.reports = d.reports; this.chron = (d.chron || []).filter((c) => c.fam);   // les grandes figures du règne ; les événements sont dans histo

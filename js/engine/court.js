@@ -52,9 +52,11 @@ export const court = {
   mkPerson(pid, kind, female, owner = null, fam = null) {
     const n = this.nextId++, f = fictional(kind === 'g' ? 'general' : 'governor', owner ? this.cultOf(pid) : POLITIES[pid].culture, female ? 4 * (n + 1) : 4 * n + 1 + (n % 3)); f.female = !!female; f.id = `${kind === 'g' ? 'fg' : 'fv'}${n}`; f.k = pid; if (fam) f.fam = fam; if (owner && !FACT[fam] && this.facPresentes(owner).length >= this.facMax(owner)) { f.fam = this.facPour(owner, kind, !!female); const S = FACT[f.fam]?.s; if (S === 'm' || S === 'f') female = f.female = S === 'f'; } f.lvl = 1 + Math.floor(this.rand() * 3);
     this.complete(f, kind); if (owner && this.facBannie(owner, f.fam)) f.fam = this.facPour(owner, kind, !!female) || f.fam; f.name = this.freshName(pid, !!female, FACT[f.fam].c);   // le nom suit la culture de sa faction, où qu'il vive
-    if (owner) { const P = new Set(this.courtOf(owner).filter((x) => x.fam === f.fam && !!x.female === !!f.female && x.pn != null).map((x) => x.pn)); let n = hsh(`${this.seed}|${f.fam}`) % 97; const n0 = n; while (P.has(n)) n++; f.pn = n; f.visRang = n - n0; }   // deux courtisans d'une même faction n'ont pas le même visage tant qu'il reste des portraits
+    if (owner) this.visageLibre(f, owner);
     f.owner = owner; f.status = owner ? 'hired' : 'free'; this.gen.set(f.id, f); return f;
   },
+  /** Un rang de portrait encore libre : deux courtisans d'une même faction n'ont pas le même visage tant qu'il reste des portraits. */
+  visageLibre(f, owner = f.owner) { const P = new Set(this.courtOf(owner).filter((x) => x !== f && x.fam === f.fam && !!x.female === !!f.female && x.pn != null).map((x) => x.pn)); let n = hsh(`${this.seed}|${f.fam}`) % 97; const n0 = n; while (P.has(n)) n++; f.pn = n; f.visRang = n - n0; },
   newGeneral(pid) { return this.mkPerson(pid, 'g', this.rand() < 0.25, pid); },
   newGovernor(pid) { return this.mkPerson(pid, 'v', this.rand() < 0.4, pid); },
   /** Première cour : un général, un gouverneur, puis de quoi tenir une ambassade et une flotte. */

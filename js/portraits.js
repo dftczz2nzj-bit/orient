@@ -28,12 +28,13 @@ const POOL = {};
 const famUrl = (x) => {
   const F = FACT[x.fam]; if (!F) return ''; const k = F.id + (F.s === 'x' ? (x.female ? '_f' : '_m') : ''); const nat = F.c === 'eu' ? `${F.id}_${x.k}${k.slice(F.id.length)}` : k, kp = nat + k; let L = POOL[kp];
   if (!L) {
-    L = POOL[kp] = []; L.nat = 0; if (nat !== k) for (let n = 1; n <= 24; n++) if (HAVE.has(`p_${nat}_${n}`)) L.nat = L.push(`p_${nat}_${n}`);
-    { L.push(...(PFAC[k] || '').split(' ').filter((q) => q && HAVE.has(q))); for (let n = 1; n <= 24; n++) if (HAVE.has(`p_${k}_${n}`)) L.push(`p_${k}_${n}`); }
+    L = POOL[kp] = []; L.nat = 0; if (nat !== k) for (let n = 1; n <= 40; n++) if (HAVE.has(`p_${nat}_${n}`)) L.nat = L.push(`p_${nat}_${n}`);
+    { L.push(...(PFAC[k] || '').split(' ').filter((q) => q && HAVE.has(q))); for (let n = 1; n <= 40; n++) if (HAVE.has(`p_${k}_${n}`)) L.push(`p_${k}_${n}`); }
   }
-  const mine = mineOf(k); if (mine.length) return mineUrl(mine[(x.pn ?? hash(x.id)) % mine.length]);   // les portraits importés passent avant ceux du jeu ; toujours le même pour une même personne
-  if (!L.length) return ''; const h = x.pn ?? hash(x.id), N = L.nat, C = L.length - N, r = x.visRang || 0;   // chez les Européens, d'abord les visages du pays ; les communs servent à ceux qui arrivent ensuite
-  return `assets/v2/portraits/${L[!N ? h % L.length : r < N || !C ? h % N : N + (h % C)]}.webp?v=7`;
+  // les portraits importés s'ajoutent à ceux du jeu : d'abord les siens, puis ceux du pays (chez les Européens), puis les communs, qui servent à ceux qui arrivent ensuite
+  const A = nat !== k ? mineOf(nat) : mineOf(k), B = nat !== k ? mineOf(k) : [], T = [...A, ...L.slice(0, L.nat), ...B, ...L.slice(L.nat)]; if (!T.length) return '';
+  const h = x.pn ?? hash(x.id), N = nat !== k ? A.length + L.nat : 0, C = T.length - N, r = x.visRang || 0, q = T[!N ? h % T.length : r < N || !C ? h % N : N + (h % C)];
+  return q[0] === 'l' ? mineUrl(q) : `assets/v2/portraits/${q}.webp?v=7`;
 };
 
 /** URL du portrait d'une personne (x.pk : 'g' homme de guerre, 'v' homme de cour), ou '' si aucun n'est disponible. */
