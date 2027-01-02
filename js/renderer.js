@@ -164,6 +164,12 @@ const REF = 50;
 const LIEU = { 1: { w: 46, f: 9.5, n: 14 }, 2: { w: 36, f: 8, n: 12.5 }, 3: { w: 28, f: 7, n: 11.5 }, 4: { w: 22, f: 6, n: 10.5 }, 5: { w: 20, f: 5.5, n: 10.5 } };
 const rangLieu = (s) => (s.kind === 'ville' ? Math.max(1, Math.min(4, s.tier || 4)) : 5);
 
+/** La taille suit aussi ce que le lieu est devenu : un hameau ou un village reste petit, même au rang d'une ville ; fermes, mines et ouvrages plus encore. */
+const GRAND = [0.6, 0.62, 0.74, 0.9, 1.05, 1.18];
+const grandeur = (s) => (s.kind === 'ville' ? GRAND[Math.max(0, Math.min(5, s.lv?.urb || 0))] : s.kind === 'pont' ? 0.85 : 0.76);
+/** Village : hameau, village, ferme, mine ou ouvrage. Son nom ne s'écrit que s'il y a la place. */
+const petitLieu = (s) => s.kind !== 'ville' || (s.lv?.urb || 0) <= 2;
+
 /** La transparence générale (this._am) s'applique à tout ce qu'on dessine dans ce contexte. */
 function calerAlpha(me, ctx) {
   if (ctx.__laPatched) return; const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'globalAlpha');
@@ -1158,16 +1164,16 @@ export class MapRenderer {
 
   /** Largeur (px écran) du sprite d'un lieu : suit le zoom, l'importance (tier) et le curseur de taille. */
   /** Largeur d'un lieu : elle grandit avec le fond ; vue de loin, elle rapetisse moins vite que lui, pour que la ville se reconnaisse. */
-  spriteW(site) { const k = this.cam.scale / REF; return LIEU[rangLieu(site)].w * (this.citySize || 1) * (k < 1 ? k ** 0.45 : k); }
+  spriteW(site) { const k = this.cam.scale / REF; return LIEU[rangLieu(site)].w * grandeur(site) * (this.citySize || 1) * (k < 1 ? k ** 0.45 : k); }
   /** Rayon de la pastille au drapeau : la même de près ; de loin, un petit insigne au coin de la ville. */
-  fanionR(site) { return LIEU[rangLieu(site)].f * (this.fanionK || 1) * clamp(this.cam.scale / REF, 0.5, 1); }
+  fanionR(site) { return LIEU[rangLieu(site)].f * Math.min(1, grandeur(site)) * (this.fanionK || 1) * clamp(this.cam.scale / REF, 0.5, 1); }
   /** Les fanions, au coin des villes, les plus importantes par-dessus ; ils ne grossissent pas avec la carte. */
   drawFanions() {
     const { ctx, cam } = this, L = this.lieuxVus(); this.vus = new Set(L.map((s) => s.index)); if (!this.enFab) this.aVoir = this.vus;
     for (const s of L.sort((a, b) => rangLieu(b) - rangLieu(a) || a.y - b.y)) { if (s.kind === 'mer' || carNu(s)) continue; const [x, y] = cam.toScreen(s.x, s.y), w = this.spriteW(s), f = this.fanionR(s), k = Math.max(f, w * 0.46 - f * 0.25); ctx.drawImage(flagDisc(s.owner, s.owner ? POLITIES[s.owner].css : NEUTRAL), x + k - f, y - f, f * 2, f * 2); }
   }
   /** Les noms suivent aussi la carte, sans devenir illisibles de loin ni énormes de près. */
-  nomPx(site) { return LIEU[rangLieu(site)].n * (this.nameSize || 1) * clamp(this.cam.scale / REF, 0.76, 1.9); }
+  nomPx(site) { return LIEU[rangLieu(site)].n * (petitLieu(site) ? 0.88 : 1) * (this.nameSize || 1) * clamp(this.cam.scale / REF, 0.76, 1.9); }
   markerSize(site) { return this.spriteW(site) * 0.5; }
   /** De loin, les lieux qui se marcheraient dessus : les plus importants restent, les autres attendent qu'on s'approche. Calculé par palier de zoom, pour toute la carte : rien ne clignote quand on la déplace. */
   serres() {
@@ -1310,6 +1316,7 @@ export class MapRenderer {
       let priority;
       if (site.kind === 'mer') { if (!selected) continue; }
       if (selected) priority = 100;
+      else if (site.owner && game.polities?.[site.owner]?.capital === site.index) priority = 70;
       else if (site.kind === 'pont') priority = s >= (site.ft ? 180 : site.car ? 245 : 215) ? (site.ft ? 4 : 0) + rank * 0.1 : -1;   // leur nom seulement de tout près : forts, puis ponts, puis carrefours (un téléphone va jusqu'à 280)
       else if (rural) priority = s >= 180 ? 1 + rank : -1;
       else if (site.tier === 1 || rank >= 3) priority = 50 + rank;
@@ -1324,6 +1331,8 @@ export class MapRenderer {
     ctx.textBaseline = 'top';
     ctx.textAlign = 'center';
     ctx.lineJoin = 'round';
+    // ce que les noms des villages ne doivent pas recouvrir : les lieux dessinés à l'écran
+    const DESS = []; for (const i of this.vus || []) { const q = game.sites[i]; if (q.kind === 'mer' || carNu(q)) continue; const [x, y] = cam.toScreen(q.x, q.y), w = this.spriteW(q); DESS.push([i, x - w * 0.46, y - w * 0.58, x + w * 0.46, y + w * 0.08]); }
     for (const c of candidates) {
       const size = this.nomPx(c.site);
       const bold = c.priority >= 50;
@@ -1339,6 +1348,7 @@ export class MapRenderer {
       const y = c.sy + r + (spr ? 1 : 3);
       const box = [x - tw / 2 - 2, y - 1, x + tw / 2 + 2, y + size + (prod ? size : 0) + 2];
       if (c.priority < 100 && boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+      if (c.priority < 100 && petitLieu(c.site) && !cap && DESS.some((b) => b[0] !== c.site.index && box[0] < b[3] && box[2] > b[1] && box[1] < b[4] && box[3] > b[2])) continue;
       boxes.push(box);
       ctx.lineWidth = 3.2;
       ctx.strokeStyle = L.halo;
