@@ -11,12 +11,12 @@ TROUS = {'b_cplant_pm_1', 'b_cplant_sea_1', 'b_cplant_in_2', 'b_ccar_in', 'b_cca
  'b_curb_ma_2', 'b_curb_ar_1', 'b_curb_as_1', 'b_curb_hi_2', 'b_curb_ma_1', 'b_curb_bu_1'}   # du ciel enfermé entre les palmiers
 DEUX = {'b_cforet_sea_2', 'b_cmine_af_2', 'b_cpont_in_1', 'b_cfort_ma_1', 'b_curb_ja_3'}   # une seconde feuille de papier derrière la ville
 COUPE = {'b_cperles_2': (14, 14, 0, 14), 'b_cferme_ea_1': (62, 28, 0, 28), 'b_cforet_ea_2': (92, 8, 0, 8), 'b_cferme_pm_1': (16, 16, 12, 16), 'b_cplant_st_2': (138, 6, 0, 6), 'b_cquai_sea_3': (98, 8, 0, 8), 'b_cquai_sea_1': (146, 8, 0, 8), 'b_cfort_bu_1': 16, 'b_curb_ko_2': 22}   # reste de cadre ou bord déchiré
-BAS = {'b_cperles_2': .635, 'b_csaline_2': .655, 'b_cbac_ea': .755, 'b_cbac_hm': .66, 'b_cbac_pm': .71, 'b_cbac_sea': .605, 'b_cpont_af_3': .83, 'b_cpont_pm_2': .815, 'b_cpont_pm_3': .74, 'b_cperles_1': .59,
+BAS = {'b_cpontons': .655, 'b_cperles_2': .635, 'b_csaline_2': .655, 'b_cbac_ea': .755, 'b_cbac_hm': .66, 'b_cbac_pm': .71, 'b_cbac_sea': .605, 'b_cpont_af_3': .83, 'b_cpont_pm_2': .815, 'b_cpont_pm_3': .74, 'b_cperles_1': .59,
  'b_cquai_af_1': .785, 'b_cquai_af_2': .80, 'b_cquai_af_3': .675, 'b_cquai_ea_1': .70, 'b_cquai_ea_2': .645, 'b_cquai_ea_3': .58, 'b_cquai_in_1': .685, 'b_cquai_in_2': .61, 'b_cquai_in_3': .70, 'b_cquai_pm_1': .69, 'b_cquai_pm_2': .665, 'b_cquai_pm_3': .64, 'b_cquai_sea_1': .73, 'b_cquai_sea_2': .655, 'b_cquai_sea_3': .65,
  'b_cferme_ea_1': .76, 'b_cforet_ea_2': .79, 'b_cplant_st_2': .735,
  'b_cdef_ja_3': .775, 'b_cgue_af': .69, 'b_cbac_af': .80, 'b_cpont_ea_2': .715, 'b_cpont_ea_3': .77, 'b_cpont_hm_2': .755, 'b_cpont_in_2': .795, 'b_cpont_sea_2': .665, 'b_cpont_sea_3': .835, 'b_cgue_hm': .85, 'b_cfort_af_3': .74}   # eau ou terrain en trop : on coupe à cette hauteur
 FIN = {'b_ccar_st': 8, 'b_cfort_zh_1': 9, 'b_curb_ko_2': 10, 'b_cfort_eues_1': 8, 'b_cfort_bu_2': 10, 'b_cfort_no_2': 10, 'b_cfort_no_1': 10, 'b_cferme_st_1': 9, 'b_cplant_st_1': 8, 'b_cplant_ea_2': 9}   # mur presque blanc : tolérance réduite
-REFAIRE = {'b_cpontons', 'b_cgue_ea', 'b_cgue_st'}   # reçues mais ratées : barques posées sur un pont, chemin en perspective, rivage au loin
+CHOIX = {'b_cpontons': '1', 'b_cgue_ea': '2', 'b_cgue_st': '2'}   # version retenue, du lot Lot0102-0946 (les lots d'avant en avaient de ratées : ne pas les repasser ensuite)
 def cle(n):
     m = re.fullmatch(r'b_essai_c([a-z]+)_([14])_1\.jpg', n)
     if m: return f'b_cfort_{m[1]}_4' if m[2] == '4' else f'b_curb_{m[1]}_1'
@@ -55,6 +55,6 @@ if __name__ == '__main__':
         Z = zipfile.ZipFile(z)
         for i in Z.infolist():
             k = cle(i.filename)
-            if not k or (k in REFAIRE and i.filename.endswith('_1.jpg')) or i.file_size > 5e6: continue
+            if not k or (k in CHOIX and i.filename[-5] != CHOIX[k]) or i.file_size > 5e6: continue
             detoure(Image.open(io.BytesIO(Z.read(i.filename))), k).save(f'{D}{k}_1.webp', 'WEBP', quality=86, method=5); M.add(k + '_1'); N.append(k)
     json.dump(sorted(M), open(D + 'manifest.json', 'w')); print(len(N), 'images livrées')

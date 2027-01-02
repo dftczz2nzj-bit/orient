@@ -147,7 +147,7 @@ for nom, k, f in (('Ferme', 'ferme', ferme), ('Plantation', 'plant', plant), ('M
     M += [[f'b_c{k}_{r}_{l}', f'{nom} {ROM[l]} · {RG[r]}', G6, texte2(f(l, r, *LIEU[r][:3]))] for r in LIEU if not (k == 'foret' and r == 'af') for l in (1, 2)]
 for nom, k, f in (('Camp de défricheurs', 'camp', camp), ('Carrefour', 'car', car)): M += [[f'b_c{k}_{r}', f'{nom} · {RG[r]}', G6, texte2(f(*LIEU[r][:3]))] for r in LIEU]
 M += [['b_c' + k, n, G6, texte2(v, k[:6] == 'perles')] for k, n, v in DIV]
-BIS = {'b_cpontons', 'b_cgue_ea', 'b_cgue_st'}   # première version ratée : on demande la deuxième
+BIS = set()   # clés dont on redemande une deuxième version
 assert len(M) == 115, len(M); L += [x + ['buildings', 2 if x[0] in BIS else N] for x in M]; assert len({x[0] for x in L}) == 355; L = [x for x in L if x[0] not in RECUS]
 NEG = 'isometric, three quarter view, corner view, side walls, perspective, 3d render, photo, monochrome, sepia only, colourless, realistic lighting, dark shadow, cast shadow, ground slab, rocks, cliff, island, pedestal, landscape, sky, clouds, people, animals, text, letters, signature, frame, border, sheet of paper, scroll, torn paper, coloured background, blurry, modern buildings'
 if __name__ == '__main__':
