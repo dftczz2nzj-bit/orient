@@ -136,11 +136,32 @@ function traversee(type, la, lo) {
 }
 export function crossKey(type, la, lo) { const k = traversee(type, la, lo); return k && plat(k); }
 /** Image d'un bâtiment nommé (palais, monument, quartier), ou '' tant qu'elle n'est pas dessinée. */
-export const bImg = (...keys) => { const k = keys.find((x) => BIMG.has(x)); return k ? `<img class="bimg" loading="lazy" src="assets/v2/buildings/${k}_1.webp?v=13" alt="">` : ''; };
+export const bImg = (...keys) => { const k = keys.flatMap((x) => [`b_c${x.slice(2)}`, x]).find((x) => BIMG.has(x));   // la version à plat d'abord, si elle est livrée
+  return k ? `<img class="bimg" loading="lazy" src="assets/v2/buildings/${k}_1.webp?v=13" alt="">` : ''; };
 /** Quartier marchand, selon la confrérie qui le tient et son niveau (1 à 3). */
 export const quartImg = (net, n) => { return bImg(...[4, 3, 2, 1].filter((x) => x <= n).map((x) => `b_quart_${net}_${x}`)); };
+const EUP = new Set(['pt', 'nl', 'gb', 'fr', 'es', 'ru']);
+const MOSQ = { ar: 'ar', pe: 'pe', ma: 'ma', afm: 'af' }, TEMP = new Set(['hi', 'sk', 'bu', 'zh', 'ko', 'ja', 'no']), PORTS = { ar: 'ar', pe: 'ar', af: 'ar', hi: 'in', sk: 'in', zh: 'zh', ko: 'zh', no: 'zh', ja: 'ja', bu: 'ma', ma: 'ma' };
+const REGC = { ar: 'pm', pe: 'pm', af: 'pm', hi: 'in', sk: 'in', zh: 'ea', ko: 'ea', ja: 'ea', no: 'ea', bu: 'sea', ma: 'sea' };
+/** Région d'architecture d'une culture ; la Perse en Inde bâtit à l'indienne. */
+const regC = (c, s) => (c === 'pe' && s && ['mu', 'as'].includes(styleCarte({ ...s, culture: 'pe' })) ? 'in' : REGC[c] || 'in');
+/** Culte, port, enceinte et domaine à plat, au niveau le plus proche ; null tant que rien n'est livré. culture : pour un culte, celle du lieu de culte (voir cultes.js). */
+function fichePlate(cat, culture, lv, pays, s) {
+  const eu = EUP.has(pays) ? pays : null; let b = null;
+  if (cat === 'rel') {
+    if (culture === 'eu') b = `b_cegl_${eu || 'pt'}`; else if (culture === 'af') b = 'b_cegl_et'; else if (TEMP.has(culture)) b = `b_ctemp_${culture}`;
+    else { const t = s && culture === 'pe' ? styleCarte({ ...s, culture: 'pe' }) : null; b = `b_cmosq_${t === 'mu' || t === 'as' ? t : MOSQ[culture] || 'ar'}`; }
+  } else if (cat === 'port') b = `b_cport_${eu ? `eu${eu}` : PORTS[culture] || 'eupt'}`;
+  else if (cat === 'wall') b = `b_cwall_${eu ? `eu${eu}` : regC(s?.culture || culture, s)}`;
+  else if (cat === 'res') b = 'b_cres';
+  if (!b) return null; const l = Math.max(1, Math.min(5, lv || 1));
+  for (let d = 0; d < 5; d++) for (const n of [l - d, l + d]) if (BIMG.has(`${b}_${n}`)) return `${b}_${n}`;
+  return null;
+}
+/** Un bâtiment du palais : celui de la puissance européenne, celui de la région, celui qui n'existe qu'ici, ou l'ancien. */
+export const palImg = (k, pays, culture) => { const x = [EUP.has(pays) ? `b_cpal_${k}_eu${pays}` : `b_cpal_${k}_${regC(culture, null)}`, `b_cpal_${k}`].find((y) => BIMG.has(y)); return x ? bImg(x) : bImg(`b_pal_${k}`, ...({ caravanserail: ['b_caravanserail'], arsenal: ['b_arsenal'] }[k] || [])); };
 export const catIcon = (cat, culture = 'hi', lv = 0, pays = null, s = null) => {   // s : le lieu, pour montrer la même image que sur la carte
-  const key = ((cat === 'urb' || cat === 'def') && villePlate(cat, s || { culture, owner: pays }, lv)) || buildingKey(cat, culture, lv, pays);
+  const key = ((cat === 'urb' || cat === 'def') && villePlate(cat, s || { culture, owner: pays }, lv)) || fichePlate(cat, culture, lv, pays, s) || buildingKey(cat, culture, lv, pays);
   if (!key) return cat === 'rel' ? REL[culture] || REL.hi : BASE[cat] || BASE.res;
   const num = lv > 0 ? `<i class="rn">${ROMAN[Math.min(lv, 5)]}</i>` : '';
   return `<span class="bicw" style="--bc:${CAT_COLOR[cat] || '#888'}"><img class="bic" src="assets/v2/buildings/${key}_1.webp?v=13" alt="">${num}</span>`;
@@ -180,4 +201,5 @@ export function drawBanner(ctx, x, y, color, men, opts = {}) {
 }
 
 /** Quartier d'habitation d'un peuple, à défaut le niveau le plus proche. */
-export const popImg = (c, n) => bImg(...[n, n - 1, n + 1, n - 2, n + 2, n - 3, n + 3].filter((x) => x >= 1 && x <= 4).map((x) => `b_pop_${c}_${x}`));
+export const popImg = (c, n, pays = null) => { const k = c === 'eu' ? `b_cpop_eu${EUP.has(pays) ? pays : 'pt'}_${n}` : ''; return BIMG.has(k) ? bImg(k) : popCommun(c, n); };   // les Européens ont les maisons de la puissance qui tient la ville
+const popCommun = (c, n) => bImg(...[n, n - 1, n + 1, n - 2, n + 2, n - 3, n + 3].filter((x) => x >= 1 && x <= 4).map((x) => `b_pop_${c}_${x}`));

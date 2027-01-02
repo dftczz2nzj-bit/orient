@@ -157,7 +157,8 @@ for nom, k, f in (('Ferme', 'ferme', ferme), ('Plantation', 'plant', plant), ('M
 for nom, k, f in (('Camp de défricheurs', 'camp', camp), ('Carrefour', 'car', car)): M += [[f'b_c{k}_{r}', f'{nom} · {RG[r]}', G6, texte2(f(*LIEU[r][:3]))] for r in LIEU]
 M += [['b_c' + k, n, G6, texte2(v, k[:6] == 'perles')] for k, n, v in DIV]
 BIS = set()   # clés dont on redemande une deuxième version
-assert len(M) == 115, len(M); L += [x + ['buildings', 2 if x[0] in BIS else N] for x in M]; assert len({x[0] for x in L}) == 400; L = [x for x in L if x[0] not in RECUS]
+assert len(M) == 115, len(M); L += [x + ['buildings', 2 if x[0] in BIS else N] for x in M]; assert len({x[0] for x in L}) == 400; from fiches_plates import F as FICHES
+L += [x + ['buildings', N] for x in FICHES]; L = [x for x in L if x[0] not in RECUS]
 NEG = 'isometric, three quarter view, corner view, side walls, perspective, 3d render, photo, monochrome, sepia only, colourless, realistic lighting, dark shadow, cast shadow, ground slab, rocks, cliff, island, pedestal, landscape, sky, clouds, people, animals, text, letters, signature, frame, border, sheet of paper, scroll, torn paper, coloured background, blurry, modern buildings'
 if __name__ == '__main__':
     s = open(F, encoding='utf-8').read(); D0, D1 = '// début essai ville\n', '// fin essai ville\n'
@@ -167,6 +168,7 @@ if __name__ == '__main__':
     s = s[:i] + "var ESSNEG='" + NEG.replace(', rocks', ",'\n+'rocks").replace(', people', ",'\n+'people") + "';\n" + s[i:]
     i = s.index('var NEUF={};EXTRA.forEach'); s = s[:i] + D0 + "var ESSAI=JSON.parse(''\n+'" + ecrire(L) + "'\n);\nEXTRA=ESSAI.concat(EXTRA);\n" + D1 + s[i:]
     s = s.replace('/^b_essai_/', '/^b_(essai|curb|cfort|cdef)_/').replace('/^(l|b_essai)_/', '/^(l|b_essai|b_curb|b_cfort|b_cdef)_/').replace("\\u2605 Essai'", "\\u2605 Carte'")
-    CL = 'c(urb|fort|def|pont|pontons|glace|gue|bac|quai|camp|prosp|car|ferme|mine|plant|foret|perles|saline)'
+    CL = 'c(urb|fort|def|pont|pontons|glace|gue|bac|quai|camp|prosp|car|ferme|mine|plant|foret|perles|saline|mosq|egl|temp|mon|port|wall|pal|pop|quart|atel|relais|eau|res)'; OLD = 'c(urb|fort|def|pont|pontons|glace|gue|bac|quai|camp|prosp|car|ferme|mine|plant|foret|perles|saline)'
     s = s.replace('/^b_(essai|curb|cfort|cdef)_/', f'/^b_(essai|{CL})(_|$)/').replace('/^(l|b_essai|b_curb|b_cfort|b_cdef)_/', f'/^(l_|b_(essai|{CL})(_|$))/')
+    s = s.replace(f'(essai|{OLD})', f'(essai|{CL})')   # familles ajoutées
     open(F, 'w', encoding='utf-8').write(s); from collections import Counter; print(len(L), 'images', dict(Counter(x[2] for x in L)))

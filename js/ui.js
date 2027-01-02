@@ -41,7 +41,7 @@ import { CLASSES, NAVS, navSpeed } from './data/troops.js';
 import { ERAS } from './data/eras.js';
 import { MONTHS, aLieu, deLieu } from './engine/util.js';
 import { Game } from './game.js';
-import { unitIcon, catIcon, ICON, resImg, bImg, quartImg, popImg, carteKey, plat, regKey } from './icons.js';
+import { unitIcon, catIcon, ICON, resImg, bImg, quartImg, popImg, palImg, carteKey, plat, regKey } from './icons.js';
 import { portraitUrl } from './portraits.js';
 import { STOCKS, GRAIN_PRICE } from './engine/grain.js';
 import { evPick, evUrl } from './evenements.js';
@@ -364,7 +364,7 @@ export class UI {
     b += this.placeLigne(s);
     if (s.lv.def) {
       const nxt = s.wall < 3 ? g.canBuild(s.index, 'wall', s.wall + 1) : null;
-      b += `<div class="row"><span>${catIcon('wall', 'hi', s.wall)} Enceinte : ${s.wall ? wallName(s.wall, g.paysEu(s.owner)) : 'aucune'}${s.wall ? ` <button class="mini bad" data-act="raze" data-cat="wall">Raser</button>` : ''}${s.wall < 3 ? `<br><small class="fx nx">↑ ${esc(g.effectText(s, 'wall', s.wall, s.wall + 1))}</small>` : ''}</span>${nxt ? `${nxt.ok ? `<button class="mini" data-act="build" data-cat="wall">↑ ${n0(nxt.cost)} or</button>` : `<small class="why">${esc(nxt.reason)}</small>`}` : ''}</div>`;
+      b += `<div class="row"><span>${catIcon('wall', s.culture, s.wall, s.owner, s)} Enceinte : ${s.wall ? wallName(s.wall, g.paysEu(s.owner)) : 'aucune'}${s.wall ? ` <button class="mini bad" data-act="raze" data-cat="wall">Raser</button>` : ''}${s.wall < 3 ? `<br><small class="fx nx">↑ ${esc(g.effectText(s, 'wall', s.wall, s.wall + 1))}</small>` : ''}</span>${nxt ? `${nxt.ok ? `<button class="mini" data-act="build" data-cat="wall">↑ ${n0(nxt.cost)} or</button>` : `<small class="why">${esc(nxt.reason)}</small>`}` : ''}</div>`;
     }
     {
       const n = s.relais || 0, nxt = n < 3 ? g.canBuild(s.index, 'relais', n + 1) : null, fois = (v) => String(RELAY_MUL[v]).replace('.', ',');
@@ -917,7 +917,7 @@ export class UI {
     let b = `<div class="row link" data-act="goCap" data-i="${c}"><span>${ICON.crown} <b>${esc(cap.name)}</b><br><small class="muted">${p.move ? `la cour part pour ${esc(g.sites[p.move.to].name)}, encore ${p.move.left} mois ; palais fermé` : 'Pour déplacer la capitale, ouvrez la ville choisie'}</small></span><span>›</span></div>`;
     b += `<h4>Palais <small class="muted">${Object.keys(L).length} / ${g.palaceSlots(me)} bâtiments</small></h4>`;
     if (p.palaceQ) b += `<div class="row"><small class="fx">Chantier : ${esc(g.palNom(p.palaceQ.k))}, encore ${p.palaceQ.left} mois</small></div>`;
-    b += g.palaceChoices(me).sort((x, y) => (L[y] || 0) - (L[x] || 0)).map((k) => { const D = PALACE[k], n = L[k] || 0, q = g.canPalace(k); return `<div class="row"><span>${bImg('b_pal_' + k, { caravanserail: 'b_caravanserail', arsenal: 'b_arsenal' }[k])}<b>${esc(g.palNom(k))}</b> <small>${lvl(n)}${D.cult ? ' · ' + D.cult.map((x) => esc(CULTURES[x].short)).join(', ') : ''}</small><br>${n ? `<small class="fx">${esc(D.text(n))}</small>` : ''}${n < 3 ? `${n ? '<br>' : ''}<small class="fx nx">${n ? 'puis ' : ''}${esc(D.text(n + 1))}</small>` : ''}</span><span>${q.ok ? `<button class="mini" data-act="palace" data-k="${k}">${n ? 'Améliorer' : 'Bâtir'} · ${n0(q.cost)} or · ${q.months} mois</button>` : `<small class="why">${esc(q.reason)}</small>`}${n && p.palaceQ?.k !== k ? `<button class="mini bad" data-act="raze" data-k="${k}">Raser</button>` : ''}</span></div>`; }).join('');
+    b += g.palaceChoices(me).sort((x, y) => (L[y] || 0) - (L[x] || 0)).map((k) => { const D = PALACE[k], n = L[k] || 0, q = g.canPalace(k); return `<div class="row"><span>${palImg(k, g.paysEu(me), cult)}<b>${esc(g.palNom(k))}</b> <small>${lvl(n)}${D.cult ? ' · ' + D.cult.map((x) => esc(CULTURES[x].short)).join(', ') : ''}</small><br>${n ? `<small class="fx">${esc(D.text(n))}</small>` : ''}${n < 3 ? `${n ? '<br>' : ''}<small class="fx nx">${n ? 'puis ' : ''}${esc(D.text(n + 1))}</small>` : ''}</span><span>${q.ok ? `<button class="mini" data-act="palace" data-k="${k}">${n ? 'Améliorer' : 'Bâtir'} · ${n0(q.cost)} or · ${q.months} mois</button>` : `<small class="why">${esc(q.reason)}</small>`}${n && p.palaceQ?.k !== k ? `<button class="mini bad" data-act="raze" data-k="${k}">Raser</button>` : ''}</span></div>`; }).join('');
     b += '<p class="muted small">Si la capitale tombe, chaque bâtiment perd un niveau. Un grand monument dans la capitale ouvre une cinquième place.</p>';
     const a = g.canAdopt(me), sh = g.cultureShare(me);
     b += `<h4>Culture de la cour : ${esc(CULTURES[cult].name)}</h4><p class="muted small">Votre population : ${Object.entries(sh).sort((x, y) => y[1] - x[1]).slice(0, 4).map(([k, v]) => `${esc(CULTURES[k].name)} ${Math.round(v * 100)} %`).join(' · ')}</p>`;
@@ -999,7 +999,7 @@ export class UI {
   /** Les quartiers d'une ville, un par peuple : image selon la richesse, répétée selon la taille, raisons et décisions. */
   quartiersHtml(s, own) {
     const g = this.g, me = g.player, P = Math.round(g.cityPros(s)), nm = (c) => esc(g.cultName(c)), h = g.portHolder(s.index), col = (v) => (v < 28 ? 'neg' : v >= 50 ? 'pos' : ''), dots = (n) => `${'●'.repeat(n)}${'○'.repeat(4 - n)}`, size = (q) => { const k = q.n * s.pop; return k < 300 ? 1 : k < 1000 ? 2 : k < 2500 ? 3 : 4; }, why = (L) => L.map(([n, v]) => `<small class="${v < 0 ? 'neg' : 'pos'}">${esc(n)} ${v > 0 ? '+' : '−'}${Math.abs(Math.round(v)) || 1}</small>`).join(' · ');
-    let b = `<h4>Quartiers <small class="muted">prospérité de la ville : ${P}, ${PROS[prosLv(P) - 1][1]}</small></h4><div class="qstrip">${s.qs.map((q) => `<span class="qs${size(q)}">${popImg(q.c, prosLv(q.p)).repeat(size(q))}</span>`).join('')}${h ? `<span class="qs1">${quartImg(h, g.quartLv(s.index))}</span>` : ''}</div>`;
+    let b = `<h4>Quartiers <small class="muted">prospérité de la ville : ${P}, ${PROS[prosLv(P) - 1][1]}</small></h4><div class="qstrip">${s.qs.map((q) => `<span class="qs${size(q)}">${popImg(q.c, prosLv(q.p), g.paysEu(s.owner)).repeat(size(q))}</span>`).join('')}${h ? `<span class="qs1">${quartImg(h, g.quartLv(s.index))}</span>` : ''}</div>`;
     b += s.qs.map((q) => {
       const id = `${s.index}|${q.c}`, on = this.openQ === id, lv = prosLv(q.p), aim = g.prosAim(s, q), tr = aim > q.p + 2 ? '<span class="pos">▲</span>' : aim < q.p - 2 ? '<span class="neg">▼</span>' : '', k = s.owner ? g.lawOf(s.owner, q.c, s) : 'egal'; let x = `<details class="eco qd" ${on ? 'open' : ''}><summary data-act="qTog" data-id="${id}"><b>${nm(q.c)}</b> <small class="muted">${Math.max(1, Math.round(q.n * 100))} % · ${n0(q.n * s.pop)} hab.</small><br><small>${dots(lv)} ${PROS[lv - 1][1]} <b>${Math.round(q.p)}</b> ${tr} · humeur <span class="${col(q.m)}">${Math.round(q.m)}</span>${k !== 'egal' ? ` · ${LAWS[k].name.toLowerCase()}` : ''}</small></summary>`;
       if (on) {

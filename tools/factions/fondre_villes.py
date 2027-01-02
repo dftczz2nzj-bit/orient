@@ -5,7 +5,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'); D = R + '/assets/v2/buildings/'
-FAM = 'urb|fort|def|pont|pontons|glace|gue|bac|quai|camp|prosp|car|ferme|mine|plant|foret|perles|saline'
+FAM = 'urb|fort|def|pont|pontons|glace|gue|bac|quai|camp|prosp|car|ferme|mine|plant|foret|perles|saline|mosq|egl|temp|mon|port|wall|pal|pop|quart|atel|relais|eau|res'
 VIDE = re.compile(r'b_c(pont|pontons|gue|bac|quai|perles)(_|$)')   # rien sous le tablier : le fleuve passe dessous
 TROUS = {'b_cplant_pm_1', 'b_cplant_sea_1', 'b_cplant_in_2', 'b_ccar_in', 'b_ccar_af', 'b_ccar_sea', 'b_cforet_in_1', 'b_cforet_in_2', 'b_cforet_pm_1', 'b_cforet_pm_2', 'b_cforet_sea_1', 'b_cforet_sea_2', 'b_cforet_st_1', 'b_cforet_st_2', 'b_cforet_ea_2', 'b_cferme_in_2', 'b_cferme_af_1', 'b_cferme_pm_1', 'b_cprosp_ea', 'b_cquai_sea_2', 'b_cquai_in_3', 'b_cquai_af_2',
  'b_curb_ma_2', 'b_curb_ar_1', 'b_curb_as_1', 'b_curb_hi_2', 'b_curb_ma_1', 'b_curb_bu_1'}   # du ciel enfermé entre les palmiers
@@ -20,7 +20,7 @@ CHOIX = {'b_cpontons': '1', 'b_cgue_ea': '2', 'b_cgue_st': '2'}   # version rete
 def cle(n):
     m = re.fullmatch(r'b_essai_c([a-z]+)_([14])_1\.jpg', n)
     if m: return f'b_cfort_{m[1]}_4' if m[2] == '4' else f'b_curb_{m[1]}_1'
-    m = re.fullmatch(rf'(b_c(?:{FAM})(?:_[a-z]+)?(?:_[1-5])?)_(\d)\.(?:jpg|png)', n); return m and m[1]
+    m = re.fullmatch(rf'(b_c(?:{FAM})(?:_[a-z]+){{0,2}}(?:_[1-5])?)_(\d)\.(?:jpg|png)', n); return m and m[1]
 def cadre(A, bas=True):
     """Coupe les filets et les marges d'un cadre, côté par côté."""
     for _ in range(2):
