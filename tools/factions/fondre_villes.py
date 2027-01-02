@@ -7,18 +7,20 @@ from scipy import ndimage as nd
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'); D = R + '/assets/v2/buildings/'
 FAM = 'urb|fort|def|pont|pontons|glace|gue|bac|quai|camp|prosp|car|ferme|mine|plant|foret|perles|saline'
 VIDE = re.compile(r'b_c(pont|pontons|gue|bac|quai|perles)(_|$)')   # rien sous le tablier : le fleuve passe dessous
-TROUS = {'b_curb_ar_1', 'b_curb_as_1', 'b_curb_hi_2', 'b_curb_ma_1', 'b_curb_bu_1'}   # du ciel enfermé entre les palmiers
-DEUX = {'b_cfort_ma_1', 'b_curb_ja_3'}   # une seconde feuille de papier derrière la ville
-COUPE = {'b_curb_ko_2': 22}   # reste de cadre à droite
-FIN = {'b_cfort_zh_1': 9}   # mur presque blanc : tolérance réduite
+TROUS = {'b_curb_ma_2', 'b_curb_ar_1', 'b_curb_as_1', 'b_curb_hi_2', 'b_curb_ma_1', 'b_curb_bu_1'}   # du ciel enfermé entre les palmiers
+DEUX = {'b_cpont_in_1', 'b_cfort_ma_1', 'b_curb_ja_3'}   # une seconde feuille de papier derrière la ville
+COUPE = {'b_cfort_bu_1': 16, 'b_curb_ko_2': 22}   # reste de cadre ou bord déchiré
+BAS = {'b_cdef_ja_3': .775, 'b_cgue_af': .69, 'b_cbac_af': .80, 'b_cpont_ea_2': .715, 'b_cpont_ea_3': .77, 'b_cpont_hm_2': .755, 'b_cpont_in_2': .795, 'b_cpont_sea_2': .665, 'b_cpont_sea_3': .835, 'b_cgue_hm': .85, 'b_cfort_af_3': .74}   # eau ou terrain en trop : on coupe à cette hauteur
+FIN = {'b_cfort_zh_1': 9, 'b_curb_ko_2': 10, 'b_cfort_eues_1': 8, 'b_cfort_bu_2': 10, 'b_cfort_no_2': 10, 'b_cfort_no_1': 10}   # mur presque blanc : tolérance réduite
 def cle(n):
     m = re.fullmatch(r'b_essai_c([a-z]+)_([14])_1\.jpg', n)
     if m: return f'b_cfort_{m[1]}_4' if m[2] == '4' else f'b_curb_{m[1]}_1'
     m = re.fullmatch(rf'(b_c(?:{FAM})(?:_[a-z]+)?(?:_[1-5])?)_(\d)\.(?:jpg|png)', n); return m and m[1]
-def cadre(A):
+def cadre(A, bas=True):
     """Coupe les filets et les marges d'un cadre, côté par côté."""
     for _ in range(2):
         for t in range(4):
+            if t == 2 and not bas: continue   # bas déjà coupé à la main
             B = np.rot90(A, t); g = B.mean(2); n = 0
             for i in range(1, 34):
                 v = g[i, 20:-20]; f = np.median(g[max(0, i - 7):i + 8, 20:-20], 0) - v   # une ligne plus sombre que ce qui l'entoure, sur presque toute la largeur
@@ -26,7 +28,8 @@ def cadre(A):
             A = np.rot90(B[n:], -t)
     return A
 def detoure(im, k):
-    A = cadre(np.asarray(im.convert('RGB')).astype(float)); A = A[:, :-COUPE[k]] if k in COUPE else A; H, W = A.shape[:2]
+    if k in BAS: im = im.crop((0, 0, im.width, round(im.height * BAS[k])))
+    A = cadre(np.asarray(im.convert('RGB')).astype(float), k not in BAS); c = COUPE.get(k, 0); A = A[c:, c:-c] if c else A; H, W = A.shape[:2]
     bord = np.concatenate([A[1:9].reshape(-1, 3), A[:H * 2 // 3, 1:9].reshape(-1, 3), A[:H * 2 // 3, -9:-1].reshape(-1, 3)]); bg = np.median(bord, 0)
     d = np.abs(A - bg).max(2); d = np.minimum(d, nd.median_filter(d, 3)); lab, n = nd.label(d < FIN.get(k, 30)); b = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]])); al = ~np.isin(lab, b[b > 0])
     al = nd.binary_opening(al, iterations=1)

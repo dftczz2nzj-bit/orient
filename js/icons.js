@@ -90,10 +90,16 @@ export function styleCarte(s) {
   if ((c === 'hi' || c === 'pe') && lo >= 87 && lo < 97 && la >= 21 && la < 28.5) return 'as';
   return c === 'pe' && lo >= 70 && lo < 90 && la < 35.5 ? 'mu' : c;
 }
+/** La version à plat d'une image, au niveau le plus proche ; à défaut l'image elle-même. */
+const plat = (k) => {
+  const c = `b_c${k.slice(2)}`; if (BIMG.has(c)) return c;
+  const m = /^(.*_)(\d)$/.exec(c); if (m) for (let d = 1; d < 3; d++) for (const n of [+m[2] - d, +m[2] + d]) if (BIMG.has(m[1] + n)) return m[1] + n;
+  return k;
+};
 /** L'image d'un lieu sur la carte : celle à plat au niveau le plus proche, à défaut l'ancienne. */
 export function carteKey(s) {
   const k = siteBuildingKey(s); if (!k) return k;
-  const m = /^b_(urb|fort|def)_/.exec(k); if (!m) { const c = `b_c${k.slice(2)}`; return BIMG.has(c) ? c : k; }
+  const m = /^b_(urb|fort|def)_/.exec(k); if (!m) return plat(k);
   let st = styleCarte(s); if (m[1] === 'def' && !st.startsWith('eu')) st = FORTS[st] || 'mu';
   const l = Math.max(1, Math.min(5, (m[1] === 'def' ? s.lv?.def : s.lv?.urb) || 1));
   for (let d = 0; d < 5; d++) for (const n of [l - d, l + d]) if (BIMG.has(`b_c${m[1]}_${st}_${n}`)) return `b_c${m[1]}_${st}_${n}`;
@@ -112,7 +118,7 @@ function traversee(type, la, lo) {
   if (type === 'bac') return haveB(`b_bac_${af ? 'af' : st}`);
   return haveB(...(af ? ['b_pont_af_1'] : inde ? ['b_pont_in_1'] : []), `b_pont_${st}_1`);
 }
-export function crossKey(type, la, lo) { const k = traversee(type, la, lo), c = k && `b_c${k.slice(2)}`; return c && BIMG.has(c) ? c : k; }
+export function crossKey(type, la, lo) { const k = traversee(type, la, lo); return k && plat(k); }
 /** Image d'un bâtiment nommé (palais, monument, quartier), ou '' tant qu'elle n'est pas dessinée. */
 export const bImg = (...keys) => { const k = keys.find((x) => BIMG.has(x)); return k ? `<img class="bimg" loading="lazy" src="assets/v2/buildings/${k}_1.webp?v=13" alt="">` : ''; };
 /** Quartier marchand, selon la confrérie qui le tient et son niveau (1 à 3). */
