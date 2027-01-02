@@ -401,5 +401,5 @@ Population de départ et plafonds doublés, croissance x3 ; or par habitant divi
 ## 64. La carte vue de loin
 - Sous le zoom 50, une ville rapetisse moins vite que le fond (`spriteW`, puissance 0,45) et sa pastille devient un petit insigne (`fanionR`).
 - `serres()` (renderer.js) : jusqu'au zoom 175, les lieux qui se marcheraient dessus sont cachés, les plus importants restent (capitale, villes, forts, ponts gardés, villages, ponts, bacs, terres vierges). Calcul par palier de zoom pour toute la carte, donc rien ne clignote en la déplaçant ; un lieu caché n'a ni nom ni toucher (`aVoir`), un lieu choisi est toujours montré.
-- Noms des forts dès 60, des ponts dès 34, des carrefours dès 115. Les réglages de taille enregistrés sont remis d'origine une fois (`inde2_plat`).
+- Noms des villages, mines et forts dès 180, des ponts et bacs dès 215, des carrefours dès 245 (le lieu choisi a toujours le sien). Les réglages de taille enregistrés sont remis d'origine une fois (`inde2_plat`).
 - Reste en relief, hors carte : 275 images de fiches (temples, ports, quartiers, palais, ateliers, relais).

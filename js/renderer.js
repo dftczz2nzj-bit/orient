@@ -1310,8 +1310,8 @@ export class MapRenderer {
       let priority;
       if (site.kind === 'mer') { if (!selected) continue; }
       if (selected) priority = 100;
-      else if (site.kind === 'pont') priority = s >= (site.ft ? 60 : site.car ? 115 : 34) ? 4 + rank : -1;   // forts, ponts et carrefours : leur nom seulement de près
-      else if (rural) priority = s >= 30 ? 1 + rank : -1;
+      else if (site.kind === 'pont') priority = s >= (site.ft ? 180 : site.car ? 245 : 215) ? (site.ft ? 4 : 0) + rank * 0.1 : -1;   // leur nom seulement de tout près : forts, puis ponts, puis carrefours (un téléphone va jusqu'à 280)
+      else if (rural) priority = s >= 180 ? 1 + rank : -1;
       else if (site.tier === 1 || rank >= 3) priority = 50 + rank;
       else if (site.tier === 2 || rank === 2) priority = s >= 16 ? 30 + rank : -1;
       else priority = s >= 30 ? 10 + rank : -1;
